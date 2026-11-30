@@ -4,9 +4,15 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 
 包名 `com.bacosta.d.box`，minSdk 26 / targetSdk 37。
 
+## 截图
+
+| 本机 | 工具箱 |
+| --- | --- |
+| ![本机](docs/screenshot-home.png) | ![工具箱](docs/screenshot-tools.png) |
+
 ## 功能
 
-- **本机**：设备型号 / 厂商系统版本（HyperOS 等）/ 活跃槽 `_a` `_b` / 内存存储 / 性能电源 / 运行环境
+- **本机**：设备型号 / 厂商系统版本（HyperOS 等）/ 活跃槽 `_a` `_b` / 内存存储 / 性能电源 / 运行环境；标题栏电源按钮是高级重启菜单（关机、软重启、bootloader、recovery、download、EDL）
 - **工具箱**（系统 / 其他 / 网络分类）
   - 默认应用：桌面、浏览器、安装器、下载器等默认项，走系统角色与首选应用记录
   - 系统异常日志：dropbox、tombstone、logcat 崩溃缓冲区，只读
