@@ -1,0 +1,260 @@
+package com.bacosta.d.box
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.os.SystemClock
+import android.util.DisplayMetrics
+import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class DeviceSnapshot(
+    val model: String,
+    val marketName: String,
+    val brand: String,
+    val device: String,
+    val hardware: String,
+    val androidVersion: String,
+    val osVersion: String,
+    val slot: String,
+    val sdkInt: Int,
+    val securityPatch: String,
+    val buildId: String,
+    val buildType: String,
+    val kernel: String,
+    val soc: String,
+    val abi: String,
+    val cores: Int,
+    val totalMem: Long,
+    val availMem: Long,
+    val totalStorage: Long,
+    val freeStorage: Long,
+    val batteryPercent: Int,
+    val batteryTemp: Float,
+    val batteryHealth: String,
+    val charging: Boolean,
+    val screenWidth: Int,
+    val screenHeight: Int,
+    val densityDpi: Int,
+    val uptimeMs: Long,
+    val localIp: String,
+    val networkType: String,
+    val rooted: Boolean,
+)
+
+object DeviceInfo {
+
+    fun load(context: Context): DeviceSnapshot {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+
+        val dataDir = Environment.getDataDirectory()
+        val stat = StatFs(dataDir.absolutePath)
+        val totalStorage = stat.blockCountLong * stat.blockSizeLong
+        val freeStorage = stat.availableBlocksLong * stat.blockSizeLong
+
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val batteryIntent = context.registerReceiver(
+            null,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+        )
+        val percent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            .takeIf { it in 1..100 }
+            ?: batteryLevel(batteryIntent)
+        val temp = (batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+        val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val health = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
+        val plugged = (batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+
+        val dm: DisplayMetrics = context.resources.displayMetrics
+        val (w, h) = screenSize(context, dm)
+
+        val props = readProps()
+        return DeviceSnapshot(
+            model = Build.MODEL,
+            marketName = props["ro.product.marketname"]
+                ?: props["ro.product.odm.marketname"]
+                ?: props["ro.vendor.product.marketname"]
+                ?: Build.MODEL,
+            brand = Build.BRAND,
+            device = Build.DEVICE,
+            hardware = Build.HARDWARE,
+            androidVersion = Build.VERSION.RELEASE,
+            osVersion = osLabel(props),
+            slot = slotLabel(props),
+            sdkInt = Build.VERSION.SDK_INT,
+            securityPatch = Build.VERSION.SECURITY_PATCH ?: "—",
+            buildId = Build.DISPLAY ?: Build.ID,
+            buildType = Build.TYPE,
+            kernel = kernelVersion(),
+            soc = if (Build.VERSION.SDK_INT >= 31) {
+                Build.SOC_MODEL ?: Build.HARDWARE
+            } else {
+                Build.HARDWARE
+            },
+            abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "—",
+            cores = Runtime.getRuntime().availableProcessors(),
+            totalMem = mi.totalMem,
+            availMem = mi.availMem,
+            totalStorage = totalStorage,
+            freeStorage = freeStorage,
+            batteryPercent = percent,
+            batteryTemp = temp,
+            batteryHealth = healthLabel(health),
+            charging = plugged || status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL,
+            screenWidth = w,
+            screenHeight = h,
+            densityDpi = dm.densityDpi,
+            uptimeMs = SystemClock.elapsedRealtime(),
+            localIp = localIp(),
+            networkType = networkType(context),
+            rooted = Root.check(),
+        )
+    }
+
+    /** 部分设备刷新时不想每次都等 root 授权检测，单独取。 */
+    fun rootOnly(): Boolean = Root.check()
+
+    private fun batteryLevel(i: Intent?): Int {
+        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        return if (level >= 0 && scale > 0) level * 100 / scale else -1
+    }
+
+    private fun healthLabel(h: Int): String = when (h) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "良好"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "过热"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "失效"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "过压"
+        BatteryManager.BATTERY_HEALTH_COLD -> "过冷"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "未知故障"
+        else -> "未知"
+    }
+
+    private fun screenSize(context: Context, dm: DisplayMetrics): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= 30) {
+            runCatching {
+                val wm = context.getSystemService(Context.WINDOW_SERVICE)
+                    as android.view.WindowManager
+                val b = wm.currentWindowMetrics.bounds
+                if (b.width() > 0 && b.height() > 0) return b.width() to b.height()
+            }
+        }
+        return dm.widthPixels to dm.heightPixels
+    }
+
+    fun kernelVersion(): String {
+        val fromProc = runCatching {
+            File("/proc/version").readText().trim()
+        }.getOrNull()
+        return fromProc?.takeIf { it.isNotBlank() }
+            ?: (System.getProperty("os.version") ?: "—")
+    }
+
+    /**
+     * 读属性用独立的 getprop 进程，不依赖 root：
+     * 市场名、HyperOS 版本这些在普通应用权限下也能读到。
+     */
+    private fun readProps(): Map<String, String> = try {
+        val p = ProcessBuilder("/system/bin/getprop").redirectErrorStream(true).start()
+        val text = p.inputStream.bufferedReader().use { it.readText() }
+        p.waitFor()
+        text.lineSequence().mapNotNull { line ->
+            val m = Regex("^\\[(.+?)]: \\[(.*)]$").find(line) ?: return@mapNotNull null
+            m.groupValues[1] to m.groupValues[2]
+        }.toMap()
+    } catch (t: Throwable) {
+        emptyMap()
+    }
+
+    /** 当前活跃槽位（保留 ro.boot.slot_suffix 的下划线，如 _a；单槽设备返回「单槽」）。 */
+    private fun slotLabel(props: Map<String, String>): String {
+        val suffix = props["ro.boot.slot_suffix"]?.trim().orEmpty()
+        if (suffix.isNotBlank()) return suffix
+        val slot = props["ro.boot.slot"]?.trim().orEmpty()
+        if (slot.isNotBlank()) return if (slot.startsWith("_")) slot else "_$slot"
+        return "单槽"
+    }
+
+    /** 厂商自己的系统版本，例如 HyperOS 4.0.6.0；识别不出时退回 Android 版本。 */
+    private fun osLabel(props: Map<String, String>): String {
+        val incremental = props["ro.mi.os.version.incremental"]
+            ?: props["ro.build.version.incremental"]
+            ?: ""
+        Regex("OS(\\d+(?:\\.\\d+){1,3})").find(incremental)?.let {
+            return "HyperOS ${it.groupValues[1]}"
+        }
+        val osName = props["ro.mi.os.version.name"].orEmpty()
+        if (osName.startsWith("OS") && osName.length > 2) return "HyperOS ${osName.removePrefix("OS")}"
+        val miui = props["ro.miui.ui.version.name"].orEmpty()
+        if (miui.isNotBlank()) return "MIUI $miui"
+        return "Android ${Build.VERSION.RELEASE}"
+    }
+
+    fun localIp(): String = try {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .flatMap { runCatching { it.inetAddresses.toList() }.getOrDefault(emptyList()) }
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { !it.isLoopbackAddress }
+            ?.hostAddress ?: "—"
+    } catch (t: Throwable) {
+        "—"
+    }
+
+    fun networkType(context: Context): String {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = cm.activeNetwork ?: return "未连接"
+            val caps = cm.getNetworkCapabilities(net) ?: return "未连接"
+            when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "移动网络"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "以太网"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+                else -> "其他"
+            }
+        } catch (t: Throwable) {
+            "未知"
+        }
+    }
+}
+
+fun Long.formatBytes(): String {
+    if (this <= 0) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var v = this.toDouble()
+    var i = 0
+    while (v >= 1024 && i < units.lastIndex) {
+        v /= 1024
+        i++
+    }
+    return if (i == 0) "${this} B" else String.format(Locale.US, "%.1f %s", v, units[i])
+}
+
+fun Long.formatUptime(): String {
+    val totalMin = this / 60000
+    val days = totalMin / (60 * 24)
+    val hours = (totalMin / 60) % 24
+    val mins = totalMin % 60
+    return buildString {
+        if (days > 0) append("${days}天 ")
+        if (days > 0 || hours > 0) append("${hours}小时 ")
+        append("${mins}分")
+    }
+}
+
+fun Long.formatTime(): String =
+    SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA).format(Date(this))

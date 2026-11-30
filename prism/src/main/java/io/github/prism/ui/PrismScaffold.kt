@@ -1,0 +1,234 @@
+package io.github.prism.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * A page: page-level fill, a 72 dp bar that content scrolls under, and the content
+ * starting 12 dp below that bar.
+ *
+ * The bar is opaque at page level and fades out over 16 dp underneath itself, so a
+ * scrolled row leaves rather than cutting against a straight edge — the design never
+ * lifts the bar by colour or shadow.
+ *
+ * [content] gets the top padding to use as its own `contentPadding`; scrolling content
+ * keeps that padding so rows travel under the bar.
+ */
+@Composable
+fun PrismScaffold(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    leadingOnClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    titleStyle: TextStyle? = null,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    val page = PrismSurface.Page.colorOf(colors)
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val contentTop = statusBar + PrismMetrics.pageToolbarHeight + PrismMetrics.appBarContentGap
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(page),
+    ) {
+        CompositionLocalProvider(LocalPrismSurface provides PrismSurface.Page) {
+            content(PaddingValues(top = contentTop))
+        }
+        Column(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+            Column(Modifier.fillMaxWidth().background(page)) {
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                PrismTopBar(
+                    title = title,
+                    subtitle = subtitle,
+                    leading = leading,
+                    leadingOnClick = leadingOnClick,
+                    actions = actions,
+                    titleStyle = titleStyle,
+                )
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(PrismMetrics.barFade)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(page.copy(alpha = 0.9f), Color.Transparent),
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+/** The bar alone: 72 dp, no elevation, no border, the page's own fill behind it. */
+@Composable
+fun PrismTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    leadingOnClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    titleStyle: TextStyle? = null,
+) {
+    val colors = LocalPrismColors.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(PrismMetrics.pageToolbarHeight)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            PrismBarButton(onClick = { leadingOnClick?.invoke() }) { leading() }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = titleStyle ?: PrismType.PageTitle,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = PrismType.Footnote,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
+    }
+}
+
+/** A bar button: 44 × 44, a 24 dp glyph in `onSurface`. */
+@Composable
+fun PrismBarButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    PrismPressSurface(
+        shape = CircleShape,
+        modifier = modifier.size(PrismMetrics.barButton),
+        delay = false,
+        onClick = onClick,
+    ) {
+        CompositionLocalProvider(LocalPrismColors provides colors) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}
+
+/** Fills [content] at an explicit surface level and scopes nested levels to it. */
+@Composable
+fun PrismSurfaceBox(
+    level: PrismSurface,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    Box(modifier.background(level.colorOf(colors))) {
+        CompositionLocalProvider(LocalPrismSurface provides level) { content() }
+    }
+}
+
+/**
+ * A search field: a pill one level up from what holds it, a 20 dp glyph 12 in, and a
+ * clear glyph at its end. 44 dp in a bar, 48 when it is docked to a page's bottom.
+ */
+@Composable
+fun PrismSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "搜索",
+    height: Dp = PrismMetrics.searchField,
+    enabled: Boolean = true,
+) {
+    val colors = LocalPrismColors.current
+    val fill = LocalPrismSurface.current.next.colorOf(colors)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape)
+            .background(fill)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrismGlyphs.Search(color = colors.onSurfaceVariant, size = 20.dp)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = PrismType.Body,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle = PrismType.Body.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) {
+                PrismBarButton(onClick = { onValueChange("") }) {
+                    PrismGlyphs.Close(color = colors.onSurfaceVariant, size = 16.dp)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,191 @@
+package com.bacosta.d.box
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
+import io.github.prism.ui.PrismCard
+import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
+
+/** 页面内容底部留出浮动 Dock 的高度。 */
+fun withDockBottom(padding: PaddingValues): PaddingValues =
+    PaddingValues(top = padding.calculateTopPadding(), bottom = 108.dp)
+
+/** 状态词：颜色只落在文字和小底色上，不整块铺主色。 */
+@Composable
+fun StatusPill(text: String, tint: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(tint))
+        Spacer(Modifier.width(6.dp))
+        Text(text = text, style = PrismType.FootnoteEmphasized, color = tint, maxLines = 1)
+    }
+}
+
+/** 仪表盘卡片：图标 + 标题，然后自由内容。 */
+@Composable
+fun DashboardCard(
+    title: String,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(20.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    PrismCard(
+        modifier = modifier,
+        padding = padding,
+        radius = PrismCorners.dashboardCard,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            icon()
+            Spacer(Modifier.width(10.dp))
+            Text(text = title, style = PrismType.Headline, color = colors.onSurface)
+        }
+        Spacer(Modifier.height(14.dp))
+        content()
+    }
+}
+
+/** 卡片里的小数据块，取「卡片下一层」的填充。 */
+@Composable
+fun StatBlock(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    caption: String? = null,
+    fraction: Float? = null,
+) {
+    val colors = LocalPrismColors.current
+    val fill = LocalPrismSurface.current.next.colorOf(colors)
+    Column(
+        modifier
+            .clip(squircle(PrismCorners.lg))
+            .background(fill)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(text = title, style = PrismType.Footnote, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = PrismType.Headline,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (caption != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = caption,
+                style = PrismType.Caption2,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (fraction != null) {
+            Spacer(Modifier.height(10.dp))
+            Meter(fraction.coerceIn(0f, 1f))
+        }
+    }
+}
+
+@Composable
+fun Meter(fraction: Float, height: Int = 6) {
+    val colors = LocalPrismColors.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height.dp)
+            .clip(CircleShape)
+            .background(colors.onSurface.copy(alpha = 0.10f)),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(colors.primary),
+        )
+    }
+}
+
+/** 标签在上、值在下的两列数据。 */
+@Composable
+fun KeyValue(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = LocalPrismColors.current
+    Column(modifier) {
+        Text(text = label, style = PrismType.Caption2, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = PrismType.FootnoteEmphasized,
+            color = colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 卡片内的一行：左标签、右数值。 */
+@Composable
+fun MetricLine(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = LocalPrismColors.current
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, style = PrismType.Footnote, color = colors.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = PrismType.FootnoteEmphasized,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+fun copyText(context: Context, text: String, label: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "已复制$label", Toast.LENGTH_SHORT).show()
+}
+
+fun toast(context: Context, text: String) {
+    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+}

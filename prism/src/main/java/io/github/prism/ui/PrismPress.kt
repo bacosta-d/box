@@ -1,0 +1,130 @@
+package io.github.prism.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+/**
+ * `prism_ui/lib/press_surface.dart`: a press is a state layer, not a ripple.
+ *
+ * - ink at 10% of `onSurface` over whatever the surface is;
+ * - it waits 150 ms before showing, so a scroll never flashes 10% over every row it
+ *   starts on;
+ * - release fades over 250 ms, with no bounce.
+ *
+ * Desktop hover is a faint 4% ([hoverAlpha]), not wired here.
+ */
+private const val pressRevealDelayMs = 150L
+private const val pressInMs = 60
+private const val pressOutMs = 250
+
+/** How faint a hover sits: 4% of `onSurface`. */
+const val hoverAlpha = 0.04f
+
+/** How strong a press sits: 10% of `onSurface`. */
+const val inkAlpha = 0.1f
+
+/**
+ * Makes [content] answer a tap with prism's ink instead of Material's ripple, clipped to
+ * [shape]. Use it for anything that presses: rows, cards, chips, bar buttons, dock items.
+ *
+ * Pass [delay] = false outside a scrolling container, where nothing can flash.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PrismPressable(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    delay: Boolean = true,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    val interaction = remember { MutableInteractionSource() }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(interaction) {
+        interaction.interactions.collectLatest { incoming ->
+            when (incoming) {
+                is PressInteraction.Press -> {
+                    if (delay) delay(pressRevealDelayMs)
+                    shown = true
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> shown = false
+            }
+        }
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) inkAlpha else 0f,
+        animationSpec = tween(durationMillis = if (shown) pressInMs else pressOutMs),
+        label = "pressInk",
+    )
+    Box(
+        modifier
+            .clip(shape)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        content()
+        if (alpha > 0.01f) {
+            Box(Modifier.matchParentSize().background(colors.onSurface.copy(alpha = alpha)))
+        }
+    }
+}
+
+/**
+ * A surface that answers a tap: clip to [shape], fill [fill], then press with prism's
+ * ink. Cards, chips, buttons, dock items and rows are all this one shape of thing.
+ */
+@Composable
+fun PrismPressSurface(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    fill: Color? = null,
+    enabled: Boolean = true,
+    delay: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val base = modifier
+        .clip(shape)
+        .then(if (fill != null) Modifier.background(fill) else Modifier)
+    if (onClick == null || !enabled) {
+        Box(base) { content() }
+    } else {
+        PrismPressable(
+            shape = shape,
+            modifier = base,
+            enabled = enabled,
+            delay = delay,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            content = content,
+        )
+    }
+}
