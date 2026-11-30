@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
@@ -61,6 +63,9 @@ fun DashboardPage() {
     var busy by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var segment by remember { mutableIntStateOf(0) }
+    var powerSheet by remember { mutableStateOf(false) }
+    var powerAsk by remember { mutableStateOf<PowerAction?>(null) }
+    var powerNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     fun refresh() {
         scope.launch {
@@ -81,10 +86,10 @@ fun DashboardPage() {
         title = "本机",
         subtitle = if (busy) "读取中…" else "设备与系统",
         actions = {
-            PrismBarButton(onClick = { refresh() }) {
+            PrismBarButton(onClick = { powerSheet = true }) {
                 Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
+                    Icons.Rounded.PowerSettingsNew,
+                    contentDescription = "高级重启",
                     tint = colors.onSurface,
                     modifier = Modifier.size(22.dp),
                 )
@@ -279,6 +284,55 @@ fun DashboardPage() {
                 Spacer(Modifier.height(32.dp))
             }
         }
+    }
+
+    if (powerSheet) {
+        PowerActionSheet(
+            onDismiss = { powerSheet = false },
+            onPick = { action ->
+                powerSheet = false
+                if (d?.rooted == true) {
+                    powerAsk = action
+                } else {
+                    powerNotice = "需要 root" to
+                        "重启指令要以 root 执行。到 KernelSU / Magisk 里允许「自用工具箱」，然后在状态卡上点刷新重新检测。"
+                }
+            },
+        )
+    }
+
+    powerAsk?.let { action ->
+        PrismAlert(
+            title = "确认${action.label}？",
+            message = "${action.command}\n\n设备会立刻响应，正在进行的操作都会中断。",
+            confirmText = action.label,
+            destructive = true,
+            onConfirm = {
+                powerAsk = null
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { PowerRunner.run(action) }
+                    powerNotice = if (result.ok) {
+                        "已提交：${action.label}" to result.detail.ifBlank {
+                            "${action.command}\n\n若 10 秒内没有反应，说明这台机器或系统不支持这个重启目标。"
+                        }
+                    } else {
+                        "执行失败" to result.detail
+                    }
+                }
+            },
+            onDismiss = { powerAsk = null },
+        )
+    }
+
+    powerNotice?.let { (title, message) ->
+        PrismAlert(
+            title = title,
+            message = message,
+            confirmText = "好",
+            dismissText = null,
+            onConfirm = { powerNotice = null },
+            onDismiss = { powerNotice = null },
+        )
     }
 }
 
