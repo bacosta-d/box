@@ -6,7 +6,11 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +56,7 @@ import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
@@ -153,11 +159,13 @@ fun FlashPage(onBack: () -> Unit) {
             }
         },
     ) { padding ->
+        val pageColor = PrismSurface.Page.colorOf(colors)
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 4.dp,
-                bottom = 40.dp,
+                bottom = 132.dp,
             ),
         ) {
             item {
@@ -302,31 +310,7 @@ fun FlashPage(onBack: () -> Unit) {
             }
 
             item {
-                Spacer(Modifier.height(18.dp))
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    PrismButton(
-                        text = when {
-                            flashing -> "写入中…"
-                            extracting -> "提取中…"
-                            mode == 0 -> "开始刷写"
-                            else -> "开始提取"
-                        },
-                        onClick = {
-                            if (busy) return@PrismButton
-                            if (mode == 0) confirm = true else extractConfirm = true
-                        },
-                        enabled = !busy && selected != null && (mode == 1 || image != null),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (log.isNotBlank()) {
-                    Text(
-                        text = log,
-                        style = PrismType.Caption1.copy(fontFamily = FontFamily.Monospace),
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
                 PrismListFooter(
                     if (mode == 0) {
                         "写入前会二次确认；默认刷完回读校验（MD5）。写错分区可能导致无法开机。"
@@ -334,7 +318,61 @@ fun FlashPage(onBack: () -> Unit) {
                         "提取只读分区，不会改动设备；文件直接写到上面的目录，大分区注意剩余空间。"
                     },
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+
+            // 开始刷写／提取固定在底部，不用翻完 100 多个分区再回来找按钮。
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            ) {
+                // 24 dp 的渐隐条，下面才是实心背景，滚动内容不会糊在按钮上。
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(pageColor.copy(alpha = 0f), pageColor),
+                            ),
+                        ),
+                )
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(pageColor)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp),
+            ) {
+                if (log.isNotBlank()) {
+                    Text(
+                        text = log,
+                        style = PrismType.Caption1.copy(fontFamily = FontFamily.Monospace),
+                        color = colors.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                PrismButton(
+                    text = when {
+                        flashing -> "写入中…"
+                        extracting -> "提取中…"
+                        mode == 0 -> "开始刷写"
+                        else -> "开始提取"
+                    },
+                    onClick = {
+                        if (busy) return@PrismButton
+                        if (mode == 0) confirm = true else extractConfirm = true
+                    },
+                    enabled = !busy && selected != null && (mode == 1 || image != null),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
