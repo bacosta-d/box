@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +49,9 @@ import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
+import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismToggleRow
@@ -61,8 +64,6 @@ import java.security.MessageDigest
 private data class Partition(val name: String, val size: Long)
 
 private data class PickedImage(val uri: Uri, val name: String, val size: Long)
-
-private data class TargetFile(val uri: Uri, val name: String)
 
 @Composable
 fun FlashPage(onBack: () -> Unit) {
@@ -79,7 +80,9 @@ fun FlashPage(onBack: () -> Unit) {
     var flashing by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf("") }
     var mode by remember { mutableIntStateOf(0) }
-    var target by remember { mutableStateOf<TargetFile?>(null) }
+    val prefs = remember { BoxPrefs(context) }
+    var destDir by remember { mutableStateOf(prefs.flashDestDir) }
+    var showDest by remember { mutableStateOf(false) }
     var verify by remember { mutableStateOf(true) }
     var extracting by remember { mutableStateOf(false) }
     var extractConfirm by remember { mutableStateOf(false) }
@@ -94,14 +97,6 @@ fun FlashPage(onBack: () -> Unit) {
             } else {
                 toast(context, "读取镜像失败")
             }
-        }
-    }
-
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) {
-            target = readTargetFile(context, uri)
-            if (target == null) toast(context, "无法写入这个位置")
-            log = ""
         }
     }
 
@@ -129,13 +124,12 @@ fun FlashPage(onBack: () -> Unit) {
 
     fun extract() {
         val part = selected ?: return
-        val file = target ?: return
         if (extracting) return
         extracting = true
         log = "开始提取 ${part.name}…"
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runExtract(context, file, part, verify) { line -> log = line }
+                runExtract(part, destDir, verify) { line -> log = line }
             }
             extracting = false
             log = result
@@ -226,7 +220,7 @@ fun FlashPage(onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = target?.name ?: "未选择保存位置",
+                                    text = destDir,
                                     style = PrismType.Headline,
                                     color = colors.onSurface,
                                     maxLines = 1,
@@ -234,7 +228,7 @@ fun FlashPage(onBack: () -> Unit) {
                                 )
                                 Text(
                                     text = selected?.let { it.name + " · " + if (it.size > 0) it.size.formatBytes() else "大小未知" }
-                                        ?: "先选分区，再选一个 .img 保存位置",
+                                        ?: "先选分区；文件按 <分区>-<时间>.img 写到上面的目录",
                                     style = PrismType.Footnote,
                                     color = colors.onSurfaceVariant,
                                     maxLines = 2,
@@ -243,11 +237,8 @@ fun FlashPage(onBack: () -> Unit) {
                             }
                             Spacer(Modifier.width(10.dp))
                             PrismButton(
-                                text = "选择位置",
-                                onClick = {
-                                    val base = selected?.name ?: "partition"
-                                    create.launch("$base-${timestamp()}.img")
-                                },
+                                text = "更改目录",
+                                onClick = { showDest = true },
                                 leading = {
                                     Icon(
                                         Icons.Rounded.FolderOpen,
@@ -324,8 +315,7 @@ fun FlashPage(onBack: () -> Unit) {
                             if (busy) return@PrismButton
                             if (mode == 0) confirm = true else extractConfirm = true
                         },
-                        enabled = !busy && selected != null &&
-                            (if (mode == 0) image != null else target != null),
+                        enabled = !busy && selected != null && (mode == 1 || image != null),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -341,7 +331,7 @@ fun FlashPage(onBack: () -> Unit) {
                     if (mode == 0) {
                         "写入前会二次确认；默认刷完回读校验（MD5）。写错分区可能导致无法开机。"
                     } else {
-                        "提取只读分区，不会改动设备；保存位置走系统文件选择器，大分区注意目标剩余空间。"
+                        "提取只读分区，不会改动设备；文件直接写到上面的目录，大分区注意剩余空间。"
                     },
                 )
                 Spacer(Modifier.height(24.dp))
@@ -371,13 +361,12 @@ fun FlashPage(onBack: () -> Unit) {
 
     if (extractConfirm) {
         val part = selected
-        val file = target
-        if (part != null && file != null) {
+        if (part != null) {
             PrismAlert(
                 title = "提取 ${part.name}？",
                 message = "来源：/dev/block/by-name/${part.name}\n" +
                     "大小：${if (part.size > 0) part.size.formatBytes() else "未知"}\n" +
-                    "保存为：${file.name}\n\n" +
+                    "保存到：$destDir/${part.name}-<时间>.img\n\n" +
                     "只读取分区，不会改动设备；提取过程中不要拔线或断电。",
                 confirmText = "开始提取",
                 onConfirm = {
@@ -388,112 +377,158 @@ fun FlashPage(onBack: () -> Unit) {
             )
         }
     }
+
+    if (showDest) {
+        var input by remember { mutableStateOf(destDir) }
+        PrismModalSheet(
+            onDismissRequest = { showDest = false },
+            skipPartiallyExpanded = true,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                Text("保存目录", style = PrismType.PageTitle, color = colors.onSurface)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "提取的分区直接写到这个目录，文件名 <分区>-<时间>.img",
+                    style = PrismType.Footnote,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                PrismSearchField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = "/sdcard/Download/box-images",
+                    height = 44.dp,
+                )
+                Spacer(Modifier.height(10.dp))
+                PrismListGroup {
+                    PrismListRow(
+                        title = "下载目录（默认）",
+                        subtitle = "/sdcard/Download/box-images",
+                        showDivider = true,
+                        onClick = { input = "/sdcard/Download/box-images" },
+                    )
+                    PrismListRow(
+                        title = "存储根目录",
+                        subtitle = "/sdcard",
+                        onClick = { input = "/sdcard" },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PrismButton(
+                        text = "取消",
+                        onClick = { showDest = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    PrismButton(
+                        text = "保存",
+                        onClick = {
+                            val dir = input.trim().trimEnd('/')
+                                .ifBlank { "/sdcard/Download/box-images" }
+                            if (dir.startsWith("/")) {
+                                destDir = dir
+                                prefs.flashDestDir = dir
+                                showDest = false
+                            } else {
+                                toast(context, "路径要以 / 开头")
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
 }
 
 private fun timestamp(): String =
     java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
 
-/** 用户通过系统文件选择器给的目标文件；只取显示名，写不写得进等真正写的时候再说。 */
-private fun readTargetFile(context: Context, uri: Uri): TargetFile? {
-    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "partition.img"
-    runCatching {
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (nameIndex >= 0) cursor.getString(nameIndex)?.let { name = it }
-            }
-        }
-    }
-    return TargetFile(uri, name)
-}
-
 /**
- * 把分区按 1 MiB 块读出并写到用户选定的文件，边写边算 MD5。
- * dd 的 stderr 落到临时文件，避免和正常数据混在 stdout 里。
+ * 直接以 root 把分区 dd 到文件系统里的目标文件。不走系统文件选择器：
+ * 本机 DocumentsUI 保存 .img 时「保存」按钮是禁用的，而且大分区经过 SAF
+ * 还会多一次进程内拷贝。进度靠轮询文件大小，dd 的统计信息落临时文件，
+ * 回读校验是再读一遍分区比对 MD5。
  */
 private fun runExtract(
-    context: Context,
-    file: TargetFile,
     part: Partition,
+    rawDir: String,
     verify: Boolean,
     onLog: (String) -> Unit = {},
 ): String {
-    onLog("读取 /dev/block/by-name/${part.name} → ${file.name}")
+    val dir = rawDir.trim().trimEnd('/').ifBlank { "/sdcard/Download/box-images" }
+    if (!dir.startsWith("/")) return "保存目录要以 / 开头"
+    if (dir.contains('\'') || dir.contains('\n')) return "保存目录不能包含单引号或换行"
+    val path = "$dir/${part.name}-${timestamp()}.img"
+    onLog("准备写入 $path")
+
+    val mk = Root.exec("mkdir -p '$dir' && echo BOX_OK", timeoutMs = 15000)
+    if (!mk.contains("BOX_OK")) return "无法创建目录 $dir\n${mk.trim()}"
+
+    val avail = Root.exec("df -k '$dir' 2>/dev/null | tail -1", timeoutMs = 10000)
+        .trim().split(Regex("\\s+")).getOrNull(3)?.toLongOrNull()?.times(1024L)
+    if (avail != null && part.size > 0 && part.size > avail) {
+        return "空间不足：分区 ${part.size.formatBytes()}，目录只剩 ${avail.formatBytes()}"
+    }
+
     val errPath = "/data/local/tmp/box_extract_${System.currentTimeMillis()}.err"
+    val cmd = "rm -f '$errPath'; dd if=/dev/block/by-name/${part.name} of='$path' bs=1M 2>'$errPath'; echo EXIT=$?"
     val process = runCatching {
-        ProcessBuilder(
-            "su",
-            "-c",
-            "rm -f $errPath; dd if=/dev/block/by-name/${part.name} bs=1M 2>$errPath",
-        ).redirectErrorStream(false).start()
+        ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
     }.getOrNull() ?: return "无法启动 su"
 
-    val digest = MessageDigest.getInstance("MD5")
-    var written = 0L
-    var lastTick = 0L
-
-    val copyError = runCatching {
-        val sink = context.contentResolver.openOutputStream(file.uri, "wt")
-            ?: error("无法打开目标文件")
-        sink.use { out ->
-            process.inputStream.use { stream ->
-                val buffer = ByteArray(1 shl 20)
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read < 0) break
-                    out.write(buffer, 0, read)
-                    digest.update(buffer, 0, read)
-                    written += read
-                    if (written - lastTick >= (64L shl 20)) {
-                        lastTick = written
-                        onLog(progressLine(written, part.size))
-                    }
-                }
-            }
+    var last = -1L
+    while (true) {
+        val size = fileSize(path)
+        if (size != last) {
+            last = size
+            if (size >= 0) onLog(progressLine(size, part.size))
         }
-    }.exceptionOrNull()
-
-    val ddOutput = runCatching {
-        Root.exec("cat $errPath; rm -f $errPath", timeoutMs = 10000).trim()
+        if (!process.isAlive) break
+        Thread.sleep(1200)
+    }
+    val out = runCatching {
+        process.inputStream.bufferedReader().use { it.readText() }.trim()
     }.getOrDefault("")
-    val exit = runCatching { process.waitFor() }.getOrDefault(-1)
+    val ddOutput = runCatching {
+        Root.exec("cat '$errPath'; rm -f '$errPath'", timeoutMs = 15000).trim()
+    }.getOrDefault("")
 
-    if (copyError != null) {
-        runCatching { process.destroy() }
-        return "写文件中断：${copyError.message}\n已写出 ${written.formatBytes()}"
-    }
-    if (exit != 0) {
-        return "dd 退出码 $exit\n$ddOutput"
-    }
+    val written = fileSize(path)
+    if (written < 0) return "没有生成文件 $path\n$out\n$ddOutput"
     if (part.size > 0 && written != part.size) {
-        return "大小不符：分区 ${part.size.formatBytes()}，实际读到 ${written.formatBytes()}\n$ddOutput"
+        return "大小不符：分区 ${part.size.formatBytes()}，文件 ${written.formatBytes()}\n$out\n$ddOutput"
     }
 
-    val md5 = digest.digest().joinToString("") { "%02x".format(it) }
+    onLog("计算 MD5…")
+    val md5 = lastField(Root.exec("md5sum '$path'", timeoutMs = 30 * 60_000L))
+    val head = "完成：提取 ${written.formatBytes()} → $path"
     if (!verify) {
-        return "完成：提取 ${written.formatBytes()} → ${file.name}\nMD5 $md5（未回读校验）\n$ddOutput"
+        return "$head\nMD5 ${md5.ifBlank { "未知" }}（未与分区比对）\n$ddOutput"
     }
 
-    onLog("回读校验 ${file.name}…")
-    val back = runCatching {
-        val digest2 = MessageDigest.getInstance("MD5")
-        context.contentResolver.openInputStream(file.uri)?.use { stream ->
-            val buffer = ByteArray(1 shl 20)
-            while (true) {
-                val read = stream.read(buffer)
-                if (read < 0) break
-                digest2.update(buffer, 0, read)
-            }
-        }
-        digest2.digest().joinToString("") { "%02x".format(it) }
-    }.getOrNull() ?: return "完成：提取 ${written.formatBytes()} → ${file.name}\nMD5 $md5（回读失败，未校验）\n$ddOutput"
-
-    return if (back == md5) {
-        "完成：提取 ${written.formatBytes()} → ${file.name}\n校验通过（MD5 $md5）\n$ddOutput"
+    onLog("再读一遍分区比对 MD5…")
+    val src = lastField(
+        Root.exec(
+            "head -c $written /dev/block/by-name/${part.name} | md5sum",
+            timeoutMs = 30 * 60_000L,
+        ),
+    )
+    return if (src.isNotEmpty() && src == md5) {
+        "$head\n校验通过（MD5 $md5）\n$ddOutput"
     } else {
-        "校验失败：写入 $md5，回读 $back\n$ddOutput"
+        "校验失败：文件 $md5，分区 $src\n$ddOutput"
     }
 }
+
+private fun fileSize(path: String): Long =
+    Root.exec("stat -c %s '$path' 2>/dev/null", timeoutMs = 10000)
+        .trim().toLongOrNull() ?: -1L
+
+private fun lastField(output: String): String =
+    output.trim().lineSequence().lastOrNull { it.isNotBlank() }
+        ?.trim()?.substringBefore(' ')?.lowercase() ?: ""
 
 private fun progressLine(written: Long, total: Long): String =
     if (total > 0) {

@@ -39,6 +39,12 @@ class BoxPrefs(context: Context) {
         get() = sp.getBoolean("show_system_logs", true)
         set(value) = sp.edit().putBoolean("show_system_logs", value).apply()
 
+    /** 分区提取的默认保存目录（root 直接写文件系统，不走系统文件选择器）。 */
+    var flashDestDir: String
+        get() = sp.getString("flash_dest_dir", "/sdcard/Download/box-images")
+            ?.takeIf { it.startsWith("/") } ?: "/sdcard/Download/box-images"
+        set(value) = sp.edit().putString("flash_dest_dir", value.trimEnd('/')).apply()
+
     /** 终端命令历史，换行分隔，只留最近 50 条。 */
     var terminalHistory: List<String>
         get() = sp.getString("terminal_history", "")
