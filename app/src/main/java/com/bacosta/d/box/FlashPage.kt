@@ -50,6 +50,8 @@ import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
+import io.github.prism.ui.PrismSegmentedControl
+import io.github.prism.ui.PrismToggleRow
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +61,8 @@ import java.security.MessageDigest
 private data class Partition(val name: String, val size: Long)
 
 private data class PickedImage(val uri: Uri, val name: String, val size: Long)
+
+private data class TargetFile(val uri: Uri, val name: String)
 
 @Composable
 fun FlashPage(onBack: () -> Unit) {
@@ -74,6 +78,12 @@ fun FlashPage(onBack: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     var flashing by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf("") }
+    var mode by remember { mutableIntStateOf(0) }
+    var target by remember { mutableStateOf<TargetFile?>(null) }
+    var verify by remember { mutableStateOf(true) }
+    var extracting by remember { mutableStateOf(false) }
+    var extractConfirm by remember { mutableStateOf(false) }
+    val busy = flashing || extracting
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -84,6 +94,14 @@ fun FlashPage(onBack: () -> Unit) {
             } else {
                 toast(context, "读取镜像失败")
             }
+        }
+    }
+
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) {
+            target = readTargetFile(context, uri)
+            if (target == null) toast(context, "无法写入这个位置")
+            log = ""
         }
     }
 
@@ -106,6 +124,22 @@ fun FlashPage(onBack: () -> Unit) {
             flashing = false
             log = result
             toast(context, if (result.startsWith("完成")) "刷写完成" else "刷写失败")
+        }
+    }
+
+    fun extract() {
+        val part = selected ?: return
+        val file = target ?: return
+        if (extracting) return
+        extracting = true
+        log = "开始提取 ${part.name}…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runExtract(context, file, part, verify) { line -> log = line }
+            }
+            extracting = false
+            log = result
+            toast(context, if (result.startsWith("完成")) "提取完成" else "提取失败")
         }
     }
 
@@ -133,39 +167,108 @@ fun FlashPage(onBack: () -> Unit) {
             ),
         ) {
             item {
-                PrismCard(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    padding = PaddingValues(18.dp),
-                    radius = PrismCorners.lg,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = image?.name ?: "未选择镜像",
-                                style = PrismType.Headline,
-                                color = colors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = image?.let { if (it.size > 0) it.size.formatBytes() else "大小未知" }
-                                    ?: "选择一个 .img 文件",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    PrismSegmentedControl(
+                        options = listOf("刷写", "提取"),
+                        selected = mode,
+                        onSelect = { if (!busy) mode = it },
+                        height = 38.dp,
+                    )
+                }
+            }
+
+            if (mode == 0) {
+                item {
+                    PrismCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        padding = PaddingValues(18.dp),
+                        radius = PrismCorners.lg,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = image?.name ?: "未选择镜像",
+                                    style = PrismType.Headline,
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = image?.let { if (it.size > 0) it.size.formatBytes() else "大小未知" }
+                                        ?: "选择一个 .img 文件",
+                                    style = PrismType.Footnote,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            PrismButton(
+                                text = "选择镜像",
+                                onClick = { pick.launch(arrayOf("*/*")) },
+                                leading = {
+                                    Icon(
+                                        Icons.Rounded.FolderOpen,
+                                        contentDescription = null,
+                                        tint = colors.onPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
-                        PrismButton(
-                            text = "选择镜像",
-                            onClick = { pick.launch(arrayOf("*/*")) },
-                            leading = {
-                                Icon(
-                                    Icons.Rounded.FolderOpen,
-                                    contentDescription = null,
-                                    tint = colors.onPrimary,
-                                    modifier = Modifier.size(18.dp),
+                    }
+                }
+            } else {
+                item {
+                    PrismCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        padding = PaddingValues(18.dp),
+                        radius = PrismCorners.lg,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = target?.name ?: "未选择保存位置",
+                                    style = PrismType.Headline,
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            },
+                                Text(
+                                    text = selected?.let { it.name + " · " + if (it.size > 0) it.size.formatBytes() else "大小未知" }
+                                        ?: "先选分区，再选一个 .img 保存位置",
+                                    style = PrismType.Footnote,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            PrismButton(
+                                text = "选择位置",
+                                onClick = {
+                                    val base = selected?.name ?: "partition"
+                                    create.launch("$base-${timestamp()}.img")
+                                },
+                                leading = {
+                                    Icon(
+                                        Icons.Rounded.FolderOpen,
+                                        contentDescription = null,
+                                        tint = colors.onPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                item {
+                    Spacer(Modifier.height(6.dp))
+                    PrismListGroup {
+                        PrismToggleRow(
+                            title = "写完回读校验",
+                            subtitle = "把文件再读一遍核对 MD5；大分区会多花一倍时间",
+                            checked = verify,
+                            onCheckedChange = { verify = it },
+                            enabled = !busy,
                         )
                     }
                 }
@@ -176,6 +279,7 @@ fun FlashPage(onBack: () -> Unit) {
                     "分区",
                     caption = when {
                         loading -> "读取 /dev/block/by-name…"
+                        mode == 1 -> "${partitions.size} 个 · 点一行选中要提取的分区"
                         else -> "${partitions.size} 个分区"
                     },
                     first = true,
@@ -190,7 +294,7 @@ fun FlashPage(onBack: () -> Unit) {
                 PrismListRow(
                     title = part.name,
                     subtitle = if (part.size > 0) part.size.formatBytes() else "大小未知",
-                    onClick = { if (!flashing) selected = part },
+                    onClick = { if (!busy) selected = part },
                     trailing = if (selected?.name == part.name) {
                         {
                             Icon(
@@ -212,10 +316,16 @@ fun FlashPage(onBack: () -> Unit) {
                     PrismButton(
                         text = when {
                             flashing -> "写入中…"
-                            else -> "开始刷写"
+                            extracting -> "提取中…"
+                            mode == 0 -> "开始刷写"
+                            else -> "开始提取"
                         },
-                        onClick = { if (!flashing) confirm = true },
-                        enabled = image != null && selected != null && !flashing,
+                        onClick = {
+                            if (busy) return@PrismButton
+                            if (mode == 0) confirm = true else extractConfirm = true
+                        },
+                        enabled = !busy && selected != null &&
+                            (if (mode == 0) image != null else target != null),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -228,7 +338,11 @@ fun FlashPage(onBack: () -> Unit) {
                     )
                 }
                 PrismListFooter(
-                    "写入前会二次确认；默认刷完回读校验（MD5）。写错分区可能导致无法开机。",
+                    if (mode == 0) {
+                        "写入前会二次确认；默认刷完回读校验（MD5）。写错分区可能导致无法开机。"
+                    } else {
+                        "提取只读分区，不会改动设备；保存位置走系统文件选择器，大分区注意目标剩余空间。"
+                    },
                 )
                 Spacer(Modifier.height(24.dp))
             }
@@ -254,7 +368,139 @@ fun FlashPage(onBack: () -> Unit) {
             )
         }
     }
+
+    if (extractConfirm) {
+        val part = selected
+        val file = target
+        if (part != null && file != null) {
+            PrismAlert(
+                title = "提取 ${part.name}？",
+                message = "来源：/dev/block/by-name/${part.name}\n" +
+                    "大小：${if (part.size > 0) part.size.formatBytes() else "未知"}\n" +
+                    "保存为：${file.name}\n\n" +
+                    "只读取分区，不会改动设备；提取过程中不要拔线或断电。",
+                confirmText = "开始提取",
+                onConfirm = {
+                    extractConfirm = false
+                    extract()
+                },
+                onDismiss = { extractConfirm = false },
+            )
+        }
+    }
 }
+
+private fun timestamp(): String =
+    java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+
+/** 用户通过系统文件选择器给的目标文件；只取显示名，写不写得进等真正写的时候再说。 */
+private fun readTargetFile(context: Context, uri: Uri): TargetFile? {
+    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "partition.img"
+    runCatching {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0) cursor.getString(nameIndex)?.let { name = it }
+            }
+        }
+    }
+    return TargetFile(uri, name)
+}
+
+/**
+ * 把分区按 1 MiB 块读出并写到用户选定的文件，边写边算 MD5。
+ * dd 的 stderr 落到临时文件，避免和正常数据混在 stdout 里。
+ */
+private fun runExtract(
+    context: Context,
+    file: TargetFile,
+    part: Partition,
+    verify: Boolean,
+    onLog: (String) -> Unit = {},
+): String {
+    onLog("读取 /dev/block/by-name/${part.name} → ${file.name}")
+    val errPath = "/data/local/tmp/box_extract_${System.currentTimeMillis()}.err"
+    val process = runCatching {
+        ProcessBuilder(
+            "su",
+            "-c",
+            "rm -f $errPath; dd if=/dev/block/by-name/${part.name} bs=1M 2>$errPath",
+        ).redirectErrorStream(false).start()
+    }.getOrNull() ?: return "无法启动 su"
+
+    val digest = MessageDigest.getInstance("MD5")
+    var written = 0L
+    var lastTick = 0L
+
+    val copyError = runCatching {
+        val sink = context.contentResolver.openOutputStream(file.uri, "wt")
+            ?: error("无法打开目标文件")
+        sink.use { out ->
+            process.inputStream.use { stream ->
+                val buffer = ByteArray(1 shl 20)
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    digest.update(buffer, 0, read)
+                    written += read
+                    if (written - lastTick >= (64L shl 20)) {
+                        lastTick = written
+                        onLog(progressLine(written, part.size))
+                    }
+                }
+            }
+        }
+    }.exceptionOrNull()
+
+    val ddOutput = runCatching {
+        Root.exec("cat $errPath; rm -f $errPath", timeoutMs = 10000).trim()
+    }.getOrDefault("")
+    val exit = runCatching { process.waitFor() }.getOrDefault(-1)
+
+    if (copyError != null) {
+        runCatching { process.destroy() }
+        return "写文件中断：${copyError.message}\n已写出 ${written.formatBytes()}"
+    }
+    if (exit != 0) {
+        return "dd 退出码 $exit\n$ddOutput"
+    }
+    if (part.size > 0 && written != part.size) {
+        return "大小不符：分区 ${part.size.formatBytes()}，实际读到 ${written.formatBytes()}\n$ddOutput"
+    }
+
+    val md5 = digest.digest().joinToString("") { "%02x".format(it) }
+    if (!verify) {
+        return "完成：提取 ${written.formatBytes()} → ${file.name}\nMD5 $md5（未回读校验）\n$ddOutput"
+    }
+
+    onLog("回读校验 ${file.name}…")
+    val back = runCatching {
+        val digest2 = MessageDigest.getInstance("MD5")
+        context.contentResolver.openInputStream(file.uri)?.use { stream ->
+            val buffer = ByteArray(1 shl 20)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                digest2.update(buffer, 0, read)
+            }
+        }
+        digest2.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull() ?: return "完成：提取 ${written.formatBytes()} → ${file.name}\nMD5 $md5（回读失败，未校验）\n$ddOutput"
+
+    return if (back == md5) {
+        "完成：提取 ${written.formatBytes()} → ${file.name}\n校验通过（MD5 $md5）\n$ddOutput"
+    } else {
+        "校验失败：写入 $md5，回读 $back\n$ddOutput"
+    }
+}
+
+private fun progressLine(written: Long, total: Long): String =
+    if (total > 0) {
+        "已提取 ${written.formatBytes()} / ${total.formatBytes()}（${written * 100 / total}%）"
+    } else {
+        "已提取 ${written.formatBytes()}"
+    }
 
 private fun loadPartitions(): List<Partition> {
     val out = Root.exec(

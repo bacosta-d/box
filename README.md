@@ -19,7 +19,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 终端：持久 root shell，命令历史、`adb shell …` 自动去前缀
   - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复
   - 快捷方式：列出没有桌面入口的 exported Activity 并直接打开
-  - 分区刷写：`/dev/block/by-name` 分区表 + 流式 `dd` 写入 + MD5 回读校验
+  - 分区刷写 / 提取：`/dev/block/by-name` 分区表；刷写走流式 `dd` + MD5 回读校验，提取把分区读到用户选的文件并按需回读校验
   - 玻璃 Dock：从壁纸生成毛玻璃 Dock，按原分辨率导出
   - GitHub 解析：解析 release 资产并生成镜像下载地址
 - **设置**：主题（跟随/浅色/深色）、主题色、纯黑、玻璃 Dock
