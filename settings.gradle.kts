@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "box"
 include(":app")
 include(":prism")
+include(":lan")

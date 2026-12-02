@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -64,6 +64,8 @@ kotlin {
 
 dependencies {
     implementation(project(":prism"))
+    // 局域网会话：Mosend 安卓端的前后端（协议 / 发现 / 传输 / 界面）
+    implementation(project(":lan"))
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
 }

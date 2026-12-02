@@ -153,12 +153,14 @@ fun GlassDockPage(onBack: () -> Unit) {
         scope.launch {
             val result = runCatching {
                 val out = withContext(Dispatchers.Default) { renderGlassDock(source, params) }
-                withContext(Dispatchers.IO) { savePng(context, out) }
+                withContext(Dispatchers.IO) {
+                    savePng(context, out, BoxPrefs(context).outputSub("glassdock"))
+                }
             }
             exporting = false
             val name = result.getOrNull()
             if (name != null) {
-                toast(context, "已按原尺寸保存到相册：$name")
+                toast(context, "已保存：$name")
             } else {
                 toast(context, "导出失败：" + (result.exceptionOrNull()?.message ?: "未知错误"))
             }
@@ -739,8 +741,29 @@ private fun rotate(src: Bitmap, degrees: Float): Bitmap {
     return Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
 }
 
-private fun savePng(context: Context, bitmap: Bitmap): String {
+/**
+ * 先按设置里的输出路径（root 写文件系统）落盘；root 不可用时退回系统相册。
+ * 返回给提示用的位置说明。
+ */
+private fun savePng(context: Context, bitmap: Bitmap, destDir: String): String {
     val name = "glassdock_${bitmap.width}x${bitmap.height}_${System.currentTimeMillis()}.png"
+    val dir = destDir.trim().trimEnd('/').ifBlank { BoxPrefs(context).outputSub("glassdock") }
+    val tmp = File(context.cacheDir, name)
+    val written = runCatching {
+        tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }.isSuccess
+    if (written) {
+        val target = "$dir/$name"
+        val out = Root.exec(
+            "mkdir -p '$dir' && cp -f '${tmp.absolutePath}' '$target' && " +
+                "chown 1023:1023 '$target' && chmod 644 '$target' && echo OK",
+            120_000,
+        )
+        tmp.delete()
+        if (out.lineSequence().any { it.trim() == "OK" }) return target
+    } else {
+        tmp.delete()
+    }
     if (Build.VERSION.SDK_INT >= 29) {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
@@ -754,12 +777,12 @@ private fun savePng(context: Context, bitmap: Bitmap): String {
         } ?: error("无法写入相册")
         return name
     }
-    val dir = File(
+    val albumDir = File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
         "自用工具箱",
     )
-    dir.mkdirs()
-    val file = File(dir, name)
+    albumDir.mkdirs()
+    val file = File(albumDir, name)
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     return file.absolutePath
 }

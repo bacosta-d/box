@@ -25,52 +25,43 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismType
 
-/** 高级重启的目标；每条都在 root shell 里执行。 */
 enum class PowerAction(
     val label: String,
-    val hint: String,
     val command: String,
     val icon: ImageVector,
 ) {
     Shutdown(
         label = "关机",
-        hint = "svc power shutdown，走系统正常关机流程",
         command = "svc power shutdown",
         icon = Icons.Rounded.PowerSettingsNew,
     ),
     SoftReboot(
         label = "软重启",
-        hint = "只重启上层框架，内核与开机动画不动",
         command = "setprop ctl.restart zygote",
         icon = Icons.Rounded.RestartAlt,
     ),
     Bootloader(
         label = "重启至 bootloader",
-        hint = "进入 fastboot / bootloader 模式",
         command = "reboot bootloader",
         icon = Icons.Rounded.Usb,
     ),
     Recovery(
         label = "重启至 recovery",
-        hint = "进入恢复模式",
         command = "reboot recovery",
         icon = Icons.Rounded.SettingsBackupRestore,
     ),
     Download(
         label = "重启至 download",
-        hint = "三星 Odin 下载模式，其他机型不认这个目标",
         command = "reboot download",
         icon = Icons.Rounded.Download,
     ),
     Edl(
         label = "重启至 EDL",
-        hint = "高通 9008；部分机型或系统会拦截",
         command = "reboot edl",
         icon = Icons.Rounded.Memory,
     ),
 }
 
-/** 电源指令的执行器。设备重启会带走本进程，所以这里只判断「明显失败」。 */
 object PowerRunner {
 
     data class Result(val ok: Boolean, val detail: String)
@@ -110,24 +101,16 @@ fun PowerActionSheet(
         skipPartiallyExpanded = true,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp)) {
-                Text(
-                    text = "高级重启",
-                    style = PrismType.PageTitle,
-                    color = colors.onSurface,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "以 root 身份向系统发送电源指令，选完还要再确认一次",
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = "高级重启",
+                style = PrismType.PageTitle,
+                color = colors.onSurface,
+                modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp),
+            )
             PrismListGroup {
                 items.forEachIndexed { index, action ->
                     PrismListRow(
                         title = action.label,
-                        subtitle = action.hint,
                         leading = {
                             Icon(
                                 action.icon,

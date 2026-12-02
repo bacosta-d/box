@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AppShortcut
@@ -20,7 +21,11 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
@@ -47,7 +53,7 @@ private data class ToolItem(
     val onClick: () -> Unit,
 )
 
-private val categories = listOf("全部", "系统", "其他", "网络")
+private val categories = listOf("全部", "系统", "网络", "美化", "其他")
 
 @Composable
 fun ToolsPage(
@@ -57,10 +63,16 @@ fun ToolsPage(
     onOpenTerminal: () -> Unit,
     onOpenAppManager: () -> Unit,
     onOpenGithub: () -> Unit,
+    onOpenSpeed: () -> Unit,
     onOpenShortcut: () -> Unit,
     onOpenFlash: () -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenAppStore: () -> Unit,
+    onOpenLan: () -> Unit,
+    onOpenBootAnim: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
+    val context = LocalContext.current
     var category by remember { mutableIntStateOf(0) }
 
     val tools = listOf(
@@ -93,13 +105,6 @@ fun ToolsPage(
             onClick = onOpenAppManager,
         ),
         ToolItem(
-            title = "GitHub 解析",
-            subtitle = "解析 release 资产与镜像地址",
-            category = "网络",
-            icon = Icons.Rounded.CloudDownload,
-            onClick = onOpenGithub,
-        ),
-        ToolItem(
             title = "快捷方式",
             subtitle = "直接打开已导出的 Activity",
             category = "系统",
@@ -114,14 +119,66 @@ fun ToolsPage(
             onClick = onOpenFlash,
         ),
         ToolItem(
+            title = "GitHub 解析",
+            subtitle = "解析 release 资产与镜像地址",
+            category = "网络",
+            icon = Icons.Rounded.CloudDownload,
+            onClick = onOpenGithub,
+        ),
+        ToolItem(
+            title = "Cloudflare 测速",
+            subtitle = "延迟、下行与上行的实测带宽",
+            category = "网络",
+            icon = Icons.Rounded.Speed,
+            onClick = onOpenSpeed,
+        ),
+        ToolItem(
+            title = "小米主题",
+            subtitle = "搜索主题与字体，直链交给系统下载",
+            category = "美化",
+            icon = Icons.Rounded.Palette,
+            onClick = onOpenTheme,
+        ),
+        ToolItem(
+            title = "应用商店",
+            subtitle = "搜应用宝直链，点了交给系统下载",
+            category = "其他",
+            icon = Icons.Rounded.Storefront,
+            onClick = onOpenAppStore,
+        ),
+        ToolItem(
+            title = "局域网会话",
+            subtitle = "同一 Wi-Fi 下聊天和传文件",
+            category = "网络",
+            icon = Icons.Rounded.WifiTethering,
+            onClick = onOpenLan,
+        ),
+        ToolItem(
             title = "玻璃 Dock",
             subtitle = "给壁纸加一条毛玻璃栏",
-            category = "其他",
+            category = "美化",
             icon = Icons.Rounded.Layers,
             onClick = onOpenGlassDock,
         ),
+        ToolItem(
+            title = "开机动画",
+            subtitle = "视频 / GIF / 图片序列生成 bootanimation.zip 与模块",
+            category = "美化",
+            icon = Icons.Rounded.Animation,
+            onClick = onOpenBootAnim,
+        ),
     )
-    val shown = if (category == 0) tools else tools.filter { it.category == categories[category] }
+    val shown = if (category == 0) {
+        // 「全部」按使用频率排：点得多的在前，从没用过的保持原顺序垫在后面
+        val opens = remember { BoxPrefs(context).toolOpens() }
+        val original = tools.withIndex().associate { it.value.title to it.index }
+        tools.sortedWith(
+            compareByDescending<ToolItem> { opens[it.title] ?: 0 }
+                .thenBy { original[it.title] ?: Int.MAX_VALUE },
+        )
+    } else {
+        tools.filter { it.category == categories[category] }
+    }
 
     PrismScaffold(title = "工具箱", subtitle = "${tools.size} 个工具") { padding ->
         LazyVerticalGrid(
@@ -145,6 +202,16 @@ fun ToolsPage(
                     }
                 }
             }
+            if (shown.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = "这个分类还没有工具",
+                        style = PrismType.Footnote,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                    )
+                }
+            }
             itemsIndexed(shown) { index, tool ->
                 ToolCard(
                     tool = tool,
@@ -165,11 +232,16 @@ fun ToolsPage(
 @Composable
 private fun ToolCard(tool: ToolItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalPrismColors.current
+    val context = LocalContext.current
     PrismCard(
         modifier = modifier,
         padding = PaddingValues(18.dp),
         radius = PrismCorners.xl,
-        onClick = onClick,
+        onClick = {
+            // 记一次使用，下次进工具箱就按真实使用频率排
+            runCatching { BoxPrefs(context).recordToolOpen(tool.title) }
+            onClick()
+        },
     ) {
         Text(
             text = tool.title,

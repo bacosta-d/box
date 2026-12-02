@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -190,6 +192,8 @@ fun PrismSearchField(
     placeholder: String = "搜索",
     height: Dp = PrismMetrics.searchField,
     enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = LocalPrismColors.current
     val fill = LocalPrismSurface.current.next.colorOf(colors)
@@ -221,6 +225,8 @@ fun PrismSearchField(
                     singleLine = true,
                     textStyle = PrismType.Body.copy(color = colors.onSurface),
                     cursorBrush = SolidColor(colors.primary),
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

@@ -434,16 +434,16 @@ fun FlashPage(onBack: () -> Unit) {
                 PrismSearchField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = "/sdcard/Download/box-images",
+                    placeholder = prefs.outputSub("images"),
                     height = 44.dp,
                 )
                 Spacer(Modifier.height(10.dp))
                 PrismListGroup {
                     PrismListRow(
                         title = "下载目录（默认）",
-                        subtitle = "/sdcard/Download/box-images",
+                        subtitle = prefs.outputSub("images"),
                         showDivider = true,
-                        onClick = { input = "/sdcard/Download/box-images" },
+                        onClick = { input = prefs.outputSub("images") },
                     )
                     PrismListRow(
                         title = "存储根目录",
@@ -462,7 +462,7 @@ fun FlashPage(onBack: () -> Unit) {
                         text = "保存",
                         onClick = {
                             val dir = input.trim().trimEnd('/')
-                                .ifBlank { "/sdcard/Download/box-images" }
+                                .ifBlank { prefs.outputSub("images") }
                             if (dir.startsWith("/")) {
                                 destDir = dir
                                 prefs.flashDestDir = dir
@@ -495,7 +495,7 @@ private fun runExtract(
     verify: Boolean,
     onLog: (String) -> Unit = {},
 ): String {
-    val dir = rawDir.trim().trimEnd('/').ifBlank { "/sdcard/Download/box-images" }
+    val dir = rawDir.trim().trimEnd('/').ifBlank { "/sdcard/Download/box/images" }
     if (!dir.startsWith("/")) return "保存目录要以 / 开头"
     if (dir.contains('\'') || dir.contains('\n')) return "保存目录不能包含单引号或换行"
     val path = "$dir/${part.name}-${timestamp()}.img"
