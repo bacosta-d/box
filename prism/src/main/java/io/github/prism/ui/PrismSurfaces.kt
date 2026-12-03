@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +46,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * A card: the next surface level up from what it sits on, 16 dp corners, no border and
- * no shadow in a scrolling list. Selecting one is a mark on it, never a filled
+ * A card: the next surface level up from what it sits on, 16 dp corners, no border,
+ * with a soft elevation shadow for depth. Selecting one is a mark on it, never a filled
  * background; pressing one shows ink, not a ripple.
  */
 @Composable
@@ -60,9 +61,14 @@ fun PrismCard(
 ) {
     val colors = LocalPrismColors.current
     val level = LocalPrismSurface.current.next
+    val shape = squircle(radius)
+    // 阴影画在裁剪之外：先 shadow 再交给 PrismPressSurface 去 clip/填色。
+    val shadowColor = Color.Black.copy(alpha = if (colors.dark) 0.42f else 0.14f)
     PrismPressSurface(
-        shape = squircle(radius),
-        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(elevation = 8.dp, shape = shape, ambientColor = shadowColor, spotColor = shadowColor),
         fill = level.colorOf(colors),
         delay = false,
         onClick = onClick,

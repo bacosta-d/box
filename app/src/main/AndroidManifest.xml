@@ -67,5 +67,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 文本选中菜单里的「复制」选项：透明 Activity，写入剪贴板后立即退出 -->
+        <activity
+            android:name=".ProcessTextCopyActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!--
+            通过别名注册到 ACTION_PROCESS_TEXT：默认 enabled=false，不会打扰本来就有复制项的手机。
+            用户在「文本选中选项」里打开开关时，pm enable 这个别名即可让「复制」出现在菜单里。
+        -->
+        <activity-alias
+            android:name=".ProcessTextCopyAlias"
+            android:targetActivity=".ProcessTextCopyActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="复制"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

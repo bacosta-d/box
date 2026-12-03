@@ -42,10 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -115,7 +115,6 @@ fun SettingsPage(
                     }
                     PrismListRow(
                         title = "主题色",
-                        subtitle = paletteNames.getOrElse(paletteIndex) { "蓝色" },
                         leading = { LeadingGlyph(Icons.Rounded.Palette) },
                         showDivider = true,
                         onClick = { showPaletteSheet = true },
@@ -130,7 +129,6 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "纯黑背景",
-                        subtitle = "深色下页面取纯黑",
                         leading = { LeadingGlyph(Icons.Rounded.DarkMode) },
                         showDivider = true,
                         trailing = {
@@ -139,14 +137,12 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "玻璃 Dock",
-                        subtitle = "液态玻璃底栏",
                         leading = { LeadingGlyph(Icons.Rounded.Layers) },
                         trailing = {
                             PrismSwitch(checked = glassDock, onCheckedChange = onGlassDock)
                         },
                     )
                 }
-                PrismListFooter("主题色与外观立即生效，改动会保存。")
             }
 
             item {
@@ -154,7 +150,6 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "输出路径",
-                        subtitle = outputDir,
                         leading = { LeadingGlyph(Icons.Rounded.Folder) },
                         showDivider = true,
                         onClick = {
@@ -164,12 +159,10 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "恢复默认",
-                        subtitle = BoxPrefs.DEFAULT_OUTPUT_DIR,
                         leading = { LeadingGlyph(Icons.Rounded.Restore) },
                         onClick = { onOutputDir(BoxPrefs.DEFAULT_OUTPUT_DIR) },
                     )
                 }
-                PrismListFooter("开机动画、分区提取、玻璃 Dock 都写到这个目录下的各自子目录；主题下载仍交给系统保存。")
             }
 
             item {
@@ -177,19 +170,17 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "自用工具箱",
-                        subtitle = "root 级系统工具箱",
                         leading = { LeadingGlyph(Icons.Rounded.Handyman) },
                         showDivider = true,
                     )
                     PrismListRow(
                         title = "版本",
-                        subtitle = versionName,
                         leading = { LeadingGlyph(Icons.Rounded.Numbers) },
                         showDivider = true,
+                        trailing = { TrailingValue(versionName) },
                     )
                     PrismListRow(
                         title = "GitHub 仓库",
-                        subtitle = "github.com/bacosta-d/box",
                         leading = { LeadingGlyph(Icons.Rounded.Code) },
                         showDivider = true,
                         onClick = {
@@ -205,19 +196,17 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "代码来源",
-                        subtitle = "各工具引用的仓库",
                         leading = { LeadingGlyph(Icons.Rounded.Article) },
                         showDivider = true,
                         onClick = onOpenSources,
                     )
                     PrismListRow(
                         title = "包名",
-                        subtitle = "com.bacosta.d.box",
                         leading = { LeadingGlyph(Icons.Rounded.Android) },
                         onClick = { copyText(context, "com.bacosta.d.box", "包名") },
+                        trailing = { TrailingValue("com.bacosta.d.box") },
                     )
                 }
-                PrismListFooter("所有系统操作都以 root 身份执行，写入前会读回校验。")
                 Spacer(Modifier.height(40.dp))
             }
         }
@@ -230,13 +219,7 @@ fun SettingsPage(
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp)) {
                 Text("输出路径", style = PrismType.PageTitle, color = colors.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "所有工具共用的输出根目录，要以 / 开头；写入时自动创建。",
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
                 PrismSearchField(
                     value = outputInput,
                     onValueChange = { outputInput = it },
@@ -247,13 +230,11 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "下载目录（默认）",
-                        subtitle = BoxPrefs.DEFAULT_OUTPUT_DIR,
                         showDivider = true,
                         onClick = { outputInput = BoxPrefs.DEFAULT_OUTPUT_DIR },
                     )
                     PrismListRow(
                         title = "存储根目录",
-                        subtitle = "/sdcard",
                         onClick = { outputInput = "/sdcard" },
                     )
                 }
@@ -295,7 +276,6 @@ fun SettingsPage(
                     PrismPalettes.all.forEachIndexed { index, palette ->
                         PrismListRow(
                             title = paletteNames.getOrElse(index) { palette.name },
-                            subtitle = palette.name,
                             showDivider = index != PrismPalettes.all.lastIndex,
                             onClick = {
                                 onPalette(index)
@@ -328,6 +308,19 @@ fun SettingsPage(
             }
         }
     }
+}
+
+/** 右侧的值文字：次要前景色、单行、过长省略。 */
+@Composable
+private fun TrailingValue(text: String) {
+    val colors = LocalPrismColors.current
+    Text(
+        text = text,
+        style = PrismType.Footnote,
+        color = colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** 设置项行首的图标，统一 20 dp、次要前景色。 */

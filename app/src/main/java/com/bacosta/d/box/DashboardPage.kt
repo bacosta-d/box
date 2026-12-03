@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,10 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
@@ -35,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +54,7 @@ import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,6 +71,18 @@ fun DashboardPage() {
     var powerSheet by remember { mutableStateOf(false) }
     var powerAsk by remember { mutableStateOf<PowerAction?>(null) }
     var powerNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var cpuFreqs by remember { mutableStateOf<List<CpuCoreFreq>>(emptyList()) }
+    var mem by remember { mutableStateOf<MemSnapshot?>(null) }
+
+    val coreCount = remember { Runtime.getRuntime().availableProcessors() }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
+            mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
+            delay(1000)
+        }
+    }
 
     fun refresh() {
         scope.launch {
@@ -176,35 +193,23 @@ fun DashboardPage() {
             item {
                 Spacer(Modifier.height(14.dp))
                 DashboardCard(
-                    title = "运行环境",
-                    icon = { Glyph(Icons.Rounded.Security, colors.onSurfaceVariant) },
+                    title = "实时负载",
+                    icon = { Glyph(Icons.AutoMirrored.Rounded.TrendingUp, colors.onSurfaceVariant) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                     padding = PaddingValues(18.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (cpuFreqs.isEmpty()) {
                         Text(
                             text = when {
-                                d == null -> "正在检测 su…"
-                                d.rooted -> "su 可用：工具箱里的操作以 uid=0 执行"
-                                else -> "未获得 root：在 KernelSU / Magisk 里允许本应用"
+                                d == null -> "正在读取 CPU 频率…"
+                                d.rooted -> "未读取到 CPU 频率数据"
+                                else -> "读取 CPU 频率需要 root，请在 KernelSU / Magisk 里授权本应用"
                             },
                             style = PrismType.Footnote,
                             color = colors.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(10.dp))
-                        StatusPill(
-                            text = when {
-                                d == null -> "检测中"
-                                d.rooted -> "已授权"
-                                else -> "未授权"
-                            },
-                            tint = when {
-                                d == null -> colors.onSurfaceVariant
-                                d.rooted -> colors.success
-                                else -> colors.error
-                            },
-                        )
+                    } else {
+                        CpuSpectrum(cores = cpuFreqs, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -218,13 +223,13 @@ fun DashboardPage() {
                     padding = PaddingValues(20.dp),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val memUsed = (d?.totalMem ?: 0L) - (d?.availMem ?: 0L)
+                        val memUsed = (mem?.total ?: 0L) - (mem?.avail ?: 0L)
                         StatBlock(
                             title = "内存",
-                            value = d?.let { it.totalMem.formatBytes() } ?: "—",
-                            caption = d?.let { "可用 ${it.availMem.formatBytes()}" } ?: "",
-                            fraction = d?.let {
-                                if (it.totalMem > 0) memUsed.toFloat() / it.totalMem else 0f
+                            value = mem?.let { it.total.formatBytes() } ?: "—",
+                            caption = mem?.let { "可用 ${it.avail.formatBytes()}" } ?: "",
+                            fraction = mem?.let {
+                                if (it.total > 0) memUsed.toFloat() / it.total else 0f
                             } ?: 0f,
                             modifier = Modifier.weight(1f),
                         )
@@ -358,4 +363,97 @@ private fun Glyph(icon: ImageVector, tint: Color) {
         tint = tint,
         modifier = Modifier.size(20.dp),
     )
+}
+
+/**
+ * CPU 频谱：一排连续的小方格柱，按当前频率点亮；下方是渐隐倒影。
+ * 总柱数以 24 为基准按核心数平分，每个核心分到相同数量的连续柱子（如 8 核每核 3 根）。
+ * 频谱上方显示每个核心的实时频率（带 MHz 单位），下方显示核心名称。不绘制背景，沿用卡片原有背景色。
+ */
+@Composable
+private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier) {
+    val colors = LocalPrismColors.current
+    val topMhz = cores.maxOfOrNull { it.maxMhz } ?: 0
+    val fractions = cores.map { core ->
+        if (topMhz > 0) (core.mhz.toFloat() / topMhz).coerceIn(0.08f, 1f) else 0.08f
+    }
+    val coreCount = cores.size.coerceAtLeast(1)
+    // 24 根柱子平分给各核心，每核心柱数相同；核心数超过 24 时至少分到 1 根。
+    val barsPerCore = (24 / coreCount).coerceAtLeast(1)
+    val totalBars = barsPerCore * coreCount
+    val lit = colors.primary
+    val dim = colors.primary.copy(alpha = 0.12f)
+
+    Column(modifier) {
+        // 上方：每个核心的实时频率（带 MHz 单位），与下方柱子分组对齐
+        Row(Modifier.fillMaxWidth()) {
+            cores.forEach { core ->
+                Column(
+                    modifier = Modifier.weight(barsPerCore.toFloat()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "${core.mhz} MHz",
+                        style = PrismType.Caption2.tabular(),
+                        color = colors.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Canvas(Modifier.fillMaxWidth().height(118.dp)) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+
+            val midY = h / 2f
+            val rows = 13
+            val cellGap = 2.dp.toPx()
+            val cellH = (midY - cellGap * (rows + 1)) / rows
+            val barW = w / totalBars                    // 柱子平分总宽、紧密连续
+            val cellW = (barW - 0.5.dp.toPx()).coerceAtLeast(1f)
+
+            for (i in 0 until totalBars) {
+                val frac = fractions[i / barsPerCore]   // 同一个核心的柱子共用频率
+                val litRows = (frac * rows).toInt().coerceIn(1, rows)
+                val x = i * barW + (barW - cellW) / 2f
+                // 上半：方格自中线向上堆叠，未点亮的画暗格形成轮廓
+                for (r in 0 until rows) {
+                    val top = midY - cellGap - (r + 1) * cellH - r * cellGap
+                    drawRect(
+                        if (r < litRows) lit else dim,
+                        topLeft = Offset(x, top),
+                        size = Size(cellW, cellH),
+                    )
+                }
+                // 下半：完整镜像倒影，高度与上半一致，颜色越往下越淡
+                for (r in 0 until rows) {
+                    val top = midY + cellGap + r * (cellH + cellGap)
+                    val base = if (r < litRows) lit else dim
+                    val fade = (0.42f * (1f - r.toFloat() / rows)).coerceIn(0.05f, 0.42f)
+                    drawRect(
+                        base.copy(alpha = base.alpha * fade),
+                        topLeft = Offset(x, top),
+                        size = Size(cellW, cellH),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            cores.forEach { core ->
+                Column(
+                    modifier = Modifier.weight(barsPerCore.toFloat()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "C${core.index}",
+                        style = PrismType.Caption2,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
 }

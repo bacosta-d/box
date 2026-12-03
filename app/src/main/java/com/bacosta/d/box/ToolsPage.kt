@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AppShortcut
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
@@ -70,6 +71,7 @@ fun ToolsPage(
     onOpenAppStore: () -> Unit,
     onOpenLan: () -> Unit,
     onOpenBootAnim: () -> Unit,
+    onOpenProcessTextManager: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -77,7 +79,7 @@ fun ToolsPage(
 
     val tools = listOf(
         ToolItem(
-            title = "默认应用管理",
+            title = "默认应用",
             subtitle = "安装器、下载器与各种打开方式",
             category = "系统",
             icon = Icons.Rounded.Apps,
@@ -119,6 +121,13 @@ fun ToolsPage(
             onClick = onOpenFlash,
         ),
         ToolItem(
+            title = "文本选中选项",
+            subtitle = "删除或恢复菜单里各 App 加的选项",
+            category = "系统",
+            icon = Icons.Rounded.SelectAll,
+            onClick = onOpenProcessTextManager,
+        ),
+        ToolItem(
             title = "GitHub 解析",
             subtitle = "解析 release 资产与镜像地址",
             category = "网络",
@@ -133,18 +142,18 @@ fun ToolsPage(
             onClick = onOpenSpeed,
         ),
         ToolItem(
+            title = "应用商店",
+            subtitle = "搜应用宝直链，点了交给系统下载",
+            category = "网络",
+            icon = Icons.Rounded.Storefront,
+            onClick = onOpenAppStore,
+        ),
+        ToolItem(
             title = "小米主题",
             subtitle = "搜索主题与字体，直链交给系统下载",
             category = "美化",
             icon = Icons.Rounded.Palette,
             onClick = onOpenTheme,
-        ),
-        ToolItem(
-            title = "应用商店",
-            subtitle = "搜应用宝直链，点了交给系统下载",
-            category = "其他",
-            icon = Icons.Rounded.Storefront,
-            onClick = onOpenAppStore,
         ),
         ToolItem(
             title = "局域网会话",

@@ -127,6 +127,13 @@ object DeviceInfo {
     /** 部分设备刷新时不想每次都等 root 授权检测，单独取。 */
     fun rootOnly(): Boolean = Root.check()
 
+    /** 单独取内存，供页面实时刷新（普通权限即可）。 */
+    fun memoryOnly(context: Context): MemSnapshot {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return MemSnapshot(mi.totalMem, mi.availMem)
+    }
+
     private fun batteryLevel(i: Intent?): Int {
         val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -258,3 +265,52 @@ fun Long.formatUptime(): String {
 
 fun Long.formatTime(): String =
     SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA).format(Date(this))
+
+/** 实时内存（字节）。 */
+data class MemSnapshot(val total: Long, val avail: Long)
+
+/** 单个 CPU 核心的实时频率（MHz）。 */
+data class CpuCoreFreq(val index: Int, val mhz: Int, val maxMhz: Int)
+
+/** CPU 实时频率：优先直接读 sysfs，读不到再走 root 批量读取。 */
+object CpuLoad {
+
+    fun read(cores: Int): List<CpuCoreFreq> {
+        if (cores <= 0) return emptyList()
+
+        // 普通权限下部分设备可直接读 sysfs，先走这条快路径。
+        val direct = (0 until cores).mapNotNull { i ->
+            val cur = readKhz("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")
+            if (cur != null) {
+                val max = readKhz("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")
+                CpuCoreFreq(i, cur / 1000, (max ?: 0) / 1000)
+            } else {
+                null
+            }
+        }
+        if (direct.size == cores) return direct
+
+        // 权限不足时一次性用 root 读出所有核心，避免逐核启动 su。
+        val cmd = buildString {
+            append("for i in \$(seq 0 ").append(cores - 1).append("); do ")
+            append("c=\$(cat /sys/devices/system/cpu/cpu\$i/cpufreq/scaling_cur_freq 2>/dev/null || echo 0); ")
+            append("m=\$(cat /sys/devices/system/cpu/cpu\$i/cpufreq/cpuinfo_max_freq 2>/dev/null || echo 0); ")
+            append("echo \"\$i \$c \$m\"; done")
+        }
+        val out = Root.exec(cmd, 15000)
+        return out.lineSequence().mapNotNull { line ->
+            val p = line.trim().split(Regex("\\s+"))
+            if (p.size >= 3) {
+                val idx = p[0].toIntOrNull() ?: return@mapNotNull null
+                val cur = p[1].toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                val max = p[2].toIntOrNull() ?: 0
+                CpuCoreFreq(idx, cur / 1000, max / 1000)
+            } else {
+                null
+            }
+        }.toList()
+    }
+
+    private fun readKhz(path: String): Int? =
+        runCatching { File(path).readText().trim().toIntOrNull() }.getOrNull()
+}

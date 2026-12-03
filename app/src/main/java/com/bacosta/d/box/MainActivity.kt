@@ -88,6 +88,7 @@ sealed interface Route {
     data object Lan : Route
     data object BootAnim : Route
     data object Sources : Route
+    data object ProcessTextManager : Route
 }
 
 @Composable
@@ -148,6 +149,7 @@ fun BoxApp() {
                                 onOpenAppStore = { route = Route.AppStore },
                                 onOpenLan = { route = Route.Lan },
                                 onOpenBootAnim = { route = Route.BootAnim },
+                                onOpenProcessTextManager = { route = Route.ProcessTextManager },
                             )
                             else -> SettingsPage(
                                 themeMode = themeMode,
@@ -252,6 +254,11 @@ fun BoxApp() {
                 Route.Sources -> {
                     BackHandler { route = Route.Tabs }
                     SourcesPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.ProcessTextManager -> {
+                    BackHandler { route = Route.Tabs }
+                    ProcessTextManagerPage(onBack = { route = Route.Tabs })
                 }
             }
 
