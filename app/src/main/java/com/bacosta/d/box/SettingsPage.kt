@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.Ballot
+import androidx.compose.material.icons.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
@@ -79,6 +81,10 @@ fun SettingsPage(
     onOpenSources: () -> Unit,
     outputDir: String,
     onOutputDir: (String) -> Unit,
+    downloadThreads: Int,
+    onDownloadThreads: (Int) -> Unit,
+    downloadChunkBytes: Long,
+    onDownloadChunk: (Long) -> Unit,
 ) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
@@ -87,6 +93,8 @@ fun SettingsPage(
     var versionName by remember { mutableStateOf("1.0") }
     var showOutputSheet by remember { mutableStateOf(false) }
     var outputInput by remember { mutableStateOf(outputDir) }
+    var showThreadsSheet by remember { mutableStateOf(false) }
+    var showChunkSheet by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var updateNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
@@ -188,6 +196,27 @@ fun SettingsPage(
                         title = "恢复默认",
                         leading = { BoxLeadingGlyph(Icons.Rounded.Restore) },
                         onClick = { onOutputDir(BoxPrefs.DEFAULT_OUTPUT_DIR) },
+                    )
+                }
+            }
+
+            item {
+                PrismSectionHeader("下载器")
+                PrismListGroup {
+                    PrismListRow(
+                        title = "下载线程数",
+                        subtitle = "每任务并发连接，1–16",
+                        leading = { BoxLeadingGlyph(Icons.Rounded.CallSplit) },
+                        showDivider = true,
+                        trailing = { BoxTrailingValue("$downloadThreads") },
+                        onClick = { showThreadsSheet = true },
+                    )
+                    PrismListRow(
+                        title = "分片大小",
+                        subtitle = "每个分片多大，支持 Range 才生效",
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Ballot) },
+                        trailing = { BoxTrailingValue("${downloadChunkBytes / 1024 / 1024} MiB") },
+                        onClick = { showChunkSheet = true },
                     )
                 }
             }
@@ -325,6 +354,26 @@ fun SettingsPage(
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+
+    if (showThreadsSheet) {
+        BoxPickerSheet(
+            title = "下载线程数",
+            options = (1..16).map { it.toString() to "${it} 条连接" },
+            selected = downloadThreads.toString(),
+            onPick = { onDownloadThreads(it.toInt()) },
+            onDismiss = { showThreadsSheet = false },
+        )
+    }
+
+    if (showChunkSheet) {
+        BoxPickerSheet(
+            title = "分片大小",
+            options = (1..64).map { it.toString() to "$it MiB" },
+            selected = (downloadChunkBytes / 1024 / 1024).toString(),
+            onPick = { onDownloadChunk(it.toLong() * 1024 * 1024) },
+            onDismiss = { showChunkSheet = false },
+        )
     }
 
     if (showPaletteSheet) {

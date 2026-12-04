@@ -224,6 +224,10 @@ fun BoxApp() {
                                 onOpenSources = { route = Route.Sources },
                                 outputDir = outputDir,
                                 onOutputDir = { outputDir = it; prefs.outputDir = it },
+                                downloadThreads = prefs.downloadThreads,
+                                onDownloadThreads = { prefs.downloadThreads = it },
+                                downloadChunkBytes = prefs.downloadChunkBytes,
+                                onDownloadChunk = { prefs.downloadChunkBytes = it },
                             )
                         }
                         PrismDock(

@@ -47,6 +47,22 @@ class BoxPrefs(context: Context) {
         get() = sp.getString("app_store_source", AppSource.TENCENT.id) ?: AppSource.TENCENT.id
         set(value) = sp.edit().putString("app_store_source", value).apply()
 
+    /** 下载器：单任务下载线程数（1–16）。 */
+    var downloadThreads: Int
+        get() = sp.getInt("download_threads", 8).coerceIn(1, 16)
+        set(value) = sp.edit().putInt("download_threads", value.coerceIn(1, 16)).apply()
+
+    /** 下载器：分片大小（字节，1–64 MiB，步进 1 MiB）。 */
+    var downloadChunkBytes: Long
+        get() = sp.getLong("download_chunk_bytes", 4L * 1024 * 1024).coerceIn(
+            1L * 1024 * 1024,
+            64L * 1024 * 1024,
+        )
+        set(value) = sp.edit().putLong(
+            "download_chunk_bytes",
+            value.coerceIn(1L * 1024 * 1024, 64L * 1024 * 1024),
+        ).apply()
+
     /** 工具使用次数：key 是工具名，用来给工具箱排「常用在前」。 */
     fun toolOpens(): Map<String, Int> {
         val raw = sp.getString("tool_opens", "").orEmpty()

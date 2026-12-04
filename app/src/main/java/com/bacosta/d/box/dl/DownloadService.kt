@@ -185,7 +185,10 @@ class DownloadService : Service() {
         }
 
         val total = probe.total
-        val chunkCount = if (total > 0) ((total + CHUNK_SIZE - 1) / CHUNK_SIZE).toInt() else 1
+        // 线程数 / 分片大小是全局设置（设置 → 下载器），启动时读一次
+        val prefs = com.bacosta.d.box.BoxPrefs(this)
+        val chunkBytes = prefs.downloadChunkBytes
+        val chunkCount = if (total > 0) ((total + chunkBytes - 1) / chunkBytes).toInt() else 1
         // 清掉计划之外的过期分片。
         var stale = chunkCount
         while (part(stale).exists()) {
@@ -194,7 +197,7 @@ class DownloadService : Service() {
             if (stale > 4096) break
         }
 
-        val threadCount = if (probe.ranges) THREADS.coerceIn(1, 16) else 1
+        val threadCount = if (probe.ranges) prefs.downloadThreads else 1
         val workers = min(threadCount, chunkCount).coerceAtLeast(1)
 
         DownloadStore.update(id) {
@@ -202,7 +205,7 @@ class DownloadService : Service() {
                 sizeBytes = if (total > 0) total else it.sizeBytes,
                 status = DownloadStatus.Downloading,
                 slots = slotFills(chunkCount, workers) { i ->
-                    part(i).length() / chunkLength(i, total).coerceAtLeast(1L).toFloat()
+                    part(i).length() / chunkLength(i, total, chunkBytes).coerceAtLeast(1L).toFloat()
                 },
             )
         }
@@ -210,7 +213,7 @@ class DownloadService : Service() {
         val written = AtomicLong(0)
         val chunkWritten = Array(chunkCount) { AtomicLong(0) }
         for (i in 0 until chunkCount) {
-            val expected = chunkLength(i, total)
+            val expected = chunkLength(i, total, chunkBytes)
             val length = part(i).length()
             written.addAndGet(if (expected > 0) length.coerceAtMost(expected) else length)
         }
@@ -233,7 +236,7 @@ class DownloadService : Service() {
                 val elapsed = (now - baseline.first).coerceAtLeast(1L)
                 val speed = ((nowBytes - baseline.second) * 1000L / elapsed).coerceAtLeast(0L)
                 val fills = slotFills(chunkCount, workers) { i ->
-                    val expected = chunkLength(i, total)
+                    val expected = chunkLength(i, total, chunkBytes)
                     if (expected > 0) {
                         (chunkWritten.getOrElse(i) { 0L }.toFloat() / expected).coerceIn(0f, 1f)
                     } else {
@@ -260,9 +263,9 @@ class DownloadService : Service() {
                                 url = item.url,
                                 headers = item.headers,
                                 part = part(index),
-                                start = index.toLong() * CHUNK_SIZE,
-                                end = chunkEnd(index, total),
-                                expected = chunkLength(index, total),
+                                start = index.toLong() * chunkBytes,
+                                end = chunkEnd(index, total, chunkBytes),
+                                expected = chunkLength(index, total, chunkBytes),
                                 chunked = chunkCount > 1,
                                 written = written,
                                 chunkWritten = chunkWritten[index],
@@ -436,15 +439,15 @@ class DownloadService : Service() {
         for (i in 0 until chunkCount) part(i).delete()
     }
 
-    private fun chunkLength(index: Int, total: Long): Long {
+    private fun chunkLength(index: Int, total: Long, chunkBytes: Long): Long {
         if (total <= 0) return -1L
-        val start = index.toLong() * CHUNK_SIZE
-        return min(CHUNK_SIZE, total - start)
+        val start = index.toLong() * chunkBytes
+        return min(chunkBytes, total - start)
     }
 
-    private fun chunkEnd(index: Int, total: Long): Long {
+    private fun chunkEnd(index: Int, total: Long, chunkBytes: Long): Long {
         if (total <= 0) return -1L
-        return min(total - 1, (index + 1).toLong() * CHUNK_SIZE - 1)
+        return min(total - 1, (index + 1).toLong() * chunkBytes - 1)
     }
 
     private fun open(url: String, headers: Map<String, String>): HttpURLConnection =
@@ -629,12 +632,10 @@ class DownloadService : Service() {
         private const val ACTION_STOP_ALL = "com.bacosta.d.box.dl.action.STOP_ALL"
         private const val EXTRA_ID = "task_id"
         private const val BUFFER_SIZE = 64 * 1024
-        private const val CHUNK_SIZE = 4L * 1024 * 1024
         private const val SPEED_WINDOW_MS = 3_000L
 
         /** 并发任务数与单任务线程数（与 ADM 默认一致）。 */
         private const val SIMULTANEOUS = 3
-        private const val THREADS = 8
 
         /** 桌面 Chrome UA：解析直链大多按它放行；任务头可覆盖。 */
         private const val DEFAULT_UA =
