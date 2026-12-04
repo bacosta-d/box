@@ -70,6 +70,10 @@ class MainActivity : ComponentActivity() {
         )
         enableEdgeToEdge()
         setContent { BoxApp() }
+        // 引擎任务库初始化必须早于任何 enqueue：外部链接（VIEW/SEND）冷启动时
+        // BoxApp 轮询会立刻把 pendingEditorUrl 交给下载中心建任务，
+        // 漏掉这行会 lateinit appContext 崩溃（ADM 原版在 MainActivity 里 init）。
+        com.bacosta.d.box.dl.DownloadStore.init(this)
         // 默认下载器拦截（ADM 方式）：VIEW http(s) / SEND 分享的链接先进编辑面板
         handleDownloadIntent(intent)
     }

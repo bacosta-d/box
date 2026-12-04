@@ -3,6 +3,8 @@ package com.bacosta.d.box
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -187,5 +189,12 @@ fun copyText(context: Context, text: String, label: String) {
 }
 
 fun toast(context: Context, text: String) {
-    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    // 后台线程（如 applyRule 的 IO 协程）直接 toast 会崩，切回主线程
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    } else {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
+        }
+    }
 }
