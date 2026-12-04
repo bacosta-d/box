@@ -42,7 +42,17 @@ object FileOpener {
         val file = File(item.path)
         if (!file.exists()) return null
         return if (DownloadDirs.isPublicPath(context, item.path)) {
+            // MediaStore 行可能不存在（旧版本写的、pending 残留被清等），
+            // 回查失败就回落 FileProvider——box 有 MANAGE_EXTERNAL_STORAGE，
+            // 直读公共文件没问题。
             publicUri(context, file)
+                ?: runCatching {
+                    FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file,
+                    )
+                }.getOrNull()
         } else {
             runCatching {
                 FileProvider.getUriForFile(

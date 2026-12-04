@@ -49,7 +49,8 @@ class DownloadService : Service() {
     private val activeSlots = mutableSetOf<Long>()
     private val sinks = mutableMapOf<Long, MediaStoreSink>()
     private val slotLock = Any()
-    private var lastNotificationText = ""
+    /** 上一帧活动任务数：从 >0 变 0 时发完成通知。 */
+    private var lastActiveCount = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -488,21 +489,67 @@ class DownloadService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
+    /** ADM 式进度通知：单任务带进度条（setProgress），多任务只显示汇总。 */
+    private fun buildProgressNotification(text: String, progress: Int): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("box 下载中")
+            .setContentText(text)
+            .setProgress(100, progress, progress < 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+
+    /** 下载完成通知：点按进下载中心。 */
+    private fun buildDoneNotification(text: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("box")
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(doneIntent())
+            .build()
+
+    private fun doneIntent(): android.app.PendingIntent =
+        android.app.PendingIntent.getActivity(
+            this,
+            0,
+            packageManager.getLaunchIntentForPackage(packageName),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+
     private fun updateNotification(items: List<DownloadItem>) {
         val active = items.filter { it.status == DownloadStatus.Downloading }
-        if (active.isEmpty()) return
+        val manager = getSystemService(NotificationManager::class.java)
+        if (active.isEmpty()) {
+            // 全部完成 / 暂停时收掉进度通知；刚有任务从下载态转出时给一条完成通知。
+            val justFinished = items.filter { it.status == DownloadStatus.Finished }
+            if (lastActiveCount > 0 && justFinished.isNotEmpty()) {
+                val done = if (justFinished.size == 1) {
+                    "${justFinished.first().name} 下载完成"
+                } else {
+                    "${justFinished.size} 个任务下载完成"
+                }
+                runCatching { manager.notify(NOTIFICATION_DONE_ID, buildDoneNotification(done)) }
+            }
+            lastActiveCount = 0
+            runCatching { manager.cancel(NOTIFICATION_ID) }
+            return
+        }
+        lastActiveCount = active.size
         val speed = active.sumOf { it.speedBps }
-        val text = if (active.size == 1) {
-            "${active.first().name} · ${formatSpeed(speed)}"
+        val notification = if (active.size == 1) {
+            val item = active.first()
+            val text = "${item.name} · ${formatSpeed(speed)}"
+            buildProgressNotification(text, (item.progress * 100).toInt())
         } else {
-            "${active.size} 个任务 · ${formatSpeed(speed)}"
+            val totalBytes = active.sumOf { it.downloadedBytes }.toFloat()
+            val totalSize = active.sumOf { it.sizeBytes }.toFloat()
+            val pct = if (totalSize > 0f) (totalBytes / totalSize * 100).toInt() else -1
+            buildProgressNotification("${active.size} 个任务 · ${formatSpeed(speed)}", pct)
         }
-        if (text == lastNotificationText) return
-        lastNotificationText = text
-        runCatching {
-            getSystemService(NotificationManager::class.java)
-                .notify(NOTIFICATION_ID, buildNotification(text))
-        }
+        runCatching { manager.notify(NOTIFICATION_ID, notification) }
     }
 
     private data class Probe(
@@ -576,6 +623,7 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL_ID = "box_downloads"
         private const val NOTIFICATION_ID = 9100
+        private const val NOTIFICATION_DONE_ID = 9101
         private const val ACTION_START = "com.bacosta.d.box.dl.action.START"
         private const val ACTION_STOP = "com.bacosta.d.box.dl.action.STOP"
         private const val ACTION_STOP_ALL = "com.bacosta.d.box.dl.action.STOP_ALL"

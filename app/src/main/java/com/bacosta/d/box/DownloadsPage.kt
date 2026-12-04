@@ -31,6 +31,8 @@ import com.bacosta.d.box.dl.DownloadDirs
 import com.bacosta.d.box.dl.DownloadStatus
 import com.bacosta.d.box.dl.DownloadStore
 import com.bacosta.d.box.dl.FileOpener
+import com.bacosta.d.box.dl.SegmentedProgressBar
+import com.bacosta.d.box.dl.formatDuration
 import com.bacosta.d.box.dl.formatSize
 import com.bacosta.d.box.dl.formatSpeed
 import io.github.prism.ui.LocalPrismColors
@@ -123,58 +125,69 @@ private fun TaskRow(item: com.bacosta.d.box.dl.DownloadItem, showDivider: Boolea
 
     val detail = when (item.status) {
         DownloadStatus.Downloading ->
-            "${formatSize(item.downloadedBytes)} / ${formatSize(item.sizeBytes)} · ${formatSpeed(item.speedBps)}"
+            "${formatSize(item.downloadedBytes)} / ${formatSize(item.sizeBytes)} · ${formatSpeed(item.speedBps)}" +
+                (item.etaSeconds?.let { " · 剩余 ${formatDuration(it)}" } ?: "")
         DownloadStatus.Error -> item.message ?: "失败"
         DownloadStatus.Finished -> formatSize(item.sizeBytes)
         DownloadStatus.Queued -> "排队中"
         else -> formatSize(item.sizeBytes.takeIf { it > 0 } ?: item.downloadedBytes)
     }
 
-    PrismListRow(
-        title = item.name,
-        subtitle = detail,
-        subtitleStyle = if (item.status == DownloadStatus.Error) {
-            PrismType.Footnote.copy(color = colors.primary)
-        } else {
-            null
-        },
-        showDivider = showDivider,
-        onClick = {
-            when (item.status) {
-                DownloadStatus.Finished -> {
-                    if (!FileOpener.open(context, item)) {
-                        toast(context, "没有应用能打开这个文件")
-                    }
-                }
-                DownloadStatus.Stopped, DownloadStatus.Error -> act(DownloadStore::resumeDownload)
-                else -> {}
-            }
-        },
-        trailing = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+    Column {
+        PrismListRow(
+            title = item.name,
+            subtitle = detail,
+            subtitleStyle = if (item.status == DownloadStatus.Error) {
+                PrismType.Footnote.copy(color = colors.primary)
+            } else {
+                null
+            },
+            showDivider = showDivider,
+            onClick = {
                 when (item.status) {
-                    DownloadStatus.Downloading, DownloadStatus.Queued -> RowIcon(
-                        Icons.Rounded.Pause, "暂停",
-                    ) { act(DownloadStore::stopDownload) }
-                    DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
-                        Icons.Rounded.PlayArrow, "继续",
-                    ) { act(DownloadStore::resumeDownload) }
-                    DownloadStatus.Finished -> RowIcon(
-                        Icons.Rounded.Replay, "重新下载",
-                    ) { act(DownloadStore::restart) }
+                    DownloadStatus.Finished -> {
+                        if (!FileOpener.open(context, item)) {
+                            toast(context, "没有应用能打开这个文件")
+                        }
+                    }
+                    DownloadStatus.Stopped, DownloadStatus.Error -> act(DownloadStore::resumeDownload)
                     else -> {}
                 }
-                if (item.status != DownloadStatus.Downloading && item.status != DownloadStatus.Queued) {
-                    RowIcon(Icons.Rounded.Delete, "删除") {
-                        DownloadStore.remove(setOf(item.id), withFile = false)
+            },
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    when (item.status) {
+                        DownloadStatus.Downloading, DownloadStatus.Queued -> RowIcon(
+                            Icons.Rounded.Pause, "暂停",
+                        ) { act(DownloadStore::stopDownload) }
+                        DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
+                            Icons.Rounded.PlayArrow, "继续",
+                        ) { act(DownloadStore::resumeDownload) }
+                        DownloadStatus.Finished -> RowIcon(
+                            Icons.Rounded.Replay, "重新下载",
+                        ) { act(DownloadStore::restart) }
+                        else -> {}
+                    }
+                    if (item.status != DownloadStatus.Downloading && item.status != DownloadStatus.Queued) {
+                        RowIcon(Icons.Rounded.Delete, "删除") {
+                            DownloadStore.remove(setOf(item.id), withFile = false)
+                        }
                     }
                 }
-            }
-        },
-    )
+            },
+        )
+        // ADM 的分段进度条：每条下载线程一根，随各自分片填充。
+        if (item.status == DownloadStatus.Downloading) {
+            SegmentedProgressBar(
+                progress = item.progress,
+                slotProgress = item.slots.takeIf { it.isNotEmpty() },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
 }
 
 @Composable

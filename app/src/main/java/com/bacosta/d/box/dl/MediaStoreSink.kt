@@ -116,7 +116,9 @@ class MediaStoreSink private constructor(
          * 建条目；MediaStore 拒绝时返回 null，调用方回落到应用目录。
          */
         fun create(context: Context, folderPath: String, fileName: String): MediaStoreSink? {
-            val folder = File(folderPath)
+            // canonical 化：调用方可能传 /sdcard/...（符号链接），MediaStore 的
+            // RELATIVE_PATH 只认 /storage/emulated/0 下的规范路径。
+            val folder = runCatching { File(folderPath).canonicalFile }.getOrDefault(File(folderPath))
             val publicRoot = Environment.getExternalStoragePublicDirectory("").absolutePath
                 .trimEnd('/')
                 .removePrefix("/storage/emulated/0")
@@ -125,6 +127,10 @@ class MediaStoreSink private constructor(
                 .trim('/')
             if (relative.isBlank()) {
                 relative = Environment.DIRECTORY_DOWNLOADS
+            }
+            // 规范化后仍不在公共存储里（防御）：不建 MediaStore 行，让调用方直写文件。
+            if (relative.startsWith("sdcard/") || relative.contains("..")) {
+                return null
             }
             val directory = relative.substringBefore('/')
 

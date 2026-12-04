@@ -23,9 +23,15 @@ object DownloadDirs {
         context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.parentFile
             ?: context.filesDir
 
-    /** box 统一下载目录（公共下载/box/dl），工具间一致。 */
+    /** box 统一下载目录（公共下载/box/dl）。
+     *
+     * ★ 必须用 `/storage/emulated/0` 的规范路径，不能用 `/sdcard`：
+     *   `File.absolutePath` 不解析符号链接，`/sdcard/...` 传给 MediaStoreSink
+     *   后 removePrefix("/storage/emulated/0") 不生效，RELATIVE_PATH 会变成
+     *   非法的 "sdcard/…"，MediaStore 行建不起来，之后 FileOpener 就查不到。
+     */
     fun boxDl(subDir: String = ""): String {
-        val base = "/sdcard/Download/box/dl"
+        val base = "/storage/emulated/0/Download/box/dl"
         return if (subDir.isBlank()) base else "$base/${subDir.trim('/')}"
     }
 
