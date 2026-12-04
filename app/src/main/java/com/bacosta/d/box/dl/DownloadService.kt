@@ -185,9 +185,9 @@ class DownloadService : Service() {
         }
 
         val total = probe.total
-        // 线程数 / 分片大小是全局设置（设置 → 下载器），启动时读一次
+        // 线程数 / 分片大小：任务里设了就用它，没设就跟随全局（设置 → 下载器）
         val prefs = com.bacosta.d.box.BoxPrefs(this)
-        val chunkBytes = prefs.downloadChunkBytes
+        val chunkBytes = if (item.chunkBytes > 0L) item.chunkBytes else prefs.downloadChunkBytes
         val chunkCount = if (total > 0) ((total + chunkBytes - 1) / chunkBytes).toInt() else 1
         // 清掉计划之外的过期分片。
         var stale = chunkCount
@@ -197,7 +197,8 @@ class DownloadService : Service() {
             if (stale > 4096) break
         }
 
-        val threadCount = if (probe.ranges) prefs.downloadThreads else 1
+        val wantedThreads = if (item.threads > 0) item.threads else prefs.downloadThreads
+        val threadCount = if (probe.ranges) wantedThreads.coerceIn(1, 16) else 1
         val workers = min(threadCount, chunkCount).coerceAtLeast(1)
 
         DownloadStore.update(id) {

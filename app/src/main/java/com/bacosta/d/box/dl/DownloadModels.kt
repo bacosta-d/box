@@ -43,6 +43,10 @@ data class DownloadItem(
     val slots: List<Float> = emptyList(),
     /** 本任务的请求头（Cookie / Referer / UA…），引擎会逐个 set 到连接上。 */
     val headers: Map<String, String> = emptyMap(),
+    /** 本任务的下载线程数；0 = 跟随全局设置（设置 → 下载器）。 */
+    val threads: Int = 0,
+    /** 本任务的分片大小（字节）；0 = 跟随全局设置。 */
+    val chunkBytes: Long = 0L,
 ) {
     val progress: Float
         get() = if (sizeBytes <= 0L) 0f else (downloadedBytes.toFloat() / sizeBytes).coerceIn(0f, 1f)

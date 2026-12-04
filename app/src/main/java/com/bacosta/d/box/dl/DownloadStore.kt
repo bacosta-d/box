@@ -175,6 +175,8 @@ object DownloadStore {
                     put("message", item.message ?: JSONObject.NULL)
                     put("slots", JSONArray(item.slots))
                     put("headers", JSONObject(item.headers))
+                    put("threads", item.threads)
+                    put("chunk", item.chunkBytes)
                 },
             )
         }
@@ -209,6 +211,8 @@ object DownloadStore {
                             headers.keys().forEach { key -> put(key, headers.optString(key)) }
                         }
                     } ?: emptyMap(),
+                    threads = obj.optInt("threads", 0),
+                    chunkBytes = obj.optLong("chunk", 0L),
                 )
             }
         }.getOrDefault(emptyList())

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -316,28 +317,38 @@ fun BoxPickerSheet(
                 color = colors.onSurface,
                 modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 12.dp),
             )
-            PrismListGroup {
-                options.forEachIndexed { index, (value, label) ->
-                    PrismListRow(
-                        title = label,
-                        showDivider = index != options.lastIndex,
-                        onClick = {
-                            onPick(value)
-                            onDismiss()
-                        },
-                        trailing = if (value == selected) {
-                            {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    )
+            // 选项可能很多（线程数 16 项、分片 64 项）：整组放进可滚动的 LazyColumn，
+            // 并限制最大高度，否则超出 sheet 高度的行既滑不动也点不到。
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+            ) {
+                item {
+                    PrismListGroup {
+                        options.forEachIndexed { index, (value, label) ->
+                            PrismListRow(
+                                title = label,
+                                showDivider = index != options.lastIndex,
+                                onClick = {
+                                    onPick(value)
+                                    onDismiss()
+                                },
+                                trailing = if (value == selected) {
+                                    {
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
                 }
             }
             footer?.let {

@@ -160,6 +160,9 @@ fun BoxApp() {
 
     var themeMode by remember { mutableStateOf(prefs.themeMode) }
     var outputDir by remember { mutableStateOf(prefs.outputDir) }
+    // 下载器参数要进 state：直读 prefs 的话改完设置项界面不会刷新
+    var downloadThreads by remember { mutableIntStateOf(prefs.downloadThreads) }
+    var downloadChunkBytes by remember { mutableStateOf(prefs.downloadChunkBytes) }
     var paletteIndex by remember { mutableIntStateOf(prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)) }
     var pureBlack by remember { mutableStateOf(prefs.pureBlack) }
     var glassDock by remember { mutableStateOf(prefs.glassDock) }
@@ -228,10 +231,10 @@ fun BoxApp() {
                                 onOpenSources = { route = Route.Sources },
                                 outputDir = outputDir,
                                 onOutputDir = { outputDir = it; prefs.outputDir = it },
-                                downloadThreads = prefs.downloadThreads,
-                                onDownloadThreads = { prefs.downloadThreads = it },
-                                downloadChunkBytes = prefs.downloadChunkBytes,
-                                onDownloadChunk = { prefs.downloadChunkBytes = it },
+                                downloadThreads = downloadThreads,
+                                onDownloadThreads = { downloadThreads = it; prefs.downloadThreads = it },
+                                downloadChunkBytes = downloadChunkBytes,
+                                onDownloadChunk = { downloadChunkBytes = it; prefs.downloadChunkBytes = it },
                             )
                         }
                         PrismDock(
