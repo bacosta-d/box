@@ -185,9 +185,9 @@ class QuarkCloud {
                 .put("passcode", pwd ?: "")
                 .put("support_visit_limit_private_share", true)
                 .toString()
-            val json = postJson(QuarkConstants.SHARE_TOKEN_URL, body, "")
-            val data = json.optJSONObject("data")
-                ?: throw ParseException(ParseErrorKind.UNKNOWN, "分享令牌响应缺少 data")
+            // postJson 返回的已经是响应里的 data 对象（见 parseData），
+            // 这里不能再解一次 data —— 那样只会拿到 null。
+            val data = postJson(QuarkConstants.SHARE_TOKEN_URL, body, "")
             ShareToken(
                 stoken = data.optString("stoken"),
                 title = data.optString("title"),

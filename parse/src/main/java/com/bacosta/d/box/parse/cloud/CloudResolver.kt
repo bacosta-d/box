@@ -67,6 +67,114 @@ object CloudResolver {
         CloudPlatform.XUNLEI -> resolveXunlei(share)
     }
 
+    /**
+     * 列出分享里的子目录。
+     *
+     * 各平台「进入文件夹」的参数口径不一样，这里统一收口：
+     * - 夸克 / UC：[ShareFile.fid] 直接就是 pdir_fid；
+     * - 百度：目录用 path（如 `/folder`）作 fid；
+     * - 123：目录用 FileId 作 fid；
+     * - 115：目录用 cid 作 fid；
+     * - 139：目录用 caID \/ coID；
+     * - 迅雷：目录用 id（parent_id）；
+     * - 光鸭：目录用 fileId；
+     * - 蓝奏优享：目录用 `d:<folderId>`，要去掉前缀再传；
+     * - 蓝奏云：文件夹分享是**平铺**的（成员本身带签名地址），不按目录递归。
+     */
+    suspend fun listDir(share: ParsedShare, dir: ShareFile): List<ShareFile> =
+        when (share.platform) {
+            CloudPlatform.QUARK -> quark.getShareFiles(
+                shareId = share.shareId,
+                stoken = quarkStoken(share),
+                pdirFid = dir.fid,
+            )
+
+            CloudPlatform.UC -> uc.getShareFiles(
+                shareId = share.shareId,
+                stoken = ucStoken(share),
+                pdirFid = dir.fid,
+            )
+
+            CloudPlatform.LANZOU -> lanzou.listShareFolder(
+                page = lanzouPage(share),
+                pwd = share.pwd,
+                dirFid = dir.fid,
+            )
+
+            CloudPlatform.ILANZOU -> iLanzou.shareList(
+                shareId = share.shareId,
+                folderId = dir.fid.removePrefix(ILanzouConstants.FOLDER_PREFIX)
+                    .takeIf { it.isNotBlank() && it != ILanzouConstants.ROOT_FOLDER_ID },
+                uuid = iLanzouUuid,
+            )
+
+            CloudPlatform.GUANGYA -> {
+                // 光鸭的访问令牌每次列目录都要重取（会过期）
+                val token = guangYa.getShareAccessToken(share.shareId, share.pwd.orEmpty())
+                guangYaTokens[share.shareId] = token
+                val files = mutableListOf<ShareFile>()
+                var cursor: String? = null
+                do {
+                    val (page, next) = guangYa.listShareFiles(token, dir.fid, cursor)
+                    files += page
+                    cursor = next
+                } while (cursor != null)
+                files
+            }
+
+            CloudPlatform.PAN123 -> {
+                val files = mutableListOf<ShareFile>()
+                var next = ""
+                var page = 1
+                do {
+                    val (list, cursor) = pan123.getShareFiles(
+                        shareKey = share.shareId,
+                        sharePwd = share.pwd.orEmpty(),
+                        parentFileId = dir.fid,
+                        next = next,
+                        page = page,
+                    )
+                    files += list
+                    if (cursor.isNullOrBlank()) break
+                    next = cursor
+                    page++
+                } while (page <= 100)
+                files
+            }
+
+            CloudPlatform.PAN115 -> {
+                val page = pan115.getSharePage(
+                    shareCode = share.shareId,
+                    receiveCode = share.pwd.orEmpty(),
+                    cid = dir.fid,
+                    cookie = pan115Cookie,
+                )
+                page.files
+            }
+
+            CloudPlatform.C139 -> c139.getShareFiles(
+                linkId = share.shareId,
+                pcaId = dir.fid,
+                passwd = share.pwd.orEmpty(),
+            )
+
+            CloudPlatform.BAIDU -> baidu.listShare(
+                surl = baiduShareId(share),
+                sekey = baiduSekey(share),
+                dir = dir.fid,
+                cookie = baiduCookie,
+            ).files
+
+            CloudPlatform.XUNLEI -> {
+                val (files, _) = xunlei.getShareDetail(
+                    shareId = share.shareId,
+                    parentId = dir.fid,
+                    passCodeToken = xunleiPassCodeToken(share),
+                )
+                files
+            }
+        }
+
     /** 取某个文件的下载直链。 */
     suspend fun download(share: ParsedShare, file: ShareFile): DownloadLink =
         when (share.platform) {

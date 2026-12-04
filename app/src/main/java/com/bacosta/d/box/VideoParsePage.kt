@@ -95,19 +95,13 @@ fun VideoParsePage(onBack: () -> Unit) {
     fun download(media: Media) {
         scope.launch {
             busy = media.url
-            progressText = "下载中…"
+            progressText = "取直链…"
             runCatching {
-                val dest = prefs.outputSub("video")
-                ParseDownload.downloadMedia(context, media, dest) { done, total ->
-                    progressText = if (total > 0) {
-                        "下载中 ${(done * 100 / total)}%"
-                    } else {
-                        "下载中 ${done / 1024} KB"
-                    }
-                }
+                // 交给系统下载器：不内建下载，直链要的 Referer / UA / Cookie 由系统带上
+                SystemDownload.media(context, media)
             }.onSuccess {
                 progressText = ""
-                toast(context, "已保存到 ${prefs.outputSub("video")}")
+                toast(context, "已交给系统下载器")
             }.onFailure {
                 progressText = ""
                 toast(context, it.parseMessage())
@@ -145,7 +139,6 @@ fun VideoParsePage(onBack: () -> Unit) {
                     progressText = progressText,
                     onParse = { run() },
                     onDownload = { download(it) },
-                    outputDir = prefs.outputSub("video"),
                 )
 
                 else -> VideoLoginTab(
@@ -184,7 +177,6 @@ private fun VideoParseTab(
     progressText: String,
     onParse: () -> Unit,
     onDownload: (Media) -> Unit,
-    outputDir: String,
 ) {
     val colors = LocalPrismColors.current
     LazyColumn(
@@ -303,7 +295,8 @@ private fun VideoParseTab(
         }
         item {
             PrismListFooter(
-                "小红书与 B 站高清需要登录态，在「登录」标签页里登录；文件保存在「$outputDir」。",
+                "小红书与 B 站高清需要登录态，在「登录」标签页里登录；" +
+                    "下载交给系统下载器，存到「公共下载/box/video」。",
             )
         }
     }

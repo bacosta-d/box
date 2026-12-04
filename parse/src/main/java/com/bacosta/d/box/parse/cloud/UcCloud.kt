@@ -184,9 +184,9 @@ class UcCloud {
                 .put("passcode", pwd ?: "")
                 .put("share_for_transfer", true)
                 .toString()
-            val json = postJson(UcConstants.SHARE_TOKEN_URL, body, "", UcConstants.USER_AGENT)
-            val data = json.optJSONObject("data")
-                ?: throw ParseException(ParseErrorKind.UNKNOWN, "分享令牌响应缺少 data")
+            // postJson 返回的已经是响应里的 data 对象（见 parseData），
+            // 这里不能再解一次 data —— 那样只会拿到 null。
+            val data = postJson(UcConstants.SHARE_TOKEN_URL, body, "", UcConstants.USER_AGENT)
             ShareToken(
                 stoken = data.optString("stoken"),
                 title = data.optString("title"),

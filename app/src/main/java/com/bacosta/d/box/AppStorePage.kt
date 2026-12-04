@@ -172,7 +172,7 @@ fun AppStorePage(onBack: () -> Unit) {
                                         if (url.isNullOrBlank()) {
                                             toast(context, "没解析到下载地址")
                                         } else {
-                                            openDownloadWithSystem(context, url)
+                                            SystemDownload.file(context, url, "${app.name}_${app.version}.apk")
                                             toast(context, "已交给系统下载：${app.name}")
                                         }
                                     }

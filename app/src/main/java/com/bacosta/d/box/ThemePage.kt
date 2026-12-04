@@ -340,7 +340,7 @@ fun ThemePage(onBack: () -> Unit) {
                             text = if (resolving) "解析中…" else "交给系统下载",
                             enabled = !resolving,
                             onClick = {
-                                resolveAsset(sheet) { openDownloadWithSystem(context, it.url) }
+                                resolveAsset(sheet) { SystemDownload.file(context, it.url, detail?.name?.ifBlank { sheet.name } ?: sheet.name) }
                             },
                         )
                         PrismButton(

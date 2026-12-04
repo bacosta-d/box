@@ -97,14 +97,10 @@ object AppUpdate {
     }
 
     /**
-     * 把 APK 链接交给系统下载。
-     *
-     * 链接以 .apk 结尾时，系统安装器会注册 VIEW + http/https 过滤器；
-     * 这里显式声明 octet-stream 让安装器不参与匹配，
-     * 再用 chooser 让浏览器 / ADM 等接手下。
+     * 把 APK 链接交给系统下载器（存到 公共下载/box/）。
      */
     fun openDownload(context: Context, apkUrl: String) {
-        openDownloadWithSystem(context, apkUrl)
+        SystemDownload.file(context, apkUrl)
     }
 
     /** 打开 release 页面。 */

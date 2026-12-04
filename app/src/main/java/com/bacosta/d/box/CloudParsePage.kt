@@ -71,6 +71,8 @@ fun CloudParsePage(onBack: () -> Unit) {
     var progressText by remember { mutableStateOf("") }
     // 正在登录的平台（null = 不显示登录页）
     var loginEntry by remember { mutableStateOf<LoginEntry?>(null) }
+    // 当前所在目录：栈顶是当前目录，栈底是分享根目录（根目录用 null 表示）
+    var dirStack by remember { mutableStateOf<List<ShareFile?>>(listOf(null)) }
 
     fun run() {
         val text = input.trim()
@@ -105,6 +107,7 @@ fun CloudParsePage(onBack: () -> Unit) {
             error = null
             files = emptyList()
             share = null
+            dirStack = listOf(null)
             val result = runCatching { CloudResolver.resolve(parsed) }
             .onSuccess {
                 share = parsed
@@ -121,6 +124,57 @@ fun CloudParsePage(onBack: () -> Unit) {
         }
     }
 
+    /**
+     * 进入子目录。
+     *
+     * ★ 分享里绝大多数是文件夹（夸克尤其如此），只列顶层的话用户根本点不到文件。
+     */
+    fun openFolder(dir: ShareFile) {
+        val current = share ?: return
+        scope.launch {
+            loading = true
+            error = null
+            runCatching { CloudResolver.listDir(current, dir) }
+            .onSuccess {
+                dirStack = dirStack + dir
+                files = it
+                if (it.isEmpty()) error = "这个文件夹是空的"
+            }
+            .onFailure { error = it.parseMessage() }
+            loading = false
+        }
+    }
+
+    /** 回到上一级。 */
+    fun goUp() {
+        if (dirStack.size <= 1) return
+        val current = share ?: return
+        val stack = dirStack.dropLast(1)
+        val parent = stack.last()
+        scope.launch {
+            loading = true
+            error = null
+            runCatching {
+                if (parent == null) {
+                    CloudResolver.resolve(current)
+                } else {
+                    com.bacosta.d.box.parse.cloud.CloudResult(
+                        platform = current.platform,
+                        title = title,
+                        files = CloudResolver.listDir(current, parent),
+                    )
+                }
+            }
+            .onSuccess {
+                dirStack = stack
+                files = it.files
+                error = null
+            }
+            .onFailure { error = it.parseMessage() }
+            loading = false
+        }
+    }
+
     fun download(file: ShareFile) {
         val current = share ?: return
         scope.launch {
@@ -128,18 +182,11 @@ fun CloudParsePage(onBack: () -> Unit) {
             progressText = "取直链…"
             runCatching {
                 val link = CloudResolver.download(current, file)
-                progressText = "下载中…"
-                val dest = prefs.outputSub("cloud")
-                ParseDownload.downloadCloud(context, link, dest) { done, total ->
-                    progressText = if (total > 0) {
-                        "下载中 ${(done * 100 / total)}%"
-                    } else {
-                        "下载中 ${done / 1024} KB"
-                    }
-                }
+                // 交给系统下载器：不内建下载，直链要的 Cookie / Referer 由系统带上
+                SystemDownload.cloud(context, link)
             }.onSuccess {
                 progressText = ""
-                toast(context, "已保存到 ${prefs.outputSub("cloud")}")
+                toast(context, "已交给系统下载器")
             }.onFailure {
                 progressText = ""
                 toast(context, it.parseMessage())
@@ -178,7 +225,9 @@ fun CloudParsePage(onBack: () -> Unit) {
                     progressText = progressText,
                     onParse = { run() },
                     onDownload = { download(it) },
-                    outputDir = prefs.outputSub("cloud"),
+                    canGoUp = dirStack.size > 1,                    pathNames = dirStack.filterNotNull().map { it.fname },
+                    onOpenFolder = { openFolder(it) },
+                    onGoUp = { goUp() },
                 )
 
                 else -> CloudLoginTab(
@@ -233,7 +282,12 @@ private fun CloudParseTab(
     progressText: String,
     onParse: () -> Unit,
     onDownload: (ShareFile) -> Unit,
-    outputDir: String,
+    /** 当前是否在子目录里（决定要不要显示「返回上级」）。 */
+    canGoUp: Boolean,
+    /** 当前路径上的目录名，用于面包屑。 */
+    pathNames: List<String>,
+    onOpenFolder: (ShareFile) -> Unit,
+    onGoUp: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     LazyColumn(
@@ -286,14 +340,22 @@ private fun CloudParseTab(
         if (files.isNotEmpty()) {
             item {
                 Spacer(Modifier.height(16.dp))
-                PrismSectionHeader("${title.ifBlank { "分享内容" }} · ${files.size} 个文件", first = true)
+                val path = pathNames.joinToString(" / ")
+                PrismSectionHeader(
+                    if (path.isBlank()) {
+                        "${title.ifBlank { "分享内容" }} · ${files.size} 个文件"
+                    } else {
+                        "$path · ${files.size} 个文件"
+                    },
+                    first = true,
+                )
             }
             item {
                 PrismListGroup {
                     files.forEachIndexed { index, file ->
                         PrismListRow(
                             title = file.fname.ifBlank { file.fid },
-                            subtitle = formatSize(file.fsize),
+                            subtitle = if (file.isdir) "文件夹" else formatSize(file.fsize),
                             showDivider = index != files.lastIndex,
                             trailing = {
                                 if (busy == file.fid) {
@@ -302,20 +364,33 @@ private fun CloudParseTab(
                                         style = PrismType.Caption2,
                                         color = colors.onSurfaceVariant,
                                     )
+                                } else if (file.isdir) {
+                                    BoxInlineAction("打开") { onOpenFolder(file) }
                                 } else {
                                     BoxInlineAction("下载") { onDownload(file) }
                                 }
+                            },
+                            onClick = if (file.isdir) {
+                                { onOpenFolder(file) }
+                            } else {
+                                null
                             },
                         )
                     }
                 }
             }
         }
+        if (canGoUp) {
+            item {
+                Spacer(Modifier.height(10.dp))
+                BoxInlineAction("返回上级", onGoUp)
+            }
+        }
         item {
             PrismListFooter(
                 "蓝奏云、蓝奏优享、光鸭云盘完全匿名；夸克、UC、123、115、139、百度、迅雷" +
                     "取直链需要登录，在「登录」标签页里登录。" +
-                    "文件保存在「$outputDir」。",
+                    "下载交给系统下载器，存到「公共下载/box/cloud」。",
             )
         }
     }

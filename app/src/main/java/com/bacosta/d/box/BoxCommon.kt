@@ -1,8 +1,6 @@
 package com.bacosta.d.box
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,8 +53,8 @@ import io.github.prism.ui.PrismType
  * box 页面共用的构件。
  *
  * 之前每个页面各写各的：返回箭头抄了 12 遍，空状态抄了 9 遍，
- * 「交给系统下载」抄了 4 遍，页面骨架抄了 10 遍，结果就是各页长得不一样。
- * 这里把统一的部分收到一处，页面只写自己的内容。
+ * 「交给系统下载」抄了 4 遍（已收口到 [SystemDownload]），页面骨架抄了 10 遍，
+ * 结果就是各页长得不一样。这里把统一的部分收到一处，页面只写自己的内容。
  */
 
 /** 页面返回箭头。12 个页面各写一遍的那行，统一到这里。 */
@@ -162,47 +160,6 @@ fun BoxInlineAction(text: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )
-}
-
-/**
- * 把链接交给系统下载。
- *
- * 链接以 .apk 结尾时，系统安装器会注册 VIEW + http/https 过滤器；
- * 这里显式声明 octet-stream 让安装器不参与匹配，
- * 再用 chooser 让浏览器 / ADM 等接下手。
- *
- * [onFallback] 在没有应用能处理时调用，默认是把链接复制到剪贴板。
- */
-fun openDownloadWithSystem(
-    context: Context,
-    url: String,
-    onFallback: ((String) -> Unit)? = null,
-) {
-    val view = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse(url), "application/octet-stream")
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val chooser = Intent.createChooser(view, "选择下载方式")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(chooser) }.isSuccess) return
-
-    val share = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    runCatching {
-        context.startActivity(
-            Intent.createChooser(share, "用哪个应用下载")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }.onFailure {
-        if (onFallback != null) {
-            onFallback(url)
-        } else {
-            copyText(context, url, "下载链接")
-            toast(context, "没有应用能处理这个链接，链接已复制")
-        }
-    }
 }
 
 /** 行首图标槽：20dp、次要前景色、无彩色底块。 */

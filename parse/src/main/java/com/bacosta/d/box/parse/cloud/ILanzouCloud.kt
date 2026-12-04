@@ -55,6 +55,12 @@ object ILanzouConstants {
     /** 文件 id 前缀 f:。 */
     const val FILE_PREFIX = "f:"
 
+    /** 文件夹 id 前缀 d:（与 YunX 的 ILanzouConstants 一致）。 */
+    const val FOLDER_PREFIX = "d:"
+
+    /** 根目录 id。 */
+    const val ROOT_FOLDER_ID = "0"
+
     fun newUuid(): String {
         val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
         return buildString(16) { repeat(16) { append(chars.random()) } }
@@ -164,8 +170,33 @@ class ILanzouCloud {
 
     // ---------- 内部 ----------
 
+    /**
+     * 分享列表条目。
+     *
+     * ★ `fileType == 2` 是**文件夹**：它的 id 字段是 `folderId`（不是 `fileId`），
+     *   名字字段是 `folderName`。移植时只按文件解析，文件夹会被当成空名文件丢掉，
+     *   于是文件夹分享解析出来是空的。
+     */
     private fun parseItem(item: JSONObject): ShareFile? {
-        val fid = item.optString("fileId")
+        if (item.optInt("fileType", 0) == 2) {
+            val folderId = firstNonBlank(
+                item.optString("folderId"),
+                item.optInt("folderId", 0).toString(),
+            )
+            if (folderId.isBlank() || folderId == "0") return null
+            return ShareFile(
+                fid = ILanzouConstants.FOLDER_PREFIX + folderId,
+                fname = item.optString("folderName"),
+                fsize = 0L,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+            )
+        }
+        val fid = firstNonBlank(
+            item.optString("fileId"),
+            item.optInt("fileId", 0).toString(),
+        )
         if (fid.isBlank() || fid == "0") return null
         return ShareFile(
             fid = ILanzouConstants.FILE_PREFIX + fid,
