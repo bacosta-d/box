@@ -296,7 +296,7 @@ private fun VideoParseTab(
         item {
             PrismListFooter(
                 "小红书与 B 站高清需要登录态，在「登录」标签页里登录；" +
-                    "下载交给系统下载器，存到「公共下载/box/video」。",
+                    "下载统一交给系统（VIEW 下载），由 ADM / 浏览器接手保存。",
             )
         }
     }
