@@ -186,7 +186,7 @@ fun CloudParsePage(onBack: () -> Unit) {
                 SystemDownload.cloud(context, link)
             }.onSuccess {
                 progressText = ""
-                toast(context, "已交给系统下载器")
+                toast(context, "已加入下载中心")
             }.onFailure {
                 progressText = ""
                 toast(context, it.parseMessage())
@@ -390,7 +390,7 @@ private fun CloudParseTab(
             PrismListFooter(
                 "蓝奏云、蓝奏优享、光鸭云盘完全匿名；夸克、UC、123、115、139、百度、迅雷" +
                     "取直链需要登录，在「登录」标签页里登录。" +
-                    "下载统一交给系统（VIEW 下载），由 ADM / 浏览器接手保存。",
+                    "下载由内置下载器完成（多线程续传），任务在「下载中心」查看。",
             )
         }
     }

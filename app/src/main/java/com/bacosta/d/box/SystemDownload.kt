@@ -1,40 +1,50 @@
 package com.bacosta.d.box
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import com.bacosta.d.box.dl.DownloadDirs
+import com.bacosta.d.box.dl.DownloadStore
 import com.bacosta.d.box.parse.DownloadLink
 import com.bacosta.d.box.parse.Media
 
 /**
- * 全 App 唯一的下载出口：**ACTION_VIEW 交给系统下载**（view_download），App 不内建下载。
+ * 全 App 唯一的下载出口：交给**自建下载器**（`dl` 包，移植自 ADM-COUI 引擎）。
  *
- * 链接以 .apk 结尾时，系统安装器会注册 VIEW + http/https 过滤器；
- * 这里显式声明 octet-stream 让安装器不参与匹配，
- * 再用 chooser 让 ADM / 浏览器等下载器接手。
+ * 下载器自带：4 MiB 分片多线程（默认 8 线程）、Range 断点续传、并发排队、
+ * Content-Disposition / 重定向真名探测（解决「识别不到文件名」）、
+ * 每任务请求头（解决夸克 / UC 游客 Cookie、视频平台 Referer 的 CDN 403）。
+ * 落盘到 公共下载/box/dl/<分类>/，MediaStore 发布，文件管理器可见。
+ * 任务列表与进度在「下载中心」页查看。
  *
- * 注意：这种方式**带不了请求头**——夸克 / UC 的游客 Cookie、视频平台的
- * Referer / UA 都由接手的下载器自己带；ADM 支持自定义头，浏览器不行。
- * 实测 DownloadManager（addRequestHeader 方式）在本机全部下载失败，
- * 已弃用，统一回到 view_download。
+ * 历史方案（都已弃用）：
+ * - DownloadManager：本机 downloads provider 运行时未发布，enqueue 必失败；
+ * - ACTION_VIEW 外发：ADM 拿不到请求头（夸克 403），文件名只能猜 URL。
  */
 object SystemDownload {
 
     /**
-     * 解析出的云盘直链。
+     * 解析出的云盘直链：带平台下发的游客 Cookie 与 Referer。
      */
-    fun cloud(context: Context, link: DownloadLink): Long {
-        openViewDownload(context, link.downloadUrl)
-        return 0L
-    }
+    fun cloud(context: Context, link: DownloadLink): Long = enqueue(
+        context = context,
+        url = link.downloadUrl,
+        fileName = link.filename.ifBlank { link.fid.ifBlank { "download" } },
+        subDir = "cloud",
+        headers = buildMap {
+            if (link.guestCookie.isNotBlank()) put("Cookie", link.guestCookie)
+            if (link.referer.isNotBlank()) put("Referer", link.referer)
+        },
+    )
 
     /**
-     * 解析出的视频媒体。
+     * 解析出的视频媒体：带平台自己的 Referer / UA / Cookie。
      */
-    fun media(context: Context, media: Media, headers: Map<String, String> = emptyMap()): Long {
-        openViewDownload(context, media.url)
-        return 0L
-    }
+    fun media(context: Context, media: Media, headers: Map<String, String> = emptyMap()): Long = enqueue(
+        context = context,
+        url = media.url,
+        fileName = media.fileName.ifBlank { "media" },
+        subDir = "video",
+        headers = media.headers + headers,
+    )
 
     /**
      * 普通直链（APK、主题包、GitHub 资产……）。
@@ -44,45 +54,39 @@ object SystemDownload {
         url: String,
         fileName: String = "",
         subDir: String = "",
-    ): Long {
-        openViewDownload(context, url)
-        return 0L
-    }
+    ): Long = enqueue(
+        context = context,
+        url = url,
+        fileName = fileName.ifBlank {
+            url.substringBefore('?').substringAfterLast('/').ifBlank { "download" }
+        },
+        subDir = subDir,
+    )
 
     /**
-     * 把链接交给系统下载：ACTION_VIEW + octet-stream + chooser。
-     *
-     * [onFallback] 在没有应用能处理时调用，默认是把链接复制到剪贴板。
+     * 建任务并入队。文件名只是初始值，引擎探测到 Content-Disposition
+     * 或重定向真名后会自动修正。
      */
-    fun openViewDownload(
+    private fun enqueue(
         context: Context,
         url: String,
-        onFallback: ((String) -> Unit)? = null,
-    ) {
-        val view = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(url), "application/octet-stream")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        val chooser = Intent.createChooser(view, "选择下载方式")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(chooser) }.isSuccess) return
-
-        val share = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, url)
-        }
-        runCatching {
-            context.startActivity(
-                Intent.createChooser(share, "用哪个应用下载")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }.onFailure {
-            if (onFallback != null) {
-                onFallback(url)
-            } else {
-                copyText(context, url, "下载链接")
-                toast(context, "没有应用能处理这个链接，链接已复制")
-            }
-        }
+        fileName: String,
+        subDir: String,
+        headers: Map<String, String> = emptyMap(),
+    ): Long {
+        DownloadStore.init(context)
+        return DownloadStore.enqueue(
+            context = context,
+            url = url,
+            fileName = sanitize(fileName),
+            subDir = DownloadDirs.current(context, subDir).trimEnd('/'),
+            headers = headers,
+        )
     }
+
+    private fun sanitize(name: String): String =
+        name.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("""[\\/:*?"<>|\r\n]"""), "_")
+            .trim().trim('.')
+            .take(180).ifBlank { "download.bin" }
 }

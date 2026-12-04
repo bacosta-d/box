@@ -337,7 +337,7 @@ fun ThemePage(onBack: () -> Unit) {
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PrismButton(
-                            text = if (resolving) "解析中…" else "交给系统下载",
+                            text = if (resolving) "解析中…" else "加入下载中心",
                             enabled = !resolving,
                             onClick = {
                                 resolveAsset(sheet) { SystemDownload.file(context, it.url, detail?.name?.ifBlank { sheet.name } ?: sheet.name) }

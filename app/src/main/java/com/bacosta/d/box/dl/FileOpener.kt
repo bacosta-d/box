@@ -1,0 +1,101 @@
+package com.bacosta.d.box.dl
+
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import java.io.File
+
+/**
+ * 用注册的 MIME 类型打开完成的下载。
+ * 移植自 ADM-COUI 的 `FileOpener.kt`（去掉 I18n 与 PackageInstaller 回落，APK 直接 VIEW
+ * 交给系统安装器）。私有文件走 FileProvider；公共文件回查 MediaStore URI，免存储权限。
+ */
+object FileOpener {
+
+    private val mimeOverrides = mapOf(
+        "mkv" to "video/x-matroska",
+        "webm" to "video/webm",
+        "flac" to "audio/flac",
+        "m4a" to "audio/mp4",
+        "opus" to "audio/ogg",
+        "apk" to "application/vnd.android.package-archive",
+        "zip" to "application/zip",
+        "7z" to "application/x-7z-compressed",
+        "rar" to "application/vnd.rar",
+        "pdf" to "application/pdf",
+    )
+
+    fun mimeOf(fileName: String): String {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return mimeOverrides[ext]
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+            ?: "application/octet-stream"
+    }
+
+    /** 已存在下载的 content URI（FileProvider 或 MediaStore），不存在返回 null。 */
+    fun uriFor(context: Context, item: DownloadItem): Uri? {
+        val file = File(item.path)
+        if (!file.exists()) return null
+        return if (DownloadDirs.isPublicPath(context, item.path)) {
+            publicUri(context, file)
+        } else {
+            runCatching {
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+            }.getOrNull()
+        }
+    }
+
+    /** 返回是否成功拉起了界面。 */
+    fun open(context: Context, item: DownloadItem): Boolean {
+        val uri = uriFor(context, item) ?: return false
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, mimeOf(item.name))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun publicUri(context: Context, file: File): Uri? {
+        val name = file.name
+        val relative = (file.parentFile?.absolutePath ?: return null)
+            .removePrefix("/storage/emulated/0")
+            .trim('/') + "/"
+        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Files.getContentUri("external")
+        }
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+        } else {
+            "${MediaStore.MediaColumns.DATA}=?"
+        }
+        val args = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            arrayOf(name, relative)
+        } else {
+            arrayOf(file.absolutePath)
+        }
+        return runCatching {
+            context.contentResolver.query(collection, projection, selection, args, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    ContentUris.withAppendedId(collection, cursor.getLong(0))
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+    }
+}

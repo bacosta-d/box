@@ -1,0 +1,619 @@
+package com.bacosta.d.box.dl
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.min
+
+/**
+ * 前台下载服务：分片多线程 + 断点续传 + 并发排队。
+ * 移植自 ADM-COUI 的 `DownloadService`，两处适配：
+ * - 每任务请求头（[DownloadItem.headers]）逐个 set 到连接上——夸克 / UC 的游客
+ *   Cookie、视频平台的 Referer / UA 靠它过 CDN 校验；
+ * - 默认 UA 用桌面 Chrome（解析直链大多按它放行），任务头可覆盖。
+ */
+class DownloadService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jobs = mutableMapOf<Long, Job>()
+    private val activeSlots = mutableSetOf<Long>()
+    private val sinks = mutableMapOf<Long, MediaStoreSink>()
+    private val slotLock = Any()
+    private var lastNotificationText = ""
+
+    override fun onCreate() {
+        super.onCreate()
+        DownloadStore.init(applicationContext)
+        createChannel()
+        scope.launch {
+            DownloadStore.items.collect { updateNotification(it) }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForeground(NOTIFICATION_ID, buildNotification("准备下载…"))
+        when (intent?.action) {
+            ACTION_START -> intent.getLongExtra(EXTRA_ID, -1L).takeIf { it > 0 }?.let(::startTask)
+            ACTION_STOP -> {
+                val id = intent.getLongExtra(EXTRA_ID, -1L)
+                jobs[id]?.cancel()
+            }
+            ACTION_STOP_ALL -> {
+                jobs.values.forEach { it.cancel() }
+                jobs.clear()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        jobs.values.forEach { it.cancel() }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun startTask(id: Long) {
+        if (jobs[id]?.isActive == true) return
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            acquireSlot(id)
+            try {
+                DownloadStore.update(id) {
+                    it.copy(status = DownloadStatus.Downloading, speedBps = 0L, message = null, slots = emptyList())
+                }
+                download(id)
+            } catch (e: CancellationException) {
+                sinks.remove(id)?.abort()
+                DownloadStore.update(id) {
+                    it.copy(status = DownloadStatus.Stopped, speedBps = 0L)
+                }
+                throw e
+            } catch (e: Exception) {
+                sinks.remove(id)?.abort()
+                DownloadStore.update(id) {
+                    it.copy(
+                        status = DownloadStatus.Error,
+                        speedBps = 0L,
+                        message = e.message?.take(160) ?: "未知错误",
+                    )
+                }
+            } finally {
+                releaseSlot(id)
+            }
+        }
+        jobs[id] = job
+        job.invokeOnCompletion {
+            jobs.remove(id)
+            maybeStopForeground()
+        }
+        job.start()
+    }
+
+    private suspend fun acquireSlot(id: Long) {
+        while (true) {
+            val acquired = synchronized(slotLock) {
+                if (activeSlots.size < SIMULTANEOUS) {
+                    activeSlots.add(id)
+                    true
+                } else {
+                    false
+                }
+            }
+            if (acquired) return
+            DownloadStore.update(id, persist = false) {
+                it.copy(status = DownloadStatus.Queued, speedBps = 0L)
+            }
+            delay(250)
+        }
+    }
+
+    private fun releaseSlot(id: Long) {
+        synchronized(slotLock) { activeSlots.remove(id) }
+    }
+
+    private suspend fun download(id: Long) {
+        var item = DownloadStore.find(id) ?: return
+        // 先探测：Content-Disposition 和重定向后的最终 URL 往往才是真名，
+        // 而调用方给的 URL 可能是 `/export` 这类无扩展名路径。
+        val probe = probe(item.url, item.headers)
+        val resolvedName = resolveFileName(item, probe)
+
+        var requested = File(
+            item.path.ifBlank {
+                File(DownloadStore.downloadDir(), resolvedName).absolutePath
+            },
+        )
+        if (resolvedName != requested.name) {
+            requested = File(requested.parentFile, resolvedName)
+        }
+        if (resolvedName != item.name || requested.absolutePath != item.path) {
+            item = item.copy(name = resolvedName, path = requested.absolutePath)
+            DownloadStore.update(id) { it.copy(name = resolvedName, path = requested.absolutePath) }
+        }
+
+        // 公共目录（Download/…）走 MediaStore 发布；应用目录直接写。
+        // 分片文件始终放在应用 work 目录，重启后仍可续传。
+        val sink = if (DownloadDirs.isPublicPath(this, requested.absolutePath)) {
+            MediaStoreSink.create(this, requested.parentFile?.absolutePath ?: "/", requested.name)
+        } else {
+            null
+        }
+        if (sink != null) sinks[id] = sink
+        val workDir = if (sink != null) DownloadStore.workDir() else requested.parentFile ?: DownloadStore.workDir()
+        workDir.mkdirs()
+        val dest = if (sink != null) File(workDir, requested.name) else requested
+        dest.parentFile?.mkdirs()
+        val part = { index: Int -> File(dest.parentFile, "${dest.name}.part$index") }
+
+        // 旧的单流文件或预创建的空文件：分片偏移不可信，重来。
+        if (dest.exists() && !part(0).exists()) {
+            dest.delete()
+        }
+
+        val total = probe.total
+        val chunkCount = if (total > 0) ((total + CHUNK_SIZE - 1) / CHUNK_SIZE).toInt() else 1
+        // 清掉计划之外的过期分片。
+        var stale = chunkCount
+        while (part(stale).exists()) {
+            part(stale).delete()
+            stale++
+            if (stale > 4096) break
+        }
+
+        val threadCount = if (probe.ranges) THREADS.coerceIn(1, 16) else 1
+        val workers = min(threadCount, chunkCount).coerceAtLeast(1)
+
+        DownloadStore.update(id) {
+            it.copy(
+                sizeBytes = if (total > 0) total else it.sizeBytes,
+                status = DownloadStatus.Downloading,
+                slots = slotFills(chunkCount, workers) { i ->
+                    part(i).length() / chunkLength(i, total).coerceAtLeast(1L).toFloat()
+                },
+            )
+        }
+
+        val written = AtomicLong(0)
+        val chunkWritten = Array(chunkCount) { AtomicLong(0) }
+        for (i in 0 until chunkCount) {
+            val expected = chunkLength(i, total)
+            val length = part(i).length()
+            written.addAndGet(if (expected > 0) length.coerceAtMost(expected) else length)
+        }
+        DownloadStore.update(id, persist = false) { it.copy(downloadedBytes = written.get()) }
+
+        // 3 秒滑动窗口：显示的速度是均值，重连与调度抖动不会让数值乱跳。
+        val samples = mutableListOf(System.currentTimeMillis() to written.get())
+        val progressJob = scope.launch {
+            var ticks = 0
+            while (isActive) {
+                delay(400)
+                ticks++
+                val nowBytes = written.get()
+                val now = System.currentTimeMillis()
+                samples.add(now to nowBytes)
+                while (samples.size > 2 && now - samples.first().first > SPEED_WINDOW_MS) {
+                    samples.removeAt(0)
+                }
+                val baseline = samples.first()
+                val elapsed = (now - baseline.first).coerceAtLeast(1L)
+                val speed = ((nowBytes - baseline.second) * 1000L / elapsed).coerceAtLeast(0L)
+                val fills = slotFills(chunkCount, workers) { i ->
+                    val expected = chunkLength(i, total)
+                    if (expected > 0) {
+                        (chunkWritten.getOrElse(i) { 0L }.toFloat() / expected).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                }
+                DownloadStore.update(id, persist = false) {
+                    it.copy(downloadedBytes = nowBytes, speedBps = speed, slots = fills)
+                }
+                // 进程被杀时保留一个粗粒度检查点。
+                if (ticks % 12 == 0) DownloadStore.persist()
+            }
+        }
+
+        try {
+            coroutineScope {
+                val next = AtomicInteger(0)
+                val tasks = (0 until workers).map {
+                    launch {
+                        while (true) {
+                            val index = next.getAndIncrement()
+                            if (index >= chunkCount) break
+                            downloadChunk(
+                                url = item.url,
+                                headers = item.headers,
+                                part = part(index),
+                                start = index.toLong() * CHUNK_SIZE,
+                                end = chunkEnd(index, total),
+                                expected = chunkLength(index, total),
+                                chunked = chunkCount > 1,
+                                written = written,
+                                chunkWritten = chunkWritten[index],
+                            )
+                        }
+                    }
+                }
+                tasks.joinAll()
+            }
+            progressJob.cancelAndJoin()
+
+            merge(dest, part, chunkCount)
+            if (sink != null) {
+                publishToSink(sink, dest)
+                sinks.remove(id)
+            }
+            val finalSize = if (sink != null) {
+                requested.takeIf { it.exists() }?.length() ?: dest.length()
+            } else {
+                dest.length()
+            }
+            if (total > 0 && finalSize != total) {
+                throw IOException("合并后大小不符：$finalSize/$total")
+            }
+            DownloadStore.update(id) {
+                it.copy(
+                    status = DownloadStatus.Finished,
+                    sizeBytes = finalSize,
+                    downloadedBytes = finalSize,
+                    speedBps = 0L,
+                    message = null,
+                    slots = List(workers) { 1f },
+                )
+            }
+        } finally {
+            progressJob.cancel()
+        }
+    }
+
+    private fun probe(url: String, headers: Map<String, String>): Probe {
+        val connection = open(url, headers)
+        return try {
+            connection.setRequestProperty("Range", "bytes=0-0")
+            val code = connection.responseCode
+            val finalUrl = connection.url?.toString()
+            val disposition = connection.getHeaderField("Content-Disposition")
+            val contentType = connection.contentType
+            if (code == 206) {
+                val range = connection.getHeaderField("Content-Range") ?: ""
+                val total = range.substringAfter('/', "").toLongOrNull() ?: -1L
+                Probe(total, total > 0, finalUrl, disposition, contentType)
+            } else if (code in 200..299) {
+                Probe(connection.contentLengthLong, false, finalUrl, disposition, contentType)
+            } else {
+                throw IOException("HTTP $code ${connection.responseMessage ?: ""}".trim())
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private suspend fun downloadChunk(
+        url: String,
+        headers: Map<String, String>,
+        part: File,
+        start: Long,
+        end: Long,
+        expected: Long,
+        chunked: Boolean,
+        written: AtomicLong,
+        chunkWritten: AtomicLong,
+    ) {
+        if (expected > 0 && part.length() >= expected) {
+            if (part.length() > expected) {
+                java.io.RandomAccessFile(part, "rw").use { it.setLength(expected) }
+            }
+            return
+        }
+        var offset = if (part.exists()) part.length() else 0L
+        chunkWritten.set(offset)
+        if (offset > 0 && (end < 0 || offset >= (end - start + 1))) {
+            if (end < 0) {
+                // 总长未知：不完整流无法安全续传。
+                part.delete()
+                written.addAndGet(-offset)
+                offset = 0
+            } else {
+                return
+            }
+        }
+
+        val connection = open(url, headers)
+        try {
+            connection.setRequestProperty("Range", "bytes=${start + offset}-${if (end >= 0) end else ""}")
+            val code = connection.responseCode
+            if (code == 200 && (offset > 0 || start > 0 || chunked)) {
+                throw IOException("服务器不支持 Range 请求")
+            }
+            if (code !in 200..299) {
+                throw IOException("HTTP $code ${connection.responseMessage ?: ""}".trim())
+            }
+            if (offset > 0 && code != 206) {
+                throw IOException("续传被拒绝（HTTP $code）")
+            }
+            if (offset == 0L && part.exists()) part.delete()
+
+            BufferedInputStream(connection.inputStream, BUFFER_SIZE).use { input ->
+                FileOutputStream(part, offset > 0).use { output ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    // 别信服务端真会停在 range 末尾：到分片边界就停。
+                    var remaining = if (expected > 0) expected - offset else Long.MAX_VALUE
+                    while (remaining > 0) {
+                        currentCoroutineContext().ensureActive()
+                        val request = min(buffer.size.toLong(), remaining).toInt()
+                        val read = input.read(buffer, 0, request)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        written.addAndGet(read.toLong())
+                        chunkWritten.addAndGet(read.toLong())
+                        remaining -= read
+                    }
+                    output.flush()
+                }
+            }
+            if (expected > 0 && part.length() != expected) {
+                throw IOException("分片不完整：${part.length()}/$expected")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun publishToSink(sink: MediaStoreSink, file: File) {
+        val out = sink.openOutput()
+        if (out != null) {
+            java.io.FileInputStream(file).use { input ->
+                java.io.FileOutputStream(out.fileDescriptor).use { output ->
+                    input.copyTo(output, BUFFER_SIZE)
+                    output.flush()
+                }
+            }
+            runCatching { out.close() }
+            sink.publish(file)
+            file.delete()
+        } else {
+            sink.publish(file)
+        }
+    }
+
+    /** 把固定分片归并成 [segments] 根进度条（每条连接一根）。 */
+    private fun slotFills(chunkCount: Int, segments: Int, fillOf: (Int) -> Float): List<Float> {
+        if (chunkCount <= 0) return emptyList()
+        val bars = segments.coerceIn(1, chunkCount)
+        return List(bars) { index ->
+            val from = index * chunkCount / bars
+            val to = ((index + 1) * chunkCount + bars - 1) / bars
+            if (to <= from) {
+                fillOf(from.coerceAtMost(chunkCount - 1)).coerceIn(0f, 1f)
+            } else {
+                (from until min(to, chunkCount)).map { fillOf(it) }.average().toFloat().coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    private fun merge(dest: File, part: (Int) -> File, chunkCount: Int) {
+        FileOutputStream(dest, false).use { output ->
+            for (i in 0 until chunkCount) {
+                part(i).inputStream().use { it.copyTo(output, BUFFER_SIZE) }
+            }
+        }
+        for (i in 0 until chunkCount) part(i).delete()
+    }
+
+    private fun chunkLength(index: Int, total: Long): Long {
+        if (total <= 0) return -1L
+        val start = index.toLong() * CHUNK_SIZE
+        return min(CHUNK_SIZE, total - start)
+    }
+
+    private fun chunkEnd(index: Int, total: Long): Long {
+        if (total <= 0) return -1L
+        return min(total - 1, (index + 1).toLong() * CHUNK_SIZE - 1)
+    }
+
+    private fun open(url: String, headers: Map<String, String>): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 20_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", DEFAULT_UA)
+            setRequestProperty("Accept-Encoding", "identity")
+            headers.forEach { (key, value) ->
+                if (value.isNotBlank()) setRequestProperty(key, value)
+            }
+        }
+
+    private fun maybeStopForeground() {
+        Handler(Looper.getMainLooper()).post {
+            if (jobs.values.none { it.isActive }) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "下载", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "box 下载进度与完成通知"
+                setShowBadge(false)
+            },
+        )
+    }
+
+    private fun buildNotification(text: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("box")
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+
+    private fun updateNotification(items: List<DownloadItem>) {
+        val active = items.filter { it.status == DownloadStatus.Downloading }
+        if (active.isEmpty()) return
+        val speed = active.sumOf { it.speedBps }
+        val text = if (active.size == 1) {
+            "${active.first().name} · ${formatSpeed(speed)}"
+        } else {
+            "${active.size} 个任务 · ${formatSpeed(speed)}"
+        }
+        if (text == lastNotificationText) return
+        lastNotificationText = text
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                .notify(NOTIFICATION_ID, buildNotification(text))
+        }
+    }
+
+    private data class Probe(
+        val total: Long,
+        val ranges: Boolean,
+        val finalUrl: String?,
+        val contentDisposition: String?,
+        val contentType: String?,
+    )
+
+    /** 选最好的文件名：Content-Disposition → 重定向后的 URL → 原名。 */
+    private fun resolveFileName(item: DownloadItem, probe: Probe): String {
+        val fromHeader = probe.contentDisposition?.let(::nameFromDisposition)
+        val fromFinalUrl = probe.finalUrl?.let(::fileNameFromUrl)
+        var name = sanitizeFileName(fromHeader ?: fromFinalUrl ?: item.name)
+        if (name.substringAfterLast('.', "").isBlank()) {
+            val extension = extensionFromMime(probe.contentType)
+                ?: extensionFromQuery(item.url)
+            if (!extension.isNullOrBlank()) name = "$name.$extension"
+        }
+        val autoNamed = item.name == fileNameFromUrl(item.url) ||
+            item.name.substringAfterLast('.', "").isBlank()
+        return if (autoNamed) name else item.name
+    }
+
+    /** MIME → 扩展名，补上 Android MimeTypeMap 缺的常见类型。 */
+    private fun extensionFromMime(contentType: String?): String? {
+        val mime = contentType?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        return when (mime) {
+            "text/markdown", "text/x-markdown" -> "md"
+            "application/json" -> "json"
+            "text/csv" -> "csv"
+            "application/xml", "text/xml" -> "xml"
+            "application/vnd.android.package-archive" -> "apk"
+            "application/zip" -> "zip"
+            else -> android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+        }
+    }
+
+    /** 部分导出端点把真实格式放在 `?format=md|json|csv`，没有 header。 */
+    private fun extensionFromQuery(url: String): String? {
+        val format = runCatching {
+            android.net.Uri.parse(url).getQueryParameter("format")
+        }.getOrNull()?.lowercase()
+        return format?.takeIf { it.matches(Regex("[a-z0-9]{1,8}")) }
+    }
+
+    private fun nameFromDisposition(header: String): String? {
+        val star = Regex("""filename\*\s*=\s*([^;]+)""", RegexOption.IGNORE_CASE)
+            .find(header)?.groupValues?.get(1)?.trim()?.trim('"')
+        if (!star.isNullOrBlank()) {
+            val parts = star.split('\'', limit = 3)
+            val value = if (parts.size == 3) parts[2] else star
+            return runCatching { java.net.URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+        }
+        val plain = Regex("""filename\s*=\s*("([^"]*)"|[^;]+)""", RegexOption.IGNORE_CASE)
+            .find(header) ?: return null
+        val value = (plain.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
+            ?: plain.groupValues.getOrNull(1) ?: return null).trim().trim('"')
+        return runCatching { java.net.URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+    }
+
+    private fun sanitizeFileName(raw: String): String {
+        val cleaned = raw.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("""[\\/:*?"<>|\r\n]"""), "_")
+            .trim()
+            .trim('.')
+        return cleaned.take(180).ifBlank { "download.bin" }
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "box_downloads"
+        private const val NOTIFICATION_ID = 9100
+        private const val ACTION_START = "com.bacosta.d.box.dl.action.START"
+        private const val ACTION_STOP = "com.bacosta.d.box.dl.action.STOP"
+        private const val ACTION_STOP_ALL = "com.bacosta.d.box.dl.action.STOP_ALL"
+        private const val EXTRA_ID = "task_id"
+        private const val BUFFER_SIZE = 64 * 1024
+        private const val CHUNK_SIZE = 4L * 1024 * 1024
+        private const val SPEED_WINDOW_MS = 3_000L
+
+        /** 并发任务数与单任务线程数（与 ADM 默认一致）。 */
+        private const val SIMULTANEOUS = 3
+        private const val THREADS = 8
+
+        /** 桌面 Chrome UA：解析直链大多按它放行；任务头可覆盖。 */
+        private const val DEFAULT_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/131.0.0.0 Safari/537.36"
+
+        fun startIntent(context: Context, id: Long): Intent =
+            Intent(context, DownloadService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_ID, id)
+
+        fun stop(context: Context, id: Long) {
+            runCatching {
+                context.startService(
+                    Intent(context, DownloadService::class.java)
+                        .setAction(ACTION_STOP)
+                        .putExtra(EXTRA_ID, id),
+                )
+            }
+        }
+
+        fun stopAll(context: Context) {
+            runCatching {
+                context.startService(
+                    Intent(context, DownloadService::class.java).setAction(ACTION_STOP_ALL),
+                )
+            }
+        }
+    }
+}

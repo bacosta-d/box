@@ -91,6 +91,7 @@ sealed interface Route {
     data object ProcessTextManager : Route
     data object CloudParse : Route
     data object VideoParse : Route
+    data object Downloads : Route
 }
 
 @Composable
@@ -154,6 +155,7 @@ fun BoxApp() {
                                 onOpenProcessTextManager = { route = Route.ProcessTextManager },
                                 onOpenCloudParse = { route = Route.CloudParse },
                                 onOpenVideoParse = { route = Route.VideoParse },
+                                onOpenDownloads = { route = Route.Downloads },
                             )
                             else -> SettingsPage(
                                 themeMode = themeMode,
@@ -273,6 +275,11 @@ fun BoxApp() {
                 Route.VideoParse -> {
                     BackHandler { route = Route.Tabs }
                     VideoParsePage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Downloads -> {
+                    BackHandler { route = Route.Tabs }
+                    DownloadsPage(onBack = { route = Route.Tabs })
                 }
             }
 

@@ -101,7 +101,7 @@ fun VideoParsePage(onBack: () -> Unit) {
                 SystemDownload.media(context, media)
             }.onSuccess {
                 progressText = ""
-                toast(context, "已交给系统下载器")
+                toast(context, "已加入下载中心")
             }.onFailure {
                 progressText = ""
                 toast(context, it.parseMessage())
@@ -296,7 +296,7 @@ private fun VideoParseTab(
         item {
             PrismListFooter(
                 "小红书与 B 站高清需要登录态，在「登录」标签页里登录；" +
-                    "下载统一交给系统（VIEW 下载），由 ADM / 浏览器接手保存。",
+                    "下载由内置下载器完成（多线程续传），任务在「下载中心」查看。",
             )
         }
     }

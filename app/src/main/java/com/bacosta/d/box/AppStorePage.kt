@@ -173,7 +173,7 @@ fun AppStorePage(onBack: () -> Unit) {
                                             toast(context, "没解析到下载地址")
                                         } else {
                                             SystemDownload.file(context, url, "${app.name}_${app.version}.apk")
-                                            toast(context, "已交给系统下载：${app.name}")
+                                            toast(context, "已加入下载中心：${app.name}")
                                         }
                                     }
                                 },

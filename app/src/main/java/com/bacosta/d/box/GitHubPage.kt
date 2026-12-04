@@ -171,7 +171,7 @@ fun GitHubPage(onBack: () -> Unit) {
                             )
                         }
                     }
-                    PrismListFooter("点一条交给系统下载（ADM / 浏览器接手）；右侧「复制」只复制地址。")
+                    PrismListFooter("点一条加入下载中心（内置下载器）；右侧「复制」只复制地址。")
                     Spacer(Modifier.height(24.dp))
                 }
             } else if (!loading && error == null) {
