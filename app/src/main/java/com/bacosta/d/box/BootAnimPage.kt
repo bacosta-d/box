@@ -376,7 +376,7 @@ fun BootAnimPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "开机动画",
         subtitle = if (page == 0) "视频 / GIF / 图片序列 → bootanimation.zip" else "任意本地动画 → Magisk / KernelSU 模块",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
         Column(
@@ -489,16 +489,20 @@ fun BootAnimPage(onBack: () -> Unit) {
                                 subtitle = "$nativeW × $nativeH",
                                 showDivider = true,
                                 trailing = {
-                                    PrismTonalButton(
-                                        text = "用本机",
-                                        onClick = {
-                                            outW = nativeW
-                                            outH = nativeH
-                                        },
-                                    )
+                                    // 行内文字动作：不用整块按钮，保持行的克制。
+                                    BoxInlineAction("用本机") {
+                                        outW = nativeW
+                                        outH = nativeH
+                                    }
                                 },
                             )
-                            NumberRow("宽度", outW, 16..4320, 1, showDivider = true) { outW = it }
+                            NumberRow(
+                                title = "宽度",
+                                value = outW,
+                                range = 16..4320,
+                                subtitle = "本机 $nativeW",
+                                showDivider = true,
+                            ) { outW = it }
                             NumberRow("高度", outH, 16..4320, 1, showDivider = true) { outH = it }
                             NumberRow(
                                 title = "帧率",

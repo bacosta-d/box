@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -58,6 +61,7 @@ import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val paletteNames = listOf("蓝色", "紫色", "粉色", "绿色")
@@ -78,16 +82,39 @@ fun SettingsPage(
 ) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
+    val scope = rememberCoroutineScope()
     var showPaletteSheet by remember { mutableStateOf(false) }
     var versionName by remember { mutableStateOf("1.0") }
     var showOutputSheet by remember { mutableStateOf(false) }
     var outputInput by remember { mutableStateOf(outputDir) }
+    var checking by remember { mutableStateOf(false) }
+    var updateNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
 
     LaunchedEffect(Unit) {
         versionName = withContext(Dispatchers.IO) {
             runCatching {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull() ?: "1.0"
+        }
+    }
+
+    fun checkUpdate() {
+        if (checking) return
+        checking = true
+        scope.launch {
+            when (val result = AppUpdate.check(context)) {
+                is AppUpdate.Result.UpToDate -> {
+                    updateNotice = "已是最新" to "当前版本 ${result.current}，没有新版本。"
+                }
+                is AppUpdate.Result.Failed -> {
+                    updateNotice = "检查失败" to result.reason
+                }
+                is AppUpdate.Result.Available -> {
+                    pendingUpdate = result
+                }
+            }
+            checking = false
         }
     }
 
@@ -101,7 +128,7 @@ fun SettingsPage(
                 PrismListGroup {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            LeadingGlyph(Icons.Rounded.Brightness6)
+                            BoxLeadingGlyph(Icons.Rounded.Brightness6)
                             Spacer(Modifier.width(12.dp))
                             Text("主题", style = PrismType.Body, color = colors.onSurface)
                         }
@@ -115,7 +142,7 @@ fun SettingsPage(
                     }
                     PrismListRow(
                         title = "主题色",
-                        leading = { LeadingGlyph(Icons.Rounded.Palette) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Palette) },
                         showDivider = true,
                         onClick = { showPaletteSheet = true },
                         trailing = {
@@ -129,7 +156,7 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "纯黑背景",
-                        leading = { LeadingGlyph(Icons.Rounded.DarkMode) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.DarkMode) },
                         showDivider = true,
                         trailing = {
                             PrismSwitch(checked = pureBlack, onCheckedChange = onPureBlack)
@@ -137,7 +164,7 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "玻璃 Dock",
-                        leading = { LeadingGlyph(Icons.Rounded.Layers) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Layers) },
                         trailing = {
                             PrismSwitch(checked = glassDock, onCheckedChange = onGlassDock)
                         },
@@ -150,7 +177,7 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "输出路径",
-                        leading = { LeadingGlyph(Icons.Rounded.Folder) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
                         showDivider = true,
                         onClick = {
                             outputInput = outputDir
@@ -159,7 +186,7 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "恢复默认",
-                        leading = { LeadingGlyph(Icons.Rounded.Restore) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Restore) },
                         onClick = { onOutputDir(BoxPrefs.DEFAULT_OUTPUT_DIR) },
                     )
                 }
@@ -170,18 +197,20 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "自用工具箱",
-                        leading = { LeadingGlyph(Icons.Rounded.Handyman) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Handyman) },
                         showDivider = true,
                     )
                     PrismListRow(
-                        title = "版本",
-                        leading = { LeadingGlyph(Icons.Rounded.Numbers) },
+                        title = if (checking) "检查更新…" else "检查更新",
+                        leading = { BoxLeadingGlyph(Icons.Rounded.SystemUpdate) },
+                        subtitle = "当前版本 $versionName",
                         showDivider = true,
-                        trailing = { TrailingValue(versionName) },
+                        enabled = !checking,
+                        onClick = { checkUpdate() },
                     )
                     PrismListRow(
                         title = "GitHub 仓库",
-                        leading = { LeadingGlyph(Icons.Rounded.Code) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Code) },
                         showDivider = true,
                         onClick = {
                             runCatching {
@@ -196,20 +225,58 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "代码来源",
-                        leading = { LeadingGlyph(Icons.Rounded.Article) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Article) },
                         showDivider = true,
                         onClick = onOpenSources,
                     )
                     PrismListRow(
                         title = "包名",
-                        leading = { LeadingGlyph(Icons.Rounded.Android) },
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Android) },
                         onClick = { copyText(context, "com.bacosta.d.box", "包名") },
-                        trailing = { TrailingValue("com.bacosta.d.box") },
+                        trailing = { BoxTrailingValue("com.bacosta.d.box") },
                     )
                 }
                 Spacer(Modifier.height(40.dp))
             }
         }
+    }
+
+    updateNotice?.let { (title, message) ->
+        PrismAlert(
+            title = title,
+            message = message,
+            confirmText = "好",
+            dismissText = null,
+            onDismiss = { updateNotice = null },
+            onConfirm = { updateNotice = null },
+        )
+    }
+
+    pendingUpdate?.let { update ->
+        val sizeText = if (update.sizeBytes > 0) {
+            "，约 ${update.sizeBytes.formatBytes()}"
+        } else {
+            ""
+        }
+        PrismAlert(
+            title = "发现新版本 ${update.versionName}",
+            message = buildString {
+                append("当前 $versionName，新版本 ${update.versionName}$sizeText。")
+                append("\n\n下载与安装交给系统完成，下载后需要你手动确认安装。")
+                val notes = update.notes.trim()
+                if (notes.isNotEmpty()) {
+                    append("\n\n")
+                    append(notes.take(400))
+                }
+            },
+            confirmText = "下载",
+            dismissText = "以后",
+            onDismiss = { pendingUpdate = null },
+            onConfirm = {
+                pendingUpdate = null
+                AppUpdate.openDownload(context, update.apkUrl)
+            },
+        )
     }
 
     if (showOutputSheet) {
@@ -310,29 +377,3 @@ fun SettingsPage(
     }
 }
 
-/** 右侧的值文字：次要前景色、单行、过长省略。 */
-@Composable
-private fun TrailingValue(text: String) {
-    val colors = LocalPrismColors.current
-    Text(
-        text = text,
-        style = PrismType.Footnote,
-        color = colors.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/** 设置项行首的图标，统一 20 dp、次要前景色。 */
-@Composable
-private fun LeadingGlyph(icon: ImageVector) {
-    val colors = LocalPrismColors.current
-    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}

@@ -153,7 +153,7 @@ fun SpeedPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "Cloudflare 测速",
         subtitle = server?.let { "${it.colo} · ${it.loc}" } ?: "延迟 · 下行 · 上行",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
         LazyColumn(

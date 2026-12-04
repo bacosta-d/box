@@ -91,17 +91,10 @@ fun CrashLogsPage(
             error != null -> "读取失败"
             else -> "共 ${shown.size} 条"
         },
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            PrismBarButton(onClick = { load() }) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            BoxRefreshButton { load() }
         },
     ) { padding ->
         LazyColumn(
@@ -121,33 +114,25 @@ fun CrashLogsPage(
                 }
             }
 
-            if (error != null) {
+            val errorText = error
+            if (errorText != null) {
                 item {
-                    PrismSectionHeader("读取失败")
-                    PrismListGroup {
-                        PrismListRow(title = "原因", subtitle = error!!)
-                    }
-                    PrismListFooter("确认 root 已授权，然后点右上角刷新。")
+                    BoxEmptyState(
+                        title = "读取失败",
+                        message = "$errorText\n\n确认 root 已授权，然后点右上角刷新。",
+                    )
                 }
             }
 
             if (loading) {
                 item {
-                    Spacer(Modifier.height(80.dp))
-                    Text(
-                        text = "正在扫描 /data/system/dropbox 与 /data/tombstones…",
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 22.dp),
-                    )
+                    BoxLoadingHint("正在扫描 /data/system/dropbox 与 /data/tombstones…")
                 }
             } else if (shown.isEmpty() && error == null) {
                 item {
-                    Spacer(Modifier.height(60.dp))
-                    PrismEmptyState(
+                    BoxEmptyState(
                         title = "没有异常记录",
                         message = "系统 dropbox 和 tombstone 里都没有崩溃、ANR 或看门狗记录。",
-                        seed = 3,
                     )
                 }
             }

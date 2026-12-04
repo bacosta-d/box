@@ -46,7 +46,7 @@ fun CrashDetailPage(entry: CrashLogs.Entry, onBack: () -> Unit) {
     PrismScaffold(
         title = entry.title,
         subtitle = if (entry.timeMs == 0L) "logcat -b crash" else entry.timeMs.formatTime(),
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
             val body = content
@@ -79,15 +79,7 @@ fun CrashDetailPage(entry: CrashLogs.Entry, onBack: () -> Unit) {
     ) { padding ->
         val body = content
         if (body == null) {
-            Text(
-                text = "读取中…",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    top = padding.calculateTopPadding() + 24.dp,
-                    start = 20.dp,
-                ),
-            )
+            BoxLoadingHint("读取中…")
         } else {
             Column(
                 Modifier
@@ -114,19 +106,4 @@ fun CrashDetailPage(entry: CrashLogs.Entry, onBack: () -> Unit) {
             }
         }
     }
-}
-
-/** 保留给「日志为空」时的统一提示样式。 */
-@Composable
-private fun EmptyHint(padding: PaddingValues) {
-    val colors = LocalPrismColors.current
-    Text(
-        text = "没有内容。",
-        style = PrismType.Footnote,
-        color = colors.onSurfaceVariant,
-        modifier = Modifier.padding(
-            top = padding.calculateTopPadding() + 24.dp,
-            start = 20.dp,
-        ),
-    )
 }

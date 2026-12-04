@@ -86,6 +86,8 @@ fun AppStorePage(onBack: () -> Unit) {
     var keyword by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<AppStore.App>>(emptyList()) }
+    // 是否已经搜过：没搜过不显示空状态，搜过还没结果才提示。
+    var searched by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf<AppStore.App?>(null) }
     var pickerOpen by remember { mutableStateOf(false) }
 
@@ -98,11 +100,9 @@ fun AppStorePage(onBack: () -> Unit) {
         scope.launch {
             loading = true
             results = emptyList()
+            searched = true
             runCatching { AppStore.search(source, word) }
-                .onSuccess {
-                    results = it
-                    if (it.isEmpty()) toast(context, "这个来源没搜到应用")
-                }
+                .onSuccess { results = it }
                 .onFailure { toast(context, it.message ?: it.toString()) }
             loading = false
         }
@@ -110,7 +110,7 @@ fun AppStorePage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "应用商店",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
         LazyColumn(
@@ -127,7 +127,7 @@ fun AppStorePage(onBack: () -> Unit) {
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Selector(
+                    BoxSelector(
                         value = source.label,
                         onClick = { pickerOpen = true },
                         modifier = Modifier.width(104.dp),
@@ -181,12 +181,20 @@ fun AppStorePage(onBack: () -> Unit) {
                         }
                     }
                 }
+            } else if (searched) {
+                // 搜过但没结果时也要给个说法，不能留一片空白。
+                item {
+                    BoxEmptyState(
+                        title = "没有搜到应用",
+                        message = "换个关键词，或者换个应用来源再试",
+                    )
+                }
             }
         }
     }
 
     if (pickerOpen) {
-        PickerSheet(
+        BoxPickerSheet(
             title = "应用来源",
             options = AppStore.sources.map { it.id to it.label },
             selected = source.id,
@@ -293,111 +301,7 @@ private fun AppRow(
     }
 }
 
-/** 来源下拉：固定宽度的小圆角条，文字与箭头作为一个整体居中。 */
-@Composable
-private fun Selector(value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LocalPrismColors.current
-    val fill = LocalPrismSurface.current.next.colorOf(colors)
-    PrismPressSurface(
-        shape = CircleShape,
-        modifier = modifier.height(PrismMetrics.buttonSection),
-        fill = fill,
-        delay = false,
-        onClick = onClick,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = value,
-                    style = PrismType.SubheadlineEmphasized,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.width(4.dp))
-                PrismGlyphs.Chevron(
-                    color = colors.onSurfaceVariant,
-                    size = 12.dp,
-                    modifier = Modifier.rotate(90f),
-                )
-            }
-        }
-    }
-}
 
-/** 从底部弹出的单选列表。 */
-@Composable
-private fun PickerSheet(
-    title: String,
-    options: List<Pair<String, String>>,
-    selected: String,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalPrismColors.current
-    PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = PrismType.PageTitle,
-                color = colors.onSurface,
-                modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 12.dp),
-            )
-            PrismListGroup {
-                options.forEachIndexed { index, (value, label) ->
-                    PrismPressSurface(
-                        shape = RectangleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            onPick(value)
-                            onDismiss()
-                        },
-                    ) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = ListInset.leading(),
-                                    end = ListInset.trailing(),
-                                    top = 14.dp,
-                                    bottom = 14.dp,
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = label,
-                                style = PrismType.Body,
-                                color = colors.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (value == selected) {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (index != options.lastIndex) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = ListInset.leading(), end = ListInset.trailing()),
-                        ) {
-                            PrismHairline()
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-        }
-    }
-}
 
 /** 应用图标：远程拉一次，内存里缓存；拉不到就退回首字。 */
 @Composable
@@ -469,24 +373,3 @@ private fun loadIcon(url: String): Bitmap? {
  * 把直链交给系统：显式声明 octet-stream，再让 chooser 里的下载器接手；
  * 实在没有能处理的 app，就把链接交给分享面板。
  */
-private fun openDownloadWithSystem(context: Context, url: String) {
-    val view = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse(url), "application/octet-stream")
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val chooser = Intent.createChooser(view, "选择下载方式").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(chooser) }.isSuccess) return
-
-    val share = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    runCatching {
-        context.startActivity(
-            Intent.createChooser(share, "用哪个应用下载").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }.onFailure {
-        copyText(context, url, "直链")
-        toast(context, "没有应用能处理这个链接，链接已复制")
-    }
-}

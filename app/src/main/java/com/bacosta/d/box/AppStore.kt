@@ -5,7 +5,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlin.random.Random
@@ -357,11 +356,7 @@ object AppStore {
     private fun https(url: String): String {
         if (url.isEmpty()) return url
         val withScheme = if (url.startsWith("//")) "https:$url" else url
-        return if (withScheme.startsWith("http://")) {
-            "https://" + withScheme.removePrefix("http://")
-        } else {
-            withScheme
-        }
+        return Format.https(withScheme)
     }
 
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -369,10 +364,8 @@ object AppStore {
     private fun encPath(value: String): String = enc(value).replace("+", "%20")
 
     /** org.json 的 optString 遇到 JSON null 会吐出 "null"，这里统一按空串处理。 */
-    private fun str(item: JSONObject, key: String): String {
-        if (!item.has(key) || item.isNull(key)) return ""
-        return (item.opt(key) as? String)?.trim() ?: ""
-    }
+    private fun str(item: JSONObject, key: String): String =
+        Format.optStringOrNull(item, key).orEmpty()
 
     /** "273.06MB" / "1.63G" → 字节数。 */
     private fun parseSize(text: String): Long {
@@ -395,34 +388,11 @@ object AppStore {
         method: String = "GET",
         body: String? = null,
         headers: Map<String, String> = emptyMap(),
-    ): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 25_000
-            instanceFollowRedirects = true
-            requestMethod = method
-            setRequestProperty("User-Agent", MOBILE_UA)
-            setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9")
-            setRequestProperty("Accept-Encoding", "identity")
-            headers.forEach { (key, value) -> setRequestProperty(key, value) }
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            }
-        }
-        try {
-            if (body != null) {
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            }
-            val code = connection.responseCode
-            val text = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                throw IOException(if (text.isBlank()) "HTTP $code" else "HTTP $code · ${text.take(120)}")
-            }
-            return text
-        } finally {
-            connection.disconnect()
-        }
-    }
+    ): String = Net.requestText(
+        url = url,
+        method = method,
+        body = body,
+        headers = mapOf("Accept-Language" to "zh-CN,zh;q=0.9") + headers,
+        userAgent = MOBILE_UA,
+    )
 }

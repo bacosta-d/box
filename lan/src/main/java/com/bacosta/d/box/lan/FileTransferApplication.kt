@@ -14,7 +14,7 @@ import com.bacosta.d.box.lan.transfer.TransferStore
  *
  * box 通过 manifest 的 `android:name` 指向这里，所以 box 启动即具备局域网会话能力。
  */
-class FileTransferApplication : Application() {
+open class FileTransferApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
@@ -29,6 +29,7 @@ class FileTransferApplication : Application() {
         DiscoveryService.get(this).start()
         TransferEngine.get().start()
         Log.i("Mosend", "局域网会话已启动")
+
     }
 
     override fun onTerminate() {

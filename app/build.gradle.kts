@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "1.2.7"
+        versionCode = 20
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -66,6 +66,8 @@ dependencies {
     implementation(project(":prism"))
     // 局域网会话：Mosend 安卓端的前后端（协议 / 发现 / 传输 / 界面）
     implementation(project(":lan"))
+    // 云盘解析与视频解析：YunX 的解析层移植（夸克 / UC / 蓝奏 / 抖音 / 快手 / 微博 / B 站 …）
+    implementation(project(":parse"))
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")

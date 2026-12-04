@@ -81,6 +81,11 @@ private val sources = listOf(
         note = "应用商店多来源搜索与直链的来源，签名逻辑参考该项目的实现",
     ),
     Source(
+        display = "CYQawa/YunX",
+        url = "https://github.com/CYQawa/YunX",
+        note = "云盘解析与视频解析的来源，10 个网盘与 6 个视频平台的解析链路按该项目移植（AGPL-3.0）",
+    ),
+    Source(
         display = "酷安@鼻炎重症患者",
         url = "https://www.coolapk.com/u/1242221",
         note = "小米主题工具的接口来源，点击打开该酷安主页",
@@ -94,7 +99,7 @@ fun SourcesPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "代码来源",
         subtitle = "${sources.size} 个仓库",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
         LazyColumn(
@@ -123,15 +128,7 @@ fun SourcesPage(onBack: () -> Unit) {
                                 }.onFailure { toast(context, "没有浏览器能打开") }
                             },
                             trailing = {
-                                Text(
-                                    text = "复制",
-                                    style = PrismType.Caption2,
-                                    color = colors.primary,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { copyText(context, source.url, "仓库地址") }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
+                                BoxCopyButton(source.url, "复制")
                             },
                         )
                     }

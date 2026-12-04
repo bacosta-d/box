@@ -1,5 +1,8 @@
 package com.bacosta.d.box
 
+import com.bacosta.d.box.parse.cloud.Pan123Constants
+import com.bacosta.d.box.parse.cloud.XunleiConstants
+
 import android.content.Context
 
 enum class ThemeMode(val label: String) {
@@ -90,6 +93,56 @@ class BoxPrefs(context: Context) {
             }
         }
         set(value) = sp.edit().putString("flash_dest_dir", value.trim().trimEnd('/')).apply()
+
+    /**
+     * 解析工具各平台的 Cookie。
+     *
+     * 夸克 / UC 用于绕开游客直链的大小上限，小红书 / B 站用于拿高清内容。
+     * key 是平台名（QUARK / UC / BILIBILI / XHS …）。
+     */
+    fun parseCookie(platform: String): String =
+        sp.getString("parse_cookie_$platform", "").orEmpty()
+
+    /** 保存某平台的 Cookie。 */
+    fun setParseCookie(platform: String, cookie: String) {
+        sp.edit().putString("parse_cookie_$platform", cookie.trim()).apply()
+    }
+
+    /**
+     * 123 云盘的设备标识（`loginuuid`，32 位十六进制）。
+     *
+     * 123 把它当设备指纹做风控，**必须长期稳定** —— 每次启动都换一个会被当成新设备，
+     * 登录更容易被要求过验证。生成一次即长期复用。
+     */
+    var pan123DeviceId: String
+        get() {
+            val saved = sp.getString("pan123_device_id", "").orEmpty()
+            if (saved.length == 32 && saved.all { it in "0123456789abcdefABCDEF" }) return saved
+            val fresh = Pan123Constants.newLoginUuid()
+            sp.edit().putString("pan123_device_id", fresh).apply()
+            return fresh
+        }
+        set(value) {
+            sp.edit().putString("pan123_device_id", value).apply()
+        }
+
+    /**
+     * 迅雷的设备标识。
+     *
+     * 迅雷每个请求都要「access_token + 设备指纹 + captcha_token」三者同源，
+     * 拿别处的设备号配这个 token 会被服务端直接拒。
+     */
+    var xunleiDeviceId: String
+        get() {
+            val saved = sp.getString("xunlei_device_id", "").orEmpty()
+            if (saved.isNotBlank()) return saved
+            val fresh = XunleiConstants.newDeviceId()
+            sp.edit().putString("xunlei_device_id", fresh).apply()
+            return fresh
+        }
+        set(value) {
+            sp.edit().putString("xunlei_device_id", value).apply()
+        }
 
     /** 终端命令历史，换行分隔，只留最近 50 条。 */
     var terminalHistory: List<String>        get() = sp.getString("terminal_history", "")

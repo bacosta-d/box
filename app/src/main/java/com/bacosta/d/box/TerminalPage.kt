@@ -55,6 +55,7 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismGlyphs
+import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
@@ -154,7 +155,7 @@ fun TerminalPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "终端",
         subtitle = if (ready) "uid 0 · 直连 su" else "su 未连接",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = {
@@ -289,24 +290,24 @@ fun TerminalPage(onBack: () -> Unit) {
                     modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 10.dp),
                 )
                 if (history.isEmpty()) {
-                    Text(
-                        text = "还没有执行过命令。",
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 22.dp),
-                    )
+                    BoxGroupNote("还没有执行过命令。")
                 } else {
+                    val commands = history.reversed()
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                        items(history.reversed()) { cmd ->
-                            PrismListRow(
-                                title = cmd,
-                                showDivider = true,
-                                onClick = {
-                                    input = cmd
-                                    histOffset = 0
-                                    showHistory = false
-                                },
-                            )
+                        item {
+                            PrismListGroup {
+                                commands.forEachIndexed { index, cmd ->
+                                    PrismListRow(
+                                        title = cmd,
+                                        showDivider = index != commands.lastIndex,
+                                        onClick = {
+                                            input = cmd
+                                            histOffset = 0
+                                            showHistory = false
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

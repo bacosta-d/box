@@ -4,10 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.Icon
@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -133,7 +132,7 @@ fun ProcessTextManagerPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "文本选中选项",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { confirmRestore = true }) {
@@ -148,7 +147,10 @@ fun ProcessTextManagerPage(onBack: () -> Unit) {
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = withDockBottom(padding),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 4.dp,
+                bottom = 40.dp,
+            ),
         ) {
             item {
                 PrismSectionHeader("选项", first = true)
@@ -156,23 +158,28 @@ fun ProcessTextManagerPage(onBack: () -> Unit) {
 
             if (!loading && entries.isEmpty()) {
                 item {
-                    PrismListGroup {
-                        PrismListRow(title = "没有找到自定义选项")
-                    }
+                    BoxEmptyState(
+                        title = "没有找到自定义选项",
+                        message = "系统里没有提供「文本选中」操作的 App",
+                    )
                 }
             } else {
-                itemsIndexed(entries, key = { _, e -> e.component }) { index, entry ->
+                item {
+                    // 所有选项放在同一张分组卡里：之前每行一张卡，视觉上散成一片。
                     PrismListGroup {
-                        PrismListRow(
-                            title = entry.label,
-                            trailing = {
-                                PrismSwitch(
-                                    checked = entry.enabled,
-                                    onCheckedChange = { toggle(entry) },
-                                )
-                            },
-                            showDivider = index != entries.lastIndex,
-                        )
+                        entries.forEachIndexed { index, entry ->
+                            PrismListRow(
+                                title = entry.label,
+                                subtitle = if (entry.isSelf) "由自用工具箱提供" else entry.pkg,
+                                showDivider = index != entries.lastIndex,
+                                trailing = {
+                                    PrismSwitch(
+                                        checked = entry.enabled,
+                                        onCheckedChange = { toggle(entry) },
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

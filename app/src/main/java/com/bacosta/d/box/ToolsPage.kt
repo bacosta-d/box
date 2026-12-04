@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +74,8 @@ fun ToolsPage(
     onOpenLan: () -> Unit,
     onOpenBootAnim: () -> Unit,
     onOpenProcessTextManager: () -> Unit,
+    onOpenCloudParse: () -> Unit,
+    onOpenVideoParse: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -133,6 +137,20 @@ fun ToolsPage(
             category = "网络",
             icon = Icons.Rounded.CloudDownload,
             onClick = onOpenGithub,
+        ),
+        ToolItem(
+            title = "云盘解析",
+            subtitle = "夸克、UC、蓝奏云直链解析",
+            category = "网络",
+            icon = Icons.Rounded.FolderOpen,
+            onClick = onOpenCloudParse,
+        ),
+        ToolItem(
+            title = "视频解析",
+            subtitle = "抖音、快手、微博、B 站直链解析",
+            category = "网络",
+            icon = Icons.Rounded.Movie,
+            onClick = onOpenVideoParse,
         ),
         ToolItem(
             title = "Cloudflare 测速",

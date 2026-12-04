@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
@@ -191,37 +190,13 @@ object ThemeMarket {
         return "$base?" + encode(all)
     }
 
-    private fun encode(query: Map<String, String>): String =
-        query.entries.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8").replace("+", "%20")}" }
+    private fun encode(query: Map<String, String>): String = Format.queryString(query)
 
-    private fun first(json: JSONObject, vararg keys: String): String {
-        keys.forEach { key ->
-            val v = json.optString(key)
-            if (v.isNotBlank()) return v
-        }
-        return ""
-    }
+    private fun first(json: JSONObject, vararg keys: String): String =
+        Format.first(json, *keys)
 
-    private fun get(url: String): JSONObject {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 25_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept-Encoding", "identity")
-        }
-        try {
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val body = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw IOException(if (body.isBlank()) "HTTP $code" else "HTTP $code · ${body.take(120)}")
-            }
-            val text = connection.inputStream.bufferedReader().use { it.readText() }
-            return runCatching { JSONObject(text) }.getOrElse { throw IOException("响应不是 JSON") }
-        } finally {
-            connection.disconnect()
-        }
-    }
+    private fun get(url: String): JSONObject = Net.getJson(
+        url,
+        headers = mapOf("Accept" to "application/json"),
+    )
 }

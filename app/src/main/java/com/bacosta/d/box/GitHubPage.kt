@@ -84,7 +84,7 @@ fun GitHubPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "GitHub 解析",
         subtitle = repo ?: "release 资产与镜像",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
         LazyColumn(
@@ -114,10 +114,10 @@ fun GitHubPage(onBack: () -> Unit) {
 
             if (error != null) {
                 item {
-                    PrismSectionHeader("解析失败", first = true)
-                    PrismListGroup {
-                        PrismListRow(title = error!!, subtitle = "检查链接，或稍后再试（镜像偶尔会 5xx）")
-                    }
+                    BoxEmptyState(
+                        title = "解析失败",
+                        message = error ?: "检查链接，或稍后再试（镜像偶尔会 5xx）",
+                    )
                 }
             }
 
@@ -163,24 +163,10 @@ fun GitHubPage(onBack: () -> Unit) {
                                 },
                                 showDivider = index != release.assets.lastIndex,
                                 onClick = {
-                                    openWithSystem(context, asset)
+                                    openDownloadWithSystem(context, GitHub.mirrored(asset.url))
                                 },
                                 trailing = {
-                                    Text(
-                                        text = "复制",
-                                        style = PrismType.Caption2,
-                                        color = colors.primary,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable {
-                                                copyText(
-                                                    context,
-                                                    GitHub.mirrored(asset.url),
-                                                    "镜像链接",
-                                                )
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
+                                    BoxCopyButton(GitHub.mirrored(asset.url), "复制")
                                 },
                             )
                         }
@@ -253,31 +239,3 @@ fun GitHubPage(onBack: () -> Unit) {
     }
 }
 
-/**
- * 把镜像地址交给系统应用下载。
- *
- * 链接以 .apk 结尾时，系统的安装器会注册 VIEW + http/https 过滤器，
- * 裸 ACTION_VIEW 会被直接路由到安装器；这里显式声明 octet-stream，
- * 让安装器不参与匹配，再用 chooser 让浏览器 / ADM 等接手下。
- */
-private fun openWithSystem(context: Context, asset: GitHub.Asset) {
-    val url = GitHub.mirrored(asset.url)
-    val view = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse(url), "application/octet-stream")
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val chooser = Intent.createChooser(view, "选择下载方式")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(chooser) }.isSuccess) return
-
-    val share = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    runCatching {
-        context.startActivity(
-            Intent.createChooser(share, "用哪个应用下载")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }.onFailure { toast(context, "没有应用能处理这个链接") }
-}

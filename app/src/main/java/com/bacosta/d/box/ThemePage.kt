@@ -127,7 +127,7 @@ fun ThemePage(onBack: () -> Unit) {
     PrismScaffold(
         title = "小米主题",
         subtitle = "搜索 · 直链 · 交给系统下载",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
         LazyColumn(
@@ -157,17 +157,17 @@ fun ThemePage(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     // 三个下拉选框：类型 / 区服 / 版本
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Selector(
+                        BoxSelector(
                             value = if (kind == ThemeMarket.KIND_THEME) "主题" else "字体",
                             onClick = { picker = "kind" },
                             modifier = Modifier.weight(1f),
                         )
-                        Selector(
+                        BoxSelector(
                             value = if (region == ThemeMarket.REGION_CN) "国区" else "国际",
                             onClick = { picker = "region" },
                             modifier = Modifier.weight(1f),
                         )
-                        Selector(
+                        BoxSelector(
                             value = ThemeMarket.versionLabel(os),
                             onClick = { picker = "os" },
                             modifier = Modifier.weight(1f),
@@ -198,12 +198,13 @@ fun ThemePage(onBack: () -> Unit) {
                 }
             }
 
-            if (error != null) {
+            val errorText = error
+            if (errorText != null) {
                 item {
-                    PrismSectionHeader("提示", first = true)
-                    PrismListGroup {
-                        PrismListRow(title = error!!, subtitle = "接口偶尔会 5xx，重试或换区服试试")
-                    }
+                    BoxEmptyState(
+                        title = errorText,
+                        message = "接口偶尔会 5xx，重试或换区服试试",
+                    )
                 }
             }
 
@@ -212,7 +213,7 @@ fun ThemePage(onBack: () -> Unit) {
                     PrismSectionHeader(
                         title = "结果",
                         caption = "${items.size} 个 · ${ThemeMarket.versionLabel(os)} · ${if (region == ThemeMarket.REGION_CN) "国区" else "国际"}",
-                        first = error == null,
+                        first = true,
                     )
                     PrismListGroup {
                         items.forEachIndexed { index, item ->
@@ -255,21 +256,21 @@ fun ThemePage(onBack: () -> Unit) {
 
     // 下拉选框
     when (picker) {
-        "kind" -> PickerSheet(
+        "kind" -> BoxPickerSheet(
             title = "资源类型",
             options = listOf(ThemeMarket.KIND_THEME to "主题", ThemeMarket.KIND_FONT to "字体"),
             selected = kind,
             onPick = { kind = it },
             onDismiss = { picker = null },
         )
-        "region" -> PickerSheet(
+        "region" -> BoxPickerSheet(
             title = "区服",
             options = listOf(ThemeMarket.REGION_CN to "国区", ThemeMarket.REGION_GLOBAL to "国际"),
             selected = region,
             onPick = { region = it },
             onDismiss = { picker = null },
         )
-        "os" -> PickerSheet(
+        "os" -> BoxPickerSheet(
             title = "系统版本",
             options = ThemeMarket.versions.map { it.first to it.second },
             selected = os,
@@ -339,7 +340,7 @@ fun ThemePage(onBack: () -> Unit) {
                             text = if (resolving) "解析中…" else "交给系统下载",
                             enabled = !resolving,
                             onClick = {
-                                resolveAsset(sheet) { openWithSystem(context, it.url) }
+                                resolveAsset(sheet) { openDownloadWithSystem(context, it.url) }
                             },
                         )
                         PrismButton(
@@ -383,112 +384,9 @@ fun ThemePage(onBack: () -> Unit) {
     }
 }
 
-/** 下拉选框：36 dp 圆角条，当前值靠右，后面跟一个朝下的箭头。 */
-@Composable
-private fun Selector(value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LocalPrismColors.current
-    val fill = LocalPrismSurface.current.next.colorOf(colors)
-    PrismPressSurface(
-        shape = CircleShape,
-        modifier = modifier.height(PrismMetrics.buttonSection),
-        fill = fill,
-        delay = false,
-        onClick = onClick,
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = value,
-                style = PrismType.SubheadlineEmphasized,
-                color = colors.onSurface,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            PrismGlyphs.Chevron(
-                color = colors.onSurfaceVariant,
-                size = 12.dp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .rotate(90f),
-            )
-        }
-    }
-}
 
-/** 从底部弹出的单选列表。 */
-@Composable
-private fun PickerSheet(
-    title: String,
-    options: List<Pair<String, String>>,
-    selected: String,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalPrismColors.current
-    PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = PrismType.PageTitle,
-                color = colors.onSurface,
-                modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 12.dp),
-            )
-            PrismListGroup {
-                options.forEachIndexed { index, (value, label) ->
-                    PrismListRow(
-                        title = label,
-                        showDivider = index != options.lastIndex,
-                        onClick = {
-                            onPick(value)
-                            onDismiss()
-                        },
-                        trailing = if (value == selected) {
-                            {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-        }
-    }
-}
 
 /**
  * 把直链交给系统：显式声明 octet-stream，避免 mtz/apk 之类被安装器抢走，
  * 再用 chooser 让浏览器 / ADM 等下载器接手。
  */
-private fun openWithSystem(context: Context, url: String) {
-    val view = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse(url), "application/octet-stream")
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val chooser = Intent.createChooser(view, "选择下载方式")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(chooser) }.isSuccess) return
-
-    val share = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    runCatching {
-        context.startActivity(
-            Intent.createChooser(share, "用哪个应用下载")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }.onFailure { toast(context, "没有应用能处理这个链接") }
-}

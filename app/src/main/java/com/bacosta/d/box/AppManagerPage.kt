@@ -47,6 +47,7 @@ import androidx.core.graphics.drawable.toBitmap
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
+import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListFooter
@@ -61,6 +62,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+/** 一次渲染多少行；「显示更多」每次再加这么多。 */
+private const val PAGE = 100
 
 private data class AppEntry(
     val pkg: String,
@@ -93,12 +97,17 @@ fun AppManagerPage(onBack: () -> Unit) {
     var refreshKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<AppEntry?>(null) }
     var confirm by remember { mutableStateOf<Pair<AppEntry, AppAction>?>(null) }
+    // 应用列表可能有几百个，分批渲染。
+    var limit by remember { mutableIntStateOf(PAGE) }
 
     LaunchedEffect(refreshKey) {
         loading = true
         apps = withContext(Dispatchers.IO) { loadApps(context) }
         loading = false
     }
+
+    // 搜索或筛选变化时回到第一页
+    LaunchedEffect(query, filter) { limit = PAGE }
 
     val shown = apps.filter { app ->
         val hit = when (filter) {
@@ -136,17 +145,10 @@ fun AppManagerPage(onBack: () -> Unit) {
             loading -> "读取中…"
             else -> "${apps.size} 个应用"
         },
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            PrismBarButton(onClick = { refreshKey++ }) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            BoxRefreshButton { refreshKey++ }
         },
     ) { padding ->
         LazyColumn(
@@ -188,14 +190,40 @@ fun AppManagerPage(onBack: () -> Unit) {
                     caption = if (loading) "读取中" else "共 ${shown.size} 个",
                     first = true,
                 )
-                if (!loading && shown.isEmpty()) {
-                    PrismListGroup {
-                        PrismListRow(title = "没有匹配的应用", subtitle = "换个关键词或筛选条件")
+            }
+            if (!loading && shown.isEmpty()) {
+                item {
+                    BoxEmptyState(
+                        title = "没有匹配的应用",
+                        message = "换个关键词或筛选条件",
+                    )
+                }
+            }
+            // 应用可能有几百个，整份列表放在一张分组卡里；
+            // 分批渲染，避免一次创建全部节点。
+            item {
+                val visible = shown.take(limit)
+                PrismListGroup {
+                    visible.forEachIndexed { index, app ->
+                        AppRow(
+                            app = app,
+                            showDivider = index != visible.lastIndex,
+                            onClick = { selected = app },
+                        )
                     }
                 }
             }
-            items(shown, key = { it.pkg }) { app ->
-                AppRow(app = app, onClick = { selected = app })
+            if (shown.size > limit) {
+                item {
+                    Spacer(Modifier.height(12.dp))
+                    PrismButton(
+                        text = "显示更多（还有 ${shown.size - limit} 个）",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        onClick = { limit += PAGE },
+                    )
+                }
             }
             item {
                 PrismListFooter(
@@ -256,7 +284,7 @@ fun AppManagerPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AppRow(app: AppEntry, onClick: () -> Unit) {
+private fun AppRow(app: AppEntry, showDivider: Boolean = false, onClick: () -> Unit) {
     val colors = LocalPrismColors.current
     val status = when {
         !app.installed -> "可恢复"
@@ -268,6 +296,7 @@ private fun AppRow(app: AppEntry, onClick: () -> Unit) {
         title = app.label,
         subtitle = app.pkg,
         onClick = onClick,
+        showDivider = showDivider,
         leading = { AppIcon(app.pkg) },
         trailing = {
             Text(

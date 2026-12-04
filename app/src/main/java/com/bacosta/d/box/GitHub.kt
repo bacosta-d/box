@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
@@ -229,39 +228,24 @@ object GitHub {
         throw IOException(lastError ?: "GitHub request failed")
     }
 
-    private fun read(url: String): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 20_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("Accept-Encoding", "identity")
+    /** GitHub 特有的错误文案：404 与限流要说人话。 */
+    private fun read(url: String): String = try {
+        Net.getText(
+            url,
+            headers = mapOf("Accept" to "application/vnd.github+json"),
+            readTimeoutMs = 20_000,
+        )
+    } catch (error: IOException) {
+        val message = error.message.orEmpty()
+        val reason = when {
+            message.contains("404") -> "repository or release not found"
+            message.contains("rate limit", ignoreCase = true) -> "GitHub API rate limit exceeded"
+            else -> message
         }
-        return try {
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val body = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val reason = when {
-                    code == 404 -> "repository or release not found"
-                    code == 403 && body.contains("rate limit", ignoreCase = true) ->
-                        "GitHub API rate limit exceeded"
-                    body.contains("\"message\"") -> {
-                        runCatching { JSONObject(body).optString("message") }.getOrNull().orEmpty()
-                    }
-                    else -> ""
-                }
-                throw IOException(if (reason.isBlank()) "HTTP $code" else "HTTP $code · $reason")
-            }
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
+        throw IOException(reason)
     }
 
-    private fun encode(value: String): String =
-        URLEncoder.encode(value, "UTF-8").replace("+", "%20").replace("%2F", "/")
+    private fun encode(value: String): String = Format.urlEncodePath(value)
 }
 
 fun fileNameFromUrl(url: String): String {

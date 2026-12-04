@@ -144,17 +144,10 @@ fun DefaultAppsPage(onBack: () -> Unit) {
             rootOk -> "${records.size} 条记录"
             else -> rootError ?: "需要 root 授权"
         },
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            PrismBarButton(onClick = { reload() }) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            BoxRefreshButton { reload() }
         },
     ) { padding ->
         LazyColumn(
@@ -295,35 +288,35 @@ private fun PickerSheet(request: Picker, onDismiss: () -> Unit) {
                 )
             }
             if (shown.isEmpty()) {
-                Text(
-                    text = "没有匹配的应用",
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
-                )
+                BoxGroupNote("没有匹配的应用")
             } else {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                    items(shown, key = { it.id }) { item ->
-                        PrismListRow(
-                            title = item.label,
-                            subtitle = item.sub,
-                            onClick = {
-                                request.onSelect(item.id)
-                                onDismiss()
-                            },
-                            trailing = if (item.id == request.currentId) {
-                                {
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = "当前",
-                                        tint = colors.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                    item {
+                        PrismListGroup {
+                            shown.forEachIndexed { index, item ->
+                                PrismListRow(
+                                    title = item.label,
+                                    subtitle = item.sub,
+                                    showDivider = index != shown.lastIndex,
+                                    onClick = {
+                                        request.onSelect(item.id)
+                                        onDismiss()
+                                    },
+                                    trailing = if (item.id == request.currentId) {
+                                        {
+                                            Icon(
+                                                Icons.Rounded.Check,
+                                                contentDescription = "当前",
+                                                tint = colors.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }

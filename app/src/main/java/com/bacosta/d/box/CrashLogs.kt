@@ -144,5 +144,5 @@ object CrashLogs {
         }
     }
 
-    private fun shQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+    private fun shQuote(s: String): String = Format.shellQuote(s)
 }

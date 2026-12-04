@@ -146,17 +146,10 @@ fun FlashPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "分区刷写",
         subtitle = "把镜像写入块设备",
-        leading = { PrismGlyphs.Chevron(color = colors.onSurface, pointingRight = false) },
+        leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            PrismBarButton(onClick = { version++ }) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = "刷新分区",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            BoxRefreshButton { version++ }
         },
     ) { padding ->
         val pageColor = PrismSurface.Page.colorOf(colors)
@@ -283,30 +276,39 @@ fun FlashPage(onBack: () -> Unit) {
                     },
                     first = true,
                 )
-                if (!loading && partitions.isEmpty()) {
-                    PrismListGroup {
-                        PrismListRow(title = "读不到分区表", subtitle = "确认 root 已授权")
-                    }
+            }
+            if (!loading && partitions.isEmpty()) {
+                item {
+                    BoxEmptyState(
+                        title = "读不到分区表",
+                        message = "确认 root 已授权",
+                    )
                 }
             }
-            items(partitions, key = { it.name }) { part ->
-                PrismListRow(
-                    title = part.name,
-                    subtitle = if (part.size > 0) part.size.formatBytes() else "大小未知",
-                    onClick = { if (!busy) selected = part },
-                    trailing = if (selected?.name == part.name) {
-                        {
-                            Icon(
-                                Icons.Rounded.Check,
-                                contentDescription = "已选中",
-                                tint = colors.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
+            // 分区列表放在一张分组卡里，行与行之间用发丝线。
+            item {
+                PrismListGroup {
+                    partitions.forEachIndexed { index, part ->
+                        PrismListRow(
+                            title = part.name,
+                            subtitle = if (part.size > 0) part.size.formatBytes() else "大小未知",
+                            showDivider = index != partitions.lastIndex,
+                            onClick = { if (!busy) selected = part },
+                            trailing = if (selected?.name == part.name) {
+                                {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = "已选中",
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
             }
 
             item {

@@ -34,7 +34,7 @@
         tools:ignore="ScopedStorage" />
 
     <application
-        android:name="com.bacosta.d.box.lan.FileTransferApplication"
+        android:name=".BoxApplication"
         android:label="自用工具箱"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Box"

@@ -61,7 +61,13 @@ fun PrismSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text = title, style = titleStyle ?: PrismType.Headline, color = colors.onSurfaceVariant)
+            // 分组标题比行标题小一号：footnote 13/18 w600。
+            // 行标题已经是 headline 17/22 w600，两者不能同级。
+            Text(
+                text = title,
+                style = titleStyle ?: PrismType.FootnoteEmphasized,
+                color = colors.onSurfaceVariant,
+            )
             if (caption != null) {
                 Text(text = caption, style = PrismType.Footnote, color = colors.onSurfaceVariant)
             }
@@ -143,7 +149,7 @@ fun PrismListRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = titleStyle ?: PrismType.Body,
+                    style = titleStyle ?: PrismType.Headline,
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -151,7 +157,7 @@ fun PrismListRow(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = subtitleStyle ?: PrismType.Subheadline,
+                        style = subtitleStyle ?: PrismType.Footnote,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -216,7 +222,7 @@ fun PrismValueRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = value,
-                    style = PrismType.Body,
+                    style = PrismType.Footnote,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                 )

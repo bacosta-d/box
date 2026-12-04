@@ -73,6 +73,7 @@ fun DashboardPage() {
     var powerNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var cpuFreqs by remember { mutableStateOf<List<CpuCoreFreq>>(emptyList()) }
     var mem by remember { mutableStateOf<MemSnapshot?>(null) }
+    var battery by remember { mutableStateOf<ChargePower.Reading?>(null) }
 
     val coreCount = remember { Runtime.getRuntime().availableProcessors() }
 
@@ -80,6 +81,7 @@ fun DashboardPage() {
         while (true) {
             cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
             mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
+            battery = withContext(Dispatchers.IO) { ChargePower.read(context) }
             delay(1000)
         }
     }
@@ -276,7 +278,7 @@ fun DashboardPage() {
                                 d?.let { String.format(java.util.Locale.US, "%.1f ℃", it.batteryTemp) } ?: "—",
                             )
                             MetricLine("健康", d?.batteryHealth ?: "—")
-                            MetricLine("状态", if (d?.charging == true) "充电中" else "未充电")
+                            MetricLine("状态", batteryStateText(battery, d))
                         }
                         else -> {
                             MetricLine("连接方式", d?.networkType ?: "—")
@@ -353,6 +355,20 @@ private fun systemLine(d: DeviceSnapshot): String {
     } else {
         "$os · Android ${d.androidVersion} · API ${d.sdkInt}"
     }
+}
+
+/**
+ * 电池状态文案：
+ * 充电时显示充电功率（如「充电中 9.7 W」），读不到功率就退回「充电中」；
+ * 未充电时显示「未充电」。
+ *
+ * 优先用每秒刷新的实时读数，没有时退回手动刷新拿到的快照。
+ */
+private fun batteryStateText(live: ChargePower.Reading?, d: DeviceSnapshot?): String {
+    val charging = live?.charging ?: d?.charging ?: return "—"
+    if (!charging) return "未充电"
+    val w = live?.displayWatts ?: d?.chargeWatts
+    return if (w != null) String.format(java.util.Locale.US, "充电中 %.1f W", w) else "充电中"
 }
 
 @Composable

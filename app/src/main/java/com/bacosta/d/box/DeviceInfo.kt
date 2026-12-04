@@ -44,6 +44,8 @@ data class DeviceSnapshot(
     val batteryTemp: Float,
     val batteryHealth: String,
     val charging: Boolean,
+    /** 充电功率（瓦）；未充电或读不到时为 null。 */
+    val chargeWatts: Double?,
     val screenWidth: Int,
     val screenHeight: Int,
     val densityDpi: Int,
@@ -76,6 +78,9 @@ object DeviceInfo {
         val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val health = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
         val plugged = (batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        val isCharging = plugged || status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        val charge = ChargePower.read(context)
 
         val dm: DisplayMetrics = context.resources.displayMetrics
         val (w, h) = screenSize(context, dm)
@@ -112,8 +117,8 @@ object DeviceInfo {
             batteryPercent = percent,
             batteryTemp = temp,
             batteryHealth = healthLabel(health),
-            charging = plugged || status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                status == BatteryManager.BATTERY_STATUS_FULL,
+            charging = isCharging,
+            chargeWatts = charge.displayWatts,
             screenWidth = w,
             screenHeight = h,
             densityDpi = dm.densityDpi,
@@ -133,6 +138,10 @@ object DeviceInfo {
         val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         return MemSnapshot(mi.totalMem, mi.availMem)
     }
+
+    /** 功率保留一位小数，太小或读数抖动时按 0 处理。 */
+    private fun roundWatts(w: Double): Double? =
+        if (w.isFinite() && w > 0.05) String.format(Locale.US, "%.1f", w).toDouble() else null
 
     private fun batteryLevel(i: Intent?): Int {
         val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
