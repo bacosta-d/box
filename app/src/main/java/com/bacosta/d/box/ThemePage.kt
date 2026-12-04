@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 private const val PAGE_STEP = 12
 
 @Composable
-fun ThemePage(onBack: () -> Unit) {
+fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -340,7 +340,10 @@ fun ThemePage(onBack: () -> Unit) {
                             text = if (resolving) "解析中…" else "加入下载中心",
                             enabled = !resolving,
                             onClick = {
-                                resolveAsset(sheet) { SystemDownload.file(context, it.url, detail?.name?.ifBlank { sheet.name } ?: sheet.name) }
+                                resolveAsset(sheet) {
+                                    SystemDownload.file(context, it.url, detail?.name?.ifBlank { sheet.name } ?: sheet.name)
+                                    onOpenDownloads()
+                                }
                             },
                         )
                         PrismButton(

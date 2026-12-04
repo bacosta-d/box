@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -68,6 +70,42 @@ class MainActivity : ComponentActivity() {
         )
         enableEdgeToEdge()
         setContent { BoxApp() }
+        // 默认下载器拦截（ADM 方式）：VIEW http(s) / SEND 分享的链接先进编辑面板
+        handleDownloadIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDownloadIntent(intent)
+        // recreate() 会重放同一个 launch intent；先清掉
+        setIntent(Intent(android.content.Intent.ACTION_MAIN))
+    }
+
+    /**
+     * ADM 式链接拦截：从 VIEW uri、分享文本、HTML 或剪贴板里提取第一个 URL，
+     * 交给下载中心的编辑面板（用户确认后再建任务）。
+     */
+    private fun handleDownloadIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {}
+            else -> return
+        }
+        val url = DownloadIntents.extractUrl(intent) ?: run {
+            if (intent.action != Intent.ACTION_VIEW ||
+                (intent.data?.scheme != "http" && intent.data?.scheme != "https")
+            ) {
+                toast(this, "没有找到链接")
+            }
+            return
+        }
+        pendingEditorUrl = url
+    }
+
+    companion object {
+        /** 冷启动 / onNewIntent 提取到的待编辑链接，由 BoxApp 消费。 */
+        var pendingEditorUrl: String? = null
     }
 }
 
@@ -101,6 +139,20 @@ fun BoxApp() {
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
+    // 默认下载器拦截：外部 http(s) / 分享链接先进编辑面板
+    var editorPrefill by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        // 冷启动与 onNewIntent 递来的链接
+        while (true) {
+            MainActivity.pendingEditorUrl?.let {
+                editorPrefill = it
+                MainActivity.pendingEditorUrl = null
+                tab = 2
+                route = Route.Tabs
+            }
+            kotlinx.coroutines.delay(300)
+        }
+    }
 
     var themeMode by remember { mutableStateOf(prefs.themeMode) }
     var outputDir by remember { mutableStateOf(prefs.outputDir) }
@@ -138,8 +190,7 @@ fun BoxApp() {
                     Box(Modifier.fillMaxSize()) {
                         when (tab) {
                             0 -> DashboardPage()
-                            1 -> ToolsPage(
-                                onOpenDefaultApps = { route = Route.DefaultApps },
+                            1 -> ToolsPage(                                onOpenDefaultApps = { route = Route.DefaultApps },
                                 onOpenCrashLogs = { route = Route.CrashLogs },
                                 onOpenGlassDock = { route = Route.GlassDock },
                                 onOpenTerminal = { route = Route.Terminal },
@@ -155,7 +206,11 @@ fun BoxApp() {
                                 onOpenProcessTextManager = { route = Route.ProcessTextManager },
                                 onOpenCloudParse = { route = Route.CloudParse },
                                 onOpenVideoParse = { route = Route.VideoParse },
-                                onOpenDownloads = { route = Route.Downloads },
+                            )
+                            2 -> DownloadsPage(
+                                onBack = { tab = 1 },
+                                prefill = editorPrefill,
+                                onEditorConsumed = { editorPrefill = null },
                             )
                             else -> SettingsPage(
                                 themeMode = themeMode,
@@ -219,7 +274,7 @@ fun BoxApp() {
 
                 Route.Github -> {
                     BackHandler { route = Route.Tabs }
-                    GitHubPage(onBack = { route = Route.Tabs })
+                    GitHubPage(onBack = { route = Route.Tabs }, onOpenDownloads = { route = Route.Downloads })
                 }
 
                 Route.Speed -> {
@@ -239,12 +294,12 @@ fun BoxApp() {
 
                 Route.Theme -> {
                     BackHandler { route = Route.Tabs }
-                    ThemePage(onBack = { route = Route.Tabs })
+                    ThemePage(onBack = { route = Route.Tabs }, onOpenDownloads = { route = Route.Downloads })
                 }
 
                 Route.AppStore -> {
                     BackHandler { route = Route.Tabs }
-                    AppStorePage(onBack = { route = Route.Tabs })
+                    AppStorePage(onBack = { route = Route.Tabs }, onOpenDownloads = { route = Route.Downloads })
                 }
 
                 Route.Lan -> {
@@ -269,17 +324,21 @@ fun BoxApp() {
 
                 Route.CloudParse -> {
                     BackHandler { route = Route.Tabs }
-                    CloudParsePage(onBack = { route = Route.Tabs })
+                    CloudParsePage(onBack = { route = Route.Tabs }, onOpenDownloads = { route = Route.Downloads })
                 }
 
                 Route.VideoParse -> {
                     BackHandler { route = Route.Tabs }
-                    VideoParsePage(onBack = { route = Route.Tabs })
+                    VideoParsePage(onBack = { route = Route.Tabs }, onOpenDownloads = { route = Route.Downloads })
                 }
 
                 Route.Downloads -> {
                     BackHandler { route = Route.Tabs }
-                    DownloadsPage(onBack = { route = Route.Tabs })
+                    DownloadsPage(
+                        onBack = { route = Route.Tabs },
+                        prefill = editorPrefill,
+                        onEditorConsumed = { editorPrefill = null },
+                    )
                 }
             }
 
@@ -325,6 +384,7 @@ private val dockItems: List<PrismDockItem>
     @Composable get() = listOf(
         PrismDockItem("本机") { on -> DockGlyph(Icons.Rounded.PhoneAndroid, on) },
         PrismDockItem("工具箱") { on -> DockGlyph(Icons.Rounded.Handyman, on) },
+        PrismDockItem("下载") { on -> DockGlyph(Icons.Rounded.DownloadDone, on) },
         PrismDockItem("设置") { on -> DockGlyph(Icons.Rounded.Settings, on) },
     )
 

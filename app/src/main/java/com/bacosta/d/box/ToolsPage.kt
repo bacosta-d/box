@@ -77,7 +77,6 @@ fun ToolsPage(
     onOpenProcessTextManager: () -> Unit,
     onOpenCloudParse: () -> Unit,
     onOpenVideoParse: () -> Unit,
-    onOpenDownloads: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -153,13 +152,6 @@ fun ToolsPage(
             category = "网络",
             icon = Icons.Rounded.Movie,
             onClick = onOpenVideoParse,
-        ),
-        ToolItem(
-            title = "下载中心",
-            subtitle = "下载任务与进度（多线程续传）",
-            category = "网络",
-            icon = Icons.Rounded.DownloadDone,
-            onClick = onOpenDownloads,
         ),
         ToolItem(
             title = "Cloudflare 测速",

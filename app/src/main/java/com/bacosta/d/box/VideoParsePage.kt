@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
  * 底层是 `:parse` 模块里的 YunX 移植版（抖音 / 快手 / 微博 / AcFun / B 站 / 小红书）。
  */
 @Composable
-fun VideoParsePage(onBack: () -> Unit) {
+fun VideoParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -97,11 +97,11 @@ fun VideoParsePage(onBack: () -> Unit) {
             busy = media.url
             progressText = "取直链…"
             runCatching {
-                // 交给系统下载器：不内建下载，直链要的 Referer / UA / Cookie 由系统带上
                 SystemDownload.media(context, media)
             }.onSuccess {
                 progressText = ""
-                toast(context, "已加入下载中心")
+                // 已入队，直接带用户去下载中心看任务
+                onOpenDownloads()
             }.onFailure {
                 progressText = ""
                 toast(context, it.parseMessage())
@@ -276,15 +276,15 @@ private fun VideoParseTab(
                                     }
                                 },
                                 showDivider = index != data.medias.lastIndex,
+                                // 文件行点击即下载
+                                onClick = { onDownload(media) },
                                 trailing = {
                                     if (busy == media.url) {
                                         Text(
-                                            text = "下载中",
+                                            text = "取直链…",
                                             style = PrismType.Caption2,
                                             color = colors.onSurfaceVariant,
                                         )
-                                    } else {
-                                        BoxInlineAction("下载") { onDownload(media) }
                                     }
                                 },
                             )

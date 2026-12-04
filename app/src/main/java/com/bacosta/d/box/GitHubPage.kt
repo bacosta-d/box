@@ -47,7 +47,7 @@ import io.github.prism.ui.PrismValueRow
 import kotlinx.coroutines.launch
 
 @Composable
-fun GitHubPage(onBack: () -> Unit) {
+fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -162,8 +162,10 @@ fun GitHubPage(onBack: () -> Unit) {
                                     if (asset.source) append(" · 源码包")
                                 },
                                 showDivider = index != release.assets.lastIndex,
+                                // 文件行点击即下载，下载完自动跳下载中心
                                 onClick = {
                                     SystemDownload.file(context, GitHub.mirrored(asset.url), asset.name)
+                                    onOpenDownloads()
                                 },
                                 trailing = {
                                     BoxCopyButton(GitHub.mirrored(asset.url), "复制")
@@ -171,7 +173,7 @@ fun GitHubPage(onBack: () -> Unit) {
                             )
                         }
                     }
-                    PrismListFooter("点一条加入下载中心（内置下载器）；右侧「复制」只复制地址。")
+                    PrismListFooter("点一条开始下载（内置下载器）；右侧「复制」只复制地址。")
                     Spacer(Modifier.height(24.dp))
                 }
             } else if (!loading && error == null) {

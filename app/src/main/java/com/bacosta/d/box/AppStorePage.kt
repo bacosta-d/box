@@ -76,7 +76,7 @@ import java.net.URL
  * 点一下把直链交给系统下载，应用自己不下、不装。
  */
 @Composable
-fun AppStorePage(onBack: () -> Unit) {
+fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -173,7 +173,7 @@ fun AppStorePage(onBack: () -> Unit) {
                                             toast(context, "没解析到下载地址")
                                         } else {
                                             SystemDownload.file(context, url, "${app.name}_${app.version}.apk")
-                                            toast(context, "已加入下载中心：${app.name}")
+                                            onOpenDownloads()
                                         }
                                     }
                                 },

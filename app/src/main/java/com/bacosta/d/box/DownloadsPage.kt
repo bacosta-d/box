@@ -2,32 +2,44 @@ package com.bacosta.d.box
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.dl.DownloadDirs
+import com.bacosta.d.box.dl.DownloadEditor
+import com.bacosta.d.box.dl.DownloadItem
 import com.bacosta.d.box.dl.DownloadStatus
 import com.bacosta.d.box.dl.DownloadStore
 import com.bacosta.d.box.dl.FileOpener
@@ -45,23 +57,56 @@ import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
 
 /**
+ * 编辑器打开的对象：null id 表示新建（移植自 ADM 的 EditorTarget）。
+ */
+data class EditorTarget(val id: Long?, val prefillUrl: String? = null)
+
+/**
  * 下载中心：自建下载器（`dl` 包）的任务列表与操作。
  *
  * 引擎来自 ADM-COUI 的移植（分片多线程 + Range 续传 + 并发排队 + 真名探测 +
- * 每任务请求头），所有工具的下载都从这里走。
+ * 每任务请求头），所有工具的下载都从这里走。右下角 FAB 新建任务（ADM 编辑器），
+ * 外部分享的链接也进这个编辑器。
  */
 @Composable
-fun DownloadsPage(onBack: () -> Unit) {
+fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val items by DownloadStore.items.collectAsState()
     val scope = rememberCoroutineScope()
+    // 编辑器打开的对象：null = 关闭；EditorTarget(null) = 新建
+    var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
+
+    // 外部（分享 / VIEW）递来的链接：进编辑面板让用户确认
+    LaunchedEffect(prefill) {
+        if (prefill != null) {
+            editorTarget = EditorTarget(id = null, prefillUrl = prefill)
+            onEditorConsumed()
+        }
+    }
+
+    fun start(item: DownloadItem) {
+        DownloadStore.add(item)
+        DownloadStore.startDownload(context, item.id)
+    }
 
     PrismScaffold(
         title = "下载中心",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            // ADM 的「新建下载」入口
+            IconButton(onClick = { editorTarget = EditorTarget(id = null) }) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = "新建下载",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
     ) { padding ->
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier
                 .fillMaxWidth()
@@ -106,10 +151,43 @@ fun DownloadsPage(onBack: () -> Unit) {
             item {
                 PrismListFooter(
                     "下载器内置多线程与断点续传；文件在 ${DownloadDirs.boxDl()}。" +
-                        "点完成的任务直接打开。",
+                        "点完成的任务直接打开，右上角 + 新建任务。",
                 )
             }
         }
+        // ADM 式 FAB：右下角新建下载
+        Surface(
+            onClick = { editorTarget = EditorTarget(id = null) },
+            shape = CircleShape,
+            color = colors.primary,
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 22.dp, bottom = 28.dp),
+        ) {
+            Icon(
+                Icons.Rounded.Add,
+                contentDescription = "新建下载",
+                tint = colors.onPrimary,
+                modifier = Modifier
+                    .padding(16.dp)
+                    .size(26.dp),
+            )
+        }
+        }
+    }
+
+    val editing = editorTarget
+    if (editing != null) {
+        DownloadEditor(
+            existing = editing.id?.let { DownloadStore.find(it) },
+            initialUrl = editing.prefillUrl,
+            onSave = { item ->
+                editorTarget = null
+                start(item)
+            },
+            onCancel = { editorTarget = null },
+        )
     }
 }
 

@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  * 底层是 `:parse` 模块里的 YunX 移植版（夸克 / UC / 蓝奏云 / 蓝奏优享）。
  */
 @Composable
-fun CloudParsePage(onBack: () -> Unit) {
+fun CloudParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -182,11 +182,11 @@ fun CloudParsePage(onBack: () -> Unit) {
             progressText = "取直链…"
             runCatching {
                 val link = CloudResolver.download(current, file)
-                // 交给系统下载器：不内建下载，直链要的 Cookie / Referer 由系统带上
                 SystemDownload.cloud(context, link)
             }.onSuccess {
                 progressText = ""
-                toast(context, "已加入下载中心")
+                // 已入队，直接带用户去下载中心看任务
+                onOpenDownloads()
             }.onFailure {
                 progressText = ""
                 toast(context, it.parseMessage())
@@ -360,20 +360,19 @@ private fun CloudParseTab(
                             trailing = {
                                 if (busy == file.fid) {
                                     Text(
-                                        text = "处理中",
+                                        text = "取直链…",
                                         style = PrismType.Caption2,
                                         color = colors.onSurfaceVariant,
                                     )
                                 } else if (file.isdir) {
                                     BoxInlineAction("打开") { onOpenFolder(file) }
-                                } else {
-                                    BoxInlineAction("下载") { onDownload(file) }
                                 }
                             },
+                            // 文件行点击即下载（文件夹是进目录）
                             onClick = if (file.isdir) {
                                 { onOpenFolder(file) }
                             } else {
-                                null
+                                { onDownload(file) }
                             },
                         )
                     }
