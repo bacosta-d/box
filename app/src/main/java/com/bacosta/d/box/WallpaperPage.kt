@@ -7,9 +7,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,12 +45,12 @@ import com.bacosta.d.box.wall.WallpaperSettings
 import com.bacosta.d.box.wall.WallpaperUi
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismMetrics
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismToggleRow
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
@@ -263,13 +265,20 @@ fun WallpaperPage(onBack: () -> Unit) {
             }
 
             item {
-                PrismButtonRow {
+                // 按钮排布与玻璃 Dock 一致：12dp 间隔的紧凑行，主次按钮配对
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     PrismButton(
                         text = "选主图",
                         onClick = { pickMain.launch("image/*") },
                         modifier = Modifier.weight(1f),
                     )
-                    PrismButton(
+                    PrismTonalButton(
                         text = "选底图",
                         onClick = { pickBase.launch("image/*") },
                         modifier = Modifier.weight(1f),
@@ -279,16 +288,20 @@ fun WallpaperPage(onBack: () -> Unit) {
             }
 
             item {
-                // 组间距遵循 prism 的 35dp 规则
-                Spacer(Modifier.height(PrismMetrics.listSectionGap))
-                PrismButtonRow {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     PrismButton(
                         text = if (working) "处理中…" else "设为壁纸",
                         onClick = { setWallpaper() },
                         modifier = Modifier.weight(1f),
                         enabled = preview != null && !working,
                     )
-                    PrismButton(
+                    PrismTonalButton(
                         text = "导出 PNG",
                         onClick = { export() },
                         modifier = Modifier.weight(1f),
@@ -366,6 +379,7 @@ fun WallpaperPage(onBack: () -> Unit) {
 
             if (showAdvanced) {
                 item {
+                    Spacer(Modifier.height(PrismMetrics.listSectionGap))
                     PrismListGroup {
                         WallpaperUi.NumberRow(
                             title = "底图模糊半径",
@@ -420,6 +434,8 @@ fun WallpaperPage(onBack: () -> Unit) {
             }
 
             item {
+                // 与上一张卡片之间留组间距；这张卡片放信息与恢复默认
+                Spacer(Modifier.height(PrismMetrics.listSectionGap))
                 PrismListGroup {
                     PrismListRow(
                         title = "画布尺寸",
@@ -429,6 +445,25 @@ fun WallpaperPage(onBack: () -> Unit) {
                     PrismListRow(
                         title = "产物目录",
                         subtitle = WallpaperOutput.dir(context),
+                        showDivider = true,
+                    )
+                    PrismListRow(
+                        title = "恢复默认参数",
+                        subtitle = "缩放、圆角、模糊、压暗条回到默认值",
+                        onClick = {
+                            geometry = WallpaperGeometry(
+                                scalePercent = WallpaperGeometry.DEFAULT_SCALE_PERCENT,
+                                offsetX = 0,
+                                offsetY = 0,
+                                cornerRadius = WallpaperGeometry.DEFAULT_CORNER_RADIUS,
+                            )
+                            shadeHeight = 0
+                            shadeAlpha = 120
+                            mainAlpha = 255
+                            blurRadius = 24
+                            persist()
+                            notice = "已恢复默认参数"
+                        },
                     )
                 }
             }
