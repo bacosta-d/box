@@ -53,6 +53,14 @@ class WallpaperSettings(context: Context) {
         get() = sp.getInt("status_shade_alpha", 100)
         set(value) = sp.edit().putInt("status_shade_alpha", value.coerceIn(0, 100)).apply()
 
+    /** 状态栏阴影样式 0–11（0 = 关闭）。 */
+    var statusShadeStyle: Int
+        get() = sp.getInt("status_shade_style", 1)
+        set(value) = sp.edit().putInt(
+            "status_shade_style",
+            value.coerceIn(0, StatusShadeTexture.STYLE_COUNT),
+        ).apply()
+
     /** 主图不透明度 0–255。 */
     var mainAlpha: Int
         get() = sp.getInt("main_alpha", 255)
@@ -85,6 +93,7 @@ class WallpaperSettings(context: Context) {
         shadowAlphaPercent = shadowAlphaPercent,
         statusShadeAlphaPercent = statusShadeAlphaPercent,
         mainAlpha = mainAlpha,
+        statusShadeStyle = statusShadeStyle,
     )
 
     companion object {

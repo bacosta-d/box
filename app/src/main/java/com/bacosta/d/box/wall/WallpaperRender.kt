@@ -44,10 +44,13 @@ object WallpaperRender {
         val statusShadeAlphaPercent: Int = 100,
         /** 主图不透明度 0–255。 */
         val mainAlpha: Int = 255,
+        /** 状态栏阴影样式 0–11（0 = 关闭，1–11 各一种云状）。 */
+        val statusShadeStyle: Int = 1,
     ) {
         companion object {
-            /** 状态栏压暗高度：取原版贴图比例（720×200 → 宽 × 200/720）。 */
-            fun statusShadeHeight(canvasWidth: Int): Int = canvasWidth * 200 / 720
+            /** 状态栏阴影高度：贴图等比（宽 × 200/720，对齐原版 5/18）。 */
+            fun statusShadeHeight(canvasWidth: Int): Int =
+                StatusShadeTexture.heightFor(canvasWidth)
         }
     }
 
@@ -166,14 +169,10 @@ object WallpaperRender {
             }
         }
 
-        // 3) 状态栏压暗：画在最上层。原版贴图本身偏淡，
-        //    100% 映射到 ~55% 黑，避免顶上一条死黑。
-        drawStatusShade(
-            canvas,
-            canvasWidth,
-            Options.statusShadeHeight(canvasWidth),
-            options.statusShadeAlphaPercent.coerceIn(0, 100) * 140 / 100,
-        )
+        // 3) 状态栏阴影：程序化云状贴图（11 种样式），画在最上层。
+        //    对齐原版：贴图宽 = 画布宽、高 = 5/18 宽，从状态栏实际高度
+        //    开始向下铺（d = 状态栏高度），先乘不透明度再画。
+        drawStatusShade(canvas, canvasWidth, canvasHeight, options)
         return Result(out, mainRect)
     }
 
@@ -241,21 +240,39 @@ object WallpaperRender {
         }
     }
 
-    /** 状态栏压暗：屏幕顶部向下的渐变条（上端最暗）。 */
-    private fun drawStatusShade(canvas: Canvas, canvasWidth: Int, height: Int, alpha: Int) {
-        if (height <= 0 || alpha <= 0) return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val colors = intArrayOf(
-            Color.argb(alpha, 0, 0, 0),
-            Color.argb(alpha / 2, 0, 0, 0),
-            Color.argb(0, 0, 0, 0),
-        )
-        paint.shader = LinearGradient(
-            0f, 0f, 0f, height.toFloat(),
-            colors, floatArrayOf(0f, 0.45f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(0f, 0f, canvasWidth.toFloat(), height.toFloat(), paint)
+    /**
+     * 状态栏阴影：云状贴图铺在画布顶部。
+     *
+     * 对齐原版 `I()`：贴图缩放到画布宽 × 5/18 高，左上对齐 (0, 状态栏高度)，
+     * 整体乘不透明度后叠加。样式 0 = 不画。
+     */
+    private fun drawStatusShade(
+        canvas: Canvas,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        options: Options,
+    ) {
+        if (options.statusShadeStyle <= 0) return
+        val height = Options.statusShadeHeight(canvasWidth)
+        if (height <= 0 || height >= canvasHeight) return
+        val top = statusBarHeight().coerceAtMost(canvasHeight - height)
+        val bitmap = StatusShadeTexture.scaledWithAlpha(
+            options.statusShadeStyle,
+            canvasWidth,
+            height,
+            options.statusShadeAlphaPercent,
+        ) ?: return
+        canvas.drawBitmap(bitmap, 0f, top.toFloat(), null)
+        bitmap.recycle()
+    }
+
+    /** 状态栏实际高度（资源 dimen；取不到回退 0，阴影贴到画布顶）。 */
+    private fun statusBarHeight(): Int = try {
+        val cls = Class.forName("com.android.internal.R\$dimen")
+        val id = cls.getField("status_bar_height").get(null)?.toString()?.toInt() ?: 0
+        android.content.res.Resources.getSystem().getDimensionPixelSize(id)
+    } catch (e: Throwable) {
+        0
     }
 
     /**
