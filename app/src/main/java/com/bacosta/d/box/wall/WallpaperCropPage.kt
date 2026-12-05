@@ -1,32 +1,22 @@
 package com.bacosta.d.box.wall
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CropFree
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,54 +31,63 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.BoxBackGlyph
-import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismScaffold
-import io.github.prism.ui.PrismType
-import kotlin.math.max
-import kotlin.math.min
+import io.github.prism.ui.PrismButton
+import io.github.prism.ui.PrismTonalButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import kotlin.math.roundToInt
 
 /**
- * 裁剪页：调整主图在壁纸里的缩放与位置。
+ * 取色页：拖动预览选择主图的裁切焦点，微调卡片参数。
  *
- * 交互是氢气的做法——拖动图来平移、双击复位——但按 box 的方式重写：
- * 参数用数值直输，不靠循环切换；预览区不挂黑幕布，直接显示壁纸成品。
+ * 拖动 = 移动取色焦点（原图哪一部分显示在卡片里）；
+ * 双击 = 焦点回正中。卡片宽高、圆角在主页调，这里也可微调。
  */
 @Composable
 fun WallpaperCropPage(
     source: Bitmap,
-    base: Bitmap?,
     canvasWidth: Int,
     canvasHeight: Int,
     initial: WallpaperGeometry,
     onBack: () -> Unit,
     onApply: (WallpaperGeometry) -> Unit,
 ) {
-    val colors = LocalPrismColors.current
     val density = LocalDensity.current
-
     var geo by remember { mutableStateOf(initial) }
 
-    // 预览：宽度铺满，高度按壁纸比例
-    val previewW = 360
-    val previewH = (previewW.toFloat() * canvasHeight / canvasWidth).roundToInt().coerceAtLeast(1)
+    // 预览：宽 360 的缩略成品
+    val thumbW = 360
+    val thumbH = (thumbW.toFloat() * canvasHeight / canvasWidth).roundToInt().coerceAtLeast(1)
+    val blurScale = thumbW.toFloat() / canvasWidth
 
-    val composed = remember(source, base, geo, previewW, previewH) {
-        composeThumb(source, base, previewW, previewH, geo)
+    val composed = remember(source, geo, thumbW, thumbH) {
+        WallpaperRender.compose(
+            canvasWidth = thumbW,
+            canvasHeight = thumbH,
+            main = source,
+            base = null,
+            geometry = geo,
+            options = WallpaperRender.Options(
+                shadowAlphaPercent = 100,
+                statusShadeAlphaPercent = 0,
+            ),
+            blurScale = blurScale,
+        )
     }
 
     PrismScaffold(
-        title = "裁剪主图",
-        subtitle = "拖动调整位置",
+        title = "取色与微调",
+        subtitle = "拖动移动焦点 · 双击回正中",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
@@ -100,8 +99,7 @@ fun WallpaperCropPage(
             ),
         ) {
             item {
-                // 预览按壁纸比例显示，高度封顶 45% 屏高，参数区要露在下面
-                val density = LocalDensity.current
+                // 预览按壁纸比例，高度封顶 45% 屏高
                 val contentW = with(density) {
                     (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() - 32.dp)
                 }
@@ -119,34 +117,35 @@ fun WallpaperCropPage(
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
-                        bitmap = composed.asImageBitmap(),
-                        contentDescription = "裁剪预览",
+                        bitmap = composed.bitmap.asImageBitmap(),
+                        contentDescription = "取色预览",
                         modifier = Modifier
                             .width(boxW)
                             .fillMaxHeight()
                             .pointerInput(geo) {
                                 detectTapGestures(
-                                    onDoubleTap = { geo = geo.reset() },
+                                    onDoubleTap = { geo = geo.copy(focusX = 0.5f, focusY = 0.5f) },
                                 )
                             }
                             .pointerInput(geo) {
                                 detectDragGestures { change, dragAmount ->
                                     change.consume()
-                                    // 拖动像素换算回成品像素
-                                    val scale = canvasWidth.toFloat() / size.width
+                                    // 拖动 → 焦点反向移动（图往左拖 = 看右边的内容）
+                                    val dx = dragAmount.x / size.width
+                                    val dy = dragAmount.y / size.height
                                     geo = geo.copy(
-                                        offsetX = geo.offsetX + (dragAmount.x * scale).roundToInt(),
-                                        offsetY = geo.offsetY + (dragAmount.y * scale).roundToInt(),
+                                        focusX = (geo.focusX - dx * 2f).coerceIn(0f, 1f),
+                                        focusY = (geo.focusY - dy * 2f).coerceIn(0f, 1f),
                                     )
                                 }
                             },
                         contentScale = ContentScale.FillBounds,
                     )
-                    // 主图边框：告诉用户图落在哪
-                    Canvas(Modifier.size(boxW, boxH)) {
+                    // 主图卡片边框
+                    Canvas(Modifier.fillMaxSize()) {
                         val rect = geo.mainRect(canvasWidth, canvasHeight)
-                        val sx = size.width / canvasWidth.toFloat()
-                        val sy = size.height / canvasHeight.toFloat()
+                        val sx = size.width / canvasWidth
+                        val sy = size.height / canvasHeight
                         drawRect(
                             color = ComposeColor.White.copy(alpha = 0.9f),
                             topLeft = Offset(rect.left * sx, rect.top * sy),
@@ -158,10 +157,16 @@ fun WallpaperCropPage(
             }
 
             item {
-                PrismButtonRow {
-                    PrismButton(
-                        text = "重置",
-                        onClick = { geo = geo.reset() },
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PrismTonalButton(
+                        text = "重置焦点",
+                        onClick = { geo = geo.copy(focusX = 0.5f, focusY = 0.5f) },
                         modifier = Modifier.weight(1f),
                     )
                     PrismButton(
@@ -173,43 +178,68 @@ fun WallpaperCropPage(
             }
 
             item {
-                PrismSectionHeader(title = "主图", first = true)
+                PrismSectionHeader(title = "焦点")
                 PrismListGroup {
                     WallpaperUi.NumberRow(
-                        title = "缩放",
-                        value = geo.scalePercent,
+                        title = "水平焦点",
+                        value = (geo.focusX * 100).roundToInt(),
                         suffix = "%",
                         step = 5,
-                        minValue = 10,
-                        maxValue = 300,
+                        minValue = 0,
+                        maxValue = 100,
                         showDivider = true,
-                        onChange = { geo = geo.copy(scalePercent = it) },
+                        onChange = { geo = geo.copy(focusX = it / 100f) },
                     )
                     WallpaperUi.NumberRow(
-                        title = "水平偏移",
-                        value = geo.offsetX,
+                        title = "垂直焦点",
+                        value = (geo.focusY * 100).roundToInt(),
+                        suffix = "%",
+                        step = 5,
+                        minValue = 0,
+                        maxValue = 100,
+                        onChange = { geo = geo.copy(focusY = it / 100f) },
+                    )
+                }
+            }
+
+            item {
+                PrismSectionHeader(title = "卡片")
+                PrismListGroup {
+                    WallpaperUi.NumberRow(
+                        title = "顶部间距",
+                        value = geo.topGap,
                         suffix = "px",
-                        step = 8,
-                        minValue = -2000,
-                        maxValue = 2000,
+                        step = 16,
+                        minValue = 0,
+                        maxValue = canvasHeight,
                         showDivider = true,
-                        onChange = { geo = geo.copy(offsetX = it) },
+                        onChange = { geo = geo.copy(topGap = it) },
                     )
                     WallpaperUi.NumberRow(
-                        title = "垂直偏移",
-                        value = geo.offsetY,
+                        title = "主图宽",
+                        value = geo.mainWidth,
                         suffix = "px",
-                        step = 8,
-                        minValue = -2000,
-                        maxValue = 2000,
+                        step = 24,
+                        minValue = 0,
+                        maxValue = canvasWidth,
                         showDivider = true,
-                        onChange = { geo = geo.copy(offsetY = it) },
+                        onChange = { geo = geo.copy(mainWidth = it) },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "主图高",
+                        value = geo.mainHeight,
+                        suffix = "px",
+                        step = 24,
+                        minValue = 0,
+                        maxValue = canvasHeight,
+                        showDivider = true,
+                        onChange = { geo = geo.copy(mainHeight = it) },
                     )
                     WallpaperUi.NumberRow(
                         title = "圆角",
                         value = geo.cornerRadius,
                         suffix = "px",
-                        step = 8,
+                        step = 6,
                         minValue = 0,
                         maxValue = 200,
                         onChange = { geo = geo.copy(cornerRadius = it) },
@@ -218,94 +248,15 @@ fun WallpaperCropPage(
             }
 
             item {
+                PrismSectionHeader(title = "其他")
                 PrismListGroup {
                     PrismListRow(
-                        title = "重置",
-                        subtitle = "回到居中、默认大小",
-                        onClick = { geo = geo.reset() },
+                        title = "全部重置",
+                        subtitle = "回到默认构图",
+                        onClick = { geo = WallpaperGeometry.DEFAULT },
                     )
                 }
             }
         }
     }
-}
-
-/**
- * 主图几何参数：相对默认尺寸的缩放倍数 + 居中基准上的偏移 + 圆角。
- *
- * 用「缩放 + 偏移」而不是绝对宽高，好处是换屏幕尺寸时构图比例不变。
- */
-data class WallpaperGeometry(
-    /** 缩放百分比，10–300。 */
-    val scalePercent: Int,
-    /** 水平偏移像素，相对居中位置。 */
-    val offsetX: Int,
-    /** 垂直偏移像素，相对默认顶部位置。 */
-    val offsetY: Int,
-    /** 圆角像素。 */
-    val cornerRadius: Int,
-) {
-    val scale: Float get() = scalePercent / 100f
-
-    fun reset() = WallpaperGeometry(
-        scalePercent = DEFAULT_SCALE_PERCENT,
-        offsetX = 0,
-        offsetY = 0,
-        cornerRadius = DEFAULT_CORNER_RADIUS,
-    )
-
-    /** 主图在成品里的落点（成品像素坐标）。 */
-    fun mainRect(canvasWidth: Int, canvasHeight: Int): RectF {
-        val baseW = canvasWidth * 67 / 72
-        val baseH = canvasHeight / 3
-        val w = (baseW * scale).roundToInt().coerceAtLeast(1)
-        val h = (baseH * scale).roundToInt().coerceAtLeast(1)
-        val left = (canvasWidth - w) / 2f + offsetX
-        val top = canvasHeight / 8f + offsetY
-        return RectF(left, top, left + w, top + h)
-    }
-
-    companion object {
-        const val DEFAULT_SCALE_PERCENT = 100
-        const val DEFAULT_CORNER_RADIUS = 32
-    }
-}
-
-/** 缩略合成：底图 + 主图（按几何参数摆）+ 压暗条。 */
-internal fun composeThumb(
-    main: Bitmap,
-    base: Bitmap?,
-    width: Int,
-    height: Int,
-    geo: WallpaperGeometry,
-): Bitmap {
-    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    val layer = base ?: main
-    if (layer != null) {
-        canvas.drawBitmap(
-            layer,
-            Rect(0, 0, layer.width, layer.height),
-            Rect(0, 0, width, height),
-            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
-        )
-    } else {
-        canvas.drawColor(Color.DKGRAY)
-    }
-    // 主图：按几何参数摆
-    val canvasW = 1200
-    val canvasH = (width.toFloat() / height * canvasW).roundToInt().coerceAtLeast(1)
-    val rect = geo.mainRect(canvasW, canvasH)
-    val sx = width.toFloat() / canvasW
-    val sy = height.toFloat() / canvasH
-    val dst = RectF(rect.left * sx, rect.top * sy, rect.right * sx, rect.bottom * sy)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    if (geo.cornerRadius > 0) {
-        val clip = android.graphics.Path().apply {
-            addRoundRect(dst, geo.cornerRadius * sx, geo.cornerRadius * sx, android.graphics.Path.Direction.CW)
-        }
-        canvas.clipPath(clip)
-    }
-    canvas.drawBitmap(main, null, dst, paint)
-    return out
 }

@@ -13,14 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -57,14 +58,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.min
 
 /**
- * 氢壁纸：主图 + 底图合成一张壁纸。
+ * 氢壁纸：主图卡片 + 模糊底图合成一张壁纸。
  *
- * 交互沿用「氢气」(com.forhklx.hydrogen) 的思路——
- * 选主图、选底图、调主图大小与位置、设成壁纸或导出 PNG——
- * 但实现按 box 的风格重写：Compose + prism 组件，参数用步进器直输，
+ * 视觉对齐原版：主图是带投影的圆角卡片，浮在模糊底图上。
+ * 参数沿用原版模型——顶部间距 / 圆角 / 主图宽 / 主图高 / 阴影不透明度；
  * 产物按 box 的统一输出路径落盘。
  */
 @Composable
@@ -79,13 +78,12 @@ fun WallpaperPage(onBack: () -> Unit) {
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var working by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var showAdvanced by remember { mutableStateOf(false) }
     var cropping by remember { mutableStateOf(false) }
 
     // 参数
     var geometry by remember { mutableStateOf(prefs.geometry) }
-    var shadeHeight by remember { mutableStateOf(prefs.shadeHeight) }
-    var shadeAlpha by remember { mutableStateOf(prefs.shadeAlpha) }
+    var shadowAlpha by remember { mutableStateOf(prefs.shadowAlphaPercent) }
+    var statusShadeAlpha by remember { mutableStateOf(prefs.statusShadeAlphaPercent) }
     var mainAlpha by remember { mutableStateOf(prefs.mainAlpha) }
     var blurRadius by remember { mutableStateOf(prefs.blurRadius) }
     var mainAsBase by remember { mutableStateOf(prefs.mainAsBase) }
@@ -97,22 +95,24 @@ fun WallpaperPage(onBack: () -> Unit) {
     val canvasW = prefs.canvasWidth.takeIf { it > 0 } ?: screen.first
     val canvasH = prefs.canvasHeight.takeIf { it > 0 } ?: screen.second
 
-    // 主图 / 底图任一变化就重算预览
     LaunchedEffect(
-        mainImage, baseImage, geometry, shadeHeight, shadeAlpha, mainAlpha,
+        mainImage, baseImage, geometry, shadowAlpha, statusShadeAlpha, mainAlpha,
         blurRadius, mainAsBase, canvasW, canvasH,
     ) {
         val main = mainImage
-        val base = baseImage
-        if (main == null && base == null) {
+        if (main == null && baseImage == null) {
             preview = null
             return@LaunchedEffect
         }
         preview = withContext(Dispatchers.Default) {
-            buildPreview(
-                main, base, canvasW, canvasH, geometry,
-                shadeHeight, shadeAlpha, mainAlpha, blurRadius, mainAsBase,
-            )
+            WallpaperRender.compose(
+                canvasWidth = canvasW,
+                canvasHeight = canvasH,
+                main = main,
+                base = baseImage,
+                geometry = geometry,
+                options = prefs.options(),
+            ).bitmap
         }
     }
 
@@ -140,11 +140,22 @@ fun WallpaperPage(onBack: () -> Unit) {
 
     fun persist() {
         prefs.geometry = geometry
-        prefs.shadeHeight = shadeHeight
-        prefs.shadeAlpha = shadeAlpha
+        prefs.shadowAlphaPercent = shadowAlpha
+        prefs.statusShadeAlphaPercent = statusShadeAlpha
         prefs.mainAlpha = mainAlpha
         prefs.blurRadius = blurRadius
         prefs.mainAsBase = mainAsBase
+    }
+
+    fun resetAll() {
+        geometry = WallpaperGeometry.DEFAULT
+        shadowAlpha = 100
+        statusShadeAlpha = 100
+        mainAlpha = 255
+        blurRadius = 24
+        mainAsBase = true
+        persist()
+        notice = "已恢复默认参数"
     }
 
     fun setWallpaper() {
@@ -188,7 +199,6 @@ fun WallpaperPage(onBack: () -> Unit) {
         if (main != null) {
             WallpaperCropPage(
                 source = main,
-                base = baseImage,
                 canvasWidth = canvasW,
                 canvasHeight = canvasH,
                 initial = geometry,
@@ -206,7 +216,7 @@ fun WallpaperPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "氢壁纸",
-        subtitle = "主图 + 底图合成壁纸",
+        subtitle = "主图卡片 + 模糊底图",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
@@ -218,29 +228,37 @@ fun WallpaperPage(onBack: () -> Unit) {
             ),
         ) {
             item {
-                // 有图时按壁纸比例显示，没图时不占位
                 val shot = preview
                 if (shot != null) {
                     val ratio = canvasW.toFloat() / canvasH.toFloat().coerceAtLeast(1f)
                     val density = androidx.compose.ui.platform.LocalDensity.current
-                    val boxW = with(density) {
-                        (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() - 32.dp)
+                    val containerW = with(density) {
+                        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
                     }
+                    val containerH = with(density) {
+                        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
+                    }
+                    // 预览框完整容纳壁纸：宽度 = 栏宽-32，高度按比例，
+                    // 高度超过 62% 屏高时以高度为准缩宽，保证整幅可见
+                    val maxW = containerW - 32.dp
+                    val maxH = containerH * 0.62f
+                    val boxH = (maxW / ratio).coerceAtMost(maxH)
+                    val boxW = boxH * ratio
                     Box(
                         Modifier
                             .padding(horizontal = 16.dp)
                             .fillMaxWidth()
-                            .height(with(density) { (boxW / ratio).coerceAtMost(420.dp) }),
+                            .height(boxH),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Image(
                             bitmap = shot.asImageBitmap(),
                             contentDescription = "壁纸预览",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.width(boxW).fillMaxHeight(),
+                            contentScale = ContentScale.FillBounds,
                         )
                     }
                 } else {
-                    // 空态：没有图时不画黑幕布，只放一段紧凑的提示
                     Column(
                         Modifier
                             .padding(horizontal = 16.dp)
@@ -265,7 +283,6 @@ fun WallpaperPage(onBack: () -> Unit) {
             }
 
             item {
-                // 按钮排布与玻璃 Dock 一致：12dp 间隔的紧凑行，主次按钮配对
                 Spacer(Modifier.height(12.dp))
                 Row(
                     Modifier
@@ -323,12 +340,11 @@ fun WallpaperPage(onBack: () -> Unit) {
             }
 
             item {
-                // 不是页面上第一个分组，要带 35dp 的组间距
-                PrismSectionHeader(title = "合成")
+                PrismSectionHeader(title = "参数")
                 PrismListGroup {
                     PrismToggleRow(
                         title = "主图作底图",
-                        subtitle = "把主图降采样铺满整屏当背景",
+                        subtitle = "把主图降采样模糊后铺满整屏当背景",
                         checked = mainAsBase,
                         onCheckedChange = {
                             mainAsBase = it
@@ -337,35 +353,22 @@ fun WallpaperPage(onBack: () -> Unit) {
                         showDivider = true,
                     )
                     PrismListRow(
-                        title = "裁剪主图",
-                        subtitle = "缩放与位置",
+                        title = "取色焦点",
+                        subtitle = "裁切保留哪一部分（进裁剪页调整）",
                         showDivider = true,
                         enabled = mainImage != null,
                         onClick = { cropping = true },
                     )
                     WallpaperUi.NumberRow(
-                        title = "缩放",
-                        value = geometry.scalePercent,
-                        suffix = "%",
-                        step = 5,
-                        minValue = 10,
-                        maxValue = 300,
-                        showDivider = true,
-                        onChange = {
-                            geometry = geometry.copy(scalePercent = it)
-                            persist()
-                        },
-                    )
-                    WallpaperUi.NumberRow(
-                        title = "上下位置",
-                        value = geometry.offsetY,
+                        title = "顶部间距",
+                        value = geometry.topGap,
                         suffix = "px",
                         step = 16,
-                        minValue = -2000,
-                        maxValue = 2000,
+                        minValue = 0,
+                        maxValue = canvasH,
                         showDivider = true,
                         onChange = {
-                            geometry = geometry.copy(offsetY = it)
+                            geometry = geometry.copy(topGap = it)
                             persist()
                         },
                     )
@@ -373,7 +376,7 @@ fun WallpaperPage(onBack: () -> Unit) {
                         title = "圆角",
                         value = geometry.cornerRadius,
                         suffix = "px",
-                        step = 8,
+                        step = 6,
                         minValue = 0,
                         maxValue = 200,
                         showDivider = true,
@@ -382,72 +385,83 @@ fun WallpaperPage(onBack: () -> Unit) {
                             persist()
                         },
                     )
-                    PrismListRow(
-                        title = "高级参数",
-                        subtitle = "模糊、压暗条、透明度",
-                        onClick = { showAdvanced = !showAdvanced },
+                    WallpaperUi.NumberRow(
+                        title = "主图宽",
+                        value = geometry.mainWidth,
+                        suffix = "px",
+                        step = 24,
+                        minValue = 0,
+                        maxValue = canvasW,
+                        showDivider = true,
+                        onChange = {
+                            geometry = geometry.copy(mainWidth = it)
+                            persist()
+                        },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "主图高",
+                        value = geometry.mainHeight,
+                        suffix = "px",
+                        step = 24,
+                        minValue = 0,
+                        maxValue = canvasH,
+                        showDivider = true,
+                        onChange = {
+                            geometry = geometry.copy(mainHeight = it)
+                            persist()
+                        },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "主图阴影不透明度",
+                        value = shadowAlpha,
+                        step = 10,
+                        minValue = 0,
+                        maxValue = 100,
+                        showDivider = true,
+                        onChange = {
+                            shadowAlpha = it
+                            persist()
+                        },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "状态栏阴影不透明度",
+                        value = statusShadeAlpha,
+                        step = 10,
+                        minValue = 0,
+                        maxValue = 100,
+                        showDivider = true,
+                        onChange = {
+                            statusShadeAlpha = it
+                            persist()
+                        },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "底图模糊半径",
+                        value = blurRadius,
+                        step = 4,
+                        minValue = 0,
+                        maxValue = 50,
+                        showDivider = true,
+                        onChange = {
+                            blurRadius = it
+                            persist()
+                        },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "主图不透明度",
+                        value = mainAlpha,
+                        step = 16,
+                        minValue = 0,
+                        maxValue = 255,
+                        onChange = {
+                            mainAlpha = it
+                            persist()
+                        },
                     )
                 }
             }
 
-            if (showAdvanced) {
-                item {
-                    Spacer(Modifier.height(PrismMetrics.listSectionGap))
-                    PrismListGroup {
-                        WallpaperUi.NumberRow(
-                            title = "底图模糊半径",
-                            value = blurRadius,
-                            step = 4,
-                            minValue = 0,
-                            maxValue = 50,
-                            showDivider = true,
-                            onChange = {
-                                blurRadius = it
-                                persist()
-                            },
-                        )
-                        WallpaperUi.NumberRow(
-                            title = "主图底部压暗高度",
-                            value = shadeHeight,
-                            suffix = "px",
-                            step = 16,
-                            minValue = 0,
-                            maxValue = 300,
-                            showDivider = true,
-                            onChange = {
-                                shadeHeight = it
-                                persist()
-                            },
-                        )
-                        WallpaperUi.NumberRow(
-                            title = "主图底部压暗浓度",
-                            value = shadeAlpha,
-                            step = 16,
-                            minValue = 0,
-                            maxValue = 255,
-                            showDivider = true,
-                            onChange = {
-                                shadeAlpha = it
-                                persist()
-                            },
-                        )
-                        WallpaperUi.NumberRow(
-                            title = "主图不透明度",
-                            value = mainAlpha,
-                            step = 16,
-                            minValue = 0,
-                            maxValue = 255,
-                            onChange = {
-                                mainAlpha = it
-                                persist()
-                            },
-                        )
-                    }
-                }
-            }
-
             item {
-                // 与上一张卡片之间留组间距；这张卡片放信息与恢复默认
                 Spacer(Modifier.height(PrismMetrics.listSectionGap))
                 PrismListGroup {
                     PrismListRow(
@@ -462,136 +476,11 @@ fun WallpaperPage(onBack: () -> Unit) {
                     )
                     PrismListRow(
                         title = "恢复默认参数",
-                        subtitle = "缩放、圆角、模糊、压暗条回到默认值",
-                        onClick = {
-                            geometry = WallpaperGeometry(
-                                scalePercent = WallpaperGeometry.DEFAULT_SCALE_PERCENT,
-                                offsetX = 0,
-                                offsetY = 0,
-                                cornerRadius = WallpaperGeometry.DEFAULT_CORNER_RADIUS,
-                            )
-                            shadeHeight = 0
-                            shadeAlpha = 120
-                            mainAlpha = 255
-                            blurRadius = 24
-                            persist()
-                            notice = "已恢复默认参数"
-                        },
+                        subtitle = "全部参数回到默认值",
+                        onClick = { resetAll() },
                     )
                 }
             }
-        }
-    }
-}
-
-/**
- * 合成预览：底图（可选，或由主图降采样） + 主图 + 压暗条。
- */
-private fun buildPreview(
-    main: Bitmap?,
-    base: Bitmap?,
-    canvasW: Int,
-    canvasH: Int,
-    geometry: WallpaperGeometry,
-    shadeHeight: Int,
-    shadeAlpha: Int,
-    mainAlpha: Int,
-    blurRadius: Int,
-    mainAsBase: Boolean,
-): Bitmap {
-    val baseLayer: Bitmap? = when {
-        base != null -> WallpaperRender.cropTo(base, canvasW, canvasH)
-        mainAsBase && main != null -> {
-            val scaled = WallpaperRender.cropTo(main, canvasW, canvasH)
-            if (scaled != null && blurRadius > 0) {
-                val blurred = blurBitmap(scaled, blurRadius)
-                if (blurred !== scaled) scaled.recycle()
-                blurred
-            } else {
-                scaled
-            }
-        }
-        else -> null
-    }
-    val result = WallpaperRender.compose(
-        canvasWidth = canvasW,
-        canvasHeight = canvasH,
-        base = baseLayer,
-        main = main,
-        baseColor = 0xFF101014.toInt(),
-        geometry = geometry,
-        topShadeHeight = shadeHeight,
-        topShadeAlpha = shadeAlpha,
-        mainAlpha = mainAlpha,
-    )
-    if (baseLayer != null && baseLayer !== main) baseLayer.recycle()
-    return result.bitmap
-}
-
-/**
- * 简单的高斯模糊近似（RenderScript 已不可用，这里用两遍盒式滤波）。
- */
-private fun blurBitmap(src: Bitmap, radius: Int): Bitmap {
-    if (radius <= 0) return src
-    val w = src.width
-    val h = src.height
-    val pixels = IntArray(w * h)
-    src.getPixels(pixels, 0, w, 0, 0, w, h)
-    val tmp = IntArray(pixels.size)
-    boxBlur(pixels, tmp, w, h, radius)
-    boxBlur(tmp, pixels, w, h, radius)
-    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    out.setPixels(pixels, 0, w, 0, 0, w, h)
-    return out
-}
-
-private fun boxBlur(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
-    val window = radius * 2 + 1
-    for (y in 0 until h) {
-        val row = y * w
-        var a = 0
-        var r = 0
-        var g = 0
-        var b = 0
-        for (i in -radius..radius) {
-            val c = src[row + i.coerceIn(0, w - 1)]
-            a += (c ushr 24) and 0xFF
-            r += (c shr 16) and 0xFF
-            g += (c shr 8) and 0xFF
-            b += c and 0xFF
-        }
-        for (x in 0 until w) {
-            dst[row + x] = ((a / window) shl 24) or
-                ((r / window) shl 16) or ((g / window) shl 8) or (b / window)
-            val outC = src[row + (x - radius).coerceIn(0, w - 1)]
-            val inC = src[row + (x + radius + 1).coerceIn(0, w - 1)]
-            a += ((inC ushr 24) and 0xFF) - ((outC ushr 24) and 0xFF)
-            r += ((inC shr 16) and 0xFF) - ((outC shr 16) and 0xFF)
-            g += ((inC shr 8) and 0xFF) - ((outC shr 8) and 0xFF)
-            b += (inC and 0xFF) - (outC and 0xFF)
-        }
-    }
-    for (x in 0 until w) {
-        var a = 0
-        var r = 0
-        var g = 0
-        var b = 0
-        for (i in -radius..radius) {
-            val c = src[i.coerceIn(0, h - 1) * w + x]
-            a += (c ushr 24) and 0xFF
-            r += (c shr 16) and 0xFF
-            g += (c shr 8) and 0xFF
-            b += c and 0xFF
-        }
-        for (y in 0 until h) {
-            dst[y * w + x] = ((a / window) shl 24) or
-                ((r / window) shl 16) or ((g / window) shl 8) or (b / window)
-            val outC = src[(y - radius).coerceIn(0, h - 1) * w + x]
-            val inC = src[(y + radius + 1).coerceIn(0, h - 1) * w + x]
-            a += ((inC ushr 24) and 0xFF) - ((outC ushr 24) and 0xFF)
-            r += ((inC shr 16) and 0xFF) - ((outC shr 16) and 0xFF)
-            g += ((inC shr 8) and 0xFF) - ((outC shr 8) and 0xFF)
-            b += (inC and 0xFF) - (outC and 0xFF)
         }
     }
 }

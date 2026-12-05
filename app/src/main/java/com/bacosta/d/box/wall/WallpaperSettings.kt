@@ -6,6 +6,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * 壁纸工具的偏好设置与产物落盘。
@@ -18,42 +19,39 @@ class WallpaperSettings(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** 主图几何：缩放 / 偏移 / 圆角。 */
+    /** 主图卡片几何：顶部间距 / 宽 / 高 / 圆角 / 焦点。 */
     var geometry: WallpaperGeometry
         get() = WallpaperGeometry(
-            scalePercent = sp.getInt("scale_percent", WallpaperGeometry.DEFAULT_SCALE_PERCENT),
-            offsetX = sp.getInt("offset_x", 0),
-            offsetY = sp.getInt("offset_y", 0),
-            cornerRadius = sp.getInt("corner_radius", WallpaperGeometry.DEFAULT_CORNER_RADIUS),
+            topGap = sp.getInt("top_gap", WallpaperGeometry.DEFAULT_TOP_GAP),
+            mainWidth = sp.getInt("main_width", WallpaperGeometry.DEFAULT_MAIN_WIDTH),
+            mainHeight = sp.getInt("main_height", WallpaperGeometry.DEFAULT_MAIN_HEIGHT),
+            cornerRadius = sp.getInt(
+                "corner_radius",
+                WallpaperGeometry.DEFAULT_CORNER_RADIUS,
+            ),
+            focusX = sp.getInt("focus_x", 50) / 100f,
+            focusY = sp.getInt("focus_y", 50) / 100f,
         )
         set(value) {
             sp.edit()
-                .putInt("scale_percent", value.scalePercent.coerceIn(10, 300))
-                .putInt("offset_x", value.offsetX)
-                .putInt("offset_y", value.offsetY)
+                .putInt("top_gap", value.topGap.coerceAtLeast(0))
+                .putInt("main_width", value.mainWidth.coerceAtLeast(0))
+                .putInt("main_height", value.mainHeight.coerceAtLeast(0))
                 .putInt("corner_radius", value.cornerRadius.coerceAtLeast(0))
+                .putInt("focus_x", (value.focusX * 100).roundToInt().coerceIn(0, 100))
+                .putInt("focus_y", (value.focusY * 100).roundToInt().coerceIn(0, 100))
                 .apply()
         }
 
-    /** 合成画布宽（0 = 跟随屏幕）。 */
-    var canvasWidth: Int
-        get() = sp.getInt("canvas_width", 0)
-        set(value) = sp.edit().putInt("canvas_width", value.coerceAtLeast(0)).apply()
+    /** 主图阴影不透明度 0–100。 */
+    var shadowAlphaPercent: Int
+        get() = sp.getInt("shadow_alpha", 100)
+        set(value) = sp.edit().putInt("shadow_alpha", value.coerceIn(0, 100)).apply()
 
-    /** 合成画布高（0 = 跟随屏幕）。 */
-    var canvasHeight: Int
-        get() = sp.getInt("canvas_height", 0)
-        set(value) = sp.edit().putInt("canvas_height", value.coerceAtLeast(0)).apply()
-
-    /** 状态栏压暗条高度（像素，0 = 不画）。 */
-    var shadeHeight: Int
-        get() = sp.getInt("shade_height", 0)
-        set(value) = sp.edit().putInt("shade_height", value.coerceAtLeast(0)).apply()
-
-    /** 压暗条不透明度 0–255。 */
-    var shadeAlpha: Int
-        get() = sp.getInt("shade_alpha", 120)
-        set(value) = sp.edit().putInt("shade_alpha", value.coerceIn(0, 255)).apply()
+    /** 状态栏阴影不透明度 0–100。 */
+    var statusShadeAlphaPercent: Int
+        get() = sp.getInt("status_shade_alpha", 100)
+        set(value) = sp.edit().putInt("status_shade_alpha", value.coerceIn(0, 100)).apply()
 
     /** 主图不透明度 0–255。 */
     var mainAlpha: Int
@@ -69,6 +67,25 @@ class WallpaperSettings(context: Context) {
     var blurRadius: Int
         get() = sp.getInt("blur_radius", 24)
         set(value) = sp.edit().putInt("blur_radius", value.coerceIn(0, 50)).apply()
+
+    /** 合成画布宽（0 = 跟随屏幕）。 */
+    var canvasWidth: Int
+        get() = sp.getInt("canvas_width", 0)
+        set(value) = sp.edit().putInt("canvas_width", value.coerceAtLeast(0)).apply()
+
+    /** 合成画布高（0 = 跟随屏幕）。 */
+    var canvasHeight: Int
+        get() = sp.getInt("canvas_height", 0)
+        set(value) = sp.edit().putInt("canvas_height", value.coerceAtLeast(0)).apply()
+
+    /** 组装合成选项。 */
+    fun options(): WallpaperRender.Options = WallpaperRender.Options(
+        mainAsBase = mainAsBase,
+        blurRadius = blurRadius,
+        shadowAlphaPercent = shadowAlphaPercent,
+        statusShadeAlphaPercent = statusShadeAlphaPercent,
+        mainAlpha = mainAlpha,
+    )
 
     companion object {
         private const val PREFS = "box_wallpaper"
