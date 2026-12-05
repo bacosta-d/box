@@ -119,6 +119,22 @@ object WallpaperRender {
         val radius = geometry.cornerRadius.coerceAtLeast(0).toFloat()
         var mainRect: RectF? = null
 
+        // 2) 状态栏阴影：程序化羽状贴图，底缘对齐主图卡片顶边
+        //    （原版贴图与主图同一起点 y=标题栏高度：横带盖在卡片顶上、
+        //    破碎顶缘伸进卡片上方的底图里——"卡片顶上一条黑带"）。
+        val bandHeight = Options.statusShadeHeight(canvasWidth)
+        val bandBitmap = StatusShadeTexture.scaledWithAlpha(
+            options.statusShadeStyle,
+            canvasWidth,
+            bandHeight,
+            options.statusShadeAlphaPercent,
+        )
+        if (bandBitmap != null) {
+            val bandTop = (rect.top - bandHeight).coerceAtLeast(0f)
+            canvas.drawBitmap(bandBitmap, 0f, bandTop, null)
+            bandBitmap.recycle()
+        }
+
         if (main != null) {
             // 1) 卡片投影：对齐原版贴图的摆法——阴影矩形与卡片同宽同顶，
             //    向下多出卡高的 6/42（≈14%），高斯模糊后只在下边缘与
@@ -169,10 +185,6 @@ object WallpaperRender {
             }
         }
 
-        // 3) 状态栏阴影：程序化云状贴图（11 种样式），画在最上层。
-        //    对齐原版：贴图宽 = 画布宽、高 = 5/18 宽，从状态栏实际高度
-        //    开始向下铺（d = 状态栏高度），先乘不透明度再画。
-        drawStatusShade(canvas, canvasWidth, canvasHeight, options)
         return Result(out, mainRect)
     }
 
@@ -238,41 +250,6 @@ object WallpaperRender {
             e.printStackTrace()
             null
         }
-    }
-
-    /**
-     * 状态栏阴影：云状贴图铺在画布顶部。
-     *
-     * 对齐原版 `I()`：贴图缩放到画布宽 × 5/18 高，左上对齐 (0, 状态栏高度)，
-     * 整体乘不透明度后叠加。样式 0 = 不画。
-     */
-    private fun drawStatusShade(
-        canvas: Canvas,
-        canvasWidth: Int,
-        canvasHeight: Int,
-        options: Options,
-    ) {
-        if (options.statusShadeStyle <= 0) return
-        val height = Options.statusShadeHeight(canvasWidth)
-        if (height <= 0 || height >= canvasHeight) return
-        val top = statusBarHeight().coerceAtMost(canvasHeight - height)
-        val bitmap = StatusShadeTexture.scaledWithAlpha(
-            options.statusShadeStyle,
-            canvasWidth,
-            height,
-            options.statusShadeAlphaPercent,
-        ) ?: return
-        canvas.drawBitmap(bitmap, 0f, top.toFloat(), null)
-        bitmap.recycle()
-    }
-
-    /** 状态栏实际高度（资源 dimen；取不到回退 0，阴影贴到画布顶）。 */
-    private fun statusBarHeight(): Int = try {
-        val cls = Class.forName("com.android.internal.R\$dimen")
-        val id = cls.getField("status_bar_height").get(null)?.toString()?.toInt() ?: 0
-        android.content.res.Resources.getSystem().getDimensionPixelSize(id)
-    } catch (e: Throwable) {
-        0
     }
 
     /**

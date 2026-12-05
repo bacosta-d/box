@@ -66,15 +66,20 @@ class WallpaperSettings(context: Context) {
         get() = sp.getInt("main_alpha", 255)
         set(value) = sp.edit().putInt("main_alpha", value.coerceIn(0, 255)).apply()
 
-    /** 是否把主图降采样后当作底图。 */
+    /** 是否把主图降采样后当作底图（原版默认关，铺纯色）。 */
     var mainAsBase: Boolean
-        get() = sp.getBoolean("main_as_base", true)
+        get() = sp.getBoolean("main_as_base", false)
         set(value) = sp.edit().putBoolean("main_as_base", value).apply()
 
     /** 底图模糊半径（0–50）。 */
     var blurRadius: Int
         get() = sp.getInt("blur_radius", 24)
         set(value) = sp.edit().putInt("blur_radius", value.coerceIn(0, 50)).apply()
+
+    /** 自定义底色（ARGB；默认对齐原版 #EDEDED）。 */
+    var baseColor: Int
+        get() = sp.getInt("base_color", 0xFFEDEDED.toInt())
+        set(value) = sp.edit().putInt("base_color", value).apply()
 
     /** 合成画布宽（0 = 跟随屏幕）。 */
     var canvasWidth: Int
@@ -94,6 +99,7 @@ class WallpaperSettings(context: Context) {
         statusShadeAlphaPercent = statusShadeAlphaPercent,
         mainAlpha = mainAlpha,
         statusShadeStyle = statusShadeStyle,
+        baseColor = baseColor,
     )
 
     companion object {

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.wall.WallpaperCropPage
+import com.bacosta.d.box.wall.WallpaperColorPage
 import com.bacosta.d.box.wall.WallpaperGeometry
 import com.bacosta.d.box.wall.WallpaperOutput
 import com.bacosta.d.box.wall.WallpaperRender
@@ -88,6 +89,8 @@ fun WallpaperPage(onBack: () -> Unit) {
     var mainAlpha by remember { mutableStateOf(prefs.mainAlpha) }
     var blurRadius by remember { mutableStateOf(prefs.blurRadius) }
     var mainAsBase by remember { mutableStateOf(prefs.mainAsBase) }
+    var baseColor by remember { mutableStateOf(prefs.baseColor) }
+    var pickingColor by remember { mutableStateOf(false) }
 
     val screen = remember {
         val metrics = context.resources.displayMetrics
@@ -98,7 +101,7 @@ fun WallpaperPage(onBack: () -> Unit) {
 
     LaunchedEffect(
         mainImage, baseImage, geometry, shadowAlpha, statusShadeAlpha, statusShadeStyle,
-        mainAlpha, blurRadius, mainAsBase, canvasW, canvasH,
+        mainAlpha, blurRadius, mainAsBase, baseColor, canvasW, canvasH,
     ) {
         val main = mainImage
         if (main == null && baseImage == null) {
@@ -147,6 +150,7 @@ fun WallpaperPage(onBack: () -> Unit) {
         prefs.mainAlpha = mainAlpha
         prefs.blurRadius = blurRadius
         prefs.mainAsBase = mainAsBase
+        prefs.baseColor = baseColor
     }
 
     fun resetAll() {
@@ -156,9 +160,23 @@ fun WallpaperPage(onBack: () -> Unit) {
         statusShadeStyle = 1
         mainAlpha = 255
         blurRadius = 24
-        mainAsBase = true
+        mainAsBase = false
+        baseColor = 0xFFEDEDED.toInt()
         persist()
         notice = "已恢复默认参数"
+    }
+
+    if (pickingColor) {
+        WallpaperColorPage(
+            initialColor = baseColor,
+            onBack = { pickingColor = false },
+            onApply = {
+                baseColor = it
+                persist()
+                pickingColor = false
+            },
+        )
+        return
     }
 
     fun setWallpaper() {
@@ -347,13 +365,19 @@ fun WallpaperPage(onBack: () -> Unit) {
                 PrismListGroup {
                     PrismToggleRow(
                         title = "主图作底图",
-                        subtitle = "把主图降采样模糊后铺满整屏当背景",
+                        subtitle = "关掉时铺「自定义底色」的纯色（原版默认）",
                         checked = mainAsBase,
                         onCheckedChange = {
                             mainAsBase = it
                             persist()
                         },
                         showDivider = true,
+                    )
+                    PrismListRow(
+                        title = "自定义底色",
+                        subtitle = "#%06X".format(baseColor and 0xFFFFFF),
+                        showDivider = true,
+                        onClick = { pickingColor = true },
                     )
                     PrismListRow(
                         title = "取色焦点",
