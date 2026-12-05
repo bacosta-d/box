@@ -357,6 +357,19 @@ fun WallpaperPage(onBack: () -> Unit) {
                         },
                     )
                     WallpaperUi.NumberRow(
+                        title = "上下位置",
+                        value = geometry.offsetY,
+                        suffix = "px",
+                        step = 16,
+                        minValue = -2000,
+                        maxValue = 2000,
+                        showDivider = true,
+                        onChange = {
+                            geometry = geometry.copy(offsetY = it)
+                            persist()
+                        },
+                    )
+                    WallpaperUi.NumberRow(
                         title = "圆角",
                         value = geometry.cornerRadius,
                         suffix = "px",
