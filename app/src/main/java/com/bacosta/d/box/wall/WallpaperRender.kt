@@ -180,10 +180,7 @@ object WallpaperRender {
         base: Bitmap?,
         main: Bitmap?,
         baseColor: Int,
-        mainWidth: Int,
-        mainHeight: Int,
-        mainTop: Int,
-        cornerRadius: Float,
+        geometry: WallpaperGeometry,
         topShadeHeight: Int,
         topShadeAlpha: Int,
         mainAlpha: Int = 255,
@@ -195,18 +192,20 @@ object WallpaperRender {
             canvas.drawBitmap(base, 0f, 0f, null)
         }
         var mainRect: RectF? = null
-        if (main != null && mainWidth > 0 && mainHeight > 0) {
+        if (main != null) {
+            val rect = geometry.mainRect(canvasWidth, canvasHeight)
+            val drawW = rect.width().roundToInt().coerceAtLeast(1)
+            val drawH = rect.height().roundToInt().coerceAtLeast(1)
             // 等比缩放塞进主图框，别把图拉变形
-            val scaled = scaleToFit(main, mainWidth, mainHeight)
-            val drawW = scaled.width
-            val drawH = scaled.height
-            val left = ((canvasWidth - drawW) / 2f).roundToInt()
-            drawOn(canvas, out, scaled, left, mainTop, cornerRadius, mainAlpha)
+            val scaled = scaleToFit(main, drawW, drawH)
+            val left = rect.left.roundToInt() + (drawW - scaled.width) / 2
+            val top = rect.top.roundToInt() + (drawH - scaled.height) / 2
+            drawOn(canvas, out, scaled, left, top, geometry.cornerRadius.toFloat(), mainAlpha)
             mainRect = RectF(
                 left.toFloat(),
-                mainTop.toFloat(),
-                (left + drawW).toFloat(),
-                (mainTop + drawH).toFloat(),
+                top.toFloat(),
+                (left + scaled.width).toFloat(),
+                (top + scaled.height).toFloat(),
             )
             if (scaled !== main) scaled.recycle()
         }

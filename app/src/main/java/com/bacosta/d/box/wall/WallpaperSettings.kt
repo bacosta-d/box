@@ -18,6 +18,23 @@ class WallpaperSettings(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** 主图几何：缩放 / 偏移 / 圆角。 */
+    var geometry: WallpaperGeometry
+        get() = WallpaperGeometry(
+            scalePercent = sp.getInt("scale_percent", WallpaperGeometry.DEFAULT_SCALE_PERCENT),
+            offsetX = sp.getInt("offset_x", 0),
+            offsetY = sp.getInt("offset_y", 0),
+            cornerRadius = sp.getInt("corner_radius", WallpaperGeometry.DEFAULT_CORNER_RADIUS),
+        )
+        set(value) {
+            sp.edit()
+                .putInt("scale_percent", value.scalePercent.coerceIn(10, 300))
+                .putInt("offset_x", value.offsetX)
+                .putInt("offset_y", value.offsetY)
+                .putInt("corner_radius", value.cornerRadius.coerceAtLeast(0))
+                .apply()
+        }
+
     /** 合成画布宽（0 = 跟随屏幕）。 */
     var canvasWidth: Int
         get() = sp.getInt("canvas_width", 0)
@@ -27,26 +44,6 @@ class WallpaperSettings(context: Context) {
     var canvasHeight: Int
         get() = sp.getInt("canvas_height", 0)
         set(value) = sp.edit().putInt("canvas_height", value.coerceAtLeast(0)).apply()
-
-    /** 主图显示宽（0 = 自动按 67/72 屏宽）。 */
-    var mainWidth: Int
-        get() = sp.getInt("main_width", 0)
-        set(value) = sp.edit().putInt("main_width", value.coerceAtLeast(0)).apply()
-
-    /** 主图显示高（0 = 自动按 1/3 屏高）。 */
-    var mainHeight: Int
-        get() = sp.getInt("main_height", 0)
-        set(value) = sp.edit().putInt("main_height", value.coerceAtLeast(0)).apply()
-
-    /** 主图顶边留白（0 = 自动）。 */
-    var mainTop: Int
-        get() = sp.getInt("main_top", 0)
-        set(value) = sp.edit().putInt("main_top", value.coerceAtLeast(0)).apply()
-
-    /** 主图圆角半径（像素）。 */
-    var cornerRadius: Int
-        get() = sp.getInt("corner_radius", 0)
-        set(value) = sp.edit().putInt("corner_radius", value.coerceAtLeast(0)).apply()
 
     /** 状态栏压暗条高度（像素，0 = 不画）。 */
     var shadeHeight: Int
@@ -62,11 +59,6 @@ class WallpaperSettings(context: Context) {
     var mainAlpha: Int
         get() = sp.getInt("main_alpha", 255)
         set(value) = sp.edit().putInt("main_alpha", value.coerceIn(0, 255)).apply()
-
-    /** 底图纯色（底图为空时用），ARGB。 */
-    var baseColor: Int
-        get() = sp.getInt("base_color", 0xFF101014.toInt())
-        set(value) = sp.edit().putInt("base_color", value).apply()
 
     /** 是否把主图降采样后当作底图。 */
     var mainAsBase: Boolean

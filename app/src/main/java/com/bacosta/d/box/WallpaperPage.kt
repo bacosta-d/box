@@ -7,22 +7,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,20 +31,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.wall.WallpaperCropPage
+import com.bacosta.d.box.wall.WallpaperGeometry
 import com.bacosta.d.box.wall.WallpaperOutput
 import com.bacosta.d.box.wall.WallpaperRender
 import com.bacosta.d.box.wall.WallpaperSettings
+import com.bacosta.d.box.wall.WallpaperUi
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
+import io.github.prism.ui.PrismMetrics
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismToggleRow
@@ -63,8 +61,9 @@ import kotlin.math.min
  * 氢壁纸：主图 + 底图合成一张壁纸。
  *
  * 交互沿用「氢气」(com.forhklx.hydrogen) 的思路——
- * 选主图、选底图、调主图显示宽高与留白、设成壁纸或导出 PNG——
- * 但实现按 box 的风格重写：Compose + prism 组件，产物按 box 的统一输出路径落盘。
+ * 选主图、选底图、调主图大小与位置、设成壁纸或导出 PNG——
+ * 但实现按 box 的风格重写：Compose + prism 组件，参数用步进器直输，
+ * 产物按 box 的统一输出路径落盘。
  */
 @Composable
 fun WallpaperPage(onBack: () -> Unit) {
@@ -79,12 +78,10 @@ fun WallpaperPage(onBack: () -> Unit) {
     var working by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
+    var cropping by remember { mutableStateOf(false) }
 
-    // 参数直接读偏好，改了就存
-    var mainWidth by remember { mutableStateOf(prefs.mainWidth) }
-    var mainHeight by remember { mutableStateOf(prefs.mainHeight) }
-    var mainTop by remember { mutableStateOf(prefs.mainTop) }
-    var cornerRadius by remember { mutableStateOf(prefs.cornerRadius) }
+    // 参数
+    var geometry by remember { mutableStateOf(prefs.geometry) }
     var shadeHeight by remember { mutableStateOf(prefs.shadeHeight) }
     var shadeAlpha by remember { mutableStateOf(prefs.shadeAlpha) }
     var mainAlpha by remember { mutableStateOf(prefs.mainAlpha) }
@@ -97,21 +94,11 @@ fun WallpaperPage(onBack: () -> Unit) {
     }
     val canvasW = prefs.canvasWidth.takeIf { it > 0 } ?: screen.first
     val canvasH = prefs.canvasHeight.takeIf { it > 0 } ?: screen.second
-    // 预览最多占 42% 屏高，下面的控件要露得出来
-    val screenHeightDp = remember {
-        val metrics = context.resources.displayMetrics
-        metrics.heightPixels / metrics.density
-    }
-    val screenWidthDp = remember {
-        val metrics = context.resources.displayMetrics
-        metrics.widthPixels / metrics.density
-    }
 
     // 主图 / 底图任一变化就重算预览
     LaunchedEffect(
-        mainImage, baseImage, mainWidth, mainHeight, mainTop,
-        cornerRadius, shadeHeight, shadeAlpha, mainAlpha, blurRadius, mainAsBase,
-        canvasW, canvasH,
+        mainImage, baseImage, geometry, shadeHeight, shadeAlpha, mainAlpha,
+        blurRadius, mainAsBase, canvasW, canvasH,
     ) {
         val main = mainImage
         val base = baseImage
@@ -121,8 +108,8 @@ fun WallpaperPage(onBack: () -> Unit) {
         }
         preview = withContext(Dispatchers.Default) {
             buildPreview(
-                main, base, canvasW, canvasH, mainWidth, mainHeight, mainTop,
-                cornerRadius, shadeHeight, shadeAlpha, mainAlpha, blurRadius, mainAsBase,
+                main, base, canvasW, canvasH, geometry,
+                shadeHeight, shadeAlpha, mainAlpha, blurRadius, mainAsBase,
             )
         }
     }
@@ -150,10 +137,7 @@ fun WallpaperPage(onBack: () -> Unit) {
     }
 
     fun persist() {
-        prefs.mainWidth = mainWidth
-        prefs.mainHeight = mainHeight
-        prefs.mainTop = mainTop
-        prefs.cornerRadius = cornerRadius
+        prefs.geometry = geometry
         prefs.shadeHeight = shadeHeight
         prefs.shadeAlpha = shadeAlpha
         prefs.mainAlpha = mainAlpha
@@ -197,6 +181,27 @@ fun WallpaperPage(onBack: () -> Unit) {
         }
     }
 
+    if (cropping) {
+        val main = mainImage
+        if (main != null) {
+            WallpaperCropPage(
+                source = main,
+                base = baseImage,
+                canvasWidth = canvasW,
+                canvasHeight = canvasH,
+                initial = geometry,
+                onBack = { cropping = false },
+                onApply = {
+                    geometry = it
+                    persist()
+                    cropping = false
+                },
+            )
+            return
+        }
+        cropping = false
+    }
+
     PrismScaffold(
         title = "氢壁纸",
         subtitle = "主图 + 底图合成壁纸",
@@ -206,47 +211,53 @@ fun WallpaperPage(onBack: () -> Unit) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = padding.calculateTopPadding() + 4.dp,
+                top = padding.calculateTopPadding() + PrismMetrics.appBarContentGap,
                 bottom = 40.dp,
             ),
         ) {
             item {
-                Box(
-                    Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(ComposeColor(0xFF17171C)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // 预览按壁纸原始比例显示：宽度占满（去掉内边距），高度封顶 42% 屏高
+                // 有图时按壁纸比例显示，没图时不占位
+                val shot = preview
+                if (shot != null) {
                     val ratio = canvasW.toFloat() / canvasH.toFloat().coerceAtLeast(1f)
-                    val maxH = screenHeightDp * 0.42f
-                    val boxW = screenWidthDp - 32f
-                    val boxH = min(boxW / ratio, maxH)
-                    Image(
-                        bitmap = (preview ?: blankBitmap(canvasW, canvasH)).asImageBitmap(),
-                        contentDescription = "壁纸预览",
-                        modifier = Modifier
-                            .width(boxW.dp)
-                            .height(boxH.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                    if (preview == null) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Rounded.Image,
-                                contentDescription = null,
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(36.dp),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "选一张主图开始",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val boxW = with(density) {
+                        (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() - 32.dp)
+                    }
+                    Box(
+                        Modifier
+                            .padding(horizontal = 16.dp)
+                            .fillMaxWidth()
+                            .height(with(density) { (boxW / ratio).coerceAtMost(420.dp) }),
+                    ) {
+                        Image(
+                            bitmap = shot.asImageBitmap(),
+                            contentDescription = "壁纸预览",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                } else {
+                    // 空态：没有图时不画黑幕布，只放一段紧凑的提示
+                    Column(
+                        Modifier
+                            .padding(horizontal = 16.dp)
+                            .fillMaxWidth()
+                            .padding(vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Image,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(36.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "选一张主图开始",
+                            style = PrismType.Footnote,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -268,6 +279,8 @@ fun WallpaperPage(onBack: () -> Unit) {
             }
 
             item {
+                // 组间距遵循 prism 的 35dp 规则
+                Spacer(Modifier.height(PrismMetrics.listSectionGap))
                 PrismButtonRow {
                     PrismButton(
                         text = if (working) "处理中…" else "设为壁纸",
@@ -286,17 +299,19 @@ fun WallpaperPage(onBack: () -> Unit) {
 
             if (notice != null) {
                 item {
+                    Spacer(Modifier.height(PrismMetrics.listHeaderGap))
                     Text(
                         text = notice.orEmpty(),
                         style = PrismType.Footnote,
                         color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
             }
 
             item {
-                PrismSectionHeader(title = "合成", first = true)
+                // 不是页面上第一个分组，要带 35dp 的组间距
+                PrismSectionHeader(title = "合成")
                 PrismListGroup {
                     PrismToggleRow(
                         title = "主图作底图",
@@ -309,38 +324,35 @@ fun WallpaperPage(onBack: () -> Unit) {
                         showDivider = true,
                     )
                     PrismListRow(
-                        title = "主图宽",
-                        subtitle = "$mainWidth px",
+                        title = "裁剪主图",
+                        subtitle = "缩放与位置",
                         showDivider = true,
-                        onClick = {
-                            mainWidth = if (mainWidth <= 0) canvasW * 2 / 3 else 0
+                        enabled = mainImage != null,
+                        onClick = { cropping = true },
+                    )
+                    WallpaperUi.NumberRow(
+                        title = "缩放",
+                        value = geometry.scalePercent,
+                        suffix = "%",
+                        step = 5,
+                        minValue = 10,
+                        maxValue = 300,
+                        showDivider = true,
+                        onChange = {
+                            geometry = geometry.copy(scalePercent = it)
                             persist()
                         },
                     )
-                    PrismListRow(
-                        title = "主图高",
-                        subtitle = "$mainHeight px",
-                        showDivider = true,
-                        onClick = {
-                            mainHeight = if (mainHeight <= 0) canvasH / 3 else 0
-                            persist()
-                        },
-                    )
-                    PrismListRow(
-                        title = "主图顶部留白",
-                        subtitle = "$mainTop px",
-                        showDivider = true,
-                        onClick = {
-                            mainTop = if (mainTop <= 0) canvasH / 8 else 0
-                            persist()
-                        },
-                    )
-                    PrismListRow(
+                    WallpaperUi.NumberRow(
                         title = "圆角",
-                        subtitle = "$cornerRadius px",
+                        value = geometry.cornerRadius,
+                        suffix = "px",
+                        step = 8,
+                        minValue = 0,
+                        maxValue = 200,
                         showDivider = true,
-                        onClick = {
-                            cornerRadius = if (cornerRadius <= 0) 32 else 0
+                        onChange = {
+                            geometry = geometry.copy(cornerRadius = it)
                             persist()
                         },
                     )
@@ -355,38 +367,51 @@ fun WallpaperPage(onBack: () -> Unit) {
             if (showAdvanced) {
                 item {
                     PrismListGroup {
-                        PrismListRow(
+                        WallpaperUi.NumberRow(
                             title = "底图模糊半径",
-                            subtitle = "$blurRadius",
+                            value = blurRadius,
+                            step = 4,
+                            minValue = 0,
+                            maxValue = 50,
                             showDivider = true,
-                            onClick = {
-                                blurRadius = (blurRadius + 8) % 56
+                            onChange = {
+                                blurRadius = it
                                 persist()
                             },
                         )
-                        PrismListRow(
+                        WallpaperUi.NumberRow(
                             title = "压暗条高度",
-                            subtitle = "$shadeHeight px",
+                            value = shadeHeight,
+                            suffix = "px",
+                            step = 16,
+                            minValue = 0,
+                            maxValue = 300,
                             showDivider = true,
-                            onClick = {
-                                shadeHeight = (shadeHeight + 32) % 160
+                            onChange = {
+                                shadeHeight = it
                                 persist()
                             },
                         )
-                        PrismListRow(
+                        WallpaperUi.NumberRow(
                             title = "压暗条浓度",
-                            subtitle = "$shadeAlpha / 255",
+                            value = shadeAlpha,
+                            step = 16,
+                            minValue = 0,
+                            maxValue = 255,
                             showDivider = true,
-                            onClick = {
-                                shadeAlpha = (shadeAlpha + 32) % 256
+                            onChange = {
+                                shadeAlpha = it
                                 persist()
                             },
                         )
-                        PrismListRow(
+                        WallpaperUi.NumberRow(
                             title = "主图不透明度",
-                            subtitle = "$mainAlpha / 255",
-                            onClick = {
-                                mainAlpha = (mainAlpha + 32) % 256
+                            value = mainAlpha,
+                            step = 16,
+                            minValue = 0,
+                            maxValue = 255,
+                            onChange = {
+                                mainAlpha = it
                                 persist()
                             },
                         )
@@ -412,17 +437,6 @@ fun WallpaperPage(onBack: () -> Unit) {
 }
 
 /**
- * 空预览用的占位图（纯色）。
- */
-private fun blankBitmap(width: Int, height: Int): Bitmap {
-    val w = if (width > 0) width else 1080
-    val h = if (height > 0) height else 2400
-    return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
-        eraseColor(0xFF17171C.toInt())
-    }
-}
-
-/**
  * 合成预览：底图（可选，或由主图降采样） + 主图 + 压暗条。
  */
 private fun buildPreview(
@@ -430,10 +444,7 @@ private fun buildPreview(
     base: Bitmap?,
     canvasW: Int,
     canvasH: Int,
-    mainWidth: Int,
-    mainHeight: Int,
-    mainTop: Int,
-    cornerRadius: Int,
+    geometry: WallpaperGeometry,
     shadeHeight: Int,
     shadeAlpha: Int,
     mainAlpha: Int,
@@ -454,19 +465,13 @@ private fun buildPreview(
         }
         else -> null
     }
-    val mw = if (mainWidth > 0) mainWidth else canvasW * 67 / 72
-    val mh = if (mainHeight > 0) mainHeight else canvasH / 3
-    val top = if (mainTop > 0) mainTop else canvasH / 8
     val result = WallpaperRender.compose(
         canvasWidth = canvasW,
         canvasHeight = canvasH,
         base = baseLayer,
         main = main,
         baseColor = 0xFF101014.toInt(),
-        mainWidth = mw,
-        mainHeight = mh,
-        mainTop = top,
-        cornerRadius = cornerRadius.toFloat(),
+        geometry = geometry,
         topShadeHeight = shadeHeight,
         topShadeAlpha = shadeAlpha,
         mainAlpha = mainAlpha,
