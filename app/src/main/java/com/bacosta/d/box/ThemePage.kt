@@ -341,7 +341,12 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             enabled = !resolving,
                             onClick = {
                                 resolveAsset(sheet) {
-                                    SystemDownload.file(context, it.url, detail?.name?.ifBlank { sheet.name } ?: sheet.name)
+                                    SystemDownload.file(
+                                        context,
+                                        it.url,
+                                        detail?.name?.ifBlank { sheet.name } ?: sheet.name,
+                                        SystemDownload.Sub.THEMES,
+                                    )
                                     onOpenDownloads()
                                 }
                             },

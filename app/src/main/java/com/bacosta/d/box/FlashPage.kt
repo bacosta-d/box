@@ -65,6 +65,7 @@ import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.core.BoxPaths
 import java.security.MessageDigest
 
 private data class Partition(val name: String, val size: Long)
@@ -497,7 +498,8 @@ private fun runExtract(
     verify: Boolean,
     onLog: (String) -> Unit = {},
 ): String {
-    val dir = rawDir.trim().trimEnd('/').ifBlank { "/sdcard/Download/box/images" }
+    // 兜底目录跟随统一输出路径（设置里可改），不要写死 /sdcard
+    val dir = rawDir.trim().trimEnd('/').ifBlank { BoxPaths.DEFAULT_OUTPUT_DIR + "/images" }
     if (!dir.startsWith("/")) return "保存目录要以 / 开头"
     if (dir.contains('\'') || dir.contains('\n')) return "保存目录不能包含单引号或换行"
     val path = "$dir/${part.name}-${timestamp()}.img"

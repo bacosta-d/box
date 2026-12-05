@@ -1,9 +1,9 @@
 package com.bacosta.d.box.lan.transfer
 
 import android.content.Context
-import android.os.Environment
 import android.util.Base64
 import android.util.Log
+import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.lan.model.ChatMessage
 import com.bacosta.d.box.lan.model.Device
 import com.bacosta.d.box.lan.model.MessageDirection
@@ -503,12 +503,12 @@ class TransferEngine private constructor(context: Context) {
         return json.decodeFromString(NetworkMessage.serializer(), String(bytes))
     }
 
-    /** box 的统一产物目录：/sdcard/Download/box，与其它工具同一处。 */
+    /** box 的统一产物目录：跟随设置里的「输出路径」，与其它工具同一处。 */
     private fun boxOutputDir(): File =
-        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "box")
+        File(BoxPaths.outputRoot(appContext))
 
     /**
-     * 解析落盘文件：优先 /sdcard/Download/box（已声明 MANAGE_EXTERNAL_STORAGE），
+     * 解析落盘文件：优先统一输出目录（已声明 MANAGE_EXTERNAL_STORAGE），
      * 目录建不出来时退到应用私有 Download，保证接收本身不失败。
      */
     private fun resolveSaveFile(fileName: String): File {

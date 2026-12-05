@@ -134,6 +134,7 @@ sealed interface Route {
     data object CloudParse : Route
     data object VideoParse : Route
     data object Downloads : Route
+    data object Wallpaper : Route
 }
 
 @Composable
@@ -213,6 +214,7 @@ fun BoxApp() {
                                 onOpenProcessTextManager = { route = Route.ProcessTextManager },
                                 onOpenCloudParse = { route = Route.CloudParse },
                                 onOpenVideoParse = { route = Route.VideoParse },
+                                onOpenWallpaper = { route = Route.Wallpaper },
                             )
                             2 -> DownloadsPage(
                                 onBack = { tab = 1 },
@@ -350,6 +352,11 @@ fun BoxApp() {
                         prefill = editorPrefill,
                         onEditorConsumed = { editorPrefill = null },
                     )
+                }
+
+                Route.Wallpaper -> {
+                    BackHandler { route = Route.Tabs }
+                    WallpaperPage(onBack = { route = Route.Tabs })
                 }
             }
 

@@ -22,13 +22,28 @@ import com.bacosta.d.box.parse.Media
 object SystemDownload {
 
     /**
+     * 下载产物的分类子目录（都落在 `<输出根>/dl/` 下面）。
+     *
+     * 分类是为了不让几十个文件堆在一个目录里；值是**相对**名，
+     * 由 [com.bacosta.d.box.dl.DownloadDirs] 拼到下载根下。
+     */
+    object Sub {
+        const val CLOUD = "cloud"
+        const val VIDEO = "video"
+        const val APPS = "apps"
+        const val THEMES = "themes"
+        const val GITHUB = "github"
+        const val UPDATE = "update"
+    }
+
+    /**
      * 解析出的云盘直链：带平台下发的游客 Cookie 与 Referer。
      */
     fun cloud(context: Context, link: DownloadLink): Long = enqueue(
         context = context,
         url = link.downloadUrl,
         fileName = link.filename.ifBlank { link.fid.ifBlank { "download" } },
-        subDir = "cloud",
+        subDir = Sub.CLOUD,
         headers = buildMap {
             if (link.guestCookie.isNotBlank()) put("Cookie", link.guestCookie)
             if (link.referer.isNotBlank()) put("Referer", link.referer)
@@ -42,7 +57,7 @@ object SystemDownload {
         context = context,
         url = media.url,
         fileName = media.fileName.ifBlank { "media" },
-        subDir = "video",
+        subDir = Sub.VIDEO,
         headers = media.headers + headers,
     )
 
@@ -66,6 +81,10 @@ object SystemDownload {
     /**
      * 建任务并入队。文件名只是初始值，引擎探测到 Content-Disposition
      * 或重定向真名后会自动修正。
+     *
+     * @param subDir **相对**子目录名（如 `cloud`），不要传绝对路径。
+     *   绝对路径会被 [DownloadDirs] 当成相对名再拼一次，产出
+     *   `…/dl/sdcard/Download/box/dl/cloud/…` 这种嵌套路径。
      */
     private fun enqueue(
         context: Context,
@@ -79,7 +98,7 @@ object SystemDownload {
             context = context,
             url = url,
             fileName = sanitize(fileName),
-            subDir = DownloadDirs.current(context, subDir).trimEnd('/'),
+            subDir = subDir,
             headers = headers,
         )
     }

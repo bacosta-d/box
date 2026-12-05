@@ -46,7 +46,7 @@ object BootAnimMaker {
     const val MAX_FRAMES = 1200
 
     /** 统一输出路径下的开机动画目录（根目录在设置里改）。 */
-    fun exportDir(root: String): String = root.trimEnd('/') + "/bootanim"
+    fun exportDir(root: String): String = com.bacosta.d.box.core.BoxPaths.canonicalize(root).trimEnd('/') + "/bootanim"
 
     enum class Fit(val label: String) {
         COVER("铺满裁切"),

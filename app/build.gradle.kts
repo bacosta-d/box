@@ -64,6 +64,8 @@ kotlin {
 
 dependencies {
     implementation(project(":prism"))
+    // 公共层：全 App 统一的产物路径规则（app / lan 共用）
+    implementation(project(":core"))
     // 局域网会话：Mosend 安卓端的前后端（协议 / 发现 / 传输 / 界面）
     implementation(project(":lan"))
     // 云盘解析与视频解析：YunX 的解析层移植（夸克 / UC / 蓝奏 / 抖音 / 快手 / 微博 / B 站 …）

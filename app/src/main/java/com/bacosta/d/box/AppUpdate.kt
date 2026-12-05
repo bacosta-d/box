@@ -100,7 +100,7 @@ object AppUpdate {
      * 把 APK 链接交给系统下载器（存到 公共下载/box/）。
      */
     fun openDownload(context: Context, apkUrl: String) {
-        SystemDownload.file(context, apkUrl)
+        SystemDownload.file(context, apkUrl, subDir = SystemDownload.Sub.UPDATE)
     }
 
     /** 打开 release 页面。 */

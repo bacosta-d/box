@@ -32,7 +32,11 @@ object DownloadStore {
     /** 分片临时目录：留在应用私有存储，重启后仍可续传。 */
     fun workDir(): File = File(appContext.filesDir, "work").apply { mkdirs() }
 
-    /** 默认下载目录。 */
+    /**
+     * 下载目录（绝对路径）。
+     *
+     * @param subDir 相对子目录名（如 `cloud`），或绝对路径（原样使用，不二次拼接）。
+     */
     fun downloadDir(subDir: String = ""): String =
         File(DownloadDirs.current(appContext, subDir)).apply { mkdirs() }.absolutePath
 
@@ -215,7 +219,52 @@ object DownloadStore {
                     chunkBytes = obj.optLong("chunk", 0L),
                 )
             }
-        }.getOrDefault(emptyList())
+        }.getOrDefault(emptyList()).let { migrateNested(it) }
+    }
+
+    /**
+     * 迁移旧版写坏的嵌套路径。
+     *
+     * 旧版把绝对路径当子目录名再拼一次，任务路径成了
+     * `…/box/dl/sdcard/Download/box/dl/cloud/x.apk`。
+     * 这里把路径修正，并把已经落盘的文件搬到正确位置，
+     * 免得升级后旧文件再也找不到。
+     */
+    private fun migrateNested(items: List<DownloadItem>): List<DownloadItem> {
+        var changed = false
+        val fixed = items.map { item ->
+            val oldPath = item.path
+            val newPath = DownloadDirs.repairNested(appContext, oldPath)
+            if (newPath == oldPath || !moveFile(oldPath, newPath)) {
+                item
+            } else {
+                changed = true
+                item.copy(path = newPath)
+            }
+        }
+        if (changed) {
+            _items.value = fixed
+            persist()
+        }
+        return fixed
+    }
+
+    /** 把文件搬到新位置，公共目录还要把 MediaStore 行一起搬。 */
+    private fun moveFile(oldPath: String, newPath: String): Boolean {
+        val old = File(oldPath)
+        val new = File(newPath)
+        if (!old.exists()) return true
+        // 同名目标已存在时不覆盖，也不把任务指向另一个文件；保留旧记录供用户处理。
+        if (new.exists()) return false
+        new.parentFile?.mkdirs()
+        return if (runCatching { old.renameTo(new) }.getOrDefault(false)) {
+            if (DownloadDirs.isPublicPath(appContext, newPath)) {
+                MediaStoreSink.republish(appContext, oldPath, newPath)
+            }
+            true
+        } else {
+            false
+        }
     }
 
     /**

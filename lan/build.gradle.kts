@@ -35,6 +35,8 @@ kotlin {
 dependencies {
     // 设计系统与 box 共用同一份 prism（io.github.prism.ui）
     api(project(":prism"))
+    // 公共层：产物路径规则与 app 侧一致
+    implementation(project(":core"))
 
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.0")

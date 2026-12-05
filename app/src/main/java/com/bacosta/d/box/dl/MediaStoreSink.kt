@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import com.bacosta.d.box.core.BoxPaths
 import java.io.File
 
 /**
@@ -99,8 +100,8 @@ class MediaStoreSink private constructor(
         /** 删除此前写入的公共文件（连同 MediaStore 行）。 */
         fun deletePublic(context: Context, path: String): Boolean {
             val file = File(path)
-            val parent = file.parentFile?.absolutePath ?: return false
-            val relative = parent.trimEnd('/').removePrefix("/storage/emulated/0").trim('/') + "/"
+            val parent = BoxPaths.canonicalize(file.parentFile?.absolutePath ?: return false)
+            val relative = parent.removePrefix(BoxPaths.PUBLIC_PREFIX).trim('/') + "/"
             val collection = collectionFor(relative.substringBefore('/'))
             val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND " +
                 "${MediaStore.MediaColumns.RELATIVE_PATH}=?"
@@ -112,19 +113,59 @@ class MediaStoreSink private constructor(
         }
 
         /**
+         * 文件被挪了位置后，把 MediaStore 行也搬到新位置。
+         *
+         * 旧路径的行删掉，新路径重新建一行——文件管理器里看到的还是同一个文件，
+         * 只是位置对了。
+         *
+         * 注意不能复用 [create]：它会 `openFileDescriptor(uri, "rwt")` 截断文件，
+         * 把刚搬过来的内容清空。这里只登记行，不碰文件内容。
+         */
+        fun republish(context: Context, oldPath: String, newPath: String) {
+            val oldFile = File(oldPath)
+            val newFile = File(newPath)
+            if (!newFile.exists()) return
+            deletePublic(context, oldPath)
+
+            val folderPath = BoxPaths.canonicalize(
+                runCatching { newFile.parentFile?.canonicalPath }.getOrNull() ?: return,
+            )
+            val relative = folderPath.removePrefix(BoxPaths.PUBLIC_PREFIX).trim('/')
+            if (relative.isBlank() || relative.startsWith("sdcard/") || relative.contains("..")) return
+            val directory = relative.substringBefore('/')
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, newFile.name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(newFile.name))
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relative)
+                }
+                runCatching {
+                    context.contentResolver.insert(collectionFor(directory), values)
+                }
+            }
+            // 再让系统扫一遍，保证图库 / 文件管理器立刻看到
+            runCatching {
+                android.media.MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(newFile.absolutePath),
+                    null,
+                    null,
+                )
+            }
+            oldFile.delete()
+        }
+
+        /**
          * 在 [folderPath]（如 `/storage/emulated/0/Download/box/dl`）里为 [fileName]
          * 建条目；MediaStore 拒绝时返回 null，调用方回落到应用目录。
          */
         fun create(context: Context, folderPath: String, fileName: String): MediaStoreSink? {
-            // canonical 化：调用方可能传 /sdcard/...（符号链接），MediaStore 的
+            // canonical 化：MediaStore 的 RELATIVE_PATH 只认规范路径。
             // RELATIVE_PATH 只认 /storage/emulated/0 下的规范路径。
             val folder = runCatching { File(folderPath).canonicalFile }.getOrDefault(File(folderPath))
-            val publicRoot = Environment.getExternalStoragePublicDirectory("").absolutePath
-                .trimEnd('/')
-                .removePrefix("/storage/emulated/0")
-            var relative = folder.absolutePath.trimEnd('/').removePrefix("/storage/emulated/0")
-                .removePrefix(publicRoot)
-                .trim('/')
+            val canonicalFolder = BoxPaths.canonicalize(folder.absolutePath)
+            var relative = canonicalFolder.removePrefix(BoxPaths.PUBLIC_PREFIX).trim('/')
             if (relative.isBlank()) {
                 relative = Environment.DIRECTORY_DOWNLOADS
             }

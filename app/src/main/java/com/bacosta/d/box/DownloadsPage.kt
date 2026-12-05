@@ -143,7 +143,7 @@ fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed:
             }
             item {
                 PrismListFooter(
-                    "下载器内置多线程与断点续传；文件在 ${DownloadDirs.boxDl()}。" +
+                    "下载器内置多线程与断点续传；文件在 ${DownloadDirs.boxDl(context)}。" +
                         "点完成的任务直接打开。线程数与分片大小在 设置 → 下载器。",
                 )
             }

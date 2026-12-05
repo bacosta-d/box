@@ -164,7 +164,12 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                                 showDivider = index != release.assets.lastIndex,
                                 // 文件行点击即下载，下载完自动跳下载中心
                                 onClick = {
-                                    SystemDownload.file(context, GitHub.mirrored(asset.url), asset.name)
+                                    SystemDownload.file(
+                                        context,
+                                        GitHub.mirrored(asset.url),
+                                        asset.name,
+                                        SystemDownload.Sub.GITHUB,
+                                    )
                                     onOpenDownloads()
                                 },
                                 trailing = {

@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import com.bacosta.d.box.core.BoxPaths
 import java.io.File
 
 /**
@@ -79,9 +80,8 @@ object FileOpener {
 
     private fun publicUri(context: Context, file: File): Uri? {
         val name = file.name
-        val relative = (file.parentFile?.absolutePath ?: return null)
-            .removePrefix("/storage/emulated/0")
-            .trim('/') + "/"
+        val parent = BoxPaths.canonicalize(file.parentFile?.absolutePath ?: return null)
+        val relative = parent.removePrefix(BoxPaths.PUBLIC_PREFIX).trim('/') + "/"
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         } else {

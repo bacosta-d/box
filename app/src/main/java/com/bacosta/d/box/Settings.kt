@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.parse.cloud.Pan123Constants
 import com.bacosta.d.box.parse.cloud.XunleiConstants
 
@@ -16,6 +17,8 @@ enum class ThemeMode(val label: String) {
  * 所以这里不做异步包装。
  */
 class BoxPrefs(context: Context) {
+
+    private val appContext = context.applicationContext
 
     private val sp = context.applicationContext
         .getSharedPreferences("box_settings", Context.MODE_PRIVATE)
@@ -84,31 +87,33 @@ class BoxPrefs(context: Context) {
 
     /** 所有工具共用的输出根目录（设置里可改）。 */
     var outputDir: String
-        get() {
-            val saved = sp.getString("output_dir", DEFAULT_OUTPUT_DIR)?.trim().orEmpty()
-            return if (saved.startsWith("/") && saved.length > 1) saved.trimEnd('/') else DEFAULT_OUTPUT_DIR
-        }
+        get() = BoxPaths.outputRoot(appContext)
         set(value) {
             val next = value.trim().trimEnd('/')
             sp.edit()
-                .putString("output_dir", if (next.startsWith("/") && next.length > 1) next else DEFAULT_OUTPUT_DIR)
+                .putString("output_dir", if (next.startsWith("/") && next.length > 1) next else BoxPaths.DEFAULT_OUTPUT_DIR)
                 .apply()
         }
 
     /** 统一输出路径下的子目录，例如 outputSub("bootanim")。 */
-    fun outputSub(name: String): String = outputDir.trimEnd('/') + "/" + name.trim('/')
+    fun outputSub(name: String): String = BoxPaths.sub(appContext, name)
 
     /** 分区提取的保存目录；没单独设过就跟随统一输出路径的 images 子目录。 */
     var flashDestDir: String
         get() {
             val saved = sp.getString("flash_dest_dir", "")?.trim().orEmpty()
             return if (saved.startsWith("/") && saved != LEGACY_FLASH_DIR) {
-                saved.trimEnd('/')
+                BoxPaths.canonicalize(saved)
             } else {
                 outputSub("images")
             }
         }
-        set(value) = sp.edit().putString("flash_dest_dir", value.trim().trimEnd('/')).apply()
+        set(value) {
+            val raw = value.trim()
+            sp.edit()
+                .putString("flash_dest_dir", if (raw.isBlank()) "" else BoxPaths.canonicalize(raw))
+                .apply()
+        }
 
     /**
      * 解析工具各平台的 Cookie。
@@ -171,7 +176,7 @@ class BoxPrefs(context: Context) {
 
     companion object {
         /** 默认输出根目录：所有工具产物都放在它下面。 */
-        const val DEFAULT_OUTPUT_DIR = "/sdcard/Download/box"
+        const val DEFAULT_OUTPUT_DIR = BoxPaths.DEFAULT_OUTPUT_DIR
 
         /** 旧版本分区提取的默认目录，读到就当作"没设置过"。 */
         private const val LEGACY_FLASH_DIR = "/sdcard/Download/box-images"
