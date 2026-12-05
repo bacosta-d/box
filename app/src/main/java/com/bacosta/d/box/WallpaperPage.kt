@@ -407,7 +407,7 @@ fun WallpaperPage(onBack: () -> Unit) {
                             },
                         )
                         WallpaperUi.NumberRow(
-                            title = "压暗条高度",
+                            title = "主图底部压暗高度",
                             value = shadeHeight,
                             suffix = "px",
                             step = 16,
@@ -420,7 +420,7 @@ fun WallpaperPage(onBack: () -> Unit) {
                             },
                         )
                         WallpaperUi.NumberRow(
-                            title = "压暗条浓度",
+                            title = "主图底部压暗浓度",
                             value = shadeAlpha,
                             step = 16,
                             minValue = 0,

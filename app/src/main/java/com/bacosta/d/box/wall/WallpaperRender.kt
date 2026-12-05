@@ -141,21 +141,46 @@ object WallpaperRender {
         canvas.restoreToCount(save)
     }
 
-    /** 顶部渐变压暗条：让状态栏白字可读。 */
-    fun drawTopShade(canvas: Canvas, width: Int, height: Int, shadeHeight: Int, alpha: Int) {
+    /**
+     * 底部压暗条：画在主图底部边缘向上渐隐（下端最暗），宽度同主图，
+     * 让主图下边缘的过渡柔和、文字可读。
+     *
+     * 主图可空（纯底图模式）时退回画在整幅底部。
+     */
+    fun drawBottomShade(
+        canvas: Canvas,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        mainRect: RectF?,
+        shadeHeight: Int,
+        alpha: Int,
+    ) {
         if (shadeHeight <= 0 || alpha <= 0) return
+        val left: Float
+        val right: Float
+        val bottom: Float
+        if (mainRect != null) {
+            left = mainRect.left
+            right = mainRect.right
+            bottom = mainRect.bottom
+        } else {
+            left = 0f
+            right = canvasWidth.toFloat()
+            bottom = canvasHeight.toFloat()
+        }
+        val top = (bottom - shadeHeight).coerceAtLeast(0f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val colors = intArrayOf(
-            Color.argb(alpha, 0, 0, 0),
-            Color.argb(alpha / 2, 0, 0, 0),
             Color.argb(0, 0, 0, 0),
+            Color.argb(alpha / 2, 0, 0, 0),
+            Color.argb(alpha, 0, 0, 0),
         )
         paint.shader = android.graphics.LinearGradient(
-            0f, 0f, 0f, shadeHeight.toFloat(),
-            colors, floatArrayOf(0f, 0.45f, 1f),
+            0f, top, 0f, bottom,
+            colors, floatArrayOf(0f, 0.55f, 1f),
             android.graphics.Shader.TileMode.CLAMP,
         )
-        canvas.drawRect(0f, 0f, width.toFloat(), shadeHeight.toFloat(), paint)
+        canvas.drawRect(left, top, right, bottom, paint)
     }
 
     /**
@@ -209,7 +234,7 @@ object WallpaperRender {
             )
             if (scaled !== main) scaled.recycle()
         }
-        drawTopShade(canvas, canvasWidth, canvasHeight, topShadeHeight, topShadeAlpha)
+        drawBottomShade(canvas, canvasWidth, canvasHeight, mainRect, topShadeHeight, topShadeAlpha)
         return Result(out, mainRect)
     }
 
