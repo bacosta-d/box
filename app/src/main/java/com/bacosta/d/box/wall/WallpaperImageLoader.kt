@@ -45,10 +45,6 @@ object WallpaperImageLoader {
         }
     }
 
-    private val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { runnable ->
-        Thread(runnable, "wp-img").apply { isDaemon = true }
-    }
-
     /**
      * 加载一张缩略图。
      *
@@ -57,6 +53,19 @@ object WallpaperImageLoader {
      */
     suspend fun thumbnail(urls: List<String>, maxSide: Int = 480): Bitmap? =
         load(urls, maxSide, thumbMemory, diskName = "t")
+
+    /**
+     * 预热：把一批缩略图先拉进内存/磁盘。
+     *
+     * 网格是一格一格出现的，每张图单独走一次网络要 1.5–3 秒，
+     * 用户滚动时就会一直「看着灰块等」。进列表时先把首屏十几张并发拉下来，
+     * 真正滚到那里时直接命中缓存。
+     */
+    suspend fun prefetch(urls: List<String>, maxSide: Int = 480) {
+        val first = urls.firstOrNull { it.isNotBlank() } ?: return
+        if (thumbMemory.get(first) != null) return
+        runCatching { load(urls, maxSide, thumbMemory, diskName = "t") }
+    }
 
     /** 加载一张大图。 */
     suspend fun full(urls: List<String>, maxSide: Int = 2048): Bitmap? =

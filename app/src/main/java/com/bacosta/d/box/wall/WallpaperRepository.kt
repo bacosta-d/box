@@ -370,7 +370,7 @@ object WallpaperRepository {
                 createdAt = "",
                 cdnTag = "",
                 path = raw,
-                thumbnailPath = resized(raw, 480),
+                thumbnailPath = resized(raw, 400),
                 previewPath = resized(raw, 1280),
                 resolution = WallpaperResolution.UNKNOWN,
                 mediaType = "",
@@ -382,7 +382,7 @@ object WallpaperRepository {
 
     /** 让 wsrv.nl 现场缩一张小图，九宫格用。 */
     private fun resized(raw: String, width: Int): String =
-        "$RESIZE?url=${encSegment(raw)}&w=$width&output=webp&q=72"
+        "$RESIZE?url=${encSegment(raw)}&w=$width&output=webp&q=65"
 
     // ------------------------------------------------------------------
     // 小米壁纸（主题商店 WALLPAPER 专区）

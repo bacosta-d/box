@@ -61,7 +61,12 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+
+/** 进入列表时预热的缩略图数量（约两屏）。 */
+private const val PREFETCH_COUNT = 12
 
 /**
  * 壁纸图库：浏览 wallpaper-gallery 的数据源，下载原图或直接设为壁纸。
@@ -214,6 +219,30 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         when {
             sourcePickerOpen -> sourcePickerOpen = false
             else -> detail = null
+        }
+    }
+
+    // 列表一出来就把首屏缩略图并发拉下来，滚动时不再一格一格等网络。
+    LaunchedEffect(items) {
+        if (items.isEmpty()) return@LaunchedEffect
+        coroutineScope {
+            items.take(PREFETCH_COUNT).forEach { wallpaper ->
+                launch(Dispatchers.IO) {
+                    runCatching {
+                        WallpaperImageLoader.prefetch(
+                            listOf(
+                                WallpaperRepository.imageUrl(
+                                    wallpaper,
+                                    WallpaperRepository.Kind.THUMBNAIL,
+                                ),
+                            ) + WallpaperRepository.fallbackUrls(
+                                wallpaper,
+                                WallpaperRepository.Kind.THUMBNAIL,
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 
