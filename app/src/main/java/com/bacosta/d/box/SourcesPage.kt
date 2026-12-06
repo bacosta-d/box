@@ -46,6 +46,11 @@ private val sources = listOf(
         note = "本应用源码",
     ),
     Source(
+        display = "bacosta-d/adm-prism",
+        url = "https://github.com/bacosta-d/adm-prism",
+        note = "内建下载器引擎的来源（ADM-COUI），分片下载、断点续传、进度与通知按该项目移植",
+    ),
+    Source(
         display = "chen08209/prism_ui",
         url = "https://github.com/chen08209/prism_ui",
         note = "界面与配色规范的来源，prism 模块是 Compose 复刻",

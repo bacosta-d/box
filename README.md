@@ -12,26 +12,51 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 
 ## 功能
 
+底栏四页：**本机 / 工具箱 / 下载 / 设置**。
+
 - **本机**：设备型号 / 厂商系统版本（HyperOS 等）/ 活跃槽 `_a` `_b` / 内存存储 / 性能电源 / 运行环境；标题栏电源按钮是高级重启菜单（关机、软重启、bootloader、recovery、download、EDL）
-- **工具箱**（系统 / 网络 / 美化分类）
+- **工具箱**（系统 / 网络 / 美化 / 其他分类，行内搜索框）
   - 默认应用：桌面、浏览器、安装器、下载器等默认项，走系统角色与首选应用记录
   - 系统异常日志：dropbox、tombstone、logcat 崩溃缓冲区，只读
   - 终端：持久 root shell，命令历史、`adb shell …` 自动去前缀
   - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复
   - 快捷方式：列出没有桌面入口的 exported Activity 并直接打开
+  - 文本选中选项：删除或恢复各 App 加进「文本选中菜单」的选项
   - 分区刷写 / 提取：`/dev/block/by-name` 分区表；刷写走流式 `dd` + MD5 回读校验，提取用 root `dd` 写到指定目录（默认跟随设置的输出路径 `…/images`），可按需再读一遍分区比对 MD5
   - 玻璃 Dock：从壁纸生成毛玻璃 Dock，按原分辨率导出（写到设置的输出路径 `…/glassdock`）
+  - 氢壁纸：主图 + 底图合成一张壁纸，状态栏阴影贴图与卡片投影、纯色/自定义底色、裁剪与缩放偏移，导出 PNG（`…/wallpaper`）
+  - 开机动画：视频 / GIF / 图片序列 → `bootanimation.zip`（帧全部 STORE，导出到设置的输出路径 `…/bootanim`）；另有「写入模块」页，可选任意本地 `bootanimation.zip`，校验结构后打包成 Magisk / KernelSU 模块，或直接写进 `/data/adb/modules/<id>`
   - GitHub 解析：解析 release 资产并生成镜像下载地址
   - 云盘解析：粘贴分享链接取直链并下载，支持夸克、UC、蓝奏云、蓝奏优享、光鸭云盘、123 云盘、115 网盘、139 和彩云、百度网盘、迅雷网盘；分「解析 / 登录」两页，蓝奏云等完全匿名可用，其余平台取直链需登录
   - 视频解析：粘贴分享链接取直链并下载，支持抖音、快手、微博、AcFun、哔哩哔哩、小红书；分「解析 / 登录」两页，小红书与 B 站高清需登录
-  - 小米主题：主题 / 字体搜索（国区 + 国际站，OS 4/3/2 下拉选择），解析官方直链（`thm.market/download/v2`）后交给系统下载（`ACTION_VIEW` + `application/octet-stream` + chooser）；支持分享串 / 裸 uuid 直达
-  - 开机动画：视频 / GIF / 图片序列 → `bootanimation.zip`（帧全部 STORE，导出到设置的输出路径 `…/bootanim`）；另有「写入模块」页，可选任意本地 `bootanimation.zip`，校验结构后打包成 Magisk / KernelSU 模块，或直接写进 `/data/adb/modules/<id>`
-- **设置**：主题（跟随/浅色/深色）、主题色、纯黑、玻璃 Dock、输出路径（所有工具产物的根目录，默认 `/sdcard/Download/box`）
+  - Cloudflare 测速：延迟、下行与上行的实测带宽
+  - 应用商店：应用宝、vivo、应用汇、7723、好游快爆五个来源搜直链，交给下载中心
+  - 小米主题：主题 / 字体搜索（国区 + 国际站，OS 4/3/2 下拉选择），解析官方直链（`thm.market/download/v2`）后交给下载中心；支持分享串 / 裸 uuid 直达
+  - 局域网会话：同一 Wi-Fi 下聊天与传文件
+- **下载中心**（底栏独立一页）
+  - 内建下载器：分片多线程（1–16）+ Range 断点续传 + 多任务排队，ADM 式分段进度条与通知栏进度
+  - 暂停 / 继续 / 重新下载 / 删除 / 打开；每任务可覆盖线程数与分片大小，全局默认在 设置 → 下载器
+  - 真名探测：按 Content-Disposition / 重定向 / MIME 补文件名与扩展名；每任务请求头（夸克游客 Cookie、视频 Referer 等）
+  - 所有工具的下载统一进这里；未知类型文件点开直接转到文件所在目录
+- **设置**：主题（跟随/浅色/深色）、主题色、纯黑、玻璃 Dock、输出路径（所有工具产物的根目录，默认 `/sdcard/Download/box`）、下载器（线程数 1–16、分片大小 1–64 MiB）
 
 ## 第三方来源
 
-解析层的实现移植自 [CYQawa/YunX](https://github.com/CYQawa/YunX)（AGPL-3.0），
-其余来源见应用内「设置 → 代码来源」。
+| 来源 | 用在哪 |
+| --- | --- |
+| [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
+| [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |
+| [bacosta-d/adm-prism](https://github.com/bacosta-d/adm-prism) | 内建下载器引擎（ADM-COUI），分片下载、断点续传、进度与通知的移植来源 |
+| [bacosta-d/Mosend](https://github.com/bacosta-d/Mosend) | 局域网会话的协议层与内容布局 |
+| [FengGuan/AppMarket](https://gitlab.com/FengGuan/AppMarket) | 应用商店多来源搜索与直链，签名逻辑参考该实现 |
+| [macherui/DevicesTool](https://github.com/macherui/DevicesTool) | 分区刷写的分区表与 dd 流程 |
+| [Elaina-Liv/bootanim-maker](https://github.com/Elaina-Liv/bootanim-maker) | 开机动画的取帧、desc.txt 与模块结构 |
+| [bjbjshao/RedmiK80Ultra-wallpaper-dock](https://github.com/bjbjshao/RedmiK80Ultra-wallpaper-dock) | 玻璃 Dock 的壁纸取色与毛玻璃方案 |
+| [hunshcn/gh-proxy](https://github.com/hunshcn/gh-proxy) | GitHub 解析使用的加速镜像 |
+| 酷安 [@鼻炎重症患者](https://www.coolapk.com/u/1242221) | 小米主题工具的接口来源 |
+| 酷安 [@for_hk流星](https://www.coolapk.com/u/555883) | 氢壁纸的合成思路与贴图（原版氢气应用作者） |
+
+应用内「设置 → 代码来源」里有同一份清单，可直接点开或复制。
 
 ## 构建
 
@@ -41,6 +66,6 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 gradle :app:assembleDebug
 ```
 
-`prism` 模块是界面库源码，已随仓库提供。`parse` 模块是解析层（云盘 / 视频），`lan` 模块是局域网会话。
+模块划分：`prism` 是界面库源码（已随仓库提供），`parse` 是解析层（云盘 / 视频），`lan` 是局域网会话，`core` 是各模块共享的路径规则。
 
 > 刷写、应用管理、默认应用、终端等依赖 root；未授权时对应页面会提示。
