@@ -221,7 +221,6 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "壁纸图库",
-        subtitle = "数据源 wallpaper-gallery",
         leading = {
             Icon(
                 Icons.Rounded.ArrowBack,
