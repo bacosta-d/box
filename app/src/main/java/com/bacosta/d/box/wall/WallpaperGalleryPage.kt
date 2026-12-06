@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,11 +28,13 @@ import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,6 +65,7 @@ import kotlinx.coroutines.launch
  *
  * 结构：系列切换 → 分类选择 → 网格浏览 → 详情（下载 / 设壁纸）。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WallpaperGalleryPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -74,6 +79,19 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<Wallpaper?>(null) }
     var localStatus by remember { mutableStateOf<String?>(null) }
+    /** 当前列表是不是来自本地缓存，以及缓存多久了（界面提示用）。 */
+    var cachedAgeText by remember { mutableStateOf<String?>(null) }
+    /** 「换一批」计数；只有随机源用它触发重新取图。 */
+    var batch by remember { mutableIntStateOf(0) }
+    /** 手动刷新计数：递增即触发重新加载。 */
+    var refreshTick by remember { mutableIntStateOf(0) }
+    /**
+     * 本次加载是否要绕过缓存。
+     *
+     * 这个标记**只消费一次**：如果用 refreshTick 本身判断"是否强制"，
+     * 点过一次刷新后它一直大于 0，本次会话里缓存就永久失效了。
+     */
+    var forcePending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 从相册选一张图直接设为壁纸：在线壁纸之外的补充入口。
@@ -89,29 +107,75 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     }
 
     WallpaperImageLoader.init(context)
+    WallpaperCache.init(context)
 
-    // 切系列时拉分类。
-    LaunchedEffect(series) {
-        loading = true
+    // 切系列：先拿缓存把界面画出来，过期了再后台刷新。
+    LaunchedEffect(series, refreshTick) {
+        val force = forcePending
+        forcePending = false
         error = null
         selectedCategory = null
         items = emptyList()
-        runCatching { WallpaperRepository.categories(series) }
+        cachedAgeText = null
+        loading = true
+
+        // 1) 缓存优先：有缓存立刻就显示，不转圈。
+        val cached = WallpaperRepository.peekCategories(series)
+        if (cached != null) {
+            categories = cached
+            selectedCategory = cached.firstOrNull()
+            cachedAgeText = ageText(WallpaperRepository.categoriesAge(series))
+            loading = false
+            // 缓存还新鲜就不联网；随机/Bing 没有长期缓存，下面统一处理。
+            if (!WallpaperRepository.categoriesStale(series) && !force) return@LaunchedEffect
+        }
+
+        // 2) 过期或没有缓存：拉一次（失败时仓库会退回旧缓存）。
+        runCatching { WallpaperRepository.categories(series, forceRefresh = force) }
             .onSuccess {
                 categories = it
-                selectedCategory = it.firstOrNull()
+                if (selectedCategory == null) selectedCategory = it.firstOrNull()
+                cachedAgeText = null
             }
             .onFailure { error = it.message ?: "拉取分类失败" }
         loading = false
     }
 
-    // 选好分类后拉条目。
-    LaunchedEffect(selectedCategory, series) {
+    // 选好分类后取条目，同样缓存优先。
+    LaunchedEffect(selectedCategory, series, refreshTick, batch) {
         val category = selectedCategory ?: return@LaunchedEffect
         if (category.file.isBlank()) return@LaunchedEffect
-        loading = true
+        // 分类 effect 已经消费过标记，这里沿用同一次刷新的意图即可。
+        val force = refreshTick > 0 && !forcePending.not()
         error = null
-        runCatching { WallpaperRepository.categoryItems(series, category.file) }
+        loading = true
+
+        if (series.isRandom) {
+            // 随机源每次都换图，不读缓存。
+            items = emptyList()
+            runCatching { WallpaperRepository.categoryItems(series, category.file) }
+                .onSuccess { items = it }
+                .onFailure { error = it.message ?: "取图失败" }
+            loading = false
+            return@LaunchedEffect
+        }
+
+        val cached = WallpaperRepository.peekItems(series, category.file)
+        if (cached != null) {
+            items = cached
+            loading = false
+            if (!WallpaperRepository.itemsStale(series, category.file) && refreshTick == 0) {
+                return@LaunchedEffect
+            }
+        }
+
+        runCatching {
+            WallpaperRepository.categoryItems(
+                series,
+                category.file,
+                forceRefresh = force,
+            )
+        }
             .onSuccess { items = it }
             .onFailure { error = it.message ?: "拉取壁纸失败" }
         loading = false
@@ -138,6 +202,17 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         },
         leadingOnClick = onBack,
         actions = {
+            PrismBarButton(onClick = {
+                // 随机源没有分页，靠「换一批」；其它系列是强制刷新缓存。
+                if (series.isRandom) batch++ else refreshTick++
+            }) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = if (series.isRandom) "换一批" else "刷新",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             PrismBarButton(onClick = { pickLocal.launch("image/*") }) {
                 Icon(
                     Icons.Rounded.PhotoLibrary,
@@ -162,8 +237,12 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listItems(WallpaperRepository.Series.visible) { entry ->
+                    // 来源多了以后一行放不下，用换行排版，避免后面的来源藏在横向滚动里。
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WallpaperRepository.Series.visible.forEach { entry ->
                             PrismChip(
                                 text = entry.label,
                                 selected = entry == series,
@@ -185,7 +264,13 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = if (loading) "读取中…" else "${items.size} 张",
+                        text = buildString {
+                            append(if (loading) "读取中…" else "${items.size} 张")
+                            if (!loading && cachedAgeText != null) {
+                                append(" · 缓存 ")
+                                append(cachedAgeText)
+                            }
+                        },
                         style = PrismType.Caption2,
                         color = colors.onSurfaceVariant,
                     )
@@ -297,5 +382,16 @@ private fun WallpaperGridCell(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** 把缓存年龄说成「刚刚 / x 分钟前 / x 小时前」。 */
+private fun ageText(millis: Long): String? {
+    if (millis < 0) return null
+    val minutes = millis / 60_000
+    return when {
+        minutes < 1 -> "刚刚"
+        minutes < 60 -> "${minutes} 分钟前"
+        else -> "${minutes / 60} 小时前"
     }
 }

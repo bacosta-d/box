@@ -2,10 +2,12 @@ package com.bacosta.d.box.wall
 
 import com.bacosta.d.box.Net
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.net.URLEncoder
 
 /**
@@ -39,6 +41,23 @@ object WallpaperRepository {
     /** Bing 官方取图入口。 */
     private const val BING_BASE = "https://cn.bing.com"
 
+    /**
+     * 随机精选的来源（birdpaper 图库的中转接口）。
+     *
+     * 只有「随机取一批、按分类过滤」，没有分页；每批最多 10 张，
+     * 所以界面上配「换一批」而不是翻页。限流 60 次/分钟。
+     */
+    private const val RANDOM_API = "https://wp.upx8.com/api.php"
+
+    /** 栗次元随机图（免 Key）。 */
+    private const val ALCY_BASE = "https://t.alcy.cc"
+
+    /** 直接返回完整图片地址的来源，拼 URL 时不再套图床规则。 */
+    private val ABSOLUTE_SERIES = setOf(
+        Series.RANDOM.id,
+        Series.ALCY.id,
+    )
+
     /** 支持的系列。 */
     enum class Series(
         val id: String,
@@ -46,6 +65,8 @@ object WallpaperRepository {
         /** 是否在界面里开放；关掉的项直接不显示，避免点进去一片空白。 */
         val enabled: Boolean = true,
         val isDaily: Boolean = false,
+        /** 每次只能取一批随机图，不缓存、不翻页。 */
+        val isRandom: Boolean = false,
     ) {
         MOBILE("mobile", "手机壁纸"),
         DESKTOP("desktop", "电脑壁纸"),
@@ -58,7 +79,13 @@ object WallpaperRepository {
          */
         VIDEO("video", "动态壁纸", enabled = false),
 
-        BING("bing", "每日 Bing", isDaily = true);
+        BING("bing", "每日 Bing", isDaily = true),
+
+        /** 随机精选：按分类随机取图，用来补「图库之外的另一种口味」。 */
+        RANDOM("random", "随机精选", isRandom = true),
+
+        /** 栗次元随机图：免 Key，每次 302 到一张真实图片。 */
+        ALCY("alcy", "栗次元随机", isRandom = true);
 
         companion object {
             /** 界面上可选的系列。 */
@@ -68,53 +95,307 @@ object WallpaperRepository {
         }
     }
 
-    /** 读取一个系列的分类列表。 */
-    suspend fun categories(series: Series): List<WallpaperCategory> = withContext(Dispatchers.IO) {
-        // Bing 的 index.json 里没有分类 blob，只有年份列表。
-        if (series.isDaily) {
-            return@withContext bingYearsWithCount().map { (year, count) ->
-                WallpaperCategory(
-                    id = year.toString(),
-                    name = "${year} 年",
-                    count = count,
-                    file = year.toString(),
-                    subcategories = emptyList(),
-                )
+    /** 读取一个系列的分类列表（优先缓存）。 */
+    suspend fun categories(series: Series, forceRefresh: Boolean = false): List<WallpaperCategory> =
+        withContext(Dispatchers.IO) {
+            if (series == Series.ALCY) return@withContext alcyCategories()
+            if (series == Series.ALCY) return@withContext alcyCategories()
+        if (series.isRandom) return@withContext randomCategories()
+            if (series.isDaily) return@withContext bingCategories()
+
+            val key = "${series.id}/index"
+            if (!forceRefresh) {
+                memoryCategories[key]?.let { return@withContext it }
+                WallpaperCache.read(key, WallpaperCache.INDEX_TTL_MS)?.let { text ->
+                    parseCategories(text).also { memoryCategories[key] = it }
+                }?.let { return@withContext it }
             }
+            // 过期或强制刷新：拉一次并落盘；失败时退回旧缓存，别让页面空着。
+            val text = runCatching { Net.getText(dataUrl(series, "index.json"), readTimeoutMs = 40_000) }
+                .getOrElse { error ->
+                    WallpaperCache.read(key)?.let { return@withContext parseCategories(it) }
+                    throw IllegalStateException(
+                        "拉取分类失败：${error.message ?: error.javaClass.simpleName}",
+                        error,
+                    )
+                }
+            WallpaperCache.write(key, text)
+            parseCategories(text).also { memoryCategories[key] = it }
         }
-        val json = fetchJson("$DATA_BASE/${series.id}/index.json")
-        val decoded = decodePayload(json)
-        val array = JSONArray(decoded)
-        buildList {
-            for (i in 0 until array.length()) {
-                val obj = array.optJSONObject(i) ?: continue
-                add(WallpaperCategory.fromJson(obj))
-            }
-        }
+
+    /**
+     * 只读缓存里的分类（不联网、不管是否过期）。
+     *
+     * 页面打开时先用它把界面画出来，再决定要不要后台刷新，
+     * 这样即使数据过期也不会先看到一个空列表加转圈。
+     */
+    suspend fun peekCategories(series: Series): List<WallpaperCategory>? = withContext(Dispatchers.IO) {
+        if (series == Series.ALCY) return@withContext alcyCategories()
+        if (series.isRandom) return@withContext randomCategories()
+        if (series.isDaily) return@withContext bingCategories()
+        val key = "${series.id}/index"
+        memoryCategories[key]?.let { return@withContext it }
+        val text = WallpaperCache.read(key) ?: return@withContext null
+        parseCategories(text).also { memoryCategories[key] = it }
     }
+
+    /** 分类数据是否是陈旧的（没有缓存也算陈旧）。 */
+    fun categoriesStale(series: Series): Boolean {
+        if (series.isRandom || series.isDaily) return false
+        val age = WallpaperCache.ageMillis("${series.id}/index")
+        return age < 0 || age > WallpaperCache.INDEX_TTL_MS
+    }
+
+    /** 缓存年龄（毫秒），没有缓存返回 -1；界面用来显示「x 小时前」。 */
+    fun categoriesAge(series: Series): Long = WallpaperCache.ageMillis("${series.id}/index")
 
     /** 读取一个系列的最新条目（`latest.json`），首屏用。 */
     suspend fun latest(series: Series): List<Wallpaper> = withContext(Dispatchers.IO) {
-        val json = fetchJson("$DATA_BASE/${series.id}/latest.json")
-        decodeWallpapers(json, series.id)
+        val text = Net.getText(dataUrl(series, "latest.json"), readTimeoutMs = 40_000)
+        parseItems(text, series.id)
     }
 
     /**
-     * 读取某个分类下的全部条目。
+     * 读取某个分类下的条目（优先缓存）。
      *
      * 分类文件名带中文（如 `插画.json`），需要编码后再拼 URL。
      */
-    suspend fun categoryItems(series: Series, file: String): List<Wallpaper> =
-        withContext(Dispatchers.IO) {
-            if (series.isDaily) {
-                val year = file.ifBlank { "2026" }
-                return@withContext bingItems(year)
+    suspend fun categoryItems(
+        series: Series,
+        file: String,
+        forceRefresh: Boolean = false,
+        page: Int = 1,
+    ): List<Wallpaper> = withContext(Dispatchers.IO) {
+        if (series == Series.ALCY) return@withContext alcyItems(file)
+        if (series.isRandom) return@withContext randomItems(file)
+        if (series.isDaily) return@withContext bingItems(file.ifBlank { "2026" })
+
+        val key = "${series.id}/items/${file}"
+        if (!forceRefresh) {
+            memoryItems[key]?.let { return@withContext it }
+            WallpaperCache.read(key, WallpaperCache.ITEMS_TTL_MS)?.let { text ->
+                parseItems(text, series.id).also { memoryItems[key] = it }
+            }?.let { return@withContext it }
+        }
+        val url = "$DATA_BASE/${series.id}/${encodePath(file)}"
+        val text = runCatching { Net.getText(url, readTimeoutMs = 40_000) }
+            .getOrElse { error ->
+                WallpaperCache.read(key)?.let { return@withContext parseItems(it, series.id) }
+                throw IllegalStateException(
+                    "拉取壁纸失败：${error.message ?: error.javaClass.simpleName}",
+                    error,
+                )
             }
-            val encoded = file.split('/').joinToString("/") { segment ->
-                URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+        WallpaperCache.write(key, text)
+        parseItems(text, series.id).also { memoryItems[key] = it }
+    }
+
+    /** 只读缓存里的条目（不联网、不管是否过期）。 */
+    suspend fun peekItems(series: Series, file: String): List<Wallpaper>? = withContext(Dispatchers.IO) {
+        if (series.isRandom || series.isDaily) return@withContext null
+        val key = "${series.id}/items/$file"
+        memoryItems[key]?.let { return@withContext it }
+        val text = WallpaperCache.read(key) ?: return@withContext null
+        parseItems(text, series.id).also { memoryItems[key] = it }
+    }
+
+    /** 条目缓存是否陈旧。 */
+    fun itemsStale(series: Series, file: String): Boolean {
+        if (series.isRandom || series.isDaily) return true
+        val age = WallpaperCache.ageMillis("${series.id}/items/$file")
+        return age < 0 || age > WallpaperCache.ITEMS_TTL_MS
+    }
+
+    // ------------------------------------------------------------------
+    // 随机精选（birdpaper 中转）
+    // ------------------------------------------------------------------
+
+    /** birdpaper 的分类；`count` 拿不到，界面上不显示数量。 */
+    private val RANDOM_CATEGORIES = listOf(
+        "nature" to "风景",
+        "anime" to "动漫",
+        "game" to "游戏",
+        "animal" to "动物",
+        "city" to "城市",
+        "abstract" to "抽象",
+        "space" to "宇宙",
+        "car" to "汽车",
+        "girl" to "美女",
+        "sport" to "运动",
+    )
+
+    private fun randomCategories(): List<WallpaperCategory> = RANDOM_CATEGORIES.map { (key, name) ->
+        WallpaperCategory(id = key, name = name, count = 0, file = key, subcategories = emptyList())
+    }
+
+    /**
+     * 随机取一批图。
+     *
+     * 接口没有分页，每批最多 10 张；`id` 用图片 URL 的哈希，
+     * 同一批里天然去重，换一批也不会和上一批撞 key。
+     */
+    private fun randomItems(category: String): List<Wallpaper> {
+        val key = category.ifBlank { "nature" }
+        val url = "$RANDOM_API?format=json&count=10&category=" +
+            URLEncoder.encode(key, "UTF-8")
+        val json = fetchJson(url)
+        val data = json.optJSONArray("data") ?: throw IllegalStateException("接口没返回图片")
+        val name = RANDOM_CATEGORIES.firstOrNull { it.first == key }?.second ?: key
+        return buildList {
+            for (i in 0 until data.length()) {
+                val obj = data.optJSONObject(i) ?: continue
+                val imageUrl = obj.optString("url").trim()
+                if (imageUrl.isBlank()) continue
+                val resolution = WallpaperResolution(
+                    width = obj.optInt("width"),
+                    height = obj.optInt("height"),
+                    label = "",
+                )
+                add(
+                    Wallpaper(
+                        id = "random-" + Integer.toHexString(imageUrl.hashCode()),
+                        series = Series.RANDOM.id,
+                        filename = imageUrl.substringAfterLast('/').substringBefore('?'),
+                        title = obj.optString("title").ifBlank { RANDOM_TITLE },
+                        description = "",
+                        category = name,
+                        subcategory = name,
+                        tags = listOf(name),
+                        sizeBytes = 0,
+                        format = imageUrl.substringAfterLast('.', "jpg").uppercase()
+                            .substringBefore('?').take(4),
+                        createdAt = "",
+                        cdnTag = "",
+                        // 随机源给的是完整地址，直接当原图路径用。
+                        path = imageUrl,
+                        thumbnailPath = imageUrl,
+                        previewPath = imageUrl,
+                        resolution = resolution,
+                        mediaType = "",
+                        durationSeconds = 0.0,
+                    ),
+                )
             }
-            val json = fetchJson("$DATA_BASE/${series.id}/$encoded")
-            decodeWallpapers(json, series.id)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 栗次元随机图（免 Key）
+    // ------------------------------------------------------------------
+
+    /**
+     * 栗次元的分类。
+     *
+     * `acg` 会混进视频（`.mp4`），取图时按扩展名过滤掉。
+     */
+    private val ALCY_CATEGORIES = listOf(
+        "pc" to "电脑壁纸",
+        "mp" to "手机壁纸",
+        "bd" to "风景",
+        "moe" to "萌系",
+        "miku" to "初音",
+        "acg" to "动漫",
+        "ys" to "原神",
+    )
+
+    /** 随机图没有真正的标题，统一给一个，避免和分类名重复显示。 */
+    private const val RANDOM_TITLE = "随机壁纸"
+
+    /** 每批取几张。 */
+    private const val ALCY_BATCH = 8
+
+    private fun alcyCategories(): List<WallpaperCategory> = ALCY_CATEGORIES.map { (key, name) ->
+        WallpaperCategory(id = key, name = name, count = 0, file = key, subcategories = emptyList())
+    }
+
+    /**
+     * 取一批栗次元的随机图。
+     *
+     * 接口每次 `/分类` 都 302 到一张随机图片，所以「一批」= 并发请求几次拿各自的目标地址。
+     * 只读重定向头、不下载正文，单次开销很小；缩略图再挂 `?w=480` 按需缩小。
+     */
+    private suspend fun alcyItems(category: String): List<Wallpaper> {
+        val key = category.ifBlank { "pc" }
+        val name = ALCY_CATEGORIES.firstOrNull { it.first == key }?.second ?: key
+        val resolved = coroutineScope {
+            (1..ALCY_BATCH).map {
+                async(Dispatchers.IO) { runCatching { resolveAlcy(key) }.getOrNull() }
+            }.awaitAll()
+        }
+        return resolved.filterNotNull()
+            .filter { isImagePath(it) }
+            .distinct()
+            .map { path ->
+                Wallpaper(
+                    id = "alcy-" + Integer.toHexString(path.hashCode()),
+                    series = Series.ALCY.id,
+                    filename = path.substringAfterLast('/'),
+                    title = RANDOM_TITLE,
+                    description = "",
+                    category = name,
+                    subcategory = name,
+                    tags = listOf(name),
+                    sizeBytes = 0,
+                    format = path.substringAfterLast('.', "webp").uppercase(),
+                    createdAt = "",
+                    cdnTag = "",
+                    // 原图；缩略图/预览按宽度参数缩小。
+                    path = path,
+                    thumbnailPath = withWidth(path, 480),
+                    previewPath = withWidth(path, 1280),
+                    resolution = WallpaperResolution.UNKNOWN,
+                    mediaType = "",
+                    durationSeconds = 0.0,
+                )
+            }
+    }
+
+    /** 请求一次获取 302 目标地址（绝对地址）。 */
+    private fun resolveAlcy(category: String): String? {
+        val connection = Net.open(
+            "$ALCY_BASE/$category",
+            connectTimeoutMs = 8_000,
+            readTimeoutMs = 8_000,
+        )
+        connection.instanceFollowRedirects = false
+        return try {
+            val code = connection.responseCode
+            if (code !in 300..399) return null
+            val location = connection.getHeaderField("Location") ?: return null
+            if (location.startsWith("http")) location else "$ALCY_BASE$location"
+        } catch (e: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** 只保留图片扩展名（`acg` 里会混视频）。 */
+    private fun isImagePath(path: String): Boolean {
+        val ext = path.substringAfterLast('.', "").lowercase().substringBefore('?')
+        return ext in setOf("jpg", "jpeg", "png", "webp", "bmp")
+    }
+
+    /** 给图片地址挂宽度参数，让服务端直接给缩好的小图。 */
+    private fun withWidth(path: String, width: Int): String {
+        if (!path.startsWith("http")) return path
+        val separator = if (path.contains('?')) "&" else "?"
+        return "$path${separator}w=$width"
+    }
+
+    // ------------------------------------------------------------------
+    // Bing
+    // ------------------------------------------------------------------
+
+    private suspend fun bingCategories(): List<WallpaperCategory> =
+        bingYearsWithCount().map { (year, count) ->
+            WallpaperCategory(
+                id = year.toString(),
+                name = "${year} 年",
+                count = count,
+                file = year.toString(),
+                subcategories = emptyList(),
+            )
         }
 
     /**
@@ -156,8 +437,11 @@ object WallpaperRepository {
      * 所以这里直接取 `items`，不要走 [decodePayload]。
      */
     suspend fun bingYear(year: String): List<BingWallpaper> = withContext(Dispatchers.IO) {
-        val json = fetchJson("$DATA_BASE/bing/$year.json")
-        val items = json.optJSONArray("items") ?: JSONArray()
+        val key = "bing/year/$year"
+        val text = WallpaperCache.read(key, WallpaperCache.ITEMS_TTL_MS)
+            ?: Net.getText(dataUrl(Series.BING, "$year.json"), readTimeoutMs = 40_000)
+                .also { WallpaperCache.write(key, it) }
+        val items = JSONObject(text).optJSONArray("items") ?: JSONArray()
         buildList {
             for (i in 0 until items.length()) {
                 val obj = items.optJSONObject(i) ?: continue
@@ -171,8 +455,11 @@ object WallpaperRepository {
 
     /** Bing 年份与当年壁纸数量（`index.json` 的 `years` 里带 count）。 */
     suspend fun bingYearsWithCount(): List<Pair<Int, Int>> = withContext(Dispatchers.IO) {
-        val json = fetchJson("$DATA_BASE/bing/index.json")
-        val years = json.optJSONArray("years") ?: JSONArray()
+        val key = "bing/index"
+        val text = WallpaperCache.read(key, WallpaperCache.INDEX_TTL_MS)
+            ?: Net.getText(dataUrl(Series.BING, "index.json"), readTimeoutMs = 40_000)
+                .also { WallpaperCache.write(key, it) }
+        val years = JSONObject(text).optJSONArray("years") ?: JSONArray()
         buildList {
             for (i in 0 until years.length()) {
                 val obj = years.optJSONObject(i) ?: continue
@@ -181,6 +468,44 @@ object WallpaperRepository {
             }
         }
     }
+
+    // ------------------------------------------------------------------
+    // 解析与缓存容器
+    // ------------------------------------------------------------------
+
+    /** 解析后的分类列表的内存缓存（进程内），切系列来回切不用再读盘。 */
+    private val memoryCategories = object : LinkedHashMap<String, List<WallpaperCategory>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<WallpaperCategory>>) = size > 8
+    }
+
+    /** 解析后的条目的内存缓存；分类文件几百条，只留最近 6 个。 */
+    private val memoryItems = object : LinkedHashMap<String, List<Wallpaper>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Wallpaper>>) = size > 6
+    }
+
+    /** 分类索引的解码（`index.json` 的 blob 是分类数组）。 */
+    private fun parseCategories(text: String): List<WallpaperCategory> {
+        val json = JSONObject(text)
+        val decoded = decodePayload(json)
+        val array = JSONArray(decoded)
+        return buildList {
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                add(WallpaperCategory.fromJson(obj))
+            }
+        }
+    }
+
+    /** 条目文件解码（blob 是条目数组）。 */
+    private fun parseItems(text: String, seriesId: String): List<Wallpaper> {
+        val json = JSONObject(text)
+        val decoded = decodePayload(json)
+        return JSONArray(decoded).toWallpapers(seriesId)
+    }
+
+    /** 拼数据地址。 */
+    private fun dataUrl(series: Series, file: String): String =
+        "$DATA_BASE/${series.id}/${encodePath(file)}"
 
     // ------------------------------------------------------------------
     // 图片 URL
@@ -215,6 +540,15 @@ object WallpaperRepository {
      * 动态壁纸的视频与封面在 R2，只有一个来源；Bing 走官方 CDN。
      */
     fun imageUrl(wallpaper: Wallpaper, kind: Kind = Kind.ORIGINAL): String {
+        // 外部来源（随机 / Unsplash / Pexels）给的就是完整地址，按用途取对应字段。
+        if (wallpaper.series in ABSOLUTE_SERIES) {
+            val picked = when (kind) {
+                Kind.THUMBNAIL -> wallpaper.thumbnailPath
+                Kind.PREVIEW -> wallpaper.previewPath
+                Kind.ORIGINAL -> wallpaper.path
+            }
+            return picked.ifBlank { wallpaper.path }
+        }
         if (wallpaper.series == Series.BING.id) return bingUrl(wallpaper.urlBase, kind)
         val relative = relativePath(wallpaper, kind)
         if (relative.isBlank()) return ""
@@ -225,6 +559,7 @@ object WallpaperRepository {
 
     /** 同一张图的备用地址（jsDelivr 直连；Bing 与动态壁纸没有备用）。 */
     fun fallbackUrls(wallpaper: Wallpaper, kind: Kind = Kind.ORIGINAL): List<String> {
+        if (wallpaper.series in ABSOLUTE_SERIES) return emptyList()
         if (wallpaper.series == Series.BING.id) return emptyList()
         if (wallpaper.isVideo) return emptyList()
         val relative = relativePath(wallpaper, kind)
@@ -273,17 +608,6 @@ object WallpaperRepository {
         return WallpaperCodec.decode(blob)
     }
 
-    /** 解码出一个壁纸数组。 */
-    private fun decodeWallpapers(json: JSONObject, series: String): List<Wallpaper> {
-        val blob = json.optString("blob").ifBlank { json.optString("payload") }
-        val text = if (blob.isBlank()) {
-            json.optJSONArray("items")?.toString() ?: "[]"
-        } else {
-            WallpaperCodec.decode(blob)
-        }
-        return JSONArray(text).toWallpapers(series)
-    }
-
     /** 取 JSON，失败时把错误文案翻译成人话。 */
     private fun fetchJson(url: String): JSONObject {
         val text = try {
@@ -298,7 +622,4 @@ object WallpaperRepository {
         }
     }
 
-    /** 缓存目录（放 app 私有目录，不占公共存储）。 */
-    fun cacheDir(context: android.content.Context): File =
-        File(context.filesDir, "wallpaper-gallery").apply { mkdirs() }
 }
