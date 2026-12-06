@@ -59,6 +59,8 @@ import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -137,13 +139,18 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         }
 
         // 2) 过期或没有缓存：拉一次（失败时仓库会退回旧缓存）。
-        runCatching { WallpaperRepository.categories(series, forceRefresh = force) }
-            .onSuccess {
-                categories = it
-                if (selectedCategory == null) selectedCategory = it.firstOrNull()
-                cachedAgeText = null
-            }
-            .onFailure { error = it.message ?: "拉取分类失败" }
+        val outcome = runCatching { WallpaperRepository.categories(series, forceRefresh = force) }
+        // 切来源太快时这一轮会被取消：取消不是错误，别写进界面。
+        if (!isActive) return@LaunchedEffect
+        outcome.onSuccess {
+            categories = it
+            if (selectedCategory == null) selectedCategory = it.firstOrNull()
+            cachedAgeText = null
+            error = null
+        }.onFailure { e ->
+            if (e is CancellationException) return@LaunchedEffect
+            error = e.message ?: "拉取分类失败"
+        }
         loading = false
     }
 
@@ -159,11 +166,17 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         if (series.isPaged) {
             // 分页来源按「换一批」翻页，每次取一页，不读缓存的前置展示。
             items = emptyList()
-            runCatching {
+            val outcome = runCatching {
                 WallpaperRepository.categoryItems(series, category.file, page = batch + 1)
             }
-                .onSuccess { items = it }
-                .onFailure { error = it.message ?: "取图失败" }
+            if (!isActive) return@LaunchedEffect
+            outcome.onSuccess {
+                items = it
+                error = null
+            }.onFailure { e ->
+                if (e is CancellationException) return@LaunchedEffect
+                error = e.message ?: "取图失败"
+            }
             loading = false
             return@LaunchedEffect
         }
@@ -177,15 +190,21 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
             }
         }
 
-        runCatching {
+        val outcome = runCatching {
             WallpaperRepository.categoryItems(
                 series,
                 category.file,
                 forceRefresh = force,
             )
         }
-            .onSuccess { items = it }
-            .onFailure { error = it.message ?: "拉取壁纸失败" }
+        if (!isActive) return@LaunchedEffect
+        outcome.onSuccess {
+            items = it
+            error = null
+        }.onFailure { e ->
+            if (e is CancellationException) return@LaunchedEffect
+            error = e.message ?: "拉取壁纸失败"
+        }
         loading = false
     }
 

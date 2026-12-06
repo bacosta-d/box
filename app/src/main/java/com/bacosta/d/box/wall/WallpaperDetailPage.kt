@@ -35,6 +35,7 @@ import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -152,8 +153,9 @@ fun WallpaperDetailPage(
                                         }
                                     }.onSuccess {
                                         status = "已保存：${it.substringAfterLast('/')}"
-                                    }.onFailure {
-                                        status = it.message ?: "下载失败"
+                                    }.onFailure { e ->
+                                        if (e is CancellationException) return@launch
+                                        status = e.message ?: "下载失败"
                                     }
                                     progress = null
                                     working = false
@@ -176,8 +178,9 @@ fun WallpaperDetailPage(
                                         }
                                     }.onSuccess {
                                         status = it
-                                    }.onFailure {
-                                        status = it.message ?: "设壁纸失败"
+                                    }.onFailure { e ->
+                                        if (e is CancellationException) return@launch
+                                        status = e.message ?: "设壁纸失败"
                                     }
                                     progress = null
                                     working = false
@@ -199,8 +202,9 @@ fun WallpaperDetailPage(
                                         }
                                     }.onSuccess {
                                         status = "已保存：${it.substringAfterLast('/')}"
-                                    }.onFailure {
-                                        status = it.message ?: "下载失败"
+                                    }.onFailure { e ->
+                                        if (e is CancellationException) return@launch
+                                        status = e.message ?: "下载失败"
                                     }
                                     progress = null
                                     working = false
