@@ -95,7 +95,8 @@ data class Wallpaper(
         get() = when {
             isVideo && (category == "mobile" || category == "social-cover") -> 9f / 16f
             isVideo -> 16f / 9f
-            series == "mobile" -> 9f / 16f
+            // 手机壁纸、小米壁纸、厂商壁纸都是竖图。
+            series == "mobile" || series == "mi" || series == "vendor" -> 9f / 16f
             series == "avatar" -> 1f
             series == "bing" -> 16f / 9f
             else -> 16f / 10f
