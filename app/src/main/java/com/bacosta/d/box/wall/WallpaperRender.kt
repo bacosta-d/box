@@ -65,7 +65,7 @@ object WallpaperRender {
     )
 
     /**
-     * 生成底图层：优先独立底图裁切铺满；否则主图降采样铺满（可模糊）。
+     * 生成底图层：优先独立底图裁切铺满（并模糊）；否则主图降采样铺满（可模糊）。
      */
     fun buildBase(
         main: Bitmap?,
@@ -74,19 +74,20 @@ object WallpaperRender {
         canvasHeight: Int,
         blurRadius: Int,
         mainAsBase: Boolean,
-    ): Bitmap? = when {
-        base != null -> cropTo(base, canvasWidth, canvasHeight)
-        mainAsBase && main != null -> {
-            val scaled = cropTo(main, canvasWidth, canvasHeight)
-            if (scaled != null && blurRadius > 0) {
-                val blurred = blurBitmap(scaled, blurRadius)
-                if (blurred !== scaled) scaled.recycle()
-                blurred
-            } else {
-                scaled
-            }
+    ): Bitmap? {
+        val source = when {
+            base != null -> base
+            mainAsBase && main != null -> main
+            else -> null
+        } ?: return null
+        val scaled = cropTo(source, canvasWidth, canvasHeight) ?: return null
+        // 独立底图与主图当底图都要模糊：blurRadius=0 时原样返回。
+        if (blurRadius > 0) {
+            val blurred = blurBitmap(scaled, blurRadius)
+            if (blurred !== scaled) scaled.recycle()
+            return blurred
         }
-        else -> null
+        return scaled
     }
 
     /**
