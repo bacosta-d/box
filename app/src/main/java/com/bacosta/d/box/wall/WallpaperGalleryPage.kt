@@ -7,8 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,6 +47,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.BoxEmptyState
+import com.bacosta.d.box.BoxPickerSheet
+import com.bacosta.d.box.BoxSelector
 import com.bacosta.d.box.BoxLoadingHint
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
@@ -65,7 +65,6 @@ import kotlinx.coroutines.launch
  *
  * 结构：系列切换 → 分类选择 → 网格浏览 → 详情（下载 / 设壁纸）。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WallpaperGalleryPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -85,6 +84,8 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     var refreshTick by remember { mutableIntStateOf(0) }
     /** 翻页计数：「换一批」= 下一页；只有分页来源用它。 */
     var batch by remember { mutableIntStateOf(0) }
+    /** 来源选择弹窗。 */
+    var sourcePickerOpen by remember { mutableStateOf(false) }
     /**
      * 本次加载是否绕过缓存。
      *
@@ -186,6 +187,19 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         loading = false
     }
 
+    if (sourcePickerOpen) {
+        BoxPickerSheet(
+            title = "壁纸来源",
+            options = WallpaperRepository.Series.visible.map { it.id to it.label },
+            selected = series.id,
+            onPick = { picked ->
+                series = WallpaperRepository.Series.fromId(picked)
+                sourcePickerOpen = false
+            },
+            onDismiss = { sourcePickerOpen = false },
+        )
+    }
+
     if (detail != null) {
         WallpaperDetailPage(
             wallpaper = detail!!,
@@ -249,24 +263,18 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     // 来源多了以后一行放不下，用换行排版，避免后面的来源藏在横向滚动里。
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        WallpaperRepository.Series.visible.forEach { entry ->
-                            PrismChip(
-                                text = entry.label,
-                                selected = entry == series,
-                                onClick = { series = entry },
-                            )
-                        }
-                    }
+                    // 来源改下拉：来源多了一行放不下，下拉也不用横向滑动去找。
+                    BoxSelector(
+                        value = series.label,
+                        onClick = { sourcePickerOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     if (categories.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listItems(categories.toList()) { category ->
                                 PrismChip(
-                                    text = "${category.name} ${category.count}",
+                                    text = category.name,
                                     selected = category == selectedCategory,
                                     onClick = { selectedCategory = category },
                                 )
