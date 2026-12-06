@@ -68,10 +68,18 @@ object FileOpener {
     }
 
     /**
-     * 返回是否成功拉起了界面。VIEW 拉不起（未知类型 /octet-stream、没有处理应用）
-     * 时转系统文件管理器打开所在目录；目录也打不开就复制文件路径。
+     * 返回是否成功拉起了界面。
+     *
+     * 未知类型（octet-stream，系统 MimeTypeMap 查不到扩展名）**直接转文件所在
+     * 目录**——不先弹 VIEW 选择器：安装器等应用声明接手 octet-stream，
+     * 选择器里根本不会有文件管理器（真机实测）。已知名型才走 VIEW，
+     * 拉不起再回落目录。
      */
     fun open(context: Context, item: DownloadItem): Boolean {
+        if (mimeOf(item.name) == "application/octet-stream") {
+            openFolder(context, item)
+            return true
+        }
         val uri = uriFor(context, item) ?: return false
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mimeOf(item.name))
