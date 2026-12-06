@@ -204,7 +204,7 @@ fun PrismTheme(
      * result needs no regeneration step.
      */
     seed: Color? = null,
-    style: PrismColorStyle = PrismColorStyle.Vivid,
+    style: PrismColorStyle = PrismColorStyle.Monochrome,
     content: @Composable () -> Unit,
 ) {
     val colors = remember(seed, palette, dark, pureBlack, style) {

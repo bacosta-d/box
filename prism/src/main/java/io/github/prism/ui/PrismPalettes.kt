@@ -36,6 +36,6 @@ object PrismPalettes {
         Gray,
     )
 
-    /** 默认色板，与 FlClash 的 `defaultPrimaryColor` 一致。 */
-    val default: PrismPalette = iOSBlue
+    /** 本 App 的默认色板：灰（配 `PrismColorStyle.Monochrome` 就是一套中性界面）。 */
+    val default: PrismPalette = Gray
 }

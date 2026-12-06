@@ -29,8 +29,9 @@ class BoxPrefs(context: Context) {
         }.getOrDefault(ThemeMode.System)
         set(value) = sp.edit().putString("theme", value.name).apply()
 
+    /** 默认色板：灰（PrismPalettes 里第 8 枚，index 7）。 */
     var paletteIndex: Int
-        get() = sp.getInt("palette", 0)
+        get() = sp.getInt("palette", 7)
         set(value) = sp.edit().putInt("palette", value).apply()
 
     var pureBlack: Boolean
@@ -39,7 +40,7 @@ class BoxPrefs(context: Context) {
 
     /** 主题色彩样式：0 鲜明 / 1 淡彩 / 2 柔和 / 3 单色（顺序同 PrismColorStyle）。 */
     var colorStyle: Int
-        get() = sp.getInt("color_style", 0).coerceIn(0, 3)
+        get() = sp.getInt("color_style", 3).coerceIn(0, 3)
         set(value) = sp.edit().putInt("color_style", value.coerceIn(0, 3)).apply()
 
     /** 自定义主题色（ARGB）；0 表示跟随预设色板。 */

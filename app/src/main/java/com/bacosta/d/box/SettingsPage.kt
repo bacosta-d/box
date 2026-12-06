@@ -169,11 +169,6 @@ fun SettingsPage(
                     }
                     PrismListRow(
                         title = "主题色",
-                        subtitle = if (customSeed != 0) {
-                            "自定义 · ${styleNames.getOrElse(colorStyle) { styleNames[0] }}"
-                        } else {
-                            "${paletteNames.getOrElse(paletteIndex) { "预设" }} · ${styleNames.getOrElse(colorStyle) { styleNames[0] }}"
-                        },
                         leading = { BoxLeadingGlyph(Icons.Rounded.Palette) },
                         showDivider = true,
                         onClick = { showThemeSheet = true },
@@ -409,10 +404,7 @@ fun SettingsPage(
             skipPartiallyExpanded = true,
         ) {
             Column(Modifier.fillMaxWidth()) {
-                PrismSheetHeader(
-                    title = "主题色",
-                    subtitle = "预设是 FlClash 的 8 枚系统色；自定义色由 HCT 现算整套配色",
-                )
+                PrismSheetHeader(title = "主题色")
                 PrismSectionHeader("预设", first = true)
                 SwatchGrid(
                     colors = PrismPalettes.all.map { it.seed },
@@ -432,7 +424,7 @@ fun SettingsPage(
                         showThemeSheet = false
                     },
                 )
-                PrismSectionHeader("自定义", caption = "色相环每 20° 一枚，外加灰 / 黑 / 白 / 淡蓝")
+                PrismSectionHeader("自定义")
                 SwatchGrid(
                     colors = remember { PrismSeeds.swatches() },
                     selected = customSeed.takeIf { it != 0 }?.let { Color(it) },
