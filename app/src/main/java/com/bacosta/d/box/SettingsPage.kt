@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
@@ -53,7 +55,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismListGroup
@@ -454,39 +458,53 @@ fun SettingsPage(
     }
 }
 
-/** 主题色色板网格：40dp 圆点，选中显示勾。 */
+/**
+ * 主题色色板网格：一行 [columns] 枚，圆点直径按可用宽度均分，铺满整行。
+ *
+ * 固定 40dp 的写法在 8 枚色板时只占半屏、右侧留一大块空白；这里改成按宽度算格宽，
+ * 左右内缩取列表内缩（16dp，与分组标题、下面的色彩样式卡对齐）。
+ */
 @Composable
 private fun SwatchGrid(
     colors: List<Color>,
     selected: Color?,
-    columns: Int = 4,
+    columns: Int = 8,
+    gap: Dp = 8.dp,
     onPick: (Color) -> Unit,
 ) {
     val chosen = selected?.toArgb()
-    Column(
-        Modifier.padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        colors.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { colour ->
-                    val isSelected = chosen != null && chosen == colour.toArgb()
-                    PrismPressSurface(
-                        shape = CircleShape,
-                        modifier = Modifier.size(40.dp),
-                        fill = colour,
-                        delay = false,
-                        pressScale = 0.9f,
-                        onClick = { onPick(colour) },
-                    ) {
-                        if (isSelected) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
+    val inset = ListInset.leading()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cell = (maxWidth - inset * 2 - gap * (columns - 1)) / columns
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = inset),
+            verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            colors.chunked(columns).forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    row.forEach { colour ->
+                        val isSelected = chosen != null && chosen == colour.toArgb()
+                        PrismPressSurface(
+                            shape = CircleShape,
+                            modifier = Modifier.size(cell),
+                            fill = colour,
+                            delay = false,
+                            pressScale = 0.9f,
+                            onClick = { onPick(colour) },
+                        ) {
+                            if (isSelected) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        // 白 / 淡色色板上白勾看不见，按亮度换深色
+                                        tint = if (colour.luminance() > 0.6f) Color.Black else Color.White,
+                                        modifier = Modifier.size(cell * 0.5f),
+                                    )
+                                }
                             }
                         }
                     }
