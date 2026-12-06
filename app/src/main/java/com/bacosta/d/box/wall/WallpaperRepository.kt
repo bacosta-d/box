@@ -52,6 +52,38 @@ object WallpaperRepository {
     /** 小米壁纸每页条数（接口固定给 12 条）。 */
     private const val MI_PAGE_SIZE = 12
 
+    /** 厂商原生壁纸仓库。 */
+    private const val VENDOR_REPO = "https://api.github.com/repos/kelecn/Built-in-wallpaper/contents"
+
+    /** 原图直链前缀（raw 支持 Range，下载可以断点）。 */
+    private const val VENDOR_RAW = "https://raw.githubusercontent.com/kelecn/Built-in-wallpaper/master"
+
+    /** 图片缩放服务：只为九宫格生成小图，原图仍走 raw。 */
+    private const val RESIZE = "https://wsrv.nl/"
+
+    /** 仓库里的品牌目录 → 中文名。 */
+    private val VENDOR_BRANDS = listOf(
+        "Samsung" to "三星",
+        "Huawei" to "华为",
+        "Xiaomi" to "小米",
+        "OPPO" to "OPPO",
+        "VIVO" to "vivo",
+        "OnePlus" to "一加",
+        "Google" to "谷歌 Pixel",
+        "Meizu" to "魅族",
+        "Motorola" to "摩托罗拉",
+        "Sony" to "索尼",
+        "Nokia" to "诺基亚",
+        "HTC" to "HTC",
+        "LG" to "LG",
+        "Lenovo" to "联想",
+        "ZTE" to "中兴",
+        "Meitu" to "美图",
+        "Elephone" to "Elephone",
+        "Android" to "安卓原生",
+        "Apple" to "苹果",
+    )
+
     /** 支持的系列。 */
     enum class Series(
         val id: String,
@@ -81,7 +113,15 @@ object WallpaperRepository {
          * 走商店的搜索接口按关键词取，返回 12 条一页、`cardStart` 翻页；
          * 图标是 1080×1920 的 webp，正好是常见的手机壁纸尺寸，可直接设壁纸。
          */
-        MI("mi", "小米壁纸", isPaged = true);
+        MI("mi", "小米壁纸", isPaged = true),
+
+        /**
+         * 厂商原生壁纸：开源仓库 `kelecn/Built-in-wallpaper` 收的 19 个品牌原厂壁纸。
+         *
+         * 走 GitHub contents 接口列目录、raw 取原图（支持 Range），
+         * 缩略图借 wsrv.nl 现场缩放，避免为了九宫格去下十几 MB 的 PNG。
+         */
+        VENDOR("vendor", "厂商壁纸");
 
         companion object {
             /** 界面上可选的系列。 */
@@ -94,8 +134,12 @@ object WallpaperRepository {
     /** 读取一个系列的分类列表（优先缓存）。 */
     suspend fun categories(series: Series, forceRefresh: Boolean = false): List<WallpaperCategory> =
         withContext(Dispatchers.IO) {
-            if (series == Series.MI) return@withContext miCategories()
-            if (series == Series.MI) return@withContext miCategories()
+            if (series == Series.VENDOR) return@withContext vendorCategories()
+            if (series == Series.VENDOR) return@withContext vendorCategories()
+        if (series == Series.MI) return@withContext miCategories()
+            if (series == Series.VENDOR) return@withContext vendorCategories()
+            if (series == Series.VENDOR) return@withContext vendorCategories()
+        if (series == Series.MI) return@withContext miCategories()
         if (series.isDaily) return@withContext bingCategories()
 
             val key = "${series.id}/index"
@@ -125,6 +169,7 @@ object WallpaperRepository {
      * 这样即使数据过期也不会先看到一个空列表加转圈。
      */
     suspend fun peekCategories(series: Series): List<WallpaperCategory>? = withContext(Dispatchers.IO) {
+        if (series == Series.VENDOR) return@withContext vendorCategories()
         if (series == Series.MI) return@withContext miCategories()
         if (series.isDaily) return@withContext bingCategories()
         val key = "${series.id}/index"
@@ -160,6 +205,7 @@ object WallpaperRepository {
         forceRefresh: Boolean = false,
         page: Int = 1,
     ): List<Wallpaper> = withContext(Dispatchers.IO) {
+        if (series == Series.VENDOR) return@withContext vendorItems(file)
         if (series == Series.MI) return@withContext miItems(file, page)
         if (series.isDaily) return@withContext bingItems(file.ifBlank { "2026" })
 
@@ -183,13 +229,23 @@ object WallpaperRepository {
         parseItems(text, series.id).also { memoryItems[key] = it }
     }
 
-    /** 只读缓存里的条目（不联网、不管是否过期）。 */
+    /**
+     * 只读缓存里的条目（不联网、不管是否过期）。
+     *
+     * 只有「图库本体」的系列用这套缓存格式（`v1.` 编码的条目数组）；
+     * Bing / 小米 / 厂商各有各的响应结构，走不到这里，直接返回 null。
+     *
+     * ★ 解析必须包一层：缓存文件可能是别的结构（比如厂商壁纸缓存的是
+     * GitHub 目录数组），裸解析会抛异常，而调用点不在异常保护里，会直接把 App 崩掉。
+     */
     suspend fun peekItems(series: Series, file: String): List<Wallpaper>? = withContext(Dispatchers.IO) {
-        if (series.isDaily) return@withContext null
+        if (series.isDaily || series.isPaged || series == Series.VENDOR) return@withContext null
         val key = "${series.id}/items/$file"
         memoryItems[key]?.let { return@withContext it }
         val text = WallpaperCache.read(key) ?: return@withContext null
-        parseItems(text, series.id).also { memoryItems[key] = it }
+        runCatching { parseItems(text, series.id) }
+            .getOrNull()
+            ?.also { memoryItems[key] = it }
     }
 
     /** 条目缓存是否陈旧。 */
@@ -198,6 +254,91 @@ object WallpaperRepository {
         val age = WallpaperCache.ageMillis("${series.id}/items/$file")
         return age < 0 || age > WallpaperCache.ITEMS_TTL_MS
     }
+
+    // ------------------------------------------------------------------
+    // 厂商原生壁纸（开源仓库 kelecn/Built-in-wallpaper）
+    // ------------------------------------------------------------------
+
+    private fun vendorCategories(): List<WallpaperCategory> = VENDOR_BRANDS.map { (dir, label) ->
+        WallpaperCategory(id = dir, name = label, count = 0, file = dir, subcategories = emptyList())
+    }
+
+    /**
+     * 列出一个品牌目录下的原图。
+     *
+     * GitHub contents 接口一次返回整目录（三星 400 多条），
+     * 未登录限流 60 次/小时，所以按品牌落盘缓存 12 小时，翻来翻去只算一次。
+     */
+    private fun vendorItems(brand: String): List<Wallpaper> {
+        val dir = brand.ifBlank { VENDOR_BRANDS.first().first }
+        val label = VENDOR_BRANDS.firstOrNull { it.first == dir }?.second ?: dir
+        val cacheKey = "vendor/items/$dir"
+
+        val text = WallpaperCache.read(cacheKey, WallpaperCache.ITEMS_TTL_MS)
+            ?: runCatching {
+                Net.getText(
+                    "$VENDOR_REPO/$dir",
+                    headers = mapOf(
+                        "Accept" to "application/vnd.github+json",
+                        "User-Agent" to "box/1.0",
+                    ),
+                    readTimeoutMs = 30_000,
+                ).also { WallpaperCache.write(cacheKey, it) }
+            }.getOrElse { error ->
+                // 拉不到就用旧缓存，别让分类点开是空的。
+                WallpaperCache.read(cacheKey)
+                    ?: throw IllegalStateException(
+                        "拉取${label}壁纸失败：${error.message ?: error.javaClass.simpleName}",
+                        error,
+                    )
+            }
+
+        val array = JSONArray(text)
+        val out = mutableListOf<Wallpaper>()
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            if (obj.optString("type") != "file") continue
+            val name = obj.optString("name")
+            val extension = name.substringAfterLast('.', "").lowercase()
+            if (extension !in setOf("png", "jpg", "jpeg", "webp")) continue
+            val raw = "$VENDOR_RAW/$dir/" + encSegment(name)
+            out += Wallpaper(
+                id = "vendor-$dir-$name",
+                series = Series.VENDOR.id,
+                filename = name,
+                title = name.substringBeforeLast('.')
+                    .replace(Regex("[_-]+"), " ")
+                    .trim(),
+                description = "",
+                category = label,
+                // 标题就是文件名，副标题补「品牌 · 原图大小」，别让品牌重复显示两遍。
+                subcategory = buildString {
+                    append(label)
+                    val bytes = obj.optLong("size")
+                    if (bytes > 0) {
+                        append(" · ")
+                        append(formatBytes(bytes))
+                    }
+                },
+                tags = listOf(label),
+                sizeBytes = obj.optLong("size"),
+                format = extension.uppercase(),
+                createdAt = "",
+                cdnTag = "",
+                path = raw,
+                thumbnailPath = resized(raw, 480),
+                previewPath = resized(raw, 1280),
+                resolution = WallpaperResolution.UNKNOWN,
+                mediaType = "",
+                durationSeconds = 0.0,
+            )
+        }
+        return out
+    }
+
+    /** 让 wsrv.nl 现场缩一张小图，九宫格用。 */
+    private fun resized(raw: String, width: Int): String =
+        "$RESIZE?url=${encSegment(raw)}&w=$width&output=webp&q=72"
 
     // ------------------------------------------------------------------
     // 小米壁纸（主题商店 WALLPAPER 专区）
@@ -273,6 +414,23 @@ object WallpaperRepository {
             }
         }
         return out
+    }
+
+    /** 字节数转「1.2 MB」这种文案。 */
+    private fun formatBytes(bytes: Long): String {
+        if (bytes <= 0) return "0 B"
+        val units = arrayOf("B", "KB", "MB", "GB")
+        var value = bytes.toDouble()
+        var index = 0
+        while (value >= 1024 && index < units.lastIndex) {
+            value /= 1024
+            index++
+        }
+        return if (index == 0) {
+            "${value.toInt()} ${units[index]}"
+        } else {
+            String.format(java.util.Locale.US, "%.1f %s", value, units[index])
+        }
     }
 
     /** 下载量做成「1.2 万」这种短文案。 */
@@ -506,6 +664,10 @@ object WallpaperRepository {
         }
         return WallpaperCodec.decode(blob)
     }
+
+    /** 单段 URL 编码（不编码斜杠）。 */
+    private fun encSegment(value: String): String =
+        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     /** 按长边给个分辨率标签，和上游同量级。 */
     private fun resolutionLabel(width: Int, height: Int): String {

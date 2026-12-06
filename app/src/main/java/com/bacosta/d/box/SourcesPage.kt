@@ -56,6 +56,11 @@ private val sources = listOf(
         note = "界面与配色规范的来源，prism 模块是 Compose 复刻",
     ),
     Source(
+        display = "kelecn/Built-in-wallpaper",
+        url = "https://github.com/kelecn/Built-in-wallpaper",
+        note = "壁纸图库「厂商壁纸」来源：19 个品牌的原厂壁纸（缩略图走 wsrv.nl 缩放）",
+    ),
+    Source(
         display = "api.zhuti.xiaomi.com",
         url = "https://api.zhuti.xiaomi.com",
         note = "壁纸图库「小米壁纸」来源：小米主题商店的壁纸专区（WALLPAPER）",
