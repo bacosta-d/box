@@ -45,8 +45,24 @@ object WallpaperRepository {
     private const val MI_SEARCH = "https://api.zhuti.xiaomi.com/app/v9/uipages/search/WALLPAPER/index"
 
     /** 小米壁纸的分类关键词；接口按关键词搜，没有独立的分类枚举。 */
-    private val MI_KEYWORDS = listOf(
-        "风景", "动漫", "明星", "简约", "文字", "萌宠", "游戏", "汽车", "插画", "城市",
+    /**
+     * 小米壁纸的分类：`搜索关键词 to 界面上显示的名字`。
+     *
+     * 「官方」用关键词 `官方壁纸` 搜（实测返回的全是「小米官方壁纸」，
+     * 而用 `官方` 会混进第三方的高清壁纸）。
+     */
+    private val MI_CATEGORIES = listOf(
+        "官方壁纸" to "官方",
+        "风景" to "风景",
+        "动漫" to "动漫",
+        "明星" to "明星",
+        "简约" to "简约",
+        "文字" to "文字",
+        "萌宠" to "萌宠",
+        "游戏" to "游戏",
+        "汽车" to "汽车",
+        "插画" to "插画",
+        "城市" to "城市",
     )
 
     /** 小米壁纸每页条数（接口固定给 12 条）。 */
@@ -344,8 +360,9 @@ object WallpaperRepository {
     // 小米壁纸（主题商店 WALLPAPER 专区）
     // ------------------------------------------------------------------
 
-    private fun miCategories(): List<WallpaperCategory> = MI_KEYWORDS.map { word ->
-        WallpaperCategory(id = word, name = word, count = 0, file = word, subcategories = emptyList())
+    private fun miCategories(): List<WallpaperCategory> = MI_CATEGORIES.map { (keyword, label) ->
+        // file 存搜索关键词，界面上显示 label。
+        WallpaperCategory(id = label, name = label, count = 0, file = keyword, subcategories = emptyList())
     }
 
     /**
@@ -355,7 +372,8 @@ object WallpaperRepository {
      * 已经是可直接当手机壁纸的尺寸；`imageUrl` 是压缩更狠的缩略图。
      */
     private fun miItems(keyword: String, page: Int): List<Wallpaper> {
-        val word = keyword.ifBlank { MI_KEYWORDS.first() }
+        val word = keyword.ifBlank { MI_CATEGORIES.first().first }
+        val label = MI_CATEGORIES.firstOrNull { it.first == word }?.second ?: word
         val pageNo = page.coerceAtLeast(1)
         val start = (pageNo - 1) * MI_PAGE_SIZE
         val cacheKey = "mi/items/$word/$pageNo"
@@ -392,9 +410,9 @@ object WallpaperRepository {
                     id = "mi-$uuid",
                     series = Series.MI.id,
                     filename = "$uuid.webp",
-                    title = obj.optString("name").ifBlank { word },
+                    title = obj.optString("name").ifBlank { label },
                     description = obj.optString("authorName"),
-                    category = word,
+                    category = label,
                     subcategory = if (downloads > 0) "下载 ${formatCount(downloads)}" else "",
                     tags = listOfNotNull(word, obj.optString("name").takeIf { it.isNotBlank() }),
                     // 商店的 fileSizeInKB 名不副实（按 KB 算是几百 MB，按字节才算正常），
