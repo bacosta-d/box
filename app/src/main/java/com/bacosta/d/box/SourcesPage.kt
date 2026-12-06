@@ -61,16 +61,6 @@ private val sources = listOf(
         note = "壁纸图库的数据接口与 v1. 数据编码，解码逻辑按 codec.js 移植",
     ),
     Source(
-        display = "wp.upx8.com",
-        url = "https://wp.upx8.com/",
-        note = "壁纸图库「随机精选」的随机取图接口（birdpaper 图库中转，免 Key）",
-    ),
-    Source(
-        display = "t.alcy.cc",
-        url = "https://t.alcy.cc/",
-        note = "壁纸图库「栗次元随机」的随机图片接口（免 Key）",
-    ),
-    Source(
         display = "hunshcn/gh-proxy",
         url = "https://github.com/hunshcn/gh-proxy",
         note = "GitHub 解析使用的加速镜像",

@@ -81,17 +81,18 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     var localStatus by remember { mutableStateOf<String?>(null) }
     /** 当前列表是不是来自本地缓存，以及缓存多久了（界面提示用）。 */
     var cachedAgeText by remember { mutableStateOf<String?>(null) }
-    /** 「换一批」计数；只有随机源用它触发重新取图。 */
-    var batch by remember { mutableIntStateOf(0) }
     /** 手动刷新计数：递增即触发重新加载。 */
     var refreshTick by remember { mutableIntStateOf(0) }
     /**
-     * 本次加载是否要绕过缓存。
+     * 本次加载是否绕过缓存。
      *
-     * 这个标记**只消费一次**：如果用 refreshTick 本身判断"是否强制"，
-     * 点过一次刷新后它一直大于 0，本次会话里缓存就永久失效了。
+     * 两份独立的**一次性**标记：分类和条目各消费各的。
+     * 不能直接用 refreshTick 判断——点过一次刷新后它一直大于 0，
+     * 本次会话里缓存就永久失效了；也不宜共用一个标记，两个 effect
+     * 谁先跑谁把它吃掉，另一个就漏了。
      */
-    var forcePending by remember { mutableStateOf(false) }
+    var forceCategories by remember { mutableStateOf(false) }
+    var forceItems by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 从相册选一张图直接设为壁纸：在线壁纸之外的补充入口。
@@ -111,8 +112,8 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
 
     // 切系列：先拿缓存把界面画出来，过期了再后台刷新。
     LaunchedEffect(series, refreshTick) {
-        val force = forcePending
-        forcePending = false
+        val force = forceCategories
+        forceCategories = false
         error = null
         selectedCategory = null
         items = emptyList()
@@ -142,25 +143,13 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     }
 
     // 选好分类后取条目，同样缓存优先。
-    LaunchedEffect(selectedCategory, series, refreshTick, batch) {
+    LaunchedEffect(selectedCategory, series, refreshTick) {
         val category = selectedCategory ?: return@LaunchedEffect
         if (category.file.isBlank()) return@LaunchedEffect
-        // 分类 effect 已经消费过标记，这里沿用同一次刷新的意图即可。
-        val force = refreshTick > 0 && !forcePending.not()
+        val force = forceItems
+        forceItems = false
         error = null
         loading = true
-
-        if (series.isRandom) {
-            // 随机源每次换图、分页源按「换一批」翻页，都不走缓存的前置展示。
-            items = emptyList()
-            runCatching {
-                WallpaperRepository.categoryItems(series, category.file, page = batch + 1)
-            }
-                .onSuccess { items = it }
-                .onFailure { error = it.message ?: "取图失败" }
-            loading = false
-            return@LaunchedEffect
-        }
 
         val cached = WallpaperRepository.peekItems(series, category.file)
         if (cached != null) {
@@ -206,11 +195,13 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         actions = {
             PrismBarButton(onClick = {
                 // 随机源没有分页，靠「换一批」；其它系列是强制刷新缓存。
-                if (series.isRandom) batch++ else refreshTick++
+                forceCategories = true
+                forceItems = true
+                refreshTick++
             }) {
                 Icon(
                     Icons.Rounded.Refresh,
-                    contentDescription = if (series.isRandom) "换一批" else "刷新",
+                    contentDescription = "刷新",
                     tint = colors.onSurface,
                     modifier = Modifier.size(22.dp),
                 )
