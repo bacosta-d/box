@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import com.bacosta.d.box.copyText
 import com.bacosta.d.box.core.BoxPaths
 import java.io.File
 
@@ -65,17 +67,53 @@ object FileOpener {
         }
     }
 
-    /** 返回是否成功拉起了界面。 */
+    /**
+     * 返回是否成功拉起了界面。VIEW 拉不起（未知类型 /octet-stream、没有处理应用）
+     * 时转系统文件管理器打开所在目录；目录也打不开就复制文件路径。
+     */
     fun open(context: Context, item: DownloadItem): Boolean {
         val uri = uriFor(context, item) ?: return false
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mimeOf(item.name))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching {
-            context.startActivity(intent)
-            true
-        }.getOrDefault(false)
+        val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+        if (opened) return true
+        openFolder(context, item)
+        return true
+    }
+
+    /**
+     * 用 DocumentsUI 的目录 URI 打开文件所在文件夹；打不开（没有文件管理器）
+     * 就把文件完整路径复制到剪贴板（copyText 自带 toast）。
+     */
+    private fun openFolder(context: Context, item: DownloadItem) {
+        val file = File(item.path)
+        val folder = file.parentFile
+        if (folder == null || !folder.exists()) {
+            copyText(context, file.absolutePath, "文件路径")
+            return
+        }
+        if (DownloadDirs.isPublicPath(context, item.path)) {
+            val relative = BoxPaths.canonicalize(folder.absolutePath)
+                .removePrefix(BoxPaths.PUBLIC_PREFIX)
+                .trim('/')
+            val documentId = "primary:$relative"
+            val uri = DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                documentId,
+            )
+            val opened = runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
+        copyText(context, file.absolutePath, "文件路径")
     }
 
     private fun publicUri(context: Context, file: File): Uri? {
