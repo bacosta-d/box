@@ -215,6 +215,8 @@ fun WallpaperPage(onBack: () -> Unit) {
                 runCatching {
                     val file = File(WallpaperOutput.dir(context), WallpaperOutput.newFileName())
                     file.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    // 公共目录直接写绕过了 MediaStore，扫描一下让相册立刻看到
+                    com.bacosta.d.box.ui.MediaIndexer.scanImage(context, file.absolutePath)
                     file.absolutePath
                 }.getOrNull()
             }

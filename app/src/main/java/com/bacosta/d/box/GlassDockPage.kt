@@ -767,7 +767,11 @@ private fun savePng(context: Context, bitmap: Bitmap, destDir: String): String {
             120_000,
         )
         tmp.delete()
-        if (out.lineSequence().any { it.trim() == "OK" }) return target
+        if (out.lineSequence().any { it.trim() == "OK" }) {
+            // root 绕过了 MediaStore，扫描一下让相册立刻看到
+            com.bacosta.d.box.ui.MediaIndexer.scanImage(context, target)
+            return target
+        }
     } else {
         tmp.delete()
     }
