@@ -74,7 +74,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val paletteNames = listOf("蓝色", "紫色", "粉色", "绿色")
+private val paletteNames = listOf("蓝", "洋红", "玫红", "红", "橙", "黄", "绿", "灰")
 
 /** 与 PrismColorStyle 的顺序一一对应。 */
 private val styleNames = listOf("鲜明", "淡彩", "柔和", "单色")
@@ -104,9 +104,7 @@ fun SettingsPage(
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
-    var showPaletteSheet by remember { mutableStateOf(false) }
-    var showStyleSheet by remember { mutableStateOf(false) }
-    var showSeedSheet by remember { mutableStateOf(false) }
+    var showThemeSheet by remember { mutableStateOf(false) }
     var versionName by remember { mutableStateOf("1.0") }
     var showOutputSheet by remember { mutableStateOf(false) }
     var outputInput by remember { mutableStateOf(outputDir) }
@@ -167,43 +165,24 @@ fun SettingsPage(
                     }
                     PrismListRow(
                         title = "主题色",
+                        subtitle = if (customSeed != 0) {
+                            "自定义 · ${styleNames.getOrElse(colorStyle) { styleNames[0] }}"
+                        } else {
+                            "${paletteNames.getOrElse(paletteIndex) { "预设" }} · ${styleNames.getOrElse(colorStyle) { styleNames[0] }}"
+                        },
                         leading = { BoxLeadingGlyph(Icons.Rounded.Palette) },
                         showDivider = true,
-                        onClick = { showPaletteSheet = true },
+                        onClick = { showThemeSheet = true },
                         trailing = {
                             Box(
                                 Modifier
                                     .size(20.dp)
                                     .clip(CircleShape)
-                                    .background(PrismPalettes.all[paletteIndex].seed),
+                                    .background(
+                                        if (customSeed != 0) Color(customSeed)
+                                        else PrismPalettes.all[paletteIndex].seed,
+                                    ),
                             )
-                        },
-                    )
-                    PrismListRow(
-                        title = "色彩样式",
-                        subtitle = "按种子色重新生成整套配色",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Tune) },
-                        showDivider = true,
-                        onClick = { showStyleSheet = true },
-                        trailing = { BoxTrailingValue(styleNames.getOrElse(colorStyle) { styleNames[0] }) },
-                    )
-                    PrismListRow(
-                        title = "自定义主题色",
-                        subtitle = if (customSeed == 0) "跟随所选色板" else "整套配色由它生成",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Brush) },
-                        showDivider = true,
-                        onClick = { showSeedSheet = true },
-                        trailing = if (customSeed != 0) {
-                            {
-                                Box(
-                                    Modifier
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(customSeed)),
-                                )
-                            }
-                        } else {
-                            null
                         },
                     )
                     PrismListRow(
@@ -420,133 +399,99 @@ fun SettingsPage(
         )
     }
 
-    if (showStyleSheet) {
-        BoxPickerSheet(
-            title = "色彩样式",
-            options = styleNames.mapIndexed { index, name -> index.toString() to name },
-            selected = colorStyle.toString(),
-            onPick = { onColorStyle(it.toInt()) },
-            onDismiss = { showStyleSheet = false },
-        )
-    }
-
-    if (showSeedSheet) {
+    if (showThemeSheet) {
         PrismModalSheet(
-            onDismissRequest = { showSeedSheet = false },
+            onDismissRequest = { showThemeSheet = false },
             skipPartiallyExpanded = true,
         ) {
             Column(Modifier.fillMaxWidth()) {
                 PrismSheetHeader(
-                    title = "自定义主题色",
-                    subtitle = "整套配色由它重新生成；选「跟随色板」用预设",
+                    title = "主题色",
+                    subtitle = "预设是 FlClash 的 8 枚系统色；自定义色由 HCT 现算整套配色",
                 )
-                PrismListGroup {
-                    PrismListRow(
-                        title = "跟随预设色板",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Palette) },
-                        onClick = {
-                            onCustomSeed(0)
-                            showSeedSheet = false
-                        },
-                        trailing = if (customSeed == 0) {
-                            {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
-                Spacer(Modifier.height(18.dp))
-                val swatches = remember { PrismSeeds.swatches() }
-                Column(
-                    Modifier.padding(horizontal = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    swatches.chunked(6).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { colour ->
-                                PrismPressSurface(
-                                    shape = CircleShape,
-                                    modifier = Modifier.size(40.dp),
-                                    fill = colour,
-                                    delay = false,
-                                    pressScale = 0.9f,
-                                    onClick = {
-                                        onCustomSeed(colour.toArgb())
-                                        showSeedSheet = false
-                                    },
-                                ) {
-                                    if (customSeed == colour.toArgb()) {
-                                        Box(
-                                            Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                PrismSectionHeader("预设", first = true)
+                SwatchGrid(
+                    colors = PrismPalettes.all.map { it.seed },
+                    selected = if (customSeed == 0) {
+                        PrismPalettes.all[paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)].seed
+                    } else {
+                        null
+                    },
+                    onPick = { colour ->
+                        val index = PrismPalettes.all.indexOfFirst {
+                            it.seed.toArgb() == colour.toArgb()
                         }
+                        if (index >= 0) {
+                            onPalette(index)
+                            onCustomSeed(0)
+                        }
+                        showThemeSheet = false
+                    },
+                )
+                PrismSectionHeader("自定义", caption = "色相环每 20° 一枚，外加灰 / 黑 / 白 / 淡蓝")
+                SwatchGrid(
+                    colors = remember { PrismSeeds.swatches() },
+                    selected = customSeed.takeIf { it != 0 }?.let { Color(it) },
+                    onPick = { colour ->
+                        onCustomSeed(colour.toArgb())
+                        showThemeSheet = false
+                    },
+                )
+                PrismSectionHeader("色彩样式")
+                PrismListGroup {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        PrismSegmentedControl(
+                            options = styleNames,
+                            selected = colorStyle.coerceIn(0, styleNames.lastIndex),
+                            onSelect = { onColorStyle(it) },
+                            height = 38.dp,
+                        )
                     }
                 }
                 Spacer(Modifier.height(28.dp))
             }
         }
     }
+}
 
-    if (showPaletteSheet) {
-        PrismModalSheet(
-            onDismissRequest = { showPaletteSheet = false },
-            skipPartiallyExpanded = true,
-        ) {
-            Column(Modifier.padding(horizontal = 0.dp, vertical = 8.dp)) {
-                PrismSheetHeader(title = "主题色")
-                PrismListGroup {
-                    PrismPalettes.all.forEachIndexed { index, palette ->
-                        PrismListRow(
-                            title = paletteNames.getOrElse(index) { palette.name },
-                            showDivider = index != PrismPalettes.all.lastIndex,
-                            onClick = {
-                                onPalette(index)
-                                showPaletteSheet = false
-                            },
-                            leading = {
-                                Box(
-                                    Modifier
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.seed),
+/** 主题色色板网格：40dp 圆点，选中显示勾。 */
+@Composable
+private fun SwatchGrid(
+    colors: List<Color>,
+    selected: Color?,
+    columns: Int = 4,
+    onPick: (Color) -> Unit,
+) {
+    val chosen = selected?.toArgb()
+    Column(
+        Modifier.padding(horizontal = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        colors.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { colour ->
+                    val isSelected = chosen != null && chosen == colour.toArgb()
+                    PrismPressSurface(
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp),
+                        fill = colour,
+                        delay = false,
+                        pressScale = 0.9f,
+                        onClick = { onPick(colour) },
+                    ) {
+                        if (isSelected) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                            },
-                            trailing = if (index == paletteIndex) {
-                                {
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = colors.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
 }
-

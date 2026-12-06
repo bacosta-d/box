@@ -71,15 +71,28 @@ data class PrismColors(
     val scrim: Color,
 )
 
-@Immutable
-data class PrismPalette(
+/**
+ * A theme swatch: a name and the seed colour it stands for.
+ *
+ * The three schemes are computed on first use by [PrismSeedColors] (the ported
+ * `seededColorScheme`), so a swatch and a custom seed follow the same path and
+ * cannot drift apart. Nothing is generated ahead of time any more.
+ */
+class PrismPalette(
     val name: String,
     val seed: Color,
-    val light: PrismColors,
-    val dark: PrismColors,
-    /** The dark scheme with the page at #000 and every level above it dropped by the page's own tone. */
-    val pureBlack: PrismColors,
 ) {
+    /** The light scheme, computed on first use. */
+    val light: PrismColors by lazy { PrismSeedColors.of(seed, dark = false) }
+
+    /** The dark scheme, computed on first use. */
+    val dark: PrismColors by lazy { PrismSeedColors.of(seed, dark = true) }
+
+    /** The dark scheme with the page at #000 and every level above it dropped by the page's own tone. */
+    val pureBlack: PrismColors by lazy {
+        PrismSeedColors.of(seed, dark = true, pureBlack = true)
+    }
+
     fun colors(dark: Boolean, pureBlack: Boolean = false): PrismColors = when {
         dark && pureBlack -> this.pureBlack
         dark -> this.dark
