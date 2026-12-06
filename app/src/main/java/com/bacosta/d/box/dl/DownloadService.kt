@@ -263,7 +263,7 @@ class DownloadService : Service() {
                             val index = next.getAndIncrement()
                             if (index >= chunkCount) break
                             downloadChunk(
-                                url = item.url,
+                                url = probe.finalUrl ?: item.url,
                                 headers = item.headers,
                                 part = part(index),
                                 start = index.toLong() * chunkBytes,
@@ -309,11 +309,11 @@ class DownloadService : Service() {
     }
 
     private fun probe(url: String, headers: Map<String, String>): Probe {
-        val connection = open(url, headers)
+        val followed = connectFollowing(url, headers, range = "bytes=0-0")
+        val connection = followed.connection
         return try {
-            connection.setRequestProperty("Range", "bytes=0-0")
             val code = connection.responseCode
-            val finalUrl = connection.url?.toString()
+            val finalUrl = followed.url
             val disposition = connection.getHeaderField("Content-Disposition")
             val contentType = connection.contentType
             if (code == 206) {
@@ -360,9 +360,13 @@ class DownloadService : Service() {
             }
         }
 
-        val connection = open(url, headers)
+        val followed = connectFollowing(
+            url = url,
+            headers = headers,
+            range = "bytes=${start + offset}-${if (end >= 0) end else ""}",
+        )
+        val connection = followed.connection
         try {
-            connection.setRequestProperty("Range", "bytes=${start + offset}-${if (end >= 0) end else ""}")
             val code = connection.responseCode
             if (code == 200 && (offset > 0 || start > 0 || chunked)) {
                 throw IOException("服务器不支持 Range 请求")
@@ -457,7 +461,9 @@ class DownloadService : Service() {
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 20_000
-            instanceFollowRedirects = true
+            // 跳转自己跟：vivo / 应用汇 都会 302 到 `http://` 的 CDN，
+            // HttpURLConnection 遇到跨协议跳转不会跟，只会把 302 原样返回。
+            instanceFollowRedirects = false
             requestMethod = "GET"
             setRequestProperty("User-Agent", DEFAULT_UA)
             setRequestProperty("Accept-Encoding", "identity")
@@ -465,6 +471,37 @@ class DownloadService : Service() {
                 if (value.isNotBlank()) setRequestProperty(key, value)
             }
         }
+
+    /** 一次「跟到终点」的连接：最终 URL + 已连上的连接。 */
+    private data class Followed(val url: String, val connection: HttpURLConnection)
+
+    /**
+     * 跟随 3xx 取到真正的下载地址（含 http↔https 跨协议），最多 [MAX_REDIRECTS] 跳。
+     *
+     * 302 的 Location 可能是相对路径，也可能是另一个协议；每次重发都带上原请求头
+     * （UA、Referer、Cookie、Range），否则 CDN 会 403 或忽略断点续传。
+     */
+    private fun connectFollowing(
+        url: String,
+        headers: Map<String, String>,
+        range: String? = null,
+    ): Followed {
+        var current = url
+        repeat(MAX_REDIRECTS + 1) {
+            val connection = open(current, headers)
+            range?.let { connection.setRequestProperty("Range", it) }
+            val code = connection.responseCode
+            val location = connection.getHeaderField("Location")
+            if (code in 300..399 && !location.isNullOrBlank()) {
+                runCatching { connection.disconnect() }
+                current = runCatching { URL(URL(current), location).toString() }
+                    .getOrElse { throw IOException("重定向地址无效：$location") }
+                return@repeat
+            }
+            return Followed(current, connection)
+        }
+        throw IOException("重定向次数过多（> $MAX_REDIRECTS）")
+    }
 
     private fun maybeStopForeground() {
         Handler(Looper.getMainLooper()).post {
@@ -630,6 +667,9 @@ class DownloadService : Service() {
         private const val EXTRA_ID = "task_id"
         private const val BUFFER_SIZE = 64 * 1024
         private const val SPEED_WINDOW_MS = 3_000L
+
+        /** 下载地址最多跟几跳 302（vivo 是源站 → CDN 一跳，留余量）。 */
+        private const val MAX_REDIRECTS = 6
 
         /** 并发任务数与单任务线程数（与 ADM 默认一致）。 */
         private const val SIMULTANEOUS = 3
