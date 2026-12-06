@@ -303,7 +303,7 @@ private fun ToolCard(tool: ToolItem, modifier: Modifier = Modifier, onClick: () 
     PrismCard(
         modifier = modifier,
         padding = PaddingValues(18.dp),
-        radius = PrismCorners.xl,
+        radius = PrismCorners.md,
         onClick = {
             // 记一次使用，下次进工具箱就按真实使用频率排
             runCatching { BoxPrefs(context).recordToolOpen(tool.title) }

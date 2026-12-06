@@ -116,7 +116,7 @@ object WallpaperImageLoader {
             connectTimeout = 12_000
             readTimeout = 30_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "box/1.0")
+            setRequestProperty("User-Agent", com.bacosta.d.box.core.BoxAgents.BOX)
             setRequestProperty("Accept", "image/webp,image/jpeg,image/png,*/*")
         }
         return try {

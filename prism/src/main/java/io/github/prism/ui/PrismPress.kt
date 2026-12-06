@@ -1,6 +1,7 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -55,6 +57,7 @@ fun PrismPressable(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     delay: Boolean = true,
+    pressScale: Float = 1f,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -62,14 +65,19 @@ fun PrismPressable(
     val colors = LocalPrismColors.current
     val interaction = remember { MutableInteractionSource() }
     var shown by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
     LaunchedEffect(interaction) {
         interaction.interactions.collectLatest { incoming ->
             when (incoming) {
                 is PressInteraction.Press -> {
+                    pressed = true
                     if (delay) delay(pressRevealDelayMs)
                     shown = true
                 }
-                is PressInteraction.Release, is PressInteraction.Cancel -> shown = false
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    pressed = false
+                    shown = false
+                }
             }
         }
     }
@@ -78,8 +86,18 @@ fun PrismPressable(
         animationSpec = tween(durationMillis = if (shown) pressInMs else pressOutMs),
         label = "pressInk",
     )
+    // 按下的轻微收缩：只给离散的按钮 / 卡片用，行列表保持铺满（否则滑动时整列在抖）。
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && pressScale != 1f) pressScale else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 900f),
+        label = "pressScale",
+    )
     Box(
         modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .combinedClickable(
                 interactionSource = interaction,
@@ -99,6 +117,9 @@ fun PrismPressable(
 /**
  * A surface that answers a tap: clip to [shape], fill [fill], then press with prism's
  * ink. Cards, chips, buttons, dock items and rows are all this one shape of thing.
+ *
+ * [pressScale] < 1 时按下还会轻微收缩（FlClash 的按钮 / Dock 就是这种手感）；
+ * 列表行保持默认 1，不动。
  */
 @Composable
 fun PrismPressSurface(
@@ -107,6 +128,7 @@ fun PrismPressSurface(
     fill: Color? = null,
     enabled: Boolean = true,
     delay: Boolean = true,
+    pressScale: Float = 1f,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -122,6 +144,7 @@ fun PrismPressSurface(
             modifier = base,
             enabled = enabled,
             delay = delay,
+            pressScale = pressScale,
             onClick = onClick,
             onLongClick = onLongClick,
             content = content,

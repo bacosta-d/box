@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
@@ -30,6 +31,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
@@ -125,22 +128,23 @@ private fun StepperButtonFloat(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    Box(
-        Modifier
-            .size(34.dp)
-            .clip(squircle(8.dp))
-            .background(
-                if (enabled) colors.onSurface.copy(alpha = 0.08f)
-                else colors.onSurface.copy(alpha = 0.04f),
-            )
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    PrismPressSurface(
+        shape = squircle(PrismCorners.sm),
+        modifier = Modifier.size(34.dp),
+        fill = if (enabled) colors.onSurface.copy(alpha = 0.08f)
+        else colors.onSurface.copy(alpha = 0.04f),
+        enabled = enabled,
+        delay = false,
+        pressScale = 0.9f,
+        onClick = onClick,
     ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides
                 if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
         ) {
             glyph()
+        }
         }
     }
 }

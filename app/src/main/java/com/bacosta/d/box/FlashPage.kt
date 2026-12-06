@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.bacosta.d.box.core.BoxPaths
+import com.bacosta.d.box.core.BoxShell
 import java.security.MessageDigest
 
 private data class Partition(val name: String, val size: Long)
@@ -178,7 +179,7 @@ fun FlashPage(onBack: () -> Unit) {
                     PrismCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         padding = PaddingValues(18.dp),
-                        radius = PrismCorners.lg,
+                        radius = PrismCorners.md,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -217,7 +218,7 @@ fun FlashPage(onBack: () -> Unit) {
                     PrismCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         padding = PaddingValues(18.dp),
-                        radius = PrismCorners.lg,
+                        radius = PrismCorners.md,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -516,9 +517,7 @@ private fun runExtract(
 
     val errPath = "/data/local/tmp/box_extract_${System.currentTimeMillis()}.err"
     val cmd = "rm -f '$errPath'; dd if=/dev/block/by-name/${part.name} of='$path' bs=1M 2>'$errPath'; echo EXIT=$?"
-    val process = runCatching {
-        ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
-    }.getOrNull() ?: return "无法启动 su"
+    val process = BoxShell.start(cmd) ?: return "无法启动 su"
 
     var last = -1L
     while (true) {
@@ -618,13 +617,8 @@ private fun runFlash(
     onLog: (String) -> Unit = {},
 ): String {
     onLog("dd → /dev/block/by-name/${part.name}")
-    val process = runCatching {
-        ProcessBuilder(
-            "su",
-            "-c",
-            "dd of=/dev/block/by-name/${part.name} bs=1M 2>&1",
-        ).redirectErrorStream(true).start()
-    }.getOrNull() ?: return "无法启动 su"
+    val process = BoxShell.start("dd of=/dev/block/by-name/${part.name} bs=1M 2>&1")
+        ?: return "无法启动 su"
 
     val digest = MessageDigest.getInstance("MD5")
     var written = 0L

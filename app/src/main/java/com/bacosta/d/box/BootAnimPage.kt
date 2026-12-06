@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListFooter
@@ -61,6 +62,8 @@ import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismToggleRow
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.squircle
 import io.github.prism.ui.PrismValueRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -913,15 +916,17 @@ private fun Mark(color: Color) {
 @Composable
 private fun StepButton(label: String, onClick: () -> Unit) {
     val colors = LocalPrismColors.current
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .background(colors.onSurface.copy(alpha = 0.08f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    PrismPressSurface(
+        shape = CircleShape,
+        modifier = Modifier.size(32.dp),
+        fill = colors.onSurface.copy(alpha = 0.08f),
+        delay = false,
+        pressScale = 0.9f,
+        onClick = onClick,
     ) {
-        Text(text = label, style = PrismType.SubheadlineEmphasized, color = colors.primary)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = label, style = PrismType.SubheadlineEmphasized, color = colors.primary)
+        }
     }
 }
 
@@ -946,14 +951,19 @@ private fun NumberRow(
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StepButton("−") { onChange((value - step).coerceIn(range.first, range.last)) }
-                Text(
-                    text = "$value$suffix",
-                    style = PrismType.BodyEmphasized,
-                    color = colors.onSurface,
-                    modifier = Modifier
-                        .padding(horizontal = 10.dp)
-                        .clickable { editing = true },
-                )
+                PrismPressSurface(
+                    shape = squircle(PrismCorners.sm),
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                    delay = false,
+                    onClick = { editing = true },
+                ) {
+                    Text(
+                        text = "$value$suffix",
+                        style = PrismType.BodyEmphasized,
+                        color = colors.onSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
                 StepButton("+") { onChange((value + step).coerceIn(range.first, range.last)) }
             }
         },

@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,12 +38,14 @@ import com.bacosta.d.box.parse.login.LoginRegistry
 import com.bacosta.d.box.parse.login.createLoginWebView
 import com.bacosta.d.box.parse.login.readLocalStorageJs
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
+import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTonalButton
 import kotlinx.coroutines.delay
@@ -195,12 +195,12 @@ fun ParseLoginScreen(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            IconButton(
+            PrismBarButton(
                 onClick = {
+                    if (isSaving) return@PrismBarButton
                     cookieInput = readCookie()
                     showCookieSheet = true
                 },
-                enabled = !isSaving,
             ) {
                 Icon(
                     Icons.Rounded.ContentPaste,
@@ -222,7 +222,7 @@ fun ParseLoginScreen(
             )
             if (isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    PrismSpinner(diameter = 28.dp)
                 }
             }
             if (loadError != null) {

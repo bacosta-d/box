@@ -165,7 +165,7 @@ object WallpaperActions {
                 connectTimeout = 15_000
                 readTimeout = 120_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "box/1.0")
+                setRequestProperty("User-Agent", com.bacosta.d.box.core.BoxAgents.BOX)
             }
             try {
                 val code = connection.responseCode

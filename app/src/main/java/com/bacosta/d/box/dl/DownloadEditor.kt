@@ -38,6 +38,7 @@ import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
+import io.github.prism.ui.PrismSheetHeader
 import androidx.compose.foundation.layout.Box
 
 /**
@@ -228,12 +229,7 @@ fun DownloadEditor(
 @Composable
 private fun SheetTitleCompat(text: String, subtitle: String? = null) {
     val colors = LocalPrismColors.current
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp)) {
-        Text(text = text, style = PrismType.Title3, color = colors.onSurface)
-        if (subtitle != null) {
-            Text(text = subtitle, style = PrismType.Footnote, color = colors.onSurfaceVariant)
-        }
-    }
+    PrismSheetHeader(title = text, subtitle = subtitle)
 }
 
 /** 输入框：比所在层深一级的底，12 圆角，无边框（ADM 的 PrismField）。 */

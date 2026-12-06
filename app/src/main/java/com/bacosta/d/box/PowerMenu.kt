@@ -24,6 +24,7 @@ import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.PrismSheetHeader
 
 enum class PowerAction(
     val label: String,
@@ -101,12 +102,7 @@ fun PowerActionSheet(
         skipPartiallyExpanded = true,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = "高级重启",
-                style = PrismType.PageTitle,
-                color = colors.onSurface,
-                modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp),
-            )
+            PrismSheetHeader(title = "高级重启")
             PrismListGroup {
                 items.forEachIndexed { index, action ->
                     PrismListRow(

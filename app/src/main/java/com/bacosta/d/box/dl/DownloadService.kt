@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -616,13 +618,7 @@ class DownloadService : Service() {
         return runCatching { java.net.URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
     }
 
-    private fun sanitizeFileName(raw: String): String {
-        val cleaned = raw.substringAfterLast('/').substringAfterLast('\\')
-            .replace(Regex("""[\\/:*?"<>|\r\n]"""), "_")
-            .trim()
-            .trim('.')
-        return cleaned.take(180).ifBlank { "download.bin" }
-    }
+    private fun sanitizeFileName(raw: String): String = BoxFiles.sanitizeName(raw)
 
     companion object {
         private const val CHANNEL_ID = "box_downloads"
@@ -639,9 +635,7 @@ class DownloadService : Service() {
         private const val SIMULTANEOUS = 3
 
         /** 桌面 Chrome UA：解析直链大多按它放行；任务头可覆盖。 */
-        private const val DEFAULT_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/131.0.0.0 Safari/537.36"
+        private const val DEFAULT_UA = BoxAgents.CHROME_DESKTOP
 
         fun startIntent(context: Context, id: Long): Intent =
             Intent(context, DownloadService::class.java)

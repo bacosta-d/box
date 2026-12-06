@@ -1,5 +1,7 @@
 package com.bacosta.d.box.dl
 
+import com.bacosta.d.box.core.BoxFiles
+import com.bacosta.d.box.core.BoxFormat
 import java.util.Locale
 import kotlin.math.max
 
@@ -58,44 +60,14 @@ data class DownloadItem(
         get() = if (status == DownloadStatus.Downloading && speedBps > 0L) remainingBytes / speedBps else null
 }
 
-fun formatSize(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
-    val units = listOf("KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unit = -1
-    while (value >= 1024 && unit < units.lastIndex) {
-        value /= 1024
-        unit++
-    }
-    return if (value >= 100) {
-        String.format(Locale.US, "%.0f %s", value, units[unit])
-    } else {
-        String.format(Locale.US, "%.1f %s", value, units[unit])
-    }
-}
+fun formatSize(bytes: Long): String = BoxFormat.bytes(bytes)
 
-fun formatSpeed(bytesPerSecond: Long): String =
-    if (bytesPerSecond <= 0L) "0 KB/s" else "${formatSize(bytesPerSecond)}/s"
+fun formatSpeed(bytesPerSecond: Long): String = BoxFormat.speed(bytesPerSecond)
 
-fun formatDuration(seconds: Long?): String {
-    if (seconds == null) return "--:--"
-    val h = seconds / 3600
-    val m = (seconds % 3600) / 60
-    val s = seconds % 60
-    return if (h > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", h, m, s)
-    } else {
-        String.format(Locale.US, "%02d:%02d", m, s)
-    }
-}
+fun formatDuration(seconds: Long?): String = BoxFormat.duration(seconds)
 
-/** 从 URL 尽力取文件名：去 query/fragment 并百分号解码最后一段。 */
-fun fileNameFromUrl(url: String): String {
-    val path = runCatching { android.net.Uri.parse(url).path }.getOrNull().orEmpty()
-    val last = path.substringAfterLast('/').substringBefore('?').substringBefore('#')
-    val decoded = runCatching { android.net.Uri.decode(last) }.getOrDefault(last).trim()
-    return decoded.ifBlank { "download.bin" }
-}
+/** 从 URL 尽力取文件名：实现见 [BoxFiles.fileNameFromUrl]。 */
+fun fileNameFromUrl(url: String): String = BoxFiles.fileNameFromUrl(url)
 
 fun kindForName(name: String): FileKind {
     val ext = name.substringAfterLast('.', "").lowercase()

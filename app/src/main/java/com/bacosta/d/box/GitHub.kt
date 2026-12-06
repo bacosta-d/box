@@ -22,7 +22,7 @@ object GitHub {
     const val MIRROR = "https://cdn.gh-proxy.org"
 
     private const val API = "https://api.github.com"
-    private const val USER_AGENT = "box/1.0"
+    private const val USER_AGENT = com.bacosta.d.box.core.BoxAgents.BOX
 
     data class Ref(
         val owner: String,
@@ -248,8 +248,6 @@ object GitHub {
     private fun encode(value: String): String = Format.urlEncodePath(value)
 }
 
-fun fileNameFromUrl(url: String): String {
-    val clean = url.substringBefore('?').substringBefore('#')
-    val name = clean.substringAfterLast('/')
-    return if (name.isBlank()) "download" else name
-}
+/** 资产名兜底：统一走 [com.bacosta.d.box.core.BoxFiles.fileNameFromUrl]。 */
+fun fileNameFromUrl(url: String): String =
+    com.bacosta.d.box.core.BoxFiles.fileNameFromUrl(url, fallback = "download")

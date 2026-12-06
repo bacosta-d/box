@@ -56,6 +56,7 @@ import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
@@ -402,12 +403,13 @@ private fun WallpaperGridCell(
     val colors = LocalPrismColors.current
     val shape = squircle(PrismCorners.md)
 
-    Column(
-        Modifier
-            .clip(shape)
-            .background(LocalPrismSurface.current.next.colorOf(colors))
-            .clickable(onClick = onClick),
+    PrismPressSurface(
+        shape = shape,
+        modifier = Modifier.fillMaxWidth(),
+        fill = LocalPrismSurface.current.next.colorOf(colors),
+        onClick = onClick,
     ) {
+    Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -459,6 +461,7 @@ private fun WallpaperGridCell(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }
 

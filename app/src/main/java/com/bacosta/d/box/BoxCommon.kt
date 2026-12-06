@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismEmptyState
@@ -132,15 +133,18 @@ fun BoxErrorGroup(
 fun BoxCopyButton(text: String, label: String = "复制") {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
-    Text(
-        text = label,
-        style = PrismType.Caption2,
-        color = colors.primary,
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable { copyText(context, text, label) }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+    PrismPressSurface(
+        shape = CircleShape,
+        delay = false,
+        onClick = { copyText(context, text, label) },
+    ) {
+        Text(
+            text = label,
+            style = PrismType.Caption2,
+            color = colors.primary,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
 }
 
 /**
@@ -152,15 +156,18 @@ fun BoxCopyButton(text: String, label: String = "复制") {
 @Composable
 fun BoxInlineAction(text: String, onClick: () -> Unit) {
     val colors = LocalPrismColors.current
-    Text(
-        text = text,
-        style = PrismType.Caption2,
-        color = colors.primary,
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+    PrismPressSurface(
+        shape = CircleShape,
+        delay = false,
+        onClick = onClick,
+    ) {
+        Text(
+            text = text,
+            style = PrismType.Caption2,
+            color = colors.primary,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
 }
 
 /** 行首图标槽：20dp、次要前景色、无彩色底块。 */

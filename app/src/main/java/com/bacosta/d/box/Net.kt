@@ -17,7 +17,7 @@ import java.net.URL
  */
 object Net {
 
-    const val USER_AGENT = "box/1.0"
+    const val USER_AGENT = com.bacosta.d.box.core.BoxAgents.BOX
 
     /** 打开连接并设置通用参数；调用方负责 disconnect。 */
     fun open(

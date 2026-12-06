@@ -19,7 +19,7 @@ import kotlin.math.abs
 object CloudflareSpeed {
 
     private const val BASE = "https://speed.cloudflare.com"
-    private const val UA = "box/1.0"
+    private const val UA = com.bacosta.d.box.core.BoxAgents.BOX
 
     /** 单次请求 25 MB：官方端点对更大的 bytes 会直接 403，够用就分块继续。 */
     private const val CHUNK_BYTES = 25_000_000L

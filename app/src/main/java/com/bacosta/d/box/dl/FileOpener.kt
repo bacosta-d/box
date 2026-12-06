@@ -7,10 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.bacosta.d.box.copyText
 import com.bacosta.d.box.core.BoxPaths
+import com.bacosta.d.box.core.BoxFiles
 import java.io.File
 
 /**
@@ -20,25 +20,8 @@ import java.io.File
  */
 object FileOpener {
 
-    private val mimeOverrides = mapOf(
-        "mkv" to "video/x-matroska",
-        "webm" to "video/webm",
-        "flac" to "audio/flac",
-        "m4a" to "audio/mp4",
-        "opus" to "audio/ogg",
-        "apk" to "application/vnd.android.package-archive",
-        "zip" to "application/zip",
-        "7z" to "application/x-7z-compressed",
-        "rar" to "application/vnd.rar",
-        "pdf" to "application/pdf",
-    )
-
-    fun mimeOf(fileName: String): String {
-        val ext = fileName.substringAfterLast('.', "").lowercase()
-        return mimeOverrides[ext]
-            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-            ?: "application/octet-stream"
-    }
+    /** 与写入 MediaStore 时的 MIME 同源，见 [BoxFiles.mimeOf]。 */
+    fun mimeOf(fileName: String): String = BoxFiles.mimeOf(fileName)
 
     /** 已存在下载的 content URI（FileProvider 或 MediaStore），不存在返回 null。 */
     fun uriFor(context: Context, item: DownloadItem): Uri? {

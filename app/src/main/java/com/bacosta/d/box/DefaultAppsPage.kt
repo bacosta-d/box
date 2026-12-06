@@ -40,10 +40,12 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
+import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
+import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -266,20 +268,7 @@ private fun PickerSheet(request: Picker, onDismiss: () -> Unit) {
         skipPartiallyExpanded = true,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = request.title,
-                style = PrismType.PageTitle,
-                color = colors.onSurface,
-                modifier = Modifier.padding(start = 22.dp, top = 4.dp),
-            )
-            if (request.note != null) {
-                Text(
-                    text = request.note,
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp),
-                )
-            }
+            PrismSheetHeader(title = request.title, subtitle = request.note)
             Box(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
                 PrismSearchField(
                     value = query,

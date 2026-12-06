@@ -48,6 +48,7 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismCard
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSegmentedControl
@@ -160,20 +161,22 @@ fun DashboardPage() {
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Box(
-                            Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(colors.primary)
-                                .clickable { refresh() },
-                            contentAlignment = Alignment.Center,
+                        PrismPressSurface(
+                            shape = CircleShape,
+                            modifier = Modifier.size(56.dp),
+                            fill = colors.primary,
+                            delay = false,
+                            pressScale = 0.94f,
+                            onClick = { refresh() },
                         ) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = "刷新",
-                                tint = colors.onPrimary,
-                                modifier = Modifier.size(26.dp),
-                            )
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    contentDescription = "刷新",
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))

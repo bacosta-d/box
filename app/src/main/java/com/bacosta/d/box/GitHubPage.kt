@@ -44,6 +44,7 @@ import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
+import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.launch
 
 @Composable
@@ -202,12 +203,7 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
             skipPartiallyExpanded = true,
         ) {
             Column(Modifier.fillMaxWidth()) {
-                Text(
-                    text = "选择版本",
-                    style = PrismType.PageTitle,
-                    color = colors.onSurface,
-                    modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 10.dp),
-                )
+                PrismSheetHeader(title = "选择版本")
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                     item {
                         PrismListGroup {

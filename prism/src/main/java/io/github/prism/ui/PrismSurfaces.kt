@@ -103,6 +103,12 @@ fun PrismDock(
     glass: Boolean = false,
     /** True when something behind already drew the glass (the liquid-glass host). */
     transparent: Boolean = false,
+    /**
+     * 选中透镜的位置（以「第几页」为单位，可带小数）。
+     * 分页容器拖动时传 `currentPage + currentPageOffsetFraction`，透镜就跟着手指走；
+     * 不传则只按 [selected] 弹。
+     */
+    lensProgress: Float? = null,
 ) {
     val colors = LocalPrismColors.current
     val fill = when {
@@ -149,7 +155,7 @@ fun PrismDock(
     ) {
         val itemWidth: Dp = maxWidth / items.size
         val lensOffset by animateDpAsState(
-            targetValue = itemWidth * selected,
+            targetValue = itemWidth * (lensProgress ?: selected.toFloat()),
             animationSpec = spring(
                 dampingRatio = 0.8f,
                 stiffness = Spring.StiffnessMediumLow,

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismGlyphs
@@ -60,6 +61,7 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.PrismSheetHeader
 import java.io.BufferedWriter
 import java.io.OutputStreamWriter
 
@@ -203,19 +205,20 @@ fun TerminalPage(onBack: () -> Unit) {
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { showHistory = true },
-                    contentAlignment = Alignment.Center,
+                PrismPressSurface(
+                    shape = CircleShape,
+                    modifier = Modifier.size(40.dp),
+                    delay = false,
+                    onClick = { showHistory = true },
                 ) {
-                    Icon(
-                        Icons.Rounded.History,
-                        contentDescription = "命令历史",
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(21.dp),
-                    )
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.History,
+                            contentDescription = "命令历史",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(4.dp))
                 Box(
@@ -283,12 +286,7 @@ fun TerminalPage(onBack: () -> Unit) {
             skipPartiallyExpanded = true,
         ) {
             Column(Modifier.fillMaxWidth()) {
-                Text(
-                    text = "命令历史",
-                    style = PrismType.PageTitle,
-                    color = colors.onSurface,
-                    modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 10.dp),
-                )
+                PrismSheetHeader(title = "命令历史")
                 if (history.isEmpty()) {
                     BoxGroupNote("还没有执行过命令。")
                 } else {

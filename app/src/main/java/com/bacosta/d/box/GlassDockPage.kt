@@ -193,7 +193,7 @@ fun GlassDockPage(onBack: () -> Unit) {
             PrismCard(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 padding = PaddingValues(vertical = 12.dp),
-                radius = PrismCorners.lg,
+                radius = PrismCorners.md,
             ) {
                 Box(
                     Modifier.fillMaxWidth().height(420.dp),

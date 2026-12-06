@@ -124,24 +124,10 @@ fun StatBlock(
     }
 }
 
+/** 单值进度条：实现与配色统一在 prism 里（[io.github.prism.ui.PrismMeter]）。 */
 @Composable
 fun Meter(fraction: Float, height: Int = 6) {
-    val colors = LocalPrismColors.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height.dp)
-            .clip(CircleShape)
-            .background(colors.onSurface.copy(alpha = 0.10f)),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(fraction)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(colors.primary),
-        )
-    }
+    io.github.prism.ui.PrismMeter(fraction = fraction, height = height.dp)
 }
 
 /** 标签在上、值在下的两列数据。 */

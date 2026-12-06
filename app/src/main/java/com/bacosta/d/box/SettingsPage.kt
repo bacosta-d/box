@@ -62,6 +62,7 @@ import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -382,12 +383,7 @@ fun SettingsPage(
             skipPartiallyExpanded = true,
         ) {
             Column(Modifier.padding(horizontal = 0.dp, vertical = 8.dp)) {
-                Text(
-                    text = "主题色",
-                    style = PrismType.PageTitle,
-                    color = colors.onSurface,
-                    modifier = Modifier.padding(start = 22.dp, bottom = 14.dp),
-                )
+                PrismSheetHeader(title = "主题色")
                 PrismListGroup {
                     PrismPalettes.all.forEachIndexed { index, palette ->
                         PrismListRow(

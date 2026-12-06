@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import com.bacosta.d.box.core.BoxFiles
 import android.content.Context
 import com.bacosta.d.box.dl.DownloadDirs
 import com.bacosta.d.box.dl.DownloadStore
@@ -72,9 +73,7 @@ object SystemDownload {
     ): Long = enqueue(
         context = context,
         url = url,
-        fileName = fileName.ifBlank {
-            url.substringBefore('?').substringAfterLast('/').ifBlank { "download" }
-        },
+        fileName = fileName.ifBlank { BoxFiles.fileNameFromUrl(url, fallback = "download") },
         subDir = subDir,
     )
 
@@ -103,9 +102,5 @@ object SystemDownload {
         )
     }
 
-    private fun sanitize(name: String): String =
-        name.substringAfterLast('/').substringAfterLast('\\')
-            .replace(Regex("""[\\/:*?"<>|\r\n]"""), "_")
-            .trim().trim('.')
-            .take(180).ifBlank { "download.bin" }
+    private fun sanitize(name: String): String = BoxFiles.sanitizeName(name)
 }

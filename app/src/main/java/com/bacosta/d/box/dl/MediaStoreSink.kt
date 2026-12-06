@@ -9,6 +9,7 @@ import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import com.bacosta.d.box.core.BoxPaths
+import com.bacosta.d.box.core.BoxFiles
 import java.io.File
 
 /**
@@ -62,12 +63,9 @@ class MediaStoreSink private constructor(
             "Documents" to Environment.DIRECTORY_DOCUMENTS,
         )
 
+        /** 与下载路径规则同源（canonicalize + 排除应用私有目录）。 */
         fun isPublic(context: Context, path: String): Boolean =
-            runCatching {
-                val publicRoot = Environment.getExternalStoragePublicDirectory("").absolutePath
-                path.startsWith(publicRoot) &&
-                    !path.startsWith(context.getExternalFilesDir(null)?.absolutePath ?: "\u0000")
-            }.getOrDefault(false)
+            BoxPaths.isPublicPath(context, path)
 
         private fun collectionFor(directory: String): Uri =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -79,23 +77,7 @@ class MediaStoreSink private constructor(
                 MediaStore.Files.getContentUri("external")
             }
 
-        private fun mimeOf(fileName: String): String {
-            val ext = fileName.substringAfterLast('.', "").lowercase()
-            return when (ext) {
-                "mp4" -> "video/mp4"
-                "mkv" -> "video/x-matroska"
-                "webm" -> "video/webm"
-                "mp3" -> "audio/mpeg"
-                "flac" -> "audio/flac"
-                "m4a" -> "audio/mp4"
-                "jpg", "jpeg" -> "image/jpeg"
-                "png" -> "image/png"
-                "pdf" -> "application/pdf"
-                "zip" -> "application/zip"
-                "apk" -> "application/vnd.android.package-archive"
-                else -> "application/octet-stream"
-            }
-        }
+        private fun mimeOf(fileName: String): String = BoxFiles.mimeOf(fileName)
 
         /** 删除此前写入的公共文件（连同 MediaStore 行）。 */
         fun deletePublic(context: Context, path: String): Boolean {

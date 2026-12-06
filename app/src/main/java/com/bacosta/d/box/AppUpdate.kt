@@ -27,7 +27,7 @@ import java.net.URL
 object AppUpdate {
 
     private const val API = "https://api.github.com"
-    private const val USER_AGENT = "box/1.0"
+    private const val USER_AGENT = com.bacosta.d.box.core.BoxAgents.BOX
 
     /** 仓库坐标；换仓库改这里。 */
     const val OWNER = "bacosta-d"

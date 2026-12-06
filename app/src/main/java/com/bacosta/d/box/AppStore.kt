@@ -353,33 +353,19 @@ object AppStore {
 
     // ---------------------------------------------------------------- 工具
 
-    private fun https(url: String): String {
-        if (url.isEmpty()) return url
-        val withScheme = if (url.startsWith("//")) "https:$url" else url
-        return Format.https(withScheme)
-    }
+    private fun https(url: String): String = Format.https(url)
 
-    private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+    private fun enc(value: String): String = Format.urlEncode(value)
 
-    private fun encPath(value: String): String = enc(value).replace("+", "%20")
+    private fun encPath(value: String): String = Format.urlEncodePath(value)
 
     /** org.json 的 optString 遇到 JSON null 会吐出 "null"，这里统一按空串处理。 */
     private fun str(item: JSONObject, key: String): String =
         Format.optStringOrNull(item, key).orEmpty()
 
-    /** "273.06MB" / "1.63G" → 字节数。 */
-    private fun parseSize(text: String): Long {
-        val match = Regex("([\\d.]+)\\s*([KMGT])B?", RegexOption.IGNORE_CASE).find(text) ?: return 0
-        val value = match.groupValues[1].toDoubleOrNull() ?: return 0
-        val unit = when (match.groupValues[2].uppercase()) {
-            "K" -> 1024.0
-            "M" -> 1024.0 * 1024
-            "G" -> 1024.0 * 1024 * 1024
-            "T" -> 1024.0 * 1024 * 1024 * 1024
-            else -> return 0
-        }
-        return (value * unit).toLong()
-    }
+    /** "273.06MB" / "1.63G" → 字节数，实现见 [com.bacosta.d.box.core.BoxFormat.parseBytes]。 */
+    private fun parseSize(text: String): Long =
+        com.bacosta.d.box.core.BoxFormat.parseBytes(text)
 
     // ---------------------------------------------------------------- HTTP
 

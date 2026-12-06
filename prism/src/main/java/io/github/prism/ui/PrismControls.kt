@@ -52,6 +52,7 @@ fun PrismButton(
         fill = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f),
         enabled = enabled,
         delay = false,
+        pressScale = 0.972f,
         onClick = onClick,
     ) {
         Row(
@@ -95,6 +96,7 @@ fun PrismTonalButton(
         fill = colors.onSurface.copy(alpha = if (enabled) 0.08f else 0.06f),
         enabled = enabled,
         delay = false,
+        pressScale = 0.972f,
         onClick = onClick,
     ) {
         Row(
@@ -137,6 +139,7 @@ fun PrismChip(
         modifier = modifier.height(PrismMetrics.buttonSection),
         fill = fill,
         delay = false,
+        pressScale = 0.972f,
         onClick = onClick,
     ) {
         Row(

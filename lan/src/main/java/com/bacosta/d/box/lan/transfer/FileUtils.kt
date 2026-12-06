@@ -99,24 +99,6 @@ object FileUtils {
         }
     }
 
-    fun guessMime(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
-        "jpg", "jpeg" -> "image/jpeg"
-        "png" -> "image/png"
-        "gif" -> "image/gif"
-        "webp" -> "image/webp"
-        "mp4" -> "video/mp4"
-        "mkv" -> "video/x-matroska"
-        "mov" -> "video/quicktime"
-        "mp3" -> "audio/mpeg"
-        "wav" -> "audio/wav"
-        "ogg" -> "audio/ogg"
-        "pdf" -> "application/pdf"
-        "txt" -> "text/plain"
-        "json" -> "application/json"
-        "xml" -> "application/xml"
-        "zip" -> "application/zip"
-        "rar" -> "application/x-rar-compressed"
-        "apk" -> "application/vnd.android.package-archive"
-        else -> "application/octet-stream"
-    }
+    /** 与下载 / 打开文件同一张表，见 [com.bacosta.d.box.core.BoxFiles.mimeOf]。 */
+    fun guessMime(name: String): String = com.bacosta.d.box.core.BoxFiles.mimeOf(name)
 }

@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +45,7 @@ import com.bacosta.d.box.dl.formatDuration
 import com.bacosta.d.box.dl.formatSize
 import com.bacosta.d.box.dl.formatSpeed
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismScaffold
@@ -89,7 +89,7 @@ fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed:
         leadingOnClick = onBack,
         actions = {
             // 标题栏右侧：新建任务（ADM 编辑器）
-            IconButton(onClick = { editorTarget = EditorTarget(id = null) }) {
+            PrismBarButton(onClick = { editorTarget = EditorTarget(id = null) }) {
                 Icon(
                     Icons.Rounded.Add,
                     contentDescription = "新建下载",
@@ -250,7 +250,7 @@ private fun RowIcon(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    IconButton(onClick = onClick) {
+    PrismBarButton(onClick = onClick) {
         Icon(
             icon,
             contentDescription = desc,

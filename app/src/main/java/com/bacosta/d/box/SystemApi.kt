@@ -4,9 +4,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Base64
+import com.bacosta.d.box.core.BoxShell
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /** 以 root 执行命令 */
 object Root {
@@ -14,24 +14,11 @@ object Root {
     @Volatile
     var lastError: String? = null
 
-    private val su: String = listOf("/system/bin/su", "/system/xbin/su", "su")
-        .firstOrNull { it == "su" || java.io.File(it).exists() } ?: "su"
-
+    /** 实际实现见 [BoxShell]：su 探测、超时、输出收集全 App 只有这一份。 */
     fun exec(cmd: String, timeoutMs: Long = 30000): String {
-        return try {
-            val p = ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start()
-            val out = p.inputStream.bufferedReader().use { it.readText() }
-            if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-                p.destroy()
-                lastError = "命令超时（root 授权弹窗还没点？）"
-                return ""
-            }
-            out
-        } catch (e: Throwable) {
-            lastError = "无法执行 " + su + "：" + e
-            android.util.Log.w("defapp", "exec failed", e)
-            ""
-        }
+        val result = BoxShell.exec(cmd, timeoutMs)
+        if (result.error != null) lastError = result.error
+        return result.output
     }
 
     fun check(): Boolean {

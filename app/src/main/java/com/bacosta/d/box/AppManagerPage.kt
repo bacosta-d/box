@@ -58,6 +58,7 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -354,29 +355,11 @@ private fun AppActionSheet(
         skipPartiallyExpanded = true,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AppIcon(app.pkg)
-                Spacer(Modifier.size(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = app.label,
-                        style = PrismType.PageTitle,
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = app.pkg,
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            PrismSheetHeader(
+                title = app.label,
+                subtitle = app.pkg,
+                leadingSlot = { AppIcon(app.pkg) },
+            )
             PrismListGroup {
                 if (!app.installed) {
                     PrismListRow(

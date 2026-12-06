@@ -324,7 +324,7 @@ object WallpaperRepository {
                     "$VENDOR_REPO/$dir",
                     headers = mapOf(
                         "Accept" to "application/vnd.github+json",
-                        "User-Agent" to "box/1.0",
+                        "User-Agent" to com.bacosta.d.box.core.BoxAgents.BOX,
                     ),
                     readTimeoutMs = 30_000,
                 ).also { WallpaperCache.write(cacheKey, it) }

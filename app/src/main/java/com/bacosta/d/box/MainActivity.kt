@@ -8,12 +8,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
@@ -47,11 +51,13 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
+import io.github.prism.ui.PrismMotion
 import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTheme
 import io.github.prism.ui.isSystemInDarkThemeCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -193,11 +199,41 @@ fun BoxApp() {
             showSplash = false
         }
 
+        // 四个 tab 用分页容器：左右滑动切页，Dock 的透镜跟着手指走；
+        // 工具页之间用同一条推入 / 返回动效（prism 的 300ms 临界阻尼弹簧）。
+        val pagerState = rememberPagerState(initialPage = tab) { TAB_COUNT }
+        val tabLens = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        // 点 Dock / 外部链接改 tab 时，让分页容器滑过去
+        LaunchedEffect(tab) {
+            if (pagerState.currentPage != tab) pagerState.animateScrollToPage(tab)
+        }
+        // 手指滑完一页后回写 tab，Dock 的选中态与代码里的 tab 保持一致
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collectLatest { settled ->
+                if (tab != settled) tab = settled
+            }
+        }
+
         Box(Modifier.fillMaxSize()) {
-            when (val r = route) {
+            AnimatedContent(
+                targetState = route,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    with(PrismMotion) {
+                        prismPagePush(forward = depthOf(targetState) >= depthOf(initialState))
+                    }
+                },
+                label = "route",
+            ) { r ->
+            when (r) {
                 Route.Tabs -> {
                     Box(Modifier.fillMaxSize()) {
-                        when (tab) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            beyondViewportPageCount = 1,
+                        ) { page ->
+                        when (page) {
                             0 -> DashboardPage()
                             1 -> ToolsPage(                                onOpenDefaultApps = { route = Route.DefaultApps },
                                 onOpenCrashLogs = { route = Route.CrashLogs },
@@ -241,11 +277,13 @@ fun BoxApp() {
                                 onDownloadChunk = { downloadChunkBytes = it; prefs.downloadChunkBytes = it },
                             )
                         }
+                        }
                         PrismDock(
                             items = dockItems,
                             selected = tab,
                             onSelect = { tab = it },
                             glass = glassDock,
+                            lensProgress = tabLens,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.navigationBars),
@@ -366,6 +404,7 @@ fun BoxApp() {
                     com.bacosta.d.box.wall.WallpaperGalleryPage(onBack = { route = Route.Tabs })
                 }
             }
+            }
 
             if (splashAlpha > 0.01f) {
                 Box(Modifier.fillMaxSize().alpha(splashAlpha)) {
@@ -403,6 +442,19 @@ private fun SplashLayer() {
             )
         }
     }
+}
+
+/** Dock 的四个 tab：本机 / 工具箱 / 下载 / 设置。 */
+private const val TAB_COUNT = 4
+
+/**
+ * 路由层级：只用来决定推入方向。
+ * 0 = tab 主页，1 = 工具页，2 = 工具页里再进一层（崩溃详情）。
+ */
+private fun depthOf(route: Route): Int = when (route) {
+    Route.Tabs -> 0
+    is Route.CrashDetail -> 2
+    else -> 1
 }
 
 private val dockItems: List<PrismDockItem>
