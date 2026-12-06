@@ -60,7 +60,7 @@ object WallpaperRepository {
          */
         VIDEO("video", "动态壁纸", enabled = false),
 
-        BING("bing", "每日 Bing", isDaily = true),;
+        BING("bing", "每日 Bing", isDaily = true);
 
         companion object {
             /** 界面上可选的系列。 */
