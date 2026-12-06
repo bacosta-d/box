@@ -86,6 +86,7 @@ fun WallpaperPage(onBack: () -> Unit) {
     var shadowAlpha by remember { mutableStateOf(prefs.shadowAlphaPercent) }
     var statusShadeAlpha by remember { mutableStateOf(prefs.statusShadeAlphaPercent) }
     var statusShadeStyle by remember { mutableStateOf(prefs.statusShadeStyle) }
+    var mainShadeStyle by remember { mutableStateOf(prefs.mainShadeStyle) }
     var mainAlpha by remember { mutableStateOf(prefs.mainAlpha) }
     var blurRadius by remember { mutableStateOf(prefs.blurRadius) }
     var mainAsBase by remember { mutableStateOf(prefs.mainAsBase) }
@@ -101,7 +102,7 @@ fun WallpaperPage(onBack: () -> Unit) {
 
     LaunchedEffect(
         mainImage, baseImage, geometry, shadowAlpha, statusShadeAlpha, statusShadeStyle,
-        mainAlpha, blurRadius, mainAsBase, baseColor, canvasW, canvasH,
+        mainShadeStyle, mainAlpha, blurRadius, mainAsBase, baseColor, canvasW, canvasH,
     ) {
         val main = mainImage
         if (main == null && baseImage == null) {
@@ -110,6 +111,7 @@ fun WallpaperPage(onBack: () -> Unit) {
         }
         preview = withContext(Dispatchers.Default) {
             WallpaperRender.compose(
+                context = context,
                 canvasWidth = canvasW,
                 canvasHeight = canvasH,
                 main = main,
@@ -147,6 +149,7 @@ fun WallpaperPage(onBack: () -> Unit) {
         prefs.shadowAlphaPercent = shadowAlpha
         prefs.statusShadeAlphaPercent = statusShadeAlpha
         prefs.statusShadeStyle = statusShadeStyle
+        prefs.mainShadeStyle = mainShadeStyle
         prefs.mainAlpha = mainAlpha
         prefs.blurRadius = blurRadius
         prefs.mainAsBase = mainAsBase
@@ -158,6 +161,7 @@ fun WallpaperPage(onBack: () -> Unit) {
         shadowAlpha = 100
         statusShadeAlpha = 100
         statusShadeStyle = 1
+        mainShadeStyle = 1
         mainAlpha = 255
         blurRadius = 24
         mainAsBase = false
@@ -464,11 +468,20 @@ fun WallpaperPage(onBack: () -> Unit) {
                     )
                     PrismListRow(
                         title = "状态栏阴影样式",
-                        subtitle = if (statusShadeStyle == 0) "关闭" else "样式 $statusShadeStyle / ${com.bacosta.d.box.wall.StatusShadeTexture.STYLE_COUNT}",
+                        subtitle = if (statusShadeStyle == 0) "关闭" else "样式 $statusShadeStyle / ${com.bacosta.d.box.wall.ShadeTextures.STYLE_COUNT}",
                         showDivider = true,
                         onClick = {
                             // 0（关）→ 1..11 循环
-                            statusShadeStyle = (statusShadeStyle + 1) % (com.bacosta.d.box.wall.StatusShadeTexture.STYLE_COUNT + 1)
+                            statusShadeStyle = (statusShadeStyle + 1) % (com.bacosta.d.box.wall.ShadeTextures.STYLE_COUNT + 1)
+                            persist()
+                        },
+                    )
+                    PrismListRow(
+                        title = "主图阴影样式",
+                        subtitle = if (mainShadeStyle == 0) "关闭" else "样式 $mainShadeStyle / ${com.bacosta.d.box.wall.ShadeTextures.STYLE_COUNT}",
+                        showDivider = true,
+                        onClick = {
+                            mainShadeStyle = (mainShadeStyle + 1) % (com.bacosta.d.box.wall.ShadeTextures.STYLE_COUNT + 1)
                             persist()
                         },
                     )

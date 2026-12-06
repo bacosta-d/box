@@ -1,5 +1,6 @@
 package com.bacosta.d.box.wall
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -44,13 +45,15 @@ object WallpaperRender {
         val statusShadeAlphaPercent: Int = 100,
         /** 主图不透明度 0–255。 */
         val mainAlpha: Int = 255,
-        /** 状态栏阴影样式 0–11（0 = 关闭，1–11 各一种云状）。 */
+        /** 状态栏阴影样式 0–11（0 = 关闭）。 */
         val statusShadeStyle: Int = 1,
+        /** 主图投影样式 0–11（0 = 关闭，回落到程序化投影）。 */
+        val mainShadeStyle: Int = 1,
     ) {
         companion object {
             /** 状态栏阴影高度：贴图等比（宽 × 200/720，对齐原版 5/18）。 */
             fun statusShadeHeight(canvasWidth: Int): Int =
-                StatusShadeTexture.heightFor(canvasWidth)
+                ShadeTextures.statusHeightFor(canvasWidth)
         }
     }
 
@@ -94,6 +97,7 @@ object WallpaperRender {
      * @param blurScale 模糊半径的缩放（缩略图预览时传 thumbW/canvasW）。
      */
     fun compose(
+        context: Context,
         canvasWidth: Int,
         canvasHeight: Int,
         main: Bitmap?,
@@ -123,7 +127,8 @@ object WallpaperRender {
         //    （原版贴图与主图同一起点 y=标题栏高度：横带盖在卡片顶上、
         //    破碎顶缘伸进卡片上方的底图里——"卡片顶上一条黑带"）。
         val bandHeight = Options.statusShadeHeight(canvasWidth)
-        val bandBitmap = StatusShadeTexture.scaledWithAlpha(
+        val bandBitmap = ShadeTextures.status(
+            context,
             options.statusShadeStyle,
             canvasWidth,
             bandHeight,

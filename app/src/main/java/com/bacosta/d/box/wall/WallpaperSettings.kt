@@ -58,7 +58,15 @@ class WallpaperSettings(context: Context) {
         get() = sp.getInt("status_shade_style", 1)
         set(value) = sp.edit().putInt(
             "status_shade_style",
-            value.coerceIn(0, StatusShadeTexture.STYLE_COUNT),
+            value.coerceIn(0, ShadeTextures.STYLE_COUNT),
+        ).apply()
+
+    /** 主图投影样式 0–11（0 = 关闭，回落到程序化投影）。 */
+    var mainShadeStyle: Int
+        get() = sp.getInt("main_shade_style", 1)
+        set(value) = sp.edit().putInt(
+            "main_shade_style",
+            value.coerceIn(0, ShadeTextures.STYLE_COUNT),
         ).apply()
 
     /** 主图不透明度 0–255。 */
@@ -100,6 +108,7 @@ class WallpaperSettings(context: Context) {
         mainAlpha = mainAlpha,
         statusShadeStyle = statusShadeStyle,
         baseColor = baseColor,
+        mainShadeStyle = mainShadeStyle,
     )
 
     companion object {
