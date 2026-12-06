@@ -32,7 +32,8 @@ data class WallpaperGeometry(
     fun mainRect(canvasWidth: Int, canvasHeight: Int): RectF {
         val w = if (mainWidth > 0) mainWidth else canvasWidth * 67 / 72
         val h = if (mainHeight > 0) mainHeight else canvasHeight / 3
-        val top = if (topGap > 0) topGap else canvasHeight * 5 / 128
+        // 原版 titleHight = 屏幕高 × 5/128（+1），默认 102px（1200×2608 屏）
+        val top = if (topGap > 0) topGap else canvasHeight * 5 / 128 + 1
         val left = (canvasWidth - w) / 2f
         return RectF(left, top.toFloat(), (left + w).toFloat(), (top + h).toFloat())
     }

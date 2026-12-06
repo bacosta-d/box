@@ -60,18 +60,21 @@ object ShadeTextures {
         val alpha = alphaPercent.coerceIn(0, 100)
         if (alpha == 0) return null
         val src = source(context, resId)
-        // 输出位图 = 缩放贴图 × alpha；调用方用完自行 recycle，
-        // 原始贴图与缩放缓存都保持原样不回收。
+        // 缩放方式对齐原版 `m02.b()`：Bitmap.createBitmap(src,0,0,w,h,matrix,true)，
+        // 而不是 Canvas.drawBitmap 缩放——两者对 1px 硬边的处理完全不同
+        // （贴图里的投影是一条细黑线，drawBitmap 会把它双线性糊成一片，
+        //  createBitmap 则保持硬边的锐利）。
+        val matrix = android.graphics.Matrix()
+        matrix.postScale(width.toFloat() / src.width, height.toFloat() / src.height)
+        val scaled = Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
+        if (alpha >= 100) return scaled
+        // alpha 相乘：原版 l4.u() 的做法
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         paint.alpha = alpha * 255 / 100
-        canvas.drawBitmap(
-            src,
-            Rect(0, 0, src.width, src.height),
-            Rect(0, 0, width, height),
-            paint,
-        )
+        canvas.drawBitmap(scaled, 0f, 0f, paint)
+        scaled.recycle()
         return out
     }
 

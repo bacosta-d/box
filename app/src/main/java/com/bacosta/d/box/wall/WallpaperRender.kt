@@ -124,33 +124,23 @@ object WallpaperRender {
         var mainRect: RectF? = null
 
         if (main != null) {
-            // 1) 卡片投影：对齐原版贴图的摆法——阴影矩形与卡片同宽同顶，
-            //    向下多出卡高的 6/42（≈14%），高斯模糊后只在下边缘与
-            //    侧边露出柔影（纸片贴墙、光从上往下照的落影）。
-            //    顶边收进卡片内一个模糊半径，避免暗晕溢到卡片上方。
-            //    100% 对应 alpha ≈ 63%，避免黑成一坨。
-            val shadowAlpha = options.shadowAlphaPercent.coerceIn(0, 100) * 160 / 100
-            if (shadowAlpha > 0) {
-                val blur = rect.height() * 0.05f
-                if (blur >= 1f) {
-                    val extra = rect.height() * 6f / 42f
-                    val shadowRect = RectF(
-                        rect.left,
-                        rect.top + blur,
-                        rect.right,
-                        rect.bottom + extra,
-                    )
-                    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.argb(shadowAlpha, 0, 0, 0)
-                        setMaskFilter(
-                            android.graphics.BlurMaskFilter(
-                                blur,
-                                android.graphics.BlurMaskFilter.Blur.NORMAL,
-                            ),
-                        )
-                    }
-                    canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
-                }
+            // 1) 卡片投影：原版投影贴图（wall_shade_main_N）。
+            //    对齐原版 `I()`：贴图按 (主图宽, 主图高 × 48/42) 拉伸、
+            //    乘 shadeMainAlpha 后与主图同起点 (rect.left, rect.top) 叠加
+            //    ——本体随后被主图盖住，四周（主要是下方）露出柔影。
+            //    样式 0 = 关闭。
+            val shadeW = rect.width().roundToInt().coerceAtLeast(1)
+            val shadeH = (rect.height() * 48f / 42f).roundToInt().coerceAtLeast(1)
+            val mainShade = ShadeTextures.main(
+                context,
+                options.mainShadeStyle,
+                shadeW,
+                shadeH,
+                options.shadowAlphaPercent,
+            )
+            if (mainShade != null) {
+                canvas.drawBitmap(mainShade, rect.left, rect.top, null)
+                mainShade.recycle()
             }
 
             // 2) 主图：按焦点裁切填满卡片框（不拉伸变形），套圆角后画上。
@@ -162,6 +152,8 @@ object WallpaperRender {
                 geometry.focusY,
             )
             if (filled != null) {
+                // filled 已是精确的 卡片宽×高（cropTo 的结果），
+                // 这里不要再缩放，否则会缩回原图尺寸、只露出顶部一条。
                 val rounded = roundCorners(filled, radius)
                 val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
                     alpha = options.mainAlpha.coerceIn(0, 255)
