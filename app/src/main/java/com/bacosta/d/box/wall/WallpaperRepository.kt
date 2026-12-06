@@ -52,6 +52,7 @@ object WallpaperRepository {
     /** 栗次元随机图（免 Key）。 */
     private const val ALCY_BASE = "https://t.alcy.cc"
 
+
     /** 直接返回完整图片地址的来源，拼 URL 时不再套图床规则。 */
     private val ABSOLUTE_SERIES = setOf(
         Series.RANDOM.id,
@@ -98,8 +99,8 @@ object WallpaperRepository {
     /** 读取一个系列的分类列表（优先缓存）。 */
     suspend fun categories(series: Series, forceRefresh: Boolean = false): List<WallpaperCategory> =
         withContext(Dispatchers.IO) {
-            if (series == Series.ALCY) return@withContext alcyCategories()
-            if (series == Series.ALCY) return@withContext alcyCategories()
+        if (series == Series.ALCY) return@withContext alcyCategories()
+        if (series == Series.ALCY) return@withContext alcyCategories()
         if (series.isRandom) return@withContext randomCategories()
             if (series.isDaily) return@withContext bingCategories()
 
@@ -606,6 +607,21 @@ object WallpaperRepository {
             return json.optJSONArray("items")?.toString() ?: "[]"
         }
         return WallpaperCodec.decode(blob)
+    }
+
+    /** 按长边给个分辨率标签，和上游同量级。 */
+    private fun resolutionLabel(width: Int, height: Int): String {
+        val longSide = maxOf(width, height)
+        return when {
+            longSide >= 7680 -> "8K"
+            longSide >= 5120 -> "5K"
+            longSide >= 3840 -> "4K"
+            longSide >= 2560 -> "2K"
+            longSide >= 1920 -> "超清"
+            longSide >= 1280 -> "高清"
+            longSide > 0 -> "标清"
+            else -> ""
+        }
     }
 
     /** 取 JSON，失败时把错误文案翻译成人话。 */

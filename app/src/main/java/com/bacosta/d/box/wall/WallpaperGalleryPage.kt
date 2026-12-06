@@ -151,9 +151,11 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         loading = true
 
         if (series.isRandom) {
-            // 随机源每次都换图，不读缓存。
+            // 随机源每次换图、分页源按「换一批」翻页，都不走缓存的前置展示。
             items = emptyList()
-            runCatching { WallpaperRepository.categoryItems(series, category.file) }
+            runCatching {
+                WallpaperRepository.categoryItems(series, category.file, page = batch + 1)
+            }
                 .onSuccess { items = it }
                 .onFailure { error = it.message ?: "取图失败" }
             loading = false
