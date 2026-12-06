@@ -25,7 +25,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 分区刷写 / 提取：`/dev/block/by-name` 分区表；刷写走流式 `dd` + MD5 回读校验，提取用 root `dd` 写到指定目录（默认跟随设置的输出路径 `…/images`），可按需再读一遍分区比对 MD5
   - 玻璃 Dock：从壁纸生成毛玻璃 Dock，按原分辨率导出（写到设置的输出路径 `…/glassdock`）
   - 氢壁纸：主图 + 底图合成一张壁纸，状态栏阴影贴图与卡片投影、纯色/自定义底色、裁剪与缩放偏移，导出 PNG（`…/wallpaper`）
-  - 壁纸图库：手机壁纸 / 电脑壁纸 / 头像 / 每日 Bing 在线浏览（分类 + 缩略图网格），详情页下载原图（`…/wallpaper-gallery`）或直接设为壁纸；顶部另有「从相册设为壁纸」入口。数据落本地缓存（分类 6 小时、条目 12 小时），再次打开直接用缓存、不重新拉取，右上角可手动刷新
+  - 壁纸图库：手机壁纸 / 电脑壁纸 / 头像 / 每日 Bing 在线浏览（分类 + 缩略图网格），详情页下载原图（`…/wallpaper-gallery`）或直接设为壁纸；顶部另有「从相册设为壁纸」入口。数据落本地缓存（分类 6 小时、条目 12 小时），再次打开直接用缓存、不重新拉取，右上角可手动刷新；另有「小米壁纸」来源（小米主题商店 WALLPAPER 专区，按分类取 1080×1920 竖图，「换一批」翻页）
   - 开机动画：视频 / GIF / 图片序列 → `bootanimation.zip`（帧全部 STORE，导出到设置的输出路径 `…/bootanim`）；另有「写入模块」页，可选任意本地 `bootanimation.zip`，校验结构后打包成 Magisk / KernelSU 模块，或直接写进 `/data/adb/modules/<id>`
   - GitHub 解析：解析 release 资产并生成镜像下载地址
   - 云盘解析：粘贴分享链接取直链并下载，支持夸克、UC、蓝奏云、蓝奏优享、光鸭云盘、123 云盘、115 网盘、139 和彩云、百度网盘、迅雷网盘；分「解析 / 登录」两页，蓝奏云等完全匿名可用，其余平台取直链需登录
@@ -53,6 +53,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [macherui/DevicesTool](https://github.com/macherui/DevicesTool) | 分区刷写的分区表与 dd 流程 |
 | [Elaina-Liv/bootanim-maker](https://github.com/Elaina-Liv/bootanim-maker) | 开机动画的取帧、desc.txt 与模块结构 |
 | [bjbjshao/RedmiK80Ultra-wallpaper-dock](https://github.com/bjbjshao/RedmiK80Ultra-wallpaper-dock) | 玻璃 Dock 的壁纸取色与毛玻璃方案 |
+| 小米主题商店（`api.zhuti.xiaomi.com`） | 壁纸图库「小米壁纸」来源：按分类搜索壁纸，图片走 `ts.market.mi-img.com` |
 | [IT-NuanxinPro/wallpaper-gallery](https://github.com/IT-NuanxinPro/wallpaper-gallery) | 壁纸图库的数据接口与 `v1.` 数据编码（解码按 `codec.js` 移植），图片来自其图床仓库 `nuanXinProPic` |
 | [hunshcn/gh-proxy](https://github.com/hunshcn/gh-proxy) | GitHub 解析使用的加速镜像 |
 | 酷安 [@鼻炎重症患者](https://www.coolapk.com/u/1242221) | 小米主题工具的接口来源 |

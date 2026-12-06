@@ -56,6 +56,11 @@ private val sources = listOf(
         note = "界面与配色规范的来源，prism 模块是 Compose 复刻",
     ),
     Source(
+        display = "api.zhuti.xiaomi.com",
+        url = "https://api.zhuti.xiaomi.com",
+        note = "壁纸图库「小米壁纸」来源：小米主题商店的壁纸专区（WALLPAPER）",
+    ),
+    Source(
         display = "IT-NuanxinPro/wallpaper-gallery",
         url = "https://github.com/IT-NuanxinPro/wallpaper-gallery",
         note = "壁纸图库的数据接口与 v1. 数据编码，解码逻辑按 codec.js 移植",

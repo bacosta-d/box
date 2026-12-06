@@ -41,12 +41,25 @@ object WallpaperRepository {
     /** Bing 官方取图入口。 */
     private const val BING_BASE = "https://cn.bing.com"
 
+    /** 小米主题商店 · 壁纸搜索（免登录，`kind=WALLPAPER`）。 */
+    private const val MI_SEARCH = "https://api.zhuti.xiaomi.com/app/v9/uipages/search/WALLPAPER/index"
+
+    /** 小米壁纸的分类关键词；接口按关键词搜，没有独立的分类枚举。 */
+    private val MI_KEYWORDS = listOf(
+        "风景", "动漫", "明星", "简约", "文字", "萌宠", "游戏", "汽车", "插画", "城市",
+    )
+
+    /** 小米壁纸每页条数（接口固定给 12 条）。 */
+    private const val MI_PAGE_SIZE = 12
+
     /** 支持的系列。 */
     enum class Series(
         val id: String,
         val label: String,
         /** 是否在界面里开放；关掉的项直接不显示，避免点进去一片空白。 */
         val enabled: Boolean = true,
+        /** 支持翻页（「换一批」= 下一页）。 */
+        val isPaged: Boolean = false,
         val isDaily: Boolean = false,
     ) {
         MOBILE("mobile", "手机壁纸"),
@@ -60,7 +73,15 @@ object WallpaperRepository {
          */
         VIDEO("video", "动态壁纸", enabled = false),
 
-        BING("bing", "每日 Bing", isDaily = true);
+        BING("bing", "每日 Bing", isDaily = true),
+
+        /**
+         * 小米主题商店的壁纸专区（`productType=WALLPAPER`）。
+         *
+         * 走商店的搜索接口按关键词取，返回 12 条一页、`cardStart` 翻页；
+         * 图标是 1080×1920 的 webp，正好是常见的手机壁纸尺寸，可直接设壁纸。
+         */
+        MI("mi", "小米壁纸", isPaged = true);
 
         companion object {
             /** 界面上可选的系列。 */
@@ -73,7 +94,9 @@ object WallpaperRepository {
     /** 读取一个系列的分类列表（优先缓存）。 */
     suspend fun categories(series: Series, forceRefresh: Boolean = false): List<WallpaperCategory> =
         withContext(Dispatchers.IO) {
-            if (series.isDaily) return@withContext bingCategories()
+            if (series == Series.MI) return@withContext miCategories()
+            if (series == Series.MI) return@withContext miCategories()
+        if (series.isDaily) return@withContext bingCategories()
 
             val key = "${series.id}/index"
             if (!forceRefresh) {
@@ -102,6 +125,7 @@ object WallpaperRepository {
      * 这样即使数据过期也不会先看到一个空列表加转圈。
      */
     suspend fun peekCategories(series: Series): List<WallpaperCategory>? = withContext(Dispatchers.IO) {
+        if (series == Series.MI) return@withContext miCategories()
         if (series.isDaily) return@withContext bingCategories()
         val key = "${series.id}/index"
         memoryCategories[key]?.let { return@withContext it }
@@ -136,6 +160,7 @@ object WallpaperRepository {
         forceRefresh: Boolean = false,
         page: Int = 1,
     ): List<Wallpaper> = withContext(Dispatchers.IO) {
+        if (series == Series.MI) return@withContext miItems(file, page)
         if (series.isDaily) return@withContext bingItems(file.ifBlank { "2026" })
 
         val key = "${series.id}/items/${file}"
@@ -172,6 +197,89 @@ object WallpaperRepository {
         if (series.isDaily) return true
         val age = WallpaperCache.ageMillis("${series.id}/items/$file")
         return age < 0 || age > WallpaperCache.ITEMS_TTL_MS
+    }
+
+    // ------------------------------------------------------------------
+    // 小米壁纸（主题商店 WALLPAPER 专区）
+    // ------------------------------------------------------------------
+
+    private fun miCategories(): List<WallpaperCategory> = MI_KEYWORDS.map { word ->
+        WallpaperCategory(id = word, name = word, count = 0, file = word, subcategories = emptyList())
+    }
+
+    /**
+     * 取一页小米壁纸。
+     *
+     * `originalImageUrl` 实测是 1080×1920 的 webp（约 240 KB），
+     * 已经是可直接当手机壁纸的尺寸；`imageUrl` 是压缩更狠的缩略图。
+     */
+    private fun miItems(keyword: String, page: Int): List<Wallpaper> {
+        val word = keyword.ifBlank { MI_KEYWORDS.first() }
+        val pageNo = page.coerceAtLeast(1)
+        val start = (pageNo - 1) * MI_PAGE_SIZE
+        val cacheKey = "mi/items/$word/$pageNo"
+
+        val text = WallpaperCache.read(cacheKey, WallpaperCache.ITEMS_TTL_MS)
+            ?: run {
+                val query = com.bacosta.d.box.Format.queryString(
+                    linkedMapOf("keywords" to word, "cardStart" to start.toString()),
+                )
+                Net.getText(
+                    "$MI_SEARCH?$query",
+                    headers = mapOf(
+                        "Accept" to "application/json",
+                        "User-Agent" to "okhttp/3.12.2",
+                    ),
+                    readTimeoutMs = 30_000,
+                ).also { WallpaperCache.write(cacheKey, it) }
+            }
+
+        val root = JSONObject(text)
+        val cards = root.optJSONObject("apiData")?.optJSONArray("cards") ?: JSONArray()
+        val out = mutableListOf<Wallpaper>()
+        for (i in 0 until cards.length()) {
+            val products = cards.optJSONObject(i)?.optJSONArray("products") ?: continue
+            for (j in 0 until products.length()) {
+                val obj = products.optJSONObject(j) ?: continue
+                val uuid = obj.optString("productUuid").ifBlank { obj.optString("uuid") }
+                val original = obj.optString("originalImageUrl").ifBlank {
+                    obj.optString("imageUrl")
+                }
+                if (uuid.isBlank() || original.isBlank()) continue
+                val downloads = obj.optInt("downloadCount")
+                out += Wallpaper(
+                    id = "mi-$uuid",
+                    series = Series.MI.id,
+                    filename = "$uuid.webp",
+                    title = obj.optString("name").ifBlank { word },
+                    description = obj.optString("authorName"),
+                    category = word,
+                    subcategory = if (downloads > 0) "下载 ${formatCount(downloads)}" else "",
+                    tags = listOfNotNull(word, obj.optString("name").takeIf { it.isNotBlank() }),
+                    // 商店的 fileSizeInKB 名不副实（按 KB 算是几百 MB，按字节才算正常），
+                    // 拿不准就别显示，免得详情页给出离谱的「原图大小」。
+                    sizeBytes = 0,
+                    format = "WEBP",
+                    createdAt = "",
+                    cdnTag = "",
+                    path = original,
+                    thumbnailPath = obj.optString("imageUrl").ifBlank { original },
+                    previewPath = original,
+                    // 接口不给真实像素，预览实测是 1080×1920。
+                    resolution = WallpaperResolution(1080, 1920, "1080P"),
+                    mediaType = "",
+                    durationSeconds = 0.0,
+                )
+            }
+        }
+        return out
+    }
+
+    /** 下载量做成「1.2 万」这种短文案。 */
+    private fun formatCount(value: Int): String = when {
+        value >= 100_000_000 -> "${value / 100_000_000} 亿"
+        value >= 10_000 -> "${value / 10_000}.${(value % 10_000) / 1_000} 万"
+        else -> value.toString()
     }
 
     // ------------------------------------------------------------------
@@ -332,6 +440,15 @@ object WallpaperRepository {
      */
     fun imageUrl(wallpaper: Wallpaper, kind: Kind = Kind.ORIGINAL): String {
         if (wallpaper.series == Series.BING.id) return bingUrl(wallpaper.urlBase, kind)
+        // 厂商商店直接给完整图片地址（小米壁纸就是），按用途取对应字段即可。
+        if (wallpaper.path.startsWith("http")) {
+            val picked = when (kind) {
+                Kind.THUMBNAIL -> wallpaper.thumbnailPath
+                Kind.PREVIEW -> wallpaper.previewPath
+                Kind.ORIGINAL -> wallpaper.path
+            }
+            return picked.ifBlank { wallpaper.path }
+        }
         val relative = relativePath(wallpaper, kind)
         if (relative.isBlank()) return ""
         if (wallpaper.isVideo) return "$R2_BASE${encodePath(relative)}"
@@ -342,6 +459,7 @@ object WallpaperRepository {
     /** 同一张图的备用地址（jsDelivr 直连；Bing 与动态壁纸没有备用）。 */
     fun fallbackUrls(wallpaper: Wallpaper, kind: Kind = Kind.ORIGINAL): List<String> {
         if (wallpaper.series == Series.BING.id) return emptyList()
+        if (wallpaper.path.startsWith("http")) return emptyList()
         if (wallpaper.isVideo) return emptyList()
         val relative = relativePath(wallpaper, kind)
         if (relative.isBlank()) return emptyList()

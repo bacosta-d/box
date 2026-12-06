@@ -83,6 +83,8 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     var cachedAgeText by remember { mutableStateOf<String?>(null) }
     /** 手动刷新计数：递增即触发重新加载。 */
     var refreshTick by remember { mutableIntStateOf(0) }
+    /** 翻页计数：「换一批」= 下一页；只有分页来源用它。 */
+    var batch by remember { mutableIntStateOf(0) }
     /**
      * 本次加载是否绕过缓存。
      *
@@ -143,13 +145,25 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     }
 
     // 选好分类后取条目，同样缓存优先。
-    LaunchedEffect(selectedCategory, series, refreshTick) {
+    LaunchedEffect(selectedCategory, series, refreshTick, batch) {
         val category = selectedCategory ?: return@LaunchedEffect
         if (category.file.isBlank()) return@LaunchedEffect
         val force = forceItems
         forceItems = false
         error = null
         loading = true
+
+        if (series.isPaged) {
+            // 分页来源按「换一批」翻页，每次取一页，不读缓存的前置展示。
+            items = emptyList()
+            runCatching {
+                WallpaperRepository.categoryItems(series, category.file, page = batch + 1)
+            }
+                .onSuccess { items = it }
+                .onFailure { error = it.message ?: "取图失败" }
+            loading = false
+            return@LaunchedEffect
+        }
 
         val cached = WallpaperRepository.peekItems(series, category.file)
         if (cached != null) {
@@ -194,14 +208,18 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = {
-                // 随机源没有分页，靠「换一批」；其它系列是强制刷新缓存。
-                forceCategories = true
-                forceItems = true
-                refreshTick++
+                // 分页来源是「换一批 = 下一页」；其它系列是强制刷新缓存。
+                if (series.isPaged) {
+                    batch++
+                } else {
+                    forceCategories = true
+                    forceItems = true
+                    refreshTick++
+                }
             }) {
                 Icon(
                     Icons.Rounded.Refresh,
-                    contentDescription = "刷新",
+                    contentDescription = if (series.isPaged) "换一批" else "刷新",
                     tint = colors.onSurface,
                     modifier = Modifier.size(22.dp),
                 )
