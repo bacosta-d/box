@@ -90,6 +90,11 @@ private val sources = listOf(
         url = "https://www.coolapk.com/u/1242221",
         note = "小米主题工具的接口来源，点击打开该酷安主页",
     ),
+    Source(
+        display = "酷安@for_hk流星",
+        url = "https://www.coolapk.com/u/555883",
+        note = "氢壁纸的合成思路与贴图来源（原版氢气应用作者），点击打开该酷安主页",
+    ),
 )
 @Composable
 fun SourcesPage(onBack: () -> Unit) {

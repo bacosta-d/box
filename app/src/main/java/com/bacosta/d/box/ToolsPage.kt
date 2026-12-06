@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
 
 private data class ToolItem(
@@ -83,6 +85,7 @@ fun ToolsPage(
     val colors = LocalPrismColors.current
     val context = LocalContext.current
     var category by remember { mutableIntStateOf(0) }
+    var keyword by remember { mutableStateOf("") }
 
     val tools = listOf(
         ToolItem(
@@ -205,7 +208,7 @@ fun ToolsPage(
             onClick = onOpenBootAnim,
         ),
     )
-    val shown = if (category == 0) {
+    val byCategory = if (category == 0) {
         // 「全部」按使用频率排：点得多的在前，从没用过的保持原顺序垫在后面
         val opens = remember { BoxPrefs(context).toolOpens() }
         val original = tools.withIndex().associate { it.value.title to it.index }
@@ -215,6 +218,16 @@ fun ToolsPage(
         )
     } else {
         tools.filter { it.category == categories[category] }
+    }
+    // 搜索框有关键词时跨分类过滤标题与副标题；空关键词回到分类视图
+    val keyword0 = keyword.trim()
+    val shown = if (keyword0.isEmpty()) {
+        byCategory
+    } else {
+        tools.filter {
+            it.title.contains(keyword0, ignoreCase = true) ||
+                it.subtitle.contains(keyword0, ignoreCase = true)
+        }
     }
 
     PrismScaffold(title = "工具箱", subtitle = "${tools.size} 个工具") { padding ->
@@ -239,10 +252,18 @@ fun ToolsPage(
                     }
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                PrismSearchField(
+                    value = keyword,
+                    onValueChange = { keyword = it },
+                    placeholder = "搜工具名或功能",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             if (shown.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        text = "这个分类还没有工具",
+                        text = if (keyword0.isEmpty()) "这个分类还没有工具" else "没有匹配“$keyword0”的工具",
                         style = PrismType.Footnote,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
