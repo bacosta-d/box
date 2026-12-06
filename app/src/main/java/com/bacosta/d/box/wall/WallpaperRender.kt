@@ -123,23 +123,6 @@ object WallpaperRender {
         val radius = geometry.cornerRadius.coerceAtLeast(0).toFloat()
         var mainRect: RectF? = null
 
-        // 2) 状态栏阴影：程序化羽状贴图，底缘对齐主图卡片顶边
-        //    （原版贴图与主图同一起点 y=标题栏高度：横带盖在卡片顶上、
-        //    破碎顶缘伸进卡片上方的底图里——"卡片顶上一条黑带"）。
-        val bandHeight = Options.statusShadeHeight(canvasWidth)
-        val bandBitmap = ShadeTextures.status(
-            context,
-            options.statusShadeStyle,
-            canvasWidth,
-            bandHeight,
-            options.statusShadeAlphaPercent,
-        )
-        if (bandBitmap != null) {
-            val bandTop = (rect.top - bandHeight).coerceAtLeast(0f)
-            canvas.drawBitmap(bandBitmap, 0f, bandTop, null)
-            bandBitmap.recycle()
-        }
-
         if (main != null) {
             // 1) 卡片投影：对齐原版贴图的摆法——阴影矩形与卡片同宽同顶，
             //    向下多出卡高的 6/42（≈14%），高斯模糊后只在下边缘与
@@ -190,7 +173,37 @@ object WallpaperRender {
             }
         }
 
+        // 2) 状态栏阴影：原版贴图，画在最上层。
+        //    对齐原版 `I()`：贴图缩放到 画布宽 × 5/18 宽，起点 (0, 标题栏高度)
+        //    ——与屏幕顶部留出一条状态栏的距离，横带落在主图上方。
+        val bandHeight = Options.statusShadeHeight(canvasWidth)
+        val bandBitmap = ShadeTextures.status(
+            context,
+            options.statusShadeStyle,
+            canvasWidth,
+            bandHeight,
+            options.statusShadeAlphaPercent,
+        )
+        if (bandBitmap != null) {
+            val bandTop = statusBarHeightCompat()
+                .coerceIn(0f, (canvasHeight - bandHeight).toFloat())
+            canvas.drawBitmap(bandBitmap, 0f, bandTop, null)
+            bandBitmap.recycle()
+        }
+
         return Result(out, mainRect)
+    }
+
+    /**
+     * 状态栏实际高度（px）。原版 `I()` 以它作为横带贴图的起点 y——
+     * 横带与屏幕顶部之间留出的正是这段距离。
+     */
+    private fun statusBarHeightCompat(): Float = try {
+        val resources = android.content.res.Resources.getSystem()
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        if (id > 0) resources.getDimensionPixelSize(id).toFloat() else 0f
+    } catch (e: Throwable) {
+        0f
     }
 
     /**
