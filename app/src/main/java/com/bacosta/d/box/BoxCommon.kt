@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
+import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismEmptyState
@@ -318,12 +319,7 @@ fun BoxPickerSheet(
         skipPartiallyExpanded = true,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = PrismType.PageTitle,
-                color = colors.onSurface,
-                modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 12.dp),
-            )
+            PrismSheetHeader(title = title)
             // 选项可能很多（线程数 16 项、分片 64 项）：整组放进可滚动的 LazyColumn，
             // 并限制最大高度，否则超出 sheet 高度的行既滑不动也点不到。
             LazyColumn(

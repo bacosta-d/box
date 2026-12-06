@@ -37,6 +37,16 @@ class BoxPrefs(context: Context) {
         get() = sp.getBoolean("pure_black", false)
         set(value) = sp.edit().putBoolean("pure_black", value).apply()
 
+    /** 主题色彩样式：0 鲜明 / 1 淡彩 / 2 柔和 / 3 单色（顺序同 PrismColorStyle）。 */
+    var colorStyle: Int
+        get() = sp.getInt("color_style", 0).coerceIn(0, 3)
+        set(value) = sp.edit().putInt("color_style", value.coerceIn(0, 3)).apply()
+
+    /** 自定义主题色（ARGB）；0 表示跟随预设色板。 */
+    var customSeed: Int
+        get() = sp.getInt("custom_seed", 0)
+        set(value) = sp.edit().putInt("custom_seed", value).apply()
+
     var glassDock: Boolean
         get() = sp.getBoolean("glass_dock", false)
         set(value) = sp.edit().putBoolean("glass_dock", value).apply()

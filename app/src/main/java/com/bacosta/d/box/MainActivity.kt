@@ -52,6 +52,7 @@ import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
 import io.github.prism.ui.PrismMotion
+import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTheme
@@ -172,6 +173,8 @@ fun BoxApp() {
     var downloadThreads by remember { mutableIntStateOf(prefs.downloadThreads) }
     var downloadChunkBytes by remember { mutableStateOf(prefs.downloadChunkBytes) }
     var paletteIndex by remember { mutableIntStateOf(prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)) }
+    var colorStyle by remember { mutableIntStateOf(prefs.colorStyle) }
+    var customSeed by remember { mutableIntStateOf(prefs.customSeed) }
     var pureBlack by remember { mutableStateOf(prefs.pureBlack) }
     var glassDock by remember { mutableStateOf(prefs.glassDock) }
 
@@ -186,6 +189,8 @@ fun BoxApp() {
         palette = PrismPalettes.all[paletteIndex],
         dark = dark,
         pureBlack = pureBlack,
+        seed = customSeed.takeIf { it != 0 }?.let { Color(it) },
+        style = PrismColorStyle.entries[colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)],
     ) {
         // 冷启动时先铺一层应用内 splash，与系统启动画面同色衔接
         var showSplash by rememberSaveable { mutableStateOf(true) }
@@ -264,6 +269,10 @@ fun BoxApp() {
                                 onThemeMode = { themeMode = it; prefs.themeMode = it },
                                 paletteIndex = paletteIndex,
                                 onPalette = { paletteIndex = it; prefs.paletteIndex = it },
+                                colorStyle = colorStyle,
+                                onColorStyle = { colorStyle = it; prefs.colorStyle = it },
+                                customSeed = customSeed,
+                                onCustomSeed = { customSeed = it; prefs.customSeed = it },
                                 pureBlack = pureBlack,
                                 onPureBlack = { pureBlack = it; prefs.pureBlack = it },
                                 glassDock = glassDock,
