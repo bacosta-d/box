@@ -56,6 +56,11 @@ private val sources = listOf(
         note = "界面与配色规范的来源，prism 模块是 Compose 复刻",
     ),
     Source(
+        display = "IT-NuanxinPro/wallpaper-gallery",
+        url = "https://github.com/IT-NuanxinPro/wallpaper-gallery",
+        note = "壁纸图库的数据接口与 v1. 数据编码，解码逻辑按 codec.js 移植",
+    ),
+    Source(
         display = "hunshcn/gh-proxy",
         url = "https://github.com/hunshcn/gh-proxy",
         note = "GitHub 解析使用的加速镜像",

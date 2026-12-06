@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -81,6 +82,7 @@ fun ToolsPage(
     onOpenCloudParse: () -> Unit,
     onOpenVideoParse: () -> Unit,
     onOpenWallpaper: () -> Unit,
+    onOpenWallpaperGallery: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -199,6 +201,13 @@ fun ToolsPage(
             category = "美化",
             icon = Icons.Rounded.Wallpaper,
             onClick = onOpenWallpaper,
+        ),
+        ToolItem(
+            title = "壁纸图库",
+            subtitle = "4K 高清壁纸，下载或直接设为壁纸",
+            category = "美化",
+            icon = Icons.Rounded.PhotoLibrary,
+            onClick = onOpenWallpaperGallery,
         ),
         ToolItem(
             title = "开机动画",

@@ -135,6 +135,7 @@ sealed interface Route {
     data object VideoParse : Route
     data object Downloads : Route
     data object Wallpaper : Route
+    data object WallpaperGallery : Route
 }
 
 @Composable
@@ -215,6 +216,7 @@ fun BoxApp() {
                                 onOpenCloudParse = { route = Route.CloudParse },
                                 onOpenVideoParse = { route = Route.VideoParse },
                                 onOpenWallpaper = { route = Route.Wallpaper },
+                                onOpenWallpaperGallery = { route = Route.WallpaperGallery },
                             )
                             2 -> DownloadsPage(
                                 onBack = { tab = 1 },
@@ -357,6 +359,11 @@ fun BoxApp() {
                 Route.Wallpaper -> {
                     BackHandler { route = Route.Tabs }
                     WallpaperPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.WallpaperGallery -> {
+                    BackHandler { route = Route.Tabs }
+                    com.bacosta.d.box.wall.WallpaperGalleryPage(onBack = { route = Route.Tabs })
                 }
             }
 
