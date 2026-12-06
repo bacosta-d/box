@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,8 +38,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.BoxBackGlyph
+import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -84,7 +86,8 @@ fun WallpaperColorPage(
             Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 4.dp,
-                bottom = 40.dp,
+                // 给悬浮的「确定」按钮留出位置
+                bottom = 88.dp,
             ),
         ) {
             item {
@@ -160,15 +163,38 @@ fun WallpaperColorPage(
                 }
             }
 
-            item {
-                PrismButtonRow {
-                    PrismButton(
-                        text = "确定",
-                        onClick = { onApply(preview) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+        }
+
+        // 「确定」悬浮在底部：内容再长也一直可点。
+        // 底部一段由页面底色渐隐的上滑遮罩，列表内容从按钮下方淡出，
+        // 不会硬生生穿出来（prism 的「栏下渐变遮罩」做法）。
+        val pageColor = io.github.prism.ui.PrismSurface.Page.colorOf(LocalPrismColors.current)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                pageColor.copy(alpha = 0f),
+                                pageColor.copy(alpha = 0.85f),
+                                pageColor,
+                            ),
+                        ),
+                    ),
+            )
+            PrismButton(
+                text = "确定",
+                onClick = { onApply(preview) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

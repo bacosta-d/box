@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
+import com.bacosta.d.box.ui.NumberStepperFloat
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismGlyphs
@@ -245,42 +246,55 @@ fun GlassDockPage(onBack: () -> Unit) {
                     value = params.blur,
                     range = 0f..60f,
                     valueText = "${params.blur.roundToInt()}",
+                    step = 1f,
                 ) { params = params.copy(blur = it) }
                 ParamSlider(
                     label = "白色浓度（上）",
                     value = params.veilTop,
                     range = 0f..0.4f,
                     valueText = "${(params.veilTop * 100).toInt()}%",
+                    step = 0.01f,
+                    percent = true,
                 ) { params = params.copy(veilTop = it) }
                 ParamSlider(
                     label = "白色浓度（下）",
                     value = params.veilBot,
                     range = 0f..0.4f,
                     valueText = "${(params.veilBot * 100).toInt()}%",
+                    step = 0.01f,
+                    percent = true,
                 ) { params = params.copy(veilBot = it) }
                 ParamSlider(
                     label = "明暗",
                     value = params.darken,
                     range = 0.4f..1.3f,
                     valueText = String.format(java.util.Locale.US, "%.2f", params.darken),
+                    step = 0.05f,
+                    decimals = 2,
                 ) { params = params.copy(darken = it) }
                 ParamSlider(
                     label = "色彩饱和",
                     value = params.sat,
                     range = 0.5f..2f,
                     valueText = String.format(java.util.Locale.US, "%.2f", params.sat),
+                    step = 0.05f,
+                    decimals = 2,
                 ) { params = params.copy(sat = it) }
                 ParamSlider(
                     label = "内描边",
                     value = params.rim,
                     range = 0f..1f,
                     valueText = "${(params.rim * 100).roundToInt()}%",
+                    step = 0.01f,
+                    percent = true,
                 ) { params = params.copy(rim = it) }
                 ParamSlider(
                     label = "顶部高光",
                     value = params.spec,
                     range = 0f..1f,
                     valueText = "${(params.spec * 100).roundToInt()}%",
+                    step = 0.01f,
+                    percent = true,
                 ) { params = params.copy(spec = it) }
             }
 
@@ -294,30 +308,36 @@ fun GlassDockPage(onBack: () -> Unit) {
                     value = params.radius,
                     range = 0f..200f,
                     valueText = "${params.radius.roundToInt()}",
+                    step = 1f,
                 ) { params = params.copy(radius = it) }
                 ParamSlider(
                     label = "高度",
                     value = params.height,
                     range = 120f..500f,
                     valueText = "${params.height.roundToInt()}",
+                    step = 1f,
                 ) { params = params.copy(height = it) }
                 ParamSlider(
                     label = "左右边距",
                     value = params.margin,
                     range = 0f..200f,
                     valueText = "${params.margin.roundToInt()}",
+                    step = 1f,
                 ) { params = params.copy(margin = it) }
                 ParamSlider(
                     label = "离底边",
                     value = params.bottom,
                     range = 0f..300f,
                     valueText = "${params.bottom.roundToInt()}",
+                    step = 1f,
                 ) { params = params.copy(bottom = it) }
                 ParamSlider(
                     label = "投影强度",
                     value = params.shadow,
                     range = 0f..1f,
                     valueText = "${(params.shadow * 100).roundToInt()}%",
+                    step = 0.01f,
+                    percent = true,
                 ) { params = params.copy(shadow = it) }
             }
 
@@ -439,68 +459,55 @@ private fun DockPreview(
     }
 }
 
+/**
+ * 参数行：标题 + 加减控件（与氢壁纸同一个控件）。
+ *
+ * 原来用的是自绘滑动条，改成步进器后与氢壁纸一致：
+ * 减号 / 可键入的数值 / 加号。
+ */
 @Composable
 private fun ParamSlider(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     valueText: String,
+    step: Float = 1f,
+    decimals: Int = 0,
+    /** true 时数值按百分比显示（0.04 → 4 %），步长同步换算。 */
+    percent: Boolean = false,
     onChange: (Float) -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
-    val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
-    var trackWidth by remember { mutableStateOf(1) }
-
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = label, style = PrismType.Body, color = colors.onSurface)
-            Text(text = valueText, style = PrismType.Footnote, color = colors.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(2.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(32.dp)
-                .onSizeChanged { trackWidth = it.width.coerceAtLeast(1) }
-                .pointerInput(range) {
-                    detectTapGestures { pos ->
-                        val f = (pos.x / trackWidth.toFloat()).coerceIn(0f, 1f)
-                        onChange(range.start + span * f)
-                    }
-                }
-                .pointerInput(range) {
-                    detectDragGestures { change, _ ->
-                        val f = (change.position.x / trackWidth.toFloat()).coerceIn(0f, 1f)
-                        onChange(range.start + span * f)
-                    }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(colors.onSurface.copy(alpha = 0.12f)),
-            )
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction)
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary),
-            )
-            val thumbX = with(LocalDensity.current) { (trackWidth * fraction).toDp() }
-            Box(
-                Modifier
-                    .offset(x = (thumbX - 10.dp).coerceAtLeast(0.dp))
-                    .size(20.dp)
-                    .shadow(4.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White),
-            )
-        }
+    val display = if (percent) value * 100f else value
+    val displayStep = if (percent) step * 100f else step
+    val displayMin = if (percent) range.start * 100f else range.start
+    val displayMax = if (percent) range.endInclusive * 100f else range.endInclusive
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = PrismType.Body,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        NumberStepperFloat(
+            value = display,
+            // 百分比参数显示的是 ×100 的值，回写时要除回去；其余参数原样传
+            onChange = {
+                val real = if (percent) it / 100f else it
+                onChange(real.coerceIn(range.start, range.endInclusive))
+            },
+            step = displayStep,
+            minValue = displayMin,
+            maxValue = displayMax,
+            decimals = if (percent) 0 else decimals,
+            suffix = if (percent) "%" else "",
+            width = if (decimals > 0 && !percent) 88.dp else 72.dp,
+        )
     }
 }
 

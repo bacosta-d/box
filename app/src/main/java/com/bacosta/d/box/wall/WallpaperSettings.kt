@@ -112,14 +112,18 @@ class WallpaperSettings(context: Context) {
         val legacyTop = sp.getInt("top_gap", 0)
         val legacyW = sp.getInt("main_width", 0)
         val legacyH = sp.getInt("main_height", 0)
-        // 老模型留下的明显非原版值 → 归位到原版默认
-        if (legacyTop !in 0..(screenHeight / 8)) {
+        // 老模型留下的明显非原版值 → 归位到原版默认。
+        // 判定用「与原版默认差得远」而不是精确相等，避免误伤用户自己调过的值。
+        val defaultTop = screenHeight * 5 / 128 + 1
+        val defaultW = screenWidth * 67 / 72
+        val defaultH = screenHeight / 3
+        if (legacyTop != 0 && legacyTop !in defaultTop / 2..defaultTop * 3) {
             sp.edit().remove("top_gap").apply()
         }
-        if (legacyW != 0 && legacyW != screenWidth * 67 / 72) {
+        if (legacyW != 0 && legacyW !in defaultW / 2..defaultW * 3 / 2) {
             sp.edit().remove("main_width").apply()
         }
-        if (legacyH != 0 && legacyH != screenHeight / 3) {
+        if (legacyH != 0 && legacyH !in defaultH / 2..defaultH * 3 / 2) {
             sp.edit().remove("main_height").apply()
         }
         // 阴影样式早期默认是 0（关闭），原版默认 1

@@ -100,6 +100,8 @@ object WallpaperUi {
 
     /**
      * 步进器：减号 / 数值输入框 / 加号。
+     *
+     * 与玻璃 Dock 共用 [com.bacosta.d.box.ui.NumberStepper]。
      */
     @Composable
     fun Stepper(
@@ -111,92 +113,14 @@ object WallpaperUi {
         maxValue: Int = Int.MAX_VALUE,
         suffix: String = "",
     ) {
-        val colors = LocalPrismColors.current
-        val level = LocalPrismSurface.current.next
-
-        fun bump(delta: Int) {
-            onChange((value + delta).coerceIn(minValue, maxValue))
-        }
-
-        Row(
-            modifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            StepperButton(
-                glyph = { Icon(Icons.Rounded.Remove, null, Modifier.size(18.dp)) },
-                enabled = value > minValue,
-                onClick = { bump(-step) },
-            )
-            // 数值可直接键入
-            var text by remember(value) { mutableStateOf(value.toString()) }
-            Box(
-                Modifier
-                    .width(72.dp)
-                    .height(34.dp)
-                    .clip(squircle(8.dp))
-                    .background(level.colorOf(colors)),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicTextField(
-                    value = text,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() || it == '-' }
-                        text = digits
-                        digits.toIntOrNull()?.let {
-                            onChange(it.coerceIn(minValue, maxValue))
-                        }
-                    },
-                    singleLine = true,
-                    textStyle = PrismType.Body.copy(color = colors.onSurface, textAlign = TextAlign.Center),
-                    cursorBrush = SolidColor(colors.primary),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            StepperButton(
-                glyph = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
-                enabled = value < maxValue,
-                onClick = { bump(step) },
-            )
-            if (suffix.isNotEmpty()) {
-                Text(
-                    text = suffix,
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        }
-    }
-
-    /** 步进器两侧的小圆按钮。 */
-    @Composable
-    private fun StepperButton(
-        glyph: @Composable () -> Unit,
-        enabled: Boolean,
-        onClick: () -> Unit,
-    ) {
-        val colors = LocalPrismColors.current
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(squircle(8.dp))
-                .background(
-                    if (enabled) colors.onSurface.copy(alpha = 0.08f)
-                    else colors.onSurface.copy(alpha = 0.04f),
-                )
-                .clickable(enabled = enabled, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides
-                    if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
-            ) {
-                glyph()
-            }
-        }
+        com.bacosta.d.box.ui.NumberStepper(
+            value = value,
+            onChange = onChange,
+            modifier = modifier,
+            step = step,
+            minValue = minValue,
+            maxValue = maxValue,
+            suffix = suffix,
+        )
     }
 }
