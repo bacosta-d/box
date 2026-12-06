@@ -1,5 +1,6 @@
 package com.bacosta.d.box.wall
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -185,6 +186,15 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
             .onSuccess { items = it }
             .onFailure { error = it.message ?: "拉取壁纸失败" }
         loading = false
+    }
+
+    // 系统返回键逐层退：弹窗 → 详情 → （交给外层）退到工具箱。
+    // 内层 BackHandler 比 MainActivity 里那个后注册，所以优先响应。
+    BackHandler(enabled = sourcePickerOpen || detail != null) {
+        when {
+            sourcePickerOpen -> sourcePickerOpen = false
+            else -> detail = null
+        }
     }
 
     if (sourcePickerOpen) {

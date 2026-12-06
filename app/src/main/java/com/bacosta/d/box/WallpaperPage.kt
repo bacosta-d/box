@@ -4,6 +4,7 @@ import android.app.WallpaperManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -172,6 +173,14 @@ fun WallpaperPage(onBack: () -> Unit) {
         baseColor = 0xFFEDEDED.toInt()
         persist()
         notice = "已恢复默认参数"
+    }
+
+    // 裁剪页 / 取色页是整屏子页面，系统返回键要退回主页面，而不是退出工具。
+    BackHandler(enabled = pickingColor || cropping) {
+        when {
+            pickingColor -> pickingColor = false
+            else -> cropping = false
+        }
     }
 
     if (pickingColor) {
