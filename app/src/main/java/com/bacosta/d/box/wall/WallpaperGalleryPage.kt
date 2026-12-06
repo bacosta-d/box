@@ -71,7 +71,8 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
 
-    var series by remember { mutableStateOf(WallpaperRepository.Series.MOBILE) }
+    // 默认进小米壁纸：它按分类给的是竖图，和手机壁纸的浏览手感一致，也最常用。
+    var series by remember { mutableStateOf(WallpaperRepository.Series.MI) }
     var categories by remember { mutableStateOf<List<WallpaperCategory>>(emptyList()) }
     var selectedCategory by remember { mutableStateOf<WallpaperCategory?>(null) }
     var items by remember { mutableStateOf<List<Wallpaper>>(emptyList()) }
