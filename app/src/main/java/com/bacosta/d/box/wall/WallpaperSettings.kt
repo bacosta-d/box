@@ -99,6 +99,39 @@ class WallpaperSettings(context: Context) {
         get() = sp.getInt("canvas_height", 0)
         set(value) = sp.edit().putInt("canvas_height", value.coerceAtLeast(0)).apply()
 
+    /**
+     * 一次性迁移：把早期版本遗留的参数值对齐原版。
+     *
+     * 老版本的几何模型是「缩放+偏移」，值域与现在不同（top_gap 曾是 304、
+     * main_width/main_height 曾是 0/869），留着会让首次打开的构图偏离原版。
+     * 迁移后按原版默认值：顶部间距 102（屏高×5/128+1）、主图宽 67/72 屏宽、
+     * 主图高 1/3 屏高、圆角 42、阴影样式 1。
+     */
+    fun migrateIfNeeded(screenWidth: Int, screenHeight: Int) {
+        if (sp.getInt("migrated_v2", 0) == 1) return
+        val legacyTop = sp.getInt("top_gap", 0)
+        val legacyW = sp.getInt("main_width", 0)
+        val legacyH = sp.getInt("main_height", 0)
+        // 老模型留下的明显非原版值 → 归位到原版默认
+        if (legacyTop !in 0..(screenHeight / 8)) {
+            sp.edit().remove("top_gap").apply()
+        }
+        if (legacyW != 0 && legacyW != screenWidth * 67 / 72) {
+            sp.edit().remove("main_width").apply()
+        }
+        if (legacyH != 0 && legacyH != screenHeight / 3) {
+            sp.edit().remove("main_height").apply()
+        }
+        // 阴影样式早期默认是 0（关闭），原版默认 1
+        if (sp.getInt("main_shade_style", 1) == 0) {
+            sp.edit().putInt("main_shade_style", 1).apply()
+        }
+        if (sp.getInt("status_shade_style", 1) == 0) {
+            sp.edit().putInt("status_shade_style", 1).apply()
+        }
+        sp.edit().putInt("migrated_v2", 1).apply()
+    }
+
     /** 组装合成选项。 */
     fun options(): WallpaperRender.Options = WallpaperRender.Options(
         mainAsBase = mainAsBase,

@@ -97,6 +97,10 @@ fun WallpaperPage(onBack: () -> Unit) {
         val metrics = context.resources.displayMetrics
         metrics.widthPixels to metrics.heightPixels
     }
+    // 老版本遗留的参数值归位到原版默认（只做一次）
+    LaunchedEffect(Unit) {
+        prefs.migrateIfNeeded(screen.first, screen.second)
+    }
     val canvasW = prefs.canvasWidth.takeIf { it > 0 } ?: screen.first
     val canvasH = prefs.canvasHeight.takeIf { it > 0 } ?: screen.second
 
