@@ -281,18 +281,29 @@ data class MemSnapshot(val total: Long, val avail: Long)
 /** 单个 CPU 核心的实时频率（MHz）。 */
 data class CpuCoreFreq(val index: Int, val mhz: Int, val maxMhz: Int)
 
-/** CPU 实时频率：优先直接读 sysfs，读不到再走 root 批量读取。 */
+/**
+ * CPU 实时频率：优先直接读 sysfs，读不到再走 root 批量读取。
+ *
+ * cpuinfo_max_freq（每核最高频率）是开机后恒定的，缓存一次即可；
+ * 之前每秒连它一起读，8 核就是每秒 8 次无意义的文件 IO。
+ */
 object CpuLoad {
+
+    /** 核心号 → 最高频率(MHz)。恒定值，只读一次。 */
+    private val maxCache = mutableMapOf<Int, Int>()
+
+    private fun maxMHz(i: Int): Int = maxCache.getOrPut(i) {
+        (readKhz("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq") ?: 0) / 1000
+    }
 
     fun read(cores: Int): List<CpuCoreFreq> {
         if (cores <= 0) return emptyList()
 
-        // 普通权限下部分设备可直接读 sysfs，先走这条快路径。
+        // 普通权限下部分设备可直接读 sysfs，先走这条快路径；这里只读会变的当前频率。
         val direct = (0 until cores).mapNotNull { i ->
             val cur = readKhz("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")
             if (cur != null) {
-                val max = readKhz("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")
-                CpuCoreFreq(i, cur / 1000, (max ?: 0) / 1000)
+                CpuCoreFreq(i, cur / 1000, maxMHz(i))
             } else {
                 null
             }
@@ -313,6 +324,7 @@ object CpuLoad {
                 val idx = p[0].toIntOrNull() ?: return@mapNotNull null
                 val cur = p[1].toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
                 val max = p[2].toIntOrNull() ?: 0
+                maxCache[idx] = max / 1000   // 回填缓存，后续快路径可直接用
                 CpuCoreFreq(idx, cur / 1000, max / 1000)
             } else {
                 null
