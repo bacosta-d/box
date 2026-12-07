@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 「box」字标前景：黑底上的白色字形，全部由路径构成，自适应图标可自由裁切。
+     设计单位沿用 tools/gen_icon.py：墨迹 19.9 × 10.0，居中放进 108dp 画布的 72dp 安全区。
+     group 缩放 3.147（= 108 × 0.58 ÷ 19.9），平移量按居中反算。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="3.147"
+        android:scaleY="3.147"
+        android:translateX="22.69"
+        android:translateY="38.26">
+
+        <!-- b 竖干：y 0.05..9.95，圆头 -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M1.2,0.05 A1.2,1.2 0 0 1 1.2,2.45 L1.2,7.55 A1.2,1.2 0 0 1 1.2,9.95 A1.2,1.2 0 0 1 0,8.75 L0,1.25 A1.2,1.2 0 0 1 1.2,0.05 Z" />
+
+        <!-- b 碗：右半描边环，圆心 (1.55, 6.6)，外 3.4 内 1.6 -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M1.55,3.2 A3.4,3.4 0 0 1 1.55,10 A3.4,3.4 0 0 1 1.55,3.2 Z M1.55,5.0 A1.6,1.6 0 0 1 1.55,8.2 A1.6,1.6 0 0 1 1.55,5.0 Z" />
+
+        <!-- o：描边环，圆心 (9.65, 6.6) -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M9.65,3.2 A3.4,3.4 0 1 1 9.65,10 A3.4,3.4 0 1 1 9.65,3.2 Z M9.65,5.0 A1.6,1.6 0 1 0 9.65,8.2 A1.6,1.6 0 1 0 9.65,5.0 Z" />
+
+        <!-- x：两笔圆头斜杆，区段 (13.35,1.05)-(18.65,8.95)，半笔宽 1.0 -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M14.37,0.45 A1.0,1.0 0 0 1 15.72,1.69 L18.06,8.12 A1.0,1.0 0 0 1 16.19,8.79 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M18.63,0.45 A1.0,1.0 0 0 0 17.28,1.69 L14.94,8.12 A1.0,1.0 0 0 0 16.81,8.79 Z" />
+    </group>
+</vector>
