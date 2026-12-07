@@ -28,6 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,12 +81,17 @@ fun DashboardPage() {
 
     val coreCount = remember { Runtime.getRuntime().availableProcessors() }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
-            mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
-            battery = withContext(Dispatchers.IO) { ChargePower.read(context) }
-            delay(1000)
+    // 实时负载每秒读 8 个核心的 cpufreq（必要时还走 root shell），
+    // 只在页面真的可见时才跑：切到别的 tab、退到后台都不再白白触发重组。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
+                mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
+                battery = withContext(Dispatchers.IO) { ChargePower.read(context) }
+                delay(1000)
+            }
         }
     }
 

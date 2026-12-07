@@ -89,153 +89,163 @@ fun ToolsPage(
     var category by remember { mutableIntStateOf(0) }
     var keyword by remember { mutableStateOf("") }
 
-    val tools = listOf(
-        ToolItem(
-            title = "默认应用",
-            subtitle = "安装器、下载器与各种打开方式",
-            category = "系统",
-            icon = Icons.Rounded.Apps,
-            onClick = onOpenDefaultApps,
-        ),
-        ToolItem(
-            title = "系统异常日志",
-            subtitle = "dropbox、tombstone 与崩溃缓冲区",
-            category = "系统",
-            icon = Icons.Rounded.BugReport,
-            onClick = onOpenCrashLogs,
-        ),
-        ToolItem(
-            title = "终端",
-            subtitle = "root shell，直接执行系统命令",
-            category = "系统",
-            icon = Icons.Rounded.Terminal,
-            onClick = onOpenTerminal,
-        ),
-        ToolItem(
-            title = "应用管理",
-            subtitle = "卸载、禁用与恢复系统应用",
-            category = "系统",
-            icon = Icons.Rounded.Inventory,
-            onClick = onOpenAppManager,
-        ),
-        ToolItem(
-            title = "快捷方式",
-            subtitle = "直接打开已导出的 Activity",
-            category = "系统",
-            icon = Icons.Rounded.AppShortcut,
-            onClick = onOpenShortcut,
-        ),
-        ToolItem(
-            title = "分区刷写",
-            subtitle = "把 img 写入块设备分区",
-            category = "系统",
-            icon = Icons.Rounded.Memory,
-            onClick = onOpenFlash,
-        ),
-        ToolItem(
-            title = "文本选中选项",
-            subtitle = "删除或恢复菜单里各 App 加的选项",
-            category = "系统",
-            icon = Icons.Rounded.SelectAll,
-            onClick = onOpenProcessTextManager,
-        ),
-        ToolItem(
-            title = "GitHub 解析",
-            subtitle = "解析 release 资产与镜像地址",
-            category = "网络",
-            icon = Icons.Rounded.CloudDownload,
-            onClick = onOpenGithub,
-        ),
-        ToolItem(
-            title = "云盘解析",
-            subtitle = "夸克、UC、蓝奏云直链解析",
-            category = "网络",
-            icon = Icons.Rounded.FolderOpen,
-            onClick = onOpenCloudParse,
-        ),
-        ToolItem(
-            title = "视频解析",
-            subtitle = "抖音、快手、微博、B 站直链解析",
-            category = "网络",
-            icon = Icons.Rounded.Movie,
-            onClick = onOpenVideoParse,
-        ),
-        ToolItem(
-            title = "Cloudflare 测速",
-            subtitle = "延迟、下行与上行的实测带宽",
-            category = "网络",
-            icon = Icons.Rounded.Speed,
-            onClick = onOpenSpeed,
-        ),
-        ToolItem(
-            title = "应用商店",
-            subtitle = "搜应用宝直链，点了交给系统下载",
-            category = "网络",
-            icon = Icons.Rounded.Storefront,
-            onClick = onOpenAppStore,
-        ),
-        ToolItem(
-            title = "小米主题",
-            subtitle = "搜索主题与字体，直链交给系统下载",
-            category = "美化",
-            icon = Icons.Rounded.Palette,
-            onClick = onOpenTheme,
-        ),
-        ToolItem(
-            title = "局域网会话",
-            subtitle = "同一 Wi-Fi 下聊天和传文件",
-            category = "网络",
-            icon = Icons.Rounded.WifiTethering,
-            onClick = onOpenLan,
-        ),
-        ToolItem(
-            title = "玻璃 Dock",
-            subtitle = "给壁纸加一条毛玻璃栏",
-            category = "美化",
-            icon = Icons.Rounded.Layers,
-            onClick = onOpenGlassDock,
-        ),
-        ToolItem(
-            title = "氢壁纸",
-            subtitle = "主图加底图，合成一张壁纸",
-            category = "美化",
-            icon = Icons.Rounded.Wallpaper,
-            onClick = onOpenWallpaper,
-        ),
-        ToolItem(
-            title = "壁纸图库",
-            subtitle = "4K 高清壁纸，下载或直接设为壁纸",
-            category = "美化",
-            icon = Icons.Rounded.PhotoLibrary,
-            onClick = onOpenWallpaperGallery,
-        ),
-        ToolItem(
-            title = "开机动画",
-            subtitle = "视频 / GIF / 图片序列生成 bootanimation.zip 与模块",
-            category = "美化",
-            icon = Icons.Rounded.Animation,
-            onClick = onOpenBootAnim,
-        ),
-    )
-    val byCategory = if (category == 0) {
-        // 「全部」按使用频率排：点得多的在前，从没用过的保持原顺序垫在后面
-        val opens = remember { BoxPrefs(context).toolOpens() }
-        val original = tools.withIndex().associate { it.value.title to it.index }
-        tools.sortedWith(
-            compareByDescending<ToolItem> { opens[it.title] ?: 0 }
-                .thenBy { original[it.title] ?: Int.MAX_VALUE },
+    // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
+    // 切页与滑动期间这些新对象会让整张网格参与重组。
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenShortcut, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery) {
+        listOf(
+            ToolItem(
+                title = "默认应用",
+                subtitle = "安装器、下载器与各种打开方式",
+                category = "系统",
+                icon = Icons.Rounded.Apps,
+                onClick = onOpenDefaultApps,
+            ),
+            ToolItem(
+                title = "系统异常日志",
+                subtitle = "dropbox、tombstone 与崩溃缓冲区",
+                category = "系统",
+                icon = Icons.Rounded.BugReport,
+                onClick = onOpenCrashLogs,
+            ),
+            ToolItem(
+                title = "终端",
+                subtitle = "root shell，直接执行系统命令",
+                category = "系统",
+                icon = Icons.Rounded.Terminal,
+                onClick = onOpenTerminal,
+            ),
+            ToolItem(
+                title = "应用管理",
+                subtitle = "卸载、禁用与恢复系统应用",
+                category = "系统",
+                icon = Icons.Rounded.Inventory,
+                onClick = onOpenAppManager,
+            ),
+            ToolItem(
+                title = "快捷方式",
+                subtitle = "直接打开已导出的 Activity",
+                category = "系统",
+                icon = Icons.Rounded.AppShortcut,
+                onClick = onOpenShortcut,
+            ),
+            ToolItem(
+                title = "分区刷写",
+                subtitle = "把 img 写入块设备分区",
+                category = "系统",
+                icon = Icons.Rounded.Memory,
+                onClick = onOpenFlash,
+            ),
+            ToolItem(
+                title = "文本选中选项",
+                subtitle = "删除或恢复菜单里各 App 加的选项",
+                category = "系统",
+                icon = Icons.Rounded.SelectAll,
+                onClick = onOpenProcessTextManager,
+            ),
+            ToolItem(
+                title = "GitHub 解析",
+                subtitle = "解析 release 资产与镜像地址",
+                category = "网络",
+                icon = Icons.Rounded.CloudDownload,
+                onClick = onOpenGithub,
+            ),
+            ToolItem(
+                title = "云盘解析",
+                subtitle = "夸克、UC、蓝奏云直链解析",
+                category = "网络",
+                icon = Icons.Rounded.FolderOpen,
+                onClick = onOpenCloudParse,
+            ),
+            ToolItem(
+                title = "视频解析",
+                subtitle = "抖音、快手、微博、B 站直链解析",
+                category = "网络",
+                icon = Icons.Rounded.Movie,
+                onClick = onOpenVideoParse,
+            ),
+            ToolItem(
+                title = "Cloudflare 测速",
+                subtitle = "延迟、下行与上行的实测带宽",
+                category = "网络",
+                icon = Icons.Rounded.Speed,
+                onClick = onOpenSpeed,
+            ),
+            ToolItem(
+                title = "应用商店",
+                subtitle = "搜应用宝直链，点了交给系统下载",
+                category = "网络",
+                icon = Icons.Rounded.Storefront,
+                onClick = onOpenAppStore,
+            ),
+            ToolItem(
+                title = "小米主题",
+                subtitle = "搜索主题与字体，直链交给系统下载",
+                category = "美化",
+                icon = Icons.Rounded.Palette,
+                onClick = onOpenTheme,
+            ),
+            ToolItem(
+                title = "局域网会话",
+                subtitle = "同一 Wi-Fi 下聊天和传文件",
+                category = "网络",
+                icon = Icons.Rounded.WifiTethering,
+                onClick = onOpenLan,
+            ),
+            ToolItem(
+                title = "玻璃 Dock",
+                subtitle = "给壁纸加一条毛玻璃栏",
+                category = "美化",
+                icon = Icons.Rounded.Layers,
+                onClick = onOpenGlassDock,
+            ),
+            ToolItem(
+                title = "氢壁纸",
+                subtitle = "主图加底图，合成一张壁纸",
+                category = "美化",
+                icon = Icons.Rounded.Wallpaper,
+                onClick = onOpenWallpaper,
+            ),
+            ToolItem(
+                title = "壁纸图库",
+                subtitle = "4K 高清壁纸，下载或直接设为壁纸",
+                category = "美化",
+                icon = Icons.Rounded.PhotoLibrary,
+                onClick = onOpenWallpaperGallery,
+            ),
+            ToolItem(
+                title = "开机动画",
+                subtitle = "视频 / GIF / 图片序列生成 bootanimation.zip 与模块",
+                category = "美化",
+                icon = Icons.Rounded.Animation,
+                onClick = onOpenBootAnim,
+            ),
         )
-    } else {
-        tools.filter { it.category == categories[category] }
+    }
+
+    // 使用频率只在进入页面时读一次 SharedPreferences；不放在重组路径里反复解析字符串
+    val opens = remember { runCatching { BoxPrefs(context).toolOpens() }.getOrDefault(emptyMap()) }
+    val byCategory = remember(category, opens) {
+        if (category == 0) {
+            // 「全部」按使用频率排：点得多的在前，从没用过的保持原顺序垫在后面
+            val original = tools.withIndex().associate { it.value.title to it.index }
+            tools.sortedWith(
+                compareByDescending<ToolItem> { opens[it.title] ?: 0 }
+                    .thenBy { original[it.title] ?: Int.MAX_VALUE },
+            )
+        } else {
+            tools.filter { it.category == categories[category] }
+        }
     }
     // 搜索框有关键词时跨分类过滤标题与副标题；空关键词回到分类视图
     val keyword0 = keyword.trim()
-    val shown = if (keyword0.isEmpty()) {
-        byCategory
-    } else {
-        tools.filter {
-            it.title.contains(keyword0, ignoreCase = true) ||
-                it.subtitle.contains(keyword0, ignoreCase = true)
+    val shown = remember(byCategory, keyword0, tools) {
+        if (keyword0.isEmpty()) {
+            byCategory
+        } else {
+            tools.filter {
+                it.title.contains(keyword0, ignoreCase = true) ||
+                    it.subtitle.contains(keyword0, ignoreCase = true)
+            }
         }
     }
 

@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -154,16 +156,21 @@ fun BoxApp() {
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
     // 默认下载器拦截：外部 http(s) / 分享链接先进编辑面板
     var editorPrefill by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
-        // 冷启动与 onNewIntent 递来的链接
-        while (true) {
-            MainActivity.pendingEditorUrl?.let {
-                editorPrefill = it
-                MainActivity.pendingEditorUrl = null
-                tab = 2
-                route = Route.Tabs
+        // 冷启动与 onNewIntent 递来的链接。
+        // 用 withFrameNanos 之外的低频轮询，且只在界面可见时跑：
+        // 退到后台 / 切走时不再每 300ms 唤醒主线程。
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                MainActivity.pendingEditorUrl?.let {
+                    editorPrefill = it
+                    MainActivity.pendingEditorUrl = null
+                    tab = 2
+                    route = Route.Tabs
+                }
+                kotlinx.coroutines.delay(300)
             }
-            kotlinx.coroutines.delay(300)
         }
     }
 
