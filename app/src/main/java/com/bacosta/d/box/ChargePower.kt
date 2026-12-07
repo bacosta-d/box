@@ -55,7 +55,7 @@ object ChargePower {
      * 是否在充电：看 EXTRA_STATUS 与 EXTRA_PLUGGED，
      * 不看电流符号（拔线后电流仍有值，那是放电电流）。
      */
-    private fun isCharging(context: Context): Boolean {
+    fun isCharging(context: Context): Boolean {
         val intent = context.registerReceiver(
             null,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),

@@ -87,19 +87,41 @@ fun DashboardPage(isCurrent: Boolean = true) {
 
     val coreCount = remember { Runtime.getRuntime().availableProcessors() }
 
-    // 实时负载每秒读 8 个核心的 cpufreq（必要时还走 root shell），代价不低。
-    // 只有「界面真的在眼前」才跑：Activity 处于 RESUMED 且当前就停在首页。
-    // 只靠生命周期不够——在后台虚拟屏 / 分屏里 Activity 仍然是 RESUMED，
-    // 所以额外用 isCurrent 把「切到别的 tab」也算作不可见。
+    // 三个数据源用途不同、变化快慢不同，拆成独立循环按各自节奏刷新：
+    //  - CPU 频率：1 秒（实时性要求最高）
+    //  - 运行内存：5 秒（ActivityManager 读一次不便宜，且变化缓慢）
+    //  - 充电功率：仅充电状态下每 3 秒；没插电时完全不读（root 读小米日志较重）。
+    // 只有界面真的在眼前才跑：Activity RESUMED 且当前停在首页。仅靠生命周期不够，
+    // 后台虚拟屏 / 分屏里 Activity 仍是 RESUMED，所以用 isCurrent 把「切到别的 tab」也算不可见。
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, isCurrent) {
         if (!isCurrent) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
-                mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
-                battery = withContext(Dispatchers.IO) { ChargePower.read(context) }
-                delay(1000)
+            // CPU：1 秒；CpuCoreFreq 是 data class，值没变时赋值不会触发重组
+            launch {
+                while (true) {
+                    cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
+                    delay(1000)
+                }
+            }
+            // 内存：5 秒
+            launch {
+                while (true) {
+                    mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
+                    delay(5000)
+                }
+            }
+            // 充电功率：只有在充电时才每 3 秒读一次；未充电清空读数，不产生 root exec
+            launch {
+                while (true) {
+                    val charging = withContext(Dispatchers.IO) { ChargePower.isCharging(context) }
+                    if (charging) {
+                        battery = withContext(Dispatchers.IO) { ChargePower.read(context) }
+                    } else if (battery != null) {
+                        battery = null
+                    }
+                    delay(3000)
+                }
             }
         }
     }

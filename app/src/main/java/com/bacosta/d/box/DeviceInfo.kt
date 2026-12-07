@@ -292,6 +292,9 @@ object CpuLoad {
     /** 核心号 → 最高频率(MHz)。恒定值，只读一次。 */
     private val maxCache = mutableMapOf<Int, Int>()
 
+    /** 上一次的结果；频率没变时复用同一实例，避免每秒分配 8 个对象 + 新 List。 */
+    private var last: List<CpuCoreFreq> = emptyList()
+
     private fun maxMHz(i: Int): Int = maxCache.getOrPut(i) {
         (readKhz("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq") ?: 0) / 1000
     }
@@ -308,8 +311,12 @@ object CpuLoad {
                 null
             }
         }
-        if (direct.size == cores) return direct
+        val result = if (direct.size == cores) direct else readViaRoot(cores)
+        // 内容没变就复用旧实例：Compose 看到同一个 List 引用可直接跳过重组。
+        return if (result == last) last else result.also { last = it }
+    }
 
+    private fun readViaRoot(cores: Int): List<CpuCoreFreq> {
         // 权限不足时一次性用 root 读出所有核心，避免逐核启动 su。
         val cmd = buildString {
             append("for i in \$(seq 0 ").append(cores - 1).append("); do ")
