@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,7 +77,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
@@ -190,23 +191,21 @@ fun GlassDockPage(onBack: () -> Unit) {
                 .padding(top = padding.calculateTopPadding(), bottom = 48.dp),
         ) {
             PrismCard(
-                modifier = Modifier.padding(horizontal = WallpaperPreview.horizontalInset),
+                modifier = Modifier.padding(horizontal = 16.dp),
                 padding = PaddingValues(vertical = 12.dp),
                 radius = PrismCorners.md,
             ) {
                 Box(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().height(420.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     DockPreview(
                         params = params,
                         wallpaper = previewBitmap,
-                        modifier = Modifier.previewShape(
-                            ratio = ratio,
-                            availableWidth = with(LocalDensity.current) {
-                                LocalWindowInfo.current.containerSize.width.toDp()
-                            } - WallpaperPreview.horizontalInset * 4,
-                        ),
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(ratio)
+                            .clip(RoundedCornerShape(PrismCorners.sm)),
                     )
                 }
             }
