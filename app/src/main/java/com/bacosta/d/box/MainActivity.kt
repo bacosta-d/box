@@ -246,7 +246,7 @@ fun BoxApp() {
                             beyondViewportPageCount = 1,
                         ) { page ->
                         when (page) {
-                            0 -> DashboardPage()
+                            0 -> DashboardPage(isCurrent = pagerState.settledPage == 0)
                             1 -> ToolsPage(                                onOpenDefaultApps = { route = Route.DefaultApps },
                                 onOpenCrashLogs = { route = Route.CrashLogs },
                                 onOpenGlassDock = { route = Route.GlassDock },

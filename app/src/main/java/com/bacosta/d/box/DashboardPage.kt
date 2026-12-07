@@ -62,8 +62,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * 首页（本机状态）。
+ *
+ * @param isCurrent 当前是否就停在这一页；false 时停止 1Hz 实时刷新，
+ *                  避免切到别的 tab 后仍在后台读 cpufreq。
+ */
 @Composable
-fun DashboardPage() {
+fun DashboardPage(isCurrent: Boolean = true) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -81,10 +87,13 @@ fun DashboardPage() {
 
     val coreCount = remember { Runtime.getRuntime().availableProcessors() }
 
-    // 实时负载每秒读 8 个核心的 cpufreq（必要时还走 root shell），
-    // 只在页面真的可见时才跑：切到别的 tab、退到后台都不再白白触发重组。
+    // 实时负载每秒读 8 个核心的 cpufreq（必要时还走 root shell），代价不低。
+    // 只有「界面真的在眼前」才跑：Activity 处于 RESUMED 且当前就停在首页。
+    // 只靠生命周期不够——在后台虚拟屏 / 分屏里 Activity 仍然是 RESUMED，
+    // 所以额外用 isCurrent 把「切到别的 tab」也算作不可见。
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, isCurrent) {
+        if (!isCurrent) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 cpuFreqs = withContext(Dispatchers.IO) { CpuLoad.read(coreCount) }
