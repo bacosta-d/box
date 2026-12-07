@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.WallpaperPreview
 import com.bacosta.d.box.BoxEmptyState
 import com.bacosta.d.box.BoxPickerSheet
 import com.bacosta.d.box.BoxSelector
@@ -55,11 +56,9 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
-import io.github.prism.ui.squircle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
@@ -401,7 +400,8 @@ private fun WallpaperGridCell(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    val shape = squircle(PrismCorners.md)
+    // 圆角与玻璃 Dock、氢壁纸预览统一取自 WallpaperPreview，这里图形本身按列宽裁切
+    val shape = WallpaperPreview.shape
 
     PrismPressSurface(
         shape = shape,
@@ -414,6 +414,7 @@ private fun WallpaperGridCell(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(wallpaper.aspectRatio)
+                .clip(shape)
                 .background(colors.surfaceContainerHighest),
         ) {
             val urls = remember(wallpaper) {

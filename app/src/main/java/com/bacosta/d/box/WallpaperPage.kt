@@ -270,32 +270,31 @@ fun WallpaperPage(onBack: () -> Unit) {
             item {
                 val shot = preview
                 if (shot != null) {
-                    val ratio = canvasW.toFloat() / canvasH.toFloat().coerceAtLeast(1f)
+                    // 用渲染结果自身的比例：整幅画布含顶部间距与状态栏区，和壁纸主体并不一致
+                    val ratio =
+                        if (shot.width > 0 && shot.height > 0)
+                            shot.width.toFloat() / shot.height.toFloat()
+                        else 9f / 16f
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     val containerW = with(density) {
                         androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
                     }
-                    val containerH = with(density) {
-                        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
-                    }
-                    // 预览框完整容纳壁纸：宽度 = 栏宽-32，高度按比例，
-                    // 高度超过 62% 屏高时以高度为准缩宽，保证整幅可见
-                    val maxW = containerW - 32.dp
-                    val maxH = containerH * 0.62f
-                    val boxH = (maxW / ratio).coerceAtMost(maxH)
-                    val boxW = boxH * ratio
+                    // 尺寸与圆角统一走 WallpaperPreview，和玻璃 Dock、壁纸图库保持一致
+                    val inset = WallpaperPreview.horizontalInset
                     Box(
                         Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .height(boxH),
+                            .padding(horizontal = inset)
+                            .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
                             bitmap = shot.asImageBitmap(),
                             contentDescription = "壁纸预览",
-                            modifier = Modifier.width(boxW).fillMaxHeight(),
-                            contentScale = ContentScale.FillBounds,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.previewShape(
+                                ratio = ratio,
+                                availableWidth = containerW - inset * 2,
+                            ),
                         )
                     }
                 } else {
