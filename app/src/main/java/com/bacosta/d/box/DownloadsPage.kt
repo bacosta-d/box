@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bacosta.d.box.dl.DownloadDirs
 import com.bacosta.d.box.dl.DownloadEditor
 import com.bacosta.d.box.dl.DownloadItem
 import com.bacosta.d.box.dl.DownloadStatus
@@ -50,7 +49,6 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
 
@@ -140,12 +138,6 @@ fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed:
                         }
                     }
                 }
-            }
-            item {
-                PrismListFooter(
-                    "下载器内置多线程与断点续传；文件在 ${DownloadDirs.boxDl(context)}。" +
-                        "点完成的任务直接打开。线程数与分片大小在 设置 → 下载器。",
-                )
             }
         }
         }
