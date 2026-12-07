@@ -113,7 +113,12 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 }
             }
 
-            if (error != null) {
+            if (loading) {
+                // 走 GitHub API + 镜像回退，通常要等一会儿，这里给出明确的进行中状态
+                item {
+                    BoxLoadingHint("正在解析仓库与发行版…", modifier = Modifier.fillMaxWidth())
+                }
+            } else if (error != null) {
                 item {
                     BoxEmptyState(
                         title = "解析失败",

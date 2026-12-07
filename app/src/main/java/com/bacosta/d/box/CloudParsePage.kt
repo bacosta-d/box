@@ -322,13 +322,7 @@ private fun CloudParseTab(
         }
         if (progressText.isNotBlank()) {
             item {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = progressText,
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                BoxLoadingHint(progressText, modifier = Modifier.fillMaxWidth())
             }
         }
         if (error != null) {

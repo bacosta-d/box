@@ -208,7 +208,15 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 }
             }
 
-            if (items.isNotEmpty()) {
+            if (loading) {
+                // 主题商店是分页接口，翻页与首次搜索都走这里的过渡
+                item {
+                    BoxLoadingHint(
+                        if (items.isEmpty()) "正在检索主题…" else "正在加载更多…",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else if (items.isNotEmpty()) {
                 item {
                     PrismSectionHeader(
                         title = "结果",
@@ -249,6 +257,14 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             )
                         }
                     }
+                }
+            } else if (errorText == null) {
+                // 还没检索过：提示怎么开始，避免整页只剩控件
+                item {
+                    BoxEmptyState(
+                        title = "搜点什么",
+                        message = "输入关键词后点「搜索」，或直接粘贴分享串",
+                    )
                 }
             }
         }

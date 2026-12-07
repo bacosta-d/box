@@ -147,7 +147,15 @@ fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 }
             }
 
-            if (results.isNotEmpty()) {
+            if (loading) {
+                // 联网搜索期间给出过渡，避免点搜索后一片空白
+                item {
+                    BoxLoadingHint(
+                        "正在搜索「${keyword.trim()}」…",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else if (results.isNotEmpty()) {
                 item {
                     PrismSectionHeader(
                         title = "结果",
@@ -192,6 +200,14 @@ fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     BoxEmptyState(
                         title = "没有搜到应用",
                         message = "换个关键词，或者换个应用来源再试",
+                    )
+                }
+            } else {
+                // 还没搜过：给一句引导，别只留一个输入框
+                item {
+                    BoxEmptyState(
+                        title = "搜点什么",
+                        message = "输入应用名后回车搜索；来源可在左侧切换",
                     )
                 }
             }

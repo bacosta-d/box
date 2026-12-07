@@ -1,6 +1,13 @@
 package com.bacosta.d.box
 
 import android.content.Context
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +33,9 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -97,17 +106,44 @@ fun BoxEmptyState(
     )
 }
 
-/** 读取中的占位。三处各写一遍的「读取中…」。 */
+/**
+ * 读取中的过渡占位：转动的指示环 + 一句说明。
+ *
+ * 三处各写一遍的「读取中…」统一到这里；需要联网的页面（应用商店、主题、
+ * 壁纸图库、GitHub、云盘/视频解析）在请求返回前都走它，避免出现空白的等待感。
+ */
 @Composable
 fun BoxLoadingHint(text: String = "读取中…", modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
+    // 无限循环的旋转：indeterminate 时一直转，到位后由调用方移除本组件
+    val transition = rememberInfiniteTransition(label = "loading")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "loading-angle",
+    )
     Box(
         modifier
             .fillMaxWidth()
             .padding(vertical = 40.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, style = PrismType.Footnote, color = colors.onSurfaceVariant)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .size(22.dp)
+                    .rotate(angle),
+                color = colors.onSurfaceVariant,
+                strokeWidth = 2.dp,
+                strokeCap = StrokeCap.Round,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(text = text, style = PrismType.Footnote, color = colors.onSurfaceVariant)
+        }
     }
 }
 
