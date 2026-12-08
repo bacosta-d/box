@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
@@ -88,6 +90,7 @@ private val styleNames = listOf("鲜明", "淡彩", "柔和", "单色")
 
 @Composable
 fun SettingsPage(
+    listState: LazyListState = rememberLazyListState(),
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
     paletteIndex: Int,
@@ -151,6 +154,7 @@ fun SettingsPage(
     PrismScaffold(title = "设置", subtitle = "外观与关于") { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = withDockBottom(padding),
         ) {
             item {
@@ -307,68 +311,12 @@ fun SettingsPage(
     }
 
     pendingUpdate?.let { update ->
-        val sizeText = if (update.sizeBytes > 0) {
-            "，约 ${update.sizeBytes.formatBytes()}"
-        } else {
-            ""
-        }
-        PrismModalSheet(
-            onDismissRequest = { pendingUpdate = null },
-            skipPartiallyExpanded = true,
-        ) {
-            Text(
-                text = "发现新版本 ${update.versionName}",
-                style = PrismType.Title3,
-                color = LocalPrismColors.current.onSurface,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "当前 $versionName，新版本 ${update.versionName}$sizeText。下载与安装交给系统完成，下载后需手动确认安装。",
-                style = PrismType.Footnote,
-                color = LocalPrismColors.current.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            )
-            // Release body 是 markdown，用轻量渲染器解析成标题/列表/行内代码，不再原样堆纯文本
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) {
-                val notes = update.notes.trim()
-                if (notes.isNotEmpty()) {
-                    ReleaseNotes(notes)
-                } else {
-                    Text(
-                        text = "本次更新暂无详细说明",
-                        style = PrismType.Footnote,
-                        color = LocalPrismColors.current.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                PrismButton(
-                    text = "以后",
-                    onClick = { pendingUpdate = null },
-                    modifier = Modifier.weight(1f),
-                )
-                PrismButton(
-                    text = "下载",
-                    onClick = {
-                        pendingUpdate = null
-                        AppUpdate.openDownload(context, update.apkUrl)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+        UpdateSheet(
+            update = update,
+            current = versionName,
+            onLater = { pendingUpdate = null },
+            onDismiss = { pendingUpdate = null },
+        )
     }
 
     if (showOutputSheet) {

@@ -48,6 +48,42 @@ class BoxPrefs(context: Context) {
         get() = sp.getInt("custom_seed", 0)
         set(value) = sp.edit().putInt("custom_seed", value).apply()
 
+    /** 本机页卡片模式：0 标准 / 1 紧凑 / 2 分栏（顺序同 DashboardCardMode）。 */
+    var dashboardCardMode: Int
+        get() = sp.getInt("dashboard_card_mode", 0).coerceIn(0, 2)
+        set(value) = sp.edit().putInt("dashboard_card_mode", value.coerceIn(0, 2)).apply()
+
+    /**
+     * 本机页隐藏掉的卡片 id（逗号分隔）。
+     *
+     * 存「隐藏」而不是「显示」：新版加的卡片对老用户默认可见。
+     */
+    var hiddenDashboardCards: Set<String>
+        get() = sp.getString("dashboard_hidden", "").orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        set(value) = sp.edit().putString("dashboard_hidden", value.joinToString(",")).apply()
+
+    /** 本机页卡片的显示顺序（卡片 id 列表）；不在表里的卡片按枚举默认顺序排在后面。 */
+    var dashboardOrder: List<String>
+        get() = sp.getString("dashboard_order", "").orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        set(value) = sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
+
+    /** 上次成功检查更新的时间（毫秒时间戳），0 = 从没检查过。 */
+    var lastUpdateCheckMs: Long
+        get() = sp.getLong("last_update_check_ms", 0L)
+        set(value) = sp.edit().putLong("last_update_check_ms", value).apply()
+
+    /** 用户点过「以后」而暂不安装的版本；启动检查时不再提示这个版本。 */
+    var ignoredUpdateVersion: String
+        get() = sp.getString("ignored_update_version", "").orEmpty()
+        set(value) = sp.edit().putString("ignored_update_version", value).apply()
+
     var glassDock: Boolean
         get() = sp.getBoolean("glass_dock", false)
         set(value) = sp.edit().putBoolean("glass_dock", value).apply()
@@ -86,6 +122,24 @@ class BoxPrefs(context: Context) {
             val count = line.substringAfter('=', "").toIntOrNull()
             if (name.isBlank() || count == null) null else name to count
         }.toMap()
+    }
+
+    /** 收藏的工具名（与工具箱卡片标题一致），收藏的工具排在工具箱最前。 */
+    var favoriteTools: Set<String>
+        get() = sp.getString("tool_favorites", "").orEmpty()
+            .split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        set(value) = sp.edit().putString("tool_favorites", value.joinToString("\n")).apply()
+
+    /** 切换收藏；返回 true 表示这次是「加入收藏」。 */
+    fun toggleFavoriteTool(name: String): Boolean {
+        val current = favoriteTools.toMutableSet()
+        val added = current.add(name)
+        if (!added) current.remove(name)
+        favoriteTools = current
+        return added
     }
 
     fun recordToolOpen(name: String) {

@@ -17,6 +17,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Spacer
@@ -153,7 +156,17 @@ fun BoxApp() {
     val prefs = remember { BoxPrefs(context) }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // 各 tab 的滚动位置放在页面外：切回来时列表仍是滚到原处、已测量过的状态，
+    // 不必从第 0 项重新组合布局（首帧掉帧的主因之一）。
+    // 本机页收藏卡点工具：记下要打开的工具标题，切到工具箱后由 ToolsPage 消费
+    val mainScrollWanted = remember { mutableStateOf<String?>(null) }
+    val dashboardScroll = remember { LazyListState() }
+    val toolsScroll = remember { LazyGridState() }
+    val downloadsScroll = remember { LazyListState() }
+    val settingsScroll = remember { LazyListState() }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
+    // 启动检查更新：发现新版本时弹层；用户点「以后」记入 prefs，之后不再提示
+    var bootUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
     // 默认下载器拦截：外部 http(s) / 分享链接先进编辑面板
     var editorPrefill by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -211,6 +224,24 @@ fun BoxApp() {
             showSplash = false
         }
 
+        // 启动时检查更新（静默）：6 小时内不重复请求；发现新版本且未被用户忽略才提示。
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(1200)  // 让首屏先起来，不与启动动画抢主线程
+            val now = System.currentTimeMillis()
+            if (now - prefs.lastUpdateCheckMs < 6L * 60 * 60 * 1000) return@LaunchedEffect
+            when (val result = AppUpdate.check(context)) {
+                is AppUpdate.Result.Available -> {
+                    prefs.lastUpdateCheckMs = now
+                    if (result.versionName != prefs.ignoredUpdateVersion) {
+                        bootUpdate = result
+                    }
+                }
+                is AppUpdate.Result.UpToDate -> prefs.lastUpdateCheckMs = now
+                is AppUpdate.Result.Failed -> { // 失败不记时间，下次启动再试
+                }
+            }
+        }
+
         // 四个 tab 用分页容器：左右滑动切页，Dock 的透镜跟着手指走；
         // 工具页之间用同一条推入 / 返回动效（prism 的 300ms 临界阻尼弹簧）。
         val pagerState = rememberPagerState(initialPage = tab) { TAB_COUNT }
@@ -227,6 +258,22 @@ fun BoxApp() {
         }
 
         Box(Modifier.fillMaxSize()) {
+            // 启动检查到的新版本提示（覆盖在页面上）
+            bootUpdate?.let { update ->
+                UpdateSheet(
+                    update = update,
+                    current = prefs.let {
+                        runCatching {
+                            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                        }.getOrDefault("")
+                    },
+                    onLater = {
+                        prefs.ignoredUpdateVersion = update.versionName
+                        bootUpdate = null
+                    },
+                    onDismiss = { bootUpdate = null },
+                )
+            }
             AnimatedContent(
                 targetState = route,
                 modifier = Modifier.fillMaxSize(),
@@ -243,11 +290,27 @@ fun BoxApp() {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize(),
+                            // 相邻页预组成：首帧切页时目标页已完成组合与测量，
+                            // 不再在同一次滑动里现组目录（18 张卡片）而掉帧。
                             beyondViewportPageCount = 1,
                         ) { page ->
                         when (page) {
-                            0 -> DashboardPage(isCurrent = pagerState.settledPage == 0)
-                            1 -> ToolsPage(                                onOpenDefaultApps = { route = Route.DefaultApps },
+                            0 -> DashboardPage(
+                                isCurrent = pagerState.settledPage == 0,
+                                listState = dashboardScroll,
+                                onOpenDownloads = { route = Route.Downloads },
+                                onOpenWallpaperGallery = { route = Route.WallpaperGallery },
+                                onOpenTool = { title ->
+                                    // 收藏卡点了具体工具就直达；null 只是切到工具箱
+                                    if (title == null) tab = 1 else mainScrollWanted.value = title
+                                },
+                                tools = ToolsRegistry.tools,
+                            )
+                            1 -> ToolsPage(
+                                listState = toolsScroll,
+                                openTool = mainScrollWanted.value,
+                                onOpenToolConsumed = { mainScrollWanted.value = null },
+                                onOpenDefaultApps = { route = Route.DefaultApps },
                                 onOpenCrashLogs = { route = Route.CrashLogs },
                                 onOpenGlassDock = { route = Route.GlassDock },
                                 onOpenTerminal = { route = Route.Terminal },
@@ -267,11 +330,13 @@ fun BoxApp() {
                                 onOpenWallpaperGallery = { route = Route.WallpaperGallery },
                             )
                             2 -> DownloadsPage(
+                                listState = downloadsScroll,
                                 onBack = { tab = 1 },
                                 prefill = editorPrefill,
                                 onEditorConsumed = { editorPrefill = null },
                             )
                             else -> SettingsPage(
+                                listState = settingsScroll,
                                 themeMode = themeMode,
                                 onThemeMode = { themeMode = it; prefs.themeMode = it },
                                 paletteIndex = paletteIndex,

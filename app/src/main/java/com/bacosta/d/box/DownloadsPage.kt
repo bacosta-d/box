@@ -13,8 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -32,10 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.dl.DownloadEditor
-import com.bacosta.d.box.dl.DownloadItem
 import com.bacosta.d.box.dl.DownloadStatus
 import com.bacosta.d.box.dl.DownloadStore
 import com.bacosta.d.box.dl.FileOpener
@@ -48,6 +50,7 @@ import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
@@ -60,18 +63,86 @@ data class EditorTarget(val id: Long?, val prefillUrl: String? = null)
 /**
  * 下载中心：自建下载器（`dl` 包）的任务列表与操作。
  *
- * 引擎来自 ADM-COUI 的移植（分片多线程 + Range 续传 + 并发排队 + 真名探测 +
- * 每任务请求头），所有工具的下载都从这里走。标题栏右侧「+」新建任务
- * （ADM 编辑器），线程数与分片大小在 设置 → 下载器 或单个任务的高级选项。
+ * 顶部的万能解析与本机页共用同一个 [ParseCard]：输入链接 → 解析出候选 →
+ * 勾选后才入队。引擎来自 ADM-COUI 的移植（分片多线程 + Range 续传 + 并发排队 +
+ * 真名探测 + 每任务请求头），所有工具的下载都从这里走。
  */
 @Composable
-fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed: () -> Unit = {}) {
+fun DownloadsPage(
+    onBack: () -> Unit,
+    prefill: String? = null,
+    listState: LazyListState = rememberLazyListState(),
+    onEditorConsumed: () -> Unit = {},
+) {
     val context = LocalContext.current
     val items by DownloadStore.items.collectAsState()
     val scope = rememberCoroutineScope()
     val colors = LocalPrismColors.current
-    // 编辑器打开的对象：null = 关闭
+    val activeItems = remember(items) {
+        items.filter { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued }
+    }
+    val finishedItems = remember(items) {
+        items.filter { it.status != DownloadStatus.Downloading && it.status != DownloadStatus.Queued }
+    }
+
+    /** 编辑器打开的对象：null = 关闭 */
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
+    // 候选解析的忙碌态（进目录 / 取直链 / 入队；输入框本身的忙碌由 ParseCard 管）
+    var universalBusy by remember { mutableStateOf(false) }
+    // 已解析出的候选：由 ParseCard 通过 onResult 回传，用户勾选后才入队
+    var picked by remember { mutableStateOf<UniversalParse.Result?>(null) }
+    var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var trail by remember { mutableStateOf<List<com.bacosta.d.box.parse.ShareFile>>(emptyList()) }
+    val prefs = remember { BoxPrefs(context) }
+
+    /** 进入网盘分享里的子目录。 */
+    fun openFolder(dir: com.bacosta.d.box.parse.ShareFile) {
+        val current = picked?.context as? UniversalParse.Result.Source.Cloud ?: return
+        scope.launch {
+            universalBusy = true
+            runCatching { UniversalParse.listDir(current.share, dir) }
+                .onSuccess {
+                    picked = it
+                    selection = emptySet()
+                    trail = trail + dir
+                }
+                .onFailure { toast(context, it.universalMessage()) }
+            universalBusy = false
+        }
+    }
+
+    /** 回到分享根目录：用保存的原链接重新解析。 */
+    fun goUp() {
+        val text = UniversalDraft.text?.trim().orEmpty()
+        if (text.isBlank()) return
+        trail = emptyList()
+        scope.launch {
+            universalBusy = true
+            runCatching { UniversalParse.parse(context, text, prefs) }
+                .onSuccess { picked = it; selection = emptySet() }
+                .onFailure { toast(context, it.universalMessage()) }
+            universalBusy = false
+        }
+    }
+
+    /** 把勾选的条目加入下载队列。 */
+    fun enqueuePicked() {
+        val result = picked ?: return
+        if (selection.isEmpty() || universalBusy) return
+        universalBusy = true
+        scope.launch {
+            runCatching { UniversalParse.enqueue(context, result, selection) }
+                .onSuccess { count ->
+                    toast(context, "已加入 $count 个下载 · ${result.title}")
+                    UniversalDraft.clear()
+                    picked = null
+                    selection = emptySet()
+                    trail = emptyList()
+                }
+                .onFailure { toast(context, it.universalMessage()) }
+            universalBusy = false
+        }
+    }
 
     // 外部（分享 / VIEW）递来的链接：进编辑器让用户确认
     LaunchedEffect(prefill) {
@@ -86,6 +157,15 @@ fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed:
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            // 万能解析：滚回首项卡片
+            PrismBarButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    contentDescription = "万能解析",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             // 标题栏右侧：新建任务（ADM 编辑器）
             PrismBarButton(onClick = { editorTarget = EditorTarget(id = null) }) {
                 Icon(
@@ -98,48 +178,116 @@ fun DownloadsPage(onBack: () -> Unit, prefill: String? = null, onEditorConsumed:
         },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier
-                .fillMaxWidth()
-                .padding(padding),
-        ) {
-            if (items.isEmpty()) {
-                item {
-                    BoxEmptyState(
-                        title = "没有下载任务",
-                        message = "解析、应用商店、主题等工具的下载会出现在这里",
+            LazyColumn(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(padding),
+                state = listState,
+            ) {
+                // 与本机页同一张万能解析卡片：输入回车即解析，结果回传给下面的候选列表
+                item(key = "universal-input") {
+                    ParseCard(
+                        active = true,
+                        onResult = { result ->
+                            picked = result
+                            selection = emptySet()
+                            trail = emptyList()
+                        },
+                        showOpenButton = false,
                     )
                 }
-            }
-            if (items.any { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued }) {
-                item {
-                    PrismSectionHeader(
-                        "进行中 · ${items.count { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued }}",
-                        first = true,
-                    )
+
+                val result = picked
+                if (result != null) {
+                    item(key = "picked-list") {
+                        Column {
+                            Spacer(Modifier.height(14.dp))
+                            PrismListGroup {
+                            result.options.forEachIndexed { index, option ->
+                                val checked = option.id in selection
+                                PrismListRow(
+                                    title = option.title,
+                                    subtitle = option.detail,
+                                    showDivider = index != result.options.lastIndex,
+                                    onClick = {
+                                        if (option.folder) {
+                                            val dir = (result.context as? UniversalParse.Result.Source.Cloud)
+                                                ?.files?.get(option.id)
+                                            if (dir != null) openFolder(dir)
+                                        } else {
+                                            selection = if (checked) selection - option.id else selection + option.id
+                                        }
+                                    },
+                                    trailing = if (option.folder) {
+                                        { BoxInlineAction("打开") {} }
+                                    } else {
+                                        {
+                                            Icon(
+                                                if (checked) Icons.Rounded.Check else Icons.Rounded.Add,
+                                                contentDescription = if (checked) "已选" else "选择",
+                                                tint = if (checked) colors.primary else colors.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        }
+                    }
+                    item(key = "picked-actions") {
+                        Column {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (trail.isNotEmpty()) BoxInlineAction("返回上级") { goUp() }
+                            Spacer(Modifier.weight(1f))
+                            PrismButton(
+                                text = if (selection.isEmpty()) "选择要下载的条目" else "加入下载 · ${selection.size}",
+                                enabled = selection.isNotEmpty() && !universalBusy,
+                                onClick = { enqueuePicked() },
+                            )
+                        }
+                        }
+                    }
+                    // 解析区与下载任务区之间留白
+                    item(key = "parse-tail-gap") { Spacer(Modifier.height(16.dp)) }
                 }
-                item {
-                    PrismListGroup {
-                        items
-                            .filter { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued }
-                            .forEachIndexed { index, item -> TaskRow(item, showDivider = true) }
+
+                if (items.isEmpty()) {
+                    item(key = "empty") {
+                        BoxEmptyState(
+                            title = "没有下载任务",
+                            message = "解析、应用商店、主题等工具的下载会出现在这里",
+                        )
                     }
                 }
-            }
-            val finished = items.filter {
-                it.status != DownloadStatus.Downloading && it.status != DownloadStatus.Queued
-            }
-            if (finished.isNotEmpty()) {
-                item { PrismSectionHeader("其他 · ${finished.size}") }
-                item {
-                    PrismListGroup {
-                        finished.forEachIndexed { index, item ->
-                            TaskRow(item, showDivider = index != finished.lastIndex)
+                if (activeItems.isNotEmpty()) {
+                    item(key = "active-header") {
+                        PrismSectionHeader("进行中 · ${activeItems.size}", first = true)
+                    }
+                    item(key = "active-list") {
+                        PrismListGroup {
+                            activeItems.forEachIndexed { index, item ->
+                                TaskRow(item, showDivider = index != activeItems.lastIndex)
+                            }
+                        }
+                    }
+                }
+                if (finishedItems.isNotEmpty()) {
+                    item(key = "finished-header") { PrismSectionHeader("其他 · ${finishedItems.size}") }
+                    item(key = "finished-list") {
+                        PrismListGroup {
+                            finishedItems.forEachIndexed { index, item ->
+                                TaskRow(item, showDivider = index != finishedItems.lastIndex)
+                            }
                         }
                     }
                 }
             }
-        }
         }
     }
 
@@ -224,7 +372,6 @@ private fun TaskRow(item: com.bacosta.d.box.dl.DownloadItem, showDivider: Boolea
                 }
             },
         )
-        // ADM 的分段进度条：每条下载线程一根，随各自分片填充。
         if (item.status == DownloadStatus.Downloading) {
             SegmentedProgressBar(
                 progress = item.progress,

@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
@@ -35,11 +40,13 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -53,7 +60,7 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
 
-private data class ToolItem(
+data class ToolItem(
     val title: String,
     val subtitle: String,
     val category: String,
@@ -63,8 +70,29 @@ private data class ToolItem(
 
 private val categories = listOf("全部", "系统", "网络", "美化", "其他")
 
+/**
+ * 工具箱最近一次构建出来的工具列表（含各工具的 onClick）。
+ *
+ * 本机页的「工具收藏」卡要能直接打开工具，而工具的回调是在 ToolPage 里拼起来的，
+ * 所以由工具箱把这份列表交给进程内的一个简单容器，宿主直接从 [ToolsRegistry.tools] 取。
+ */
+object ToolsRegistry {
+    /** Compose 可观察：工具箱重建列表时本机页的收藏卡也随之更新。 */
+    var tools: List<ToolItem>
+        get() = toolsSnapshot.value
+        set(value) {
+            toolsSnapshot.value = value
+        }
+}
+
+private val toolsSnapshot = androidx.compose.runtime.mutableStateOf<List<ToolItem>>(emptyList())
+
 @Composable
 fun ToolsPage(
+    listState: LazyGridState = rememberLazyGridState(),
+    /** 从本机页收藏卡点过来的工具标题：命中即执行它的 onClick。 */
+    openTool: String? = null,
+    onOpenToolConsumed: () -> Unit = {},
     onOpenDefaultApps: () -> Unit,
     onOpenCrashLogs: () -> Unit,
     onOpenGlassDock: () -> Unit,
@@ -223,13 +251,17 @@ fun ToolsPage(
     }
 
     // 使用频率只在进入页面时读一次 SharedPreferences；不放在重组路径里反复解析字符串
-    val opens = remember { runCatching { BoxPrefs(context).toolOpens() }.getOrDefault(emptyMap()) }
-    val byCategory = remember(category, opens) {
+    val prefs = remember { BoxPrefs(context) }
+    val opens = remember { runCatching { prefs.toolOpens() }.getOrDefault(emptyMap()) }
+    // 收藏：长按工具卡片切换
+    var favorites by remember { mutableStateOf(prefs.favoriteTools) }
+    val byCategory = remember(category, opens, favorites) {
         if (category == 0) {
-            // 「全部」按使用频率排：点得多的在前，从没用过的保持原顺序垫在后面
+            // 「全部」排序：收藏最前，其次按点开次数，从没用过的保持原顺序垫在后面
             val original = tools.withIndex().associate { it.value.title to it.index }
             tools.sortedWith(
-                compareByDescending<ToolItem> { opens[it.title] ?: 0 }
+                compareByDescending<ToolItem> { it.title in favorites }
+                    .thenByDescending { opens[it.title] ?: 0 }
                     .thenBy { original[it.title] ?: Int.MAX_VALUE },
             )
         } else {
@@ -249,9 +281,21 @@ fun ToolsPage(
         }
     }
 
+    // 本机页的收藏卡要和工具箱用同一份列表，交给宿主按当前回调构建
+    remember(tools) { ToolsRegistry.tools = tools }
+
+    // 本机页的收藏卡直接点名要开某个工具：找到就执行，然后清掉这条请求
+    LaunchedEffect(openTool, tools) {
+        val wanted = openTool ?: return@LaunchedEffect
+        val tool = tools.firstOrNull { it.title == wanted }
+        onOpenToolConsumed()
+        tool?.onClick?.invoke()
+    }
+
     PrismScaffold(title = "工具箱", subtitle = "${tools.size} 个工具") { padding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = withDockBottom(padding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -291,6 +335,12 @@ fun ToolsPage(
             }
             itemsIndexed(shown) { index, tool ->
                 ToolCard(
+                    favorite = tool.title in favorites,
+                    onLongClick = {
+                        val added = prefs.toggleFavoriteTool(tool.title)
+                        favorites = prefs.favoriteTools
+                        toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
+                    },
                     tool = tool,
                     modifier = Modifier.padding(
                         start = if (index % 2 == 0) 16.dp else 0.dp,
@@ -307,26 +357,45 @@ fun ToolsPage(
 }
 
 @Composable
-private fun ToolCard(tool: ToolItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ToolCard(
+    tool: ToolItem,
+    modifier: Modifier = Modifier,
+    favorite: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
     PrismCard(
-        modifier = modifier,
+        modifier = modifier.combinedClickable(
+            onClick = {
+                // 记一次使用，下次进工具箱就按真实使用频率排
+                runCatching { BoxPrefs(context).recordToolOpen(tool.title) }
+                onClick()
+            },
+            onLongClick = onLongClick,
+        ),
         padding = PaddingValues(18.dp),
         radius = PrismCorners.md,
-        onClick = {
-            // 记一次使用，下次进工具箱就按真实使用频率排
-            runCatching { BoxPrefs(context).recordToolOpen(tool.title) }
-            onClick()
-        },
     ) {
-        Text(
-            text = tool.title,
-            style = PrismType.Headline,
-            color = colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                text = tool.title,
+                style = PrismType.Headline,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (favorite) {
+                Icon(
+                    Icons.Rounded.Star,
+                    contentDescription = "已收藏",
+                    tint = colors.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(38.dp))
         Text(
             text = tool.category,
