@@ -27,10 +27,12 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -111,6 +113,8 @@ fun ToolsPage(
     onOpenVideoParse: () -> Unit,
     onOpenWallpaper: () -> Unit,
     onOpenWallpaperGallery: () -> Unit,
+    onOpenGhostMode: () -> Unit,
+    onOpenTempMail: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -119,7 +123,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenShortcut, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenShortcut, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -169,6 +173,20 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.SelectAll,
                 onClick = onOpenProcessTextManager,
+            ),
+            ToolItem(
+                title = "幽灵模式",
+                subtitle = "来电不可达，移动数据继续可用",
+                category = "系统",
+                icon = Icons.Rounded.VisibilityOff,
+                onClick = onOpenGhostMode,
+            ),
+            ToolItem(
+                title = "临时邮箱",
+                subtitle = "一次性邮箱，接收验证码",
+                category = "网络",
+                icon = Icons.Rounded.MailOutline,
+                onClick = onOpenTempMail,
             ),
             ToolItem(
                 title = "GitHub 解析",

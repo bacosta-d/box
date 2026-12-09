@@ -148,6 +148,8 @@ sealed interface Route {
     data object Downloads : Route
     data object Wallpaper : Route
     data object WallpaperGallery : Route
+    data object GhostMode : Route
+    data object TempMail : Route
 }
 
 @Composable
@@ -328,6 +330,8 @@ fun BoxApp() {
                                 onOpenVideoParse = { route = Route.VideoParse },
                                 onOpenWallpaper = { route = Route.Wallpaper },
                                 onOpenWallpaperGallery = { route = Route.WallpaperGallery },
+                                onOpenGhostMode = { route = Route.GhostMode },
+                                onOpenTempMail = { route = Route.TempMail },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -484,6 +488,14 @@ fun BoxApp() {
                     BackHandler { route = Route.Tabs }
                     com.bacosta.d.box.wall.WallpaperGalleryPage(onBack = { route = Route.Tabs })
                 }
+                Route.GhostMode -> {
+                    BackHandler { route = Route.Tabs }
+                    GhostModePage(onBack = { route = Route.Tabs })
+                }
+                Route.TempMail -> {
+                    BackHandler { route = Route.Tabs }
+                    TempMailPage(onBack = { route = Route.Tabs })
+                }
             }
             }
 
@@ -525,7 +537,7 @@ private fun SplashLayer() {
     }
 }
 
-/** Dock 的四个 tab：本机 / 工具箱 / 下载 / 设置。 */
+/** Dock 的四个 tab：面板 / 工具箱 / 下载 / 设置。 */
 private const val TAB_COUNT = 4
 
 /**
@@ -540,7 +552,7 @@ private fun depthOf(route: Route): Int = when (route) {
 
 private val dockItems: List<PrismDockItem>
     @Composable get() = listOf(
-        PrismDockItem("本机") { on -> DockGlyph(Icons.Rounded.PhoneAndroid, on) },
+        PrismDockItem("面板") { on -> DockGlyph(Icons.Rounded.PhoneAndroid, on) },
         PrismDockItem("工具箱") { on -> DockGlyph(Icons.Rounded.Handyman, on) },
         PrismDockItem("下载") { on -> DockGlyph(Icons.Rounded.DownloadDone, on) },
         PrismDockItem("设置") { on -> DockGlyph(Icons.Rounded.Settings, on) },

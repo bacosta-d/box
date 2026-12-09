@@ -201,7 +201,7 @@ fun DashboardPage(
     val d = snapshot
 
     PrismScaffold(
-        title = "本机",
+        title = "面板",
         subtitle = if (busy) "读取中…" else "设备与系统",
         actions = {
             // 管理卡片：进入编辑态（卡片可晃动、可移除，底部出现「可添加」）

@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 25
-        versionName = "1.4.4"
+        versionCode = 26
+        versionName = "1.4.5"
     }
 
     signingConfigs {
@@ -66,6 +66,10 @@ dependencies {
     implementation(project(":prism"))
     // 公共层：全 App 统一的产物路径规则（app / lan 共用）
     implementation(project(":core"))
+    // 幽灵模式：Foxlape/GhostMode 的核心层移植（预设、快照恢复、root shell）
+    implementation(project(":ghost"))
+    // 临时邮箱：Mail.tm API
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // 局域网会话：Mosend 安卓端的前后端（协议 / 发现 / 传输 / 界面）
     implementation(project(":lan"))
     // 云盘解析与视频解析：YunX 的解析层移植（夸克 / UC / 蓝奏 / 抖音 / 快手 / 微博 / B 站 …）

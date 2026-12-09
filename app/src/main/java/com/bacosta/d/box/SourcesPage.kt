@@ -106,6 +106,16 @@ private val sources = listOf(
         note = "云盘解析与视频解析的来源，10 个网盘与 6 个视频平台的解析链路按该项目移植（AGPL-3.0）",
     ),
     Source(
+        display = "Foxlape/GhostMode",
+        url = "https://github.com/Foxlape/GhostMode",
+        note = "幽灵模式工具的来源：IMS 关闭、网络掩码快照与预设命令按该项目移植（Apache-2.0）",
+    ),
+    Source(
+        display = "jjjyu1940/-app",
+        url = "https://github.com/jjjyu1940/-app",
+        note = "临时邮箱工具的来源：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植（MIT）",
+    ),
+    Source(
         display = "酷安@鼻炎重症患者",
         url = "https://www.coolapk.com/u/1242221",
         note = "小米主题工具的接口来源，点击打开该酷安主页",

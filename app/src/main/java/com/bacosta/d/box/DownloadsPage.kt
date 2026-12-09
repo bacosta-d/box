@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.dl.DownloadEditor
 import com.bacosta.d.box.dl.DownloadStatus
@@ -46,7 +49,9 @@ import com.bacosta.d.box.dl.formatDuration
 import com.bacosta.d.box.dl.formatSize
 import com.bacosta.d.box.dl.formatSpeed
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismBarButton
+import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismScaffold
@@ -154,8 +159,6 @@ fun DownloadsPage(
 
     PrismScaffold(
         title = "下载中心",
-        leading = { BoxBackGlyph() },
-        leadingOnClick = onBack,
         actions = {
             // 万能解析：滚回首项卡片
             PrismBarButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {
@@ -278,12 +281,15 @@ fun DownloadsPage(
                     }
                 }
                 if (finishedItems.isNotEmpty()) {
-                    item(key = "finished-header") { PrismSectionHeader("其他 · ${finishedItems.size}") }
+                    item(key = "finished-header") {
+                        PrismSectionHeader("已完成 · ${finishedItems.size}")
+                    }
                     item(key = "finished-list") {
-                        PrismListGroup {
-                            finishedItems.forEachIndexed { index, item ->
-                                TaskRow(item, showDivider = index != finishedItems.lastIndex)
-                            }
+                        Column(
+                            modifier = Modifier.padding(horizontal = ListInset.margin()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            finishedItems.forEach { item -> FinishedTaskCard(item) }
                         }
                     }
                 }
@@ -378,6 +384,81 @@ private fun TaskRow(item: com.bacosta.d.box.dl.DownloadItem, showDivider: Boolea
                 slotProgress = item.slots.takeIf { it.isNotEmpty() },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
+        }
+    }
+}
+
+/**
+ * 已完成分组的单行卡片：文件名与状态各占一段，行尾保留重新下载 / 删除。
+ * 失败与暂停的任务也落在这个分组里，点按继续而不是打开文件。
+ */
+@Composable
+private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
+    val context = LocalContext.current
+    val colors = LocalPrismColors.current
+    val scope = rememberCoroutineScope()
+
+    fun act(action: (Context, Long) -> Unit) {
+        scope.launch { action(context, item.id) }
+    }
+
+    val detail = when (item.status) {
+        DownloadStatus.Error -> item.message ?: "失败"
+        DownloadStatus.Finished -> formatSize(item.sizeBytes)
+        DownloadStatus.Queued -> "排队中"
+        else -> formatSize(item.sizeBytes.takeIf { it > 0 } ?: item.downloadedBytes)
+    }
+
+    PrismCard(
+        padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        onClick = {
+            when (item.status) {
+                DownloadStatus.Finished -> {
+                    if (!FileOpener.open(context, item)) {
+                        toast(context, "没有应用能打开这个文件")
+                    }
+                }
+                DownloadStatus.Stopped, DownloadStatus.Error -> act(DownloadStore::resumeDownload)
+                else -> {}
+            }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = item.name,
+                style = PrismType.Headline,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = detail,
+                style = PrismType.Footnote,
+                color = if (item.status == DownloadStatus.Error) colors.primary else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 120.dp),
+            )
+            Spacer(Modifier.width(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                when (item.status) {
+                    DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
+                        Icons.Rounded.PlayArrow, "继续",
+                    ) { act(DownloadStore::resumeDownload) }
+                    DownloadStatus.Finished -> RowIcon(
+                        Icons.Rounded.Replay, "重新下载",
+                    ) { act(DownloadStore::restart) }
+                    else -> {}
+                }
+                RowIcon(Icons.Rounded.Delete, "删除") {
+                    DownloadStore.remove(setOf(item.id), withFile = false)
+                }
+            }
         }
     }
 }

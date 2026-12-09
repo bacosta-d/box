@@ -34,6 +34,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 应用商店：应用宝、vivo、应用汇、7723、好游快爆五个来源搜直链，交给下载中心
   - 小米主题：主题 / 字体搜索（国区 + 国际站，OS 4/3/2 下拉选择），解析官方直链（`thm.market/download/v2`）后交给下载中心；支持分享串 / 裸 uuid 直达
   - 局域网会话：同一 Wi-Fi 下聊天与传文件
+  - 幽灵模式：关闭 IMS（VoLTE \/ VoWiFi）注册并把网络锁到 LTE，让来电显示「用户不可达」而移动数据继续可用；开启前的网络掩码与设置会存成快照，关闭时逐项还原；内置通用 / 原生 Android / 小米 HyperOS / 三星 One UI / 一加 / vivo \/ Android 9–11 七套预设，可单卡或双卡，配合诊断与命令日志排查（需 root）
+  - 临时邮箱：基于 Mail.tm 公共服务生成一次性邮箱，接收验证码与一次性邮件；自动轮询收件箱、可读正文、可复制地址，token 失效自动续期，重启应用后仍是同一个邮箱
 - **下载中心**（底栏独立一页）
   - 内建下载器：分片多线程（1–16）+ Range 断点续传 + 多任务排队，ADM 式分段进度条与通知栏进度
   - 暂停 / 继续 / 重新下载 / 删除 / 打开；每任务可覆盖线程数与分片大小，全局默认在 设置 → 下载器
@@ -57,6 +59,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [kelecn/Built-in-wallpaper](https://github.com/kelecn/Built-in-wallpaper) | 壁纸图库「厂商壁纸」来源：三星/华为/小米/OPPO/vivo 等 19 个品牌的原厂壁纸 |
 | [IT-NuanxinPro/wallpaper-gallery](https://github.com/IT-NuanxinPro/wallpaper-gallery) | 壁纸图库的数据接口与 `v1.` 数据编码（解码按 `codec.js` 移植），图片来自其图床仓库 `nuanXinProPic` |
 | [hunshcn/gh-proxy](https://github.com/hunshcn/gh-proxy) | GitHub 解析使用的加速镜像 |
+| [Foxlape/GhostMode](https://github.com/Foxlape/GhostMode) | 幽灵模式工具（Apache-2.0）：IMS 关闭、网络掩码快照与七套内置预设命令按该项目移植 |
+| [jjjyu1940/-app](https://github.com/jjjyu1940/-app) | 临时邮箱工具（MIT）：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植 |
 | 酷安 [@鼻炎重症患者](https://www.coolapk.com/u/1242221) | 小米主题工具的接口来源 |
 | 酷安 [@for_hk流星](https://www.coolapk.com/u/555883) | 氢壁纸的合成思路与贴图（原版氢气应用作者） |
 
@@ -70,6 +74,6 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 gradle :app:assembleDebug
 ```
 
-模块划分：`prism` 是界面库源码（已随仓库提供），`parse` 是解析层（云盘 / 视频），`lan` 是局域网会话，`core` 是共享层（路径规则、root 执行入口、格式化、文件名 / MIME、User-Agent）。
+模块划分：`prism` 是界面库源码（已随仓库提供），`parse` 是解析层（云盘 / 视频），`lan` 是局域网会话，`ghost` 是幽灵模式内核（预设、快照恢复、root 执行），`core` 是共享层（路径规则、root 执行入口、格式化、文件名 / MIME、User-Agent）。
 
 > 刷写、应用管理、默认应用、终端等依赖 root；未授权时对应页面会提示。
