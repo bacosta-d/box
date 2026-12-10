@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +47,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * A card: the next surface level up from what it sits on, 16 dp corners, no border,
@@ -275,6 +282,66 @@ fun PrismModalSheet(
         dragHandle = null,
     ) {
         PrismSheetSurface { content() }
+    }
+}
+
+/** A compact anchored option list; it does not open a modal bottom sheet. */
+@Composable
+fun PrismDropdownList(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    yOffset: Dp = 44.dp,
+    width: Dp? = null,
+) {
+    if (!expanded) return
+    val colors = LocalPrismColors.current
+    val offsetY = with(LocalDensity.current) { yOffset.roundToPx() }
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(0, offsetY),
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Column(
+            modifier
+                .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 320.dp))
+                .heightIn(max = 360.dp)
+                .shadow(8.dp, squircle(PrismCorners.md))
+                .clip(squircle(PrismCorners.md))
+                .background(colors.floating),
+        ) {
+            LazyColumn {
+                itemsIndexed(options) { index, option ->
+                    val (value, label) = option
+                    PrismPressSurface(
+                        shape = RoundedCornerShape(0.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        delay = false,
+                        onClick = {
+                            onSelect(value)
+                            onDismissRequest()
+                        },
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = PrismType.Body,
+                                color = if (value == selected) colors.primary else colors.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (index != options.lastIndex) PrismHairline(Modifier.padding(horizontal = 12.dp))
+                }
+            }
+        }
     }
 }
 

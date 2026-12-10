@@ -44,7 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.BoxEmptyState
-import com.bacosta.d.box.BoxPickerSheet
+import com.bacosta.d.box.BoxDropdownSelector
 import com.bacosta.d.box.BoxSelector
 import com.bacosta.d.box.BoxLoadingHint
 import io.github.prism.ui.LocalPrismColors
@@ -91,7 +91,6 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     /** 翻页计数：「换一批」= 下一页；只有分页来源用它。 */
     var batch by remember { mutableIntStateOf(0) }
     /** 来源选择弹窗。 */
-    var sourcePickerOpen by remember { mutableStateOf(false) }
     /**
      * 本次加载是否绕过缓存。
      *
@@ -212,12 +211,7 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
 
     // 系统返回键逐层退：弹窗 → 详情 → （交给外层）退到工具箱。
     // 内层 BackHandler 比 MainActivity 里那个后注册，所以优先响应。
-    BackHandler(enabled = sourcePickerOpen || detail != null) {
-        when {
-            sourcePickerOpen -> sourcePickerOpen = false
-            else -> detail = null
-        }
-    }
+    BackHandler(enabled = detail != null) { detail = null }
 
     // 列表一出来就把首屏缩略图并发拉下来，滚动时不再一格一格等网络。
     LaunchedEffect(items) {
@@ -241,19 +235,6 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                 }
             }
         }
-    }
-
-    if (sourcePickerOpen) {
-        BoxPickerSheet(
-            title = "壁纸来源",
-            options = WallpaperRepository.Series.visible.map { it.id to it.label },
-            selected = series.id,
-            onPick = { picked ->
-                series = WallpaperRepository.Series.fromId(picked)
-                sourcePickerOpen = false
-            },
-            onDismiss = { sourcePickerOpen = false },
-        )
     }
 
     if (detail != null) {
@@ -319,9 +300,11 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                 Column {
                     // 来源多了以后一行放不下，用换行排版，避免后面的来源藏在横向滚动里。
                     // 来源改下拉：来源多了一行放不下，下拉也不用横向滑动去找。
-                    BoxSelector(
+                    BoxDropdownSelector(
                         value = series.label,
-                        onClick = { sourcePickerOpen = true },
+                        options = WallpaperRepository.Series.visible.map { it.id to it.label },
+                        selected = series.id,
+                        onPick = { series = WallpaperRepository.Series.fromId(it) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (categories.isNotEmpty()) {

@@ -29,6 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Modifier
@@ -37,12 +40,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
-import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismEmptyState
@@ -50,7 +55,8 @@ import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismMetrics
-import io.github.prism.ui.PrismModalSheet
+import io.github.prism.ui.PrismDropdownList
+import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
 
@@ -328,68 +334,134 @@ fun BoxSelector(value: String, onClick: () -> Unit, modifier: Modifier = Modifie
     }
 }
 
-/**
- * 从底部弹出的单选列表。
- *
- * 之前 ThemePage / AppStorePage / DefaultAppsPage 各有一份，
- * 其中 AppStorePage 那份是手写的行和分隔线。这里统一走 PrismListRow，
- * 选中态用主色勾号（prism 规范：选择态是标记，不是整块容器色）。
- */
+/** 统一的简单下拉单选列表。 */
 @Composable
-fun BoxPickerSheet(
-    title: String,
+fun BoxDropdownList(
     options: List<Pair<String, String>>,
     selected: String,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
-    footer: @Composable (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    yOffset: Dp = 44.dp,
 ) {
-    val colors = LocalPrismColors.current
-    PrismModalSheet(
+    PrismDropdownList(
+        expanded = true,
         onDismissRequest = onDismiss,
-        skipPartiallyExpanded = true,
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            PrismSheetHeader(title = title)
-            // 选项可能很多（线程数 16 项、分片 64 项）：整组放进可滚动的 LazyColumn，
-            // 并限制最大高度，否则超出 sheet 高度的行既滑不动也点不到。
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-            ) {
-                item {
-                    PrismListGroup {
-                        options.forEachIndexed { index, (value, label) ->
-                            PrismListRow(
-                                title = label,
-                                showDivider = index != options.lastIndex,
-                                onClick = {
-                                    onPick(value)
-                                    onDismiss()
-                                },
-                                trailing = if (value == selected) {
-                                    {
-                                        Icon(
-                                            Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = colors.primary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            )
-                        }
-                    }
+        options = options,
+        selected = selected,
+        modifier = modifier,
+        yOffset = yOffset,
+        onSelect = onPick,
+    )
+}
+
+
+@Composable
+private fun rememberAnchorWidth(): Pair<Modifier, Dp?> {
+    var width by remember { mutableStateOf<Dp?>(null) }
+    val density = LocalDensity.current
+    val modifier = Modifier.onGloballyPositioned { width = with(density) { it.size.width.toDp() } }
+    return modifier to width
+}
+
+/** Selector pill with its own anchored dropdown list. */
+@Composable
+fun BoxDropdownSelector(
+    value: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val (anchorModifier, anchorWidth) = rememberAnchorWidth()
+    Box(modifier.then(anchorModifier)) {
+        BoxSelector(
+            value = value,
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PrismDropdownList(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            options = options,
+            selected = selected,
+            onSelect = { onPick(it); expanded = false },
+            yOffset = 40.dp,
+            width = anchorWidth?.coerceAtLeast(160.dp),
+        )
+    }
+}
+
+/** List row with its own anchored dropdown list, replacing a picker sheet. */
+@Composable
+fun BoxDropdownRow(
+    title: String,
+    value: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    showDivider: Boolean = false,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val colors = LocalPrismColors.current
+    val (anchorModifier, anchorWidth) = rememberAnchorWidth()
+    Box(modifier.fillMaxWidth().then(anchorModifier)) {
+        PrismListRow(
+            title = title,
+            subtitle = subtitle,
+            leading = leading,
+            showDivider = showDivider,
+            onClick = { expanded = true },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BoxTrailingValue(value)
+                    Spacer(Modifier.width(6.dp))
+                    PrismGlyphs.Chevron(
+                        color = colors.onSurfaceVariant,
+                        size = 14.dp,
+                        modifier = Modifier.rotate(90f),
+                    )
                 }
-            }
-            footer?.let {
-                Spacer(Modifier.height(14.dp))
-                it()
-            }
-            Spacer(Modifier.height(20.dp))
-        }
+            },
+        )
+        PrismDropdownList(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            options = options,
+            selected = selected,
+            onSelect = { onPick(it); expanded = false },
+            yOffset = if (subtitle == null) 56.dp else 64.dp,
+            width = anchorWidth?.coerceAtLeast(160.dp),
+        )
+    }
+}
+
+/** Anchors a dropdown list to a custom trigger, e.g. a bar button. */
+@Composable
+fun BoxDropdownAnchor(
+    options: List<Pair<String, String>>,
+    selected: String,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    yOffset: Dp = 48.dp,
+    trigger: @Composable (onClick: () -> Unit) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val (anchorModifier, anchorWidth) = rememberAnchorWidth()
+    Box(modifier.then(anchorModifier)) {
+        trigger { expanded = true }
+        PrismDropdownList(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            options = options,
+            selected = selected,
+            onSelect = { onPick(it); expanded = false },
+            yOffset = yOffset,
+            width = anchorWidth?.coerceAtLeast(160.dp),
+        )
     }
 }

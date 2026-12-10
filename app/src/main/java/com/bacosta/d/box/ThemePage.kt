@@ -59,7 +59,6 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     var items by remember { mutableStateOf<List<ThemeMarket.Item>>(emptyList()) }
     var page by remember { mutableIntStateOf(0) }
 
-    var picker by remember { mutableStateOf<String?>(null) }
 
     var sheetItem by remember { mutableStateOf<ThemeMarket.Item?>(null) }
     var detail by remember { mutableStateOf<ThemeMarket.Detail?>(null) }
@@ -145,19 +144,25 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     // 三个下拉选框：类型 / 区服 / 版本
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BoxSelector(
+                        BoxDropdownSelector(
                             value = if (kind == ThemeMarket.KIND_THEME) "主题" else "字体",
-                            onClick = { picker = "kind" },
+                            options = listOf(ThemeMarket.KIND_THEME to "主题", ThemeMarket.KIND_FONT to "字体"),
+                            selected = kind,
+                            onPick = { kind = it },
                             modifier = Modifier.weight(1f),
                         )
-                        BoxSelector(
+                        BoxDropdownSelector(
                             value = if (region == ThemeMarket.REGION_CN) "国区" else "国际",
-                            onClick = { picker = "region" },
+                            options = listOf(ThemeMarket.REGION_CN to "国区", ThemeMarket.REGION_GLOBAL to "国际"),
+                            selected = region,
+                            onPick = { region = it },
                             modifier = Modifier.weight(1f),
                         )
-                        BoxSelector(
+                        BoxDropdownSelector(
                             value = ThemeMarket.versionLabel(os),
-                            onClick = { picker = "os" },
+                            options = ThemeMarket.versions.map { it.first to it.second },
+                            selected = os,
+                            onPick = { os = it },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -256,31 +261,6 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 }
             }
         }
-    }
-
-    // 下拉选框
-    when (picker) {
-        "kind" -> BoxPickerSheet(
-            title = "资源类型",
-            options = listOf(ThemeMarket.KIND_THEME to "主题", ThemeMarket.KIND_FONT to "字体"),
-            selected = kind,
-            onPick = { kind = it },
-            onDismiss = { picker = null },
-        )
-        "region" -> BoxPickerSheet(
-            title = "区服",
-            options = listOf(ThemeMarket.REGION_CN to "国区", ThemeMarket.REGION_GLOBAL to "国际"),
-            selected = region,
-            onPick = { region = it },
-            onDismiss = { picker = null },
-        )
-        "os" -> BoxPickerSheet(
-            title = "系统版本",
-            options = ThemeMarket.versions.map { it.first to it.second },
-            selected = os,
-            onPick = { os = it },
-            onDismiss = { picker = null },
-        )
     }
 
     val sheet = sheetItem

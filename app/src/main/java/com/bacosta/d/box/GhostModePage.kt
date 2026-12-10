@@ -75,7 +75,6 @@ fun GhostModePage(onBack: () -> Unit) {
 
     var diagnostics by remember { mutableStateOf<DiagnosticsReport?>(null) }
     var showAllLogs by remember { mutableStateOf(false) }
-    var presetSheet by remember { mutableStateOf(false) }
 
     fun toggle() {
         scope.launch {
@@ -163,24 +162,29 @@ fun GhostModePage(onBack: () -> Unit) {
             item(key = "presets") {
                 val current = presets.firstOrNull { it.id == presetId }?.title ?: "未选择"
                 PrismListGroup {
-                    PrismListRow(
-                        title = current,
-                        onClick = {
-                            if (isOn) {
-                                toast(context, "请先关闭幽灵模式再换预设")
-                            } else {
-                                presetSheet = true
-                            }
+                    BoxDropdownAnchor(
+                        options = presets.map { it.id to it.title },
+                        selected = presetId,
+                        onPick = { id ->
+                            graph.state.setActivePresetId(id)
+                            toast(context, "已选「${presets.first { it.id == id }.title}」")
                         },
-                        trailing = {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "选择预设",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        },
-                    )
+                    ) { onClick ->
+                        PrismListRow(
+                            title = current,
+                            onClick = {
+                                if (isOn) toast(context, "请先关闭幽灵模式再换预设") else onClick()
+                            },
+                            trailing = {
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "选择预设",
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                        )
+                    }
                 }
             }
 
@@ -309,37 +313,6 @@ fun GhostModePage(onBack: () -> Unit) {
         }
     }
 
-    if (presetSheet) {
-        PrismModalSheet(
-            onDismissRequest = { presetSheet = false },
-            skipPartiallyExpanded = true,
-        ) {
-            PrismSheetHeader(title = "预设")
-            PrismListGroup {
-                presets.forEachIndexed { index, preset ->
-                    PrismListRow(
-                        title = preset.title,
-                        showDivider = index != presets.lastIndex,
-                        onClick = {
-                            graph.state.setActivePresetId(preset.id)
-                            presetSheet = false
-                            toast(context, "已选「${preset.title}」")
-                        },
-                        trailing = {
-                            if (preset.id == presetId) {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = "当前预设",
-                                    tint = colors.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

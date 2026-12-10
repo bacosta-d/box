@@ -61,7 +61,7 @@ private fun openEntry(context: Context, entry: ActivityEntry) {
  * 与进程页同属「Activity 和进程」工具，由 ActivityProcessPage 在两页之间切换。
  */
 @Composable
-fun ActivityPage(onBack: () -> Unit) {
+fun ActivityPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
 
     var entries by remember { mutableStateOf<List<ActivityEntry>>(emptyList()) }
@@ -101,6 +101,11 @@ fun ActivityPage(onBack: () -> Unit) {
                 bottom = 40.dp,
             ),
         ) {
+            if (header != null) {
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { header() }
+                }
+            }
             item {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     PrismSearchField(

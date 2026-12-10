@@ -148,7 +148,6 @@ fun BootAnimPage(onBack: () -> Unit) {
     var writeTarget by remember { mutableStateOf("module") }
     var themeTarget by remember { mutableStateOf<String?>(null) }
 
-    var picker by remember { mutableStateOf<String?>(null) }
 
     val spec = BootAnimMaker.Spec(
         width = outW,
@@ -513,10 +512,12 @@ fun BootAnimPage(onBack: () -> Unit) {
                                 suffix = " fps",
                                 showDivider = true,
                             ) { fps = it }
-                            PrismValueRow(
+                            BoxDropdownRow(
                                 title = "画面适配",
                                 value = fit.label,
-                                onClick = { picker = "fit" },
+                                options = BootAnimMaker.Fit.values().map { it.name to it.label },
+                                selected = fit.name,
+                                onPick = { fit = BootAnimMaker.Fit.valueOf(it) },
                             )
                         }
                         if (fit == BootAnimMaker.Fit.NATIVE) {
@@ -551,11 +552,16 @@ fun BootAnimPage(onBack: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         PrismSectionHeader("播放行为")
                         PrismListGroup {
-                            PrismValueRow(
+                            BoxDropdownRow(
                                 title = "段类型",
                                 value = if (partType == "p") "p · 开机完成即结束" else "c · 强制播完",
                                 showDivider = true,
-                                onClick = { picker = "part" },
+                                options = listOf(
+                                    "p" to "p · 收到启动完成信号就结束",
+                                    "c" to "c · 忽略信号，强制播完",
+                                ),
+                                selected = partType,
+                                onPick = { partType = it },
                             )
                             NumberRow(
                                 title = "播放遍数",
@@ -592,11 +598,16 @@ fun BootAnimPage(onBack: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         PrismSectionHeader("输出")
                         PrismListGroup {
-                            PrismValueRow(
+                            BoxDropdownRow(
                                 title = "帧格式",
                                 value = if (jpeg) "JPEG · 体积小" else "PNG · 兼容性好",
                                 showDivider = jpeg,
-                                onClick = { picker = "format" },
+                                options = listOf(
+                                    "png" to "PNG · 兼容性好，体积大",
+                                    "jpeg" to "JPEG · 体积小，兼容性略差",
+                                ),
+                                selected = if (jpeg) "jpeg" else "png",
+                                onPick = { jpeg = it == "jpeg" },
                             )
                             if (jpeg) {
                                 NumberRow(
@@ -731,14 +742,19 @@ fun BootAnimPage(onBack: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         PrismSectionHeader("写入位置")
                         PrismListGroup {
-                            PrismValueRow(
+                            BoxDropdownRow(
                                 title = "方式",
                                 value = if (writeTarget == "theme") {
                                     "HyperOS 主题动画"
                                 } else {
                                     "Magisk / KernelSU 模块"
                                 },
-                                onClick = { picker = "target" },
+                                options = listOf(
+                                    "module" to "Magisk / KernelSU 模块",
+                                    "theme" to "HyperOS 主题动画",
+                                ),
+                                selected = writeTarget,
+                                onPick = { writeTarget = it },
                             )
                         }
                     }
@@ -781,11 +797,15 @@ fun BootAnimPage(onBack: () -> Unit) {
                             }
                             TextRow("作者", modAuthor, showDivider = true) { modAuthor = it }
                             TextRow(title = "描述", value = modDesc) { modDesc = it }
-                            PrismValueRow(
+                            BoxDropdownRow(
                                 title = "挂载路径",
                                 value = mount.label,
                                 subtitle = mount.realPath,
-                                onClick = { picker = "mount" },
+                                options = BootAnimMaker.mounts.map { option ->
+                                    option.key to option.label + if (detected.contains(option.key)) " · 本机存在" else ""
+                                },
+                                selected = mountKey,
+                                onPick = { mountKey = it },
                             )
                         }
                         if (detected.isNotEmpty()) {
@@ -850,54 +870,6 @@ fun BootAnimPage(onBack: () -> Unit) {
             }
         }
 
-        when (picker) {
-            "fit" -> BootPickerSheet(
-                title = "画面适配",
-                options = BootAnimMaker.Fit.values().map { it.name to it.label },
-                selected = fit.name,
-                onPick = { fit = BootAnimMaker.Fit.valueOf(it) },
-                onDismiss = { picker = null },
-            )
-            "part" -> BootPickerSheet(
-                title = "段类型",
-                options = listOf(
-                    "p" to "p · 收到启动完成信号就结束",
-                    "c" to "c · 忽略信号，强制播完",
-                ),
-                selected = partType,
-                onPick = { partType = it },
-                onDismiss = { picker = null },
-            )
-            "format" -> BootPickerSheet(
-                title = "帧格式",
-                options = listOf(
-                    "png" to "PNG · 兼容性好，体积大",
-                    "jpeg" to "JPEG · 体积小，兼容性略差",
-                ),
-                selected = if (jpeg) "jpeg" else "png",
-                onPick = { jpeg = it == "jpeg" },
-                onDismiss = { picker = null },
-            )
-            "target" -> BootPickerSheet(
-                title = "写入位置",
-                options = listOf(
-                    "module" to "Magisk / KernelSU 模块",
-                    "theme" to "HyperOS 主题动画",
-                ),
-                selected = writeTarget,
-                onPick = { writeTarget = it },
-                onDismiss = { picker = null },
-            )
-            "mount" -> BootPickerSheet(
-                title = "挂载路径",
-                options = BootAnimMaker.mounts.map { option ->
-                    option.key to option.label + if (detected.contains(option.key)) " · 本机存在" else ""
-                },
-                selected = mountKey,
-                onPick = { mountKey = it },
-                onDismiss = { picker = null },
-            )
-        }
     }
 }
 
@@ -1117,45 +1089,5 @@ private fun InputBox(
             maxLines = if (singleLine) 1 else 4,
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-/** 底部弹出的单选列表。 */
-@Composable
-private fun BootPickerSheet(
-    title: String,
-    options: List<Pair<String, String>>,
-    selected: String,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalPrismColors.current
-    PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = PrismType.PageTitle,
-                color = colors.onSurface,
-                modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 12.dp),
-            )
-            PrismListGroup {
-                options.forEachIndexed { index, (value, label) ->
-                    PrismListRow(
-                        title = label,
-                        showDivider = index != options.lastIndex,
-                        onClick = {
-                            onPick(value)
-                            onDismiss()
-                        },
-                        trailing = if (value == selected) {
-                            { Mark(colors.primary) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-        }
     }
 }

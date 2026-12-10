@@ -76,7 +76,6 @@ fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     // 是否已经搜过：没搜过不显示空状态，搜过还没结果才提示。
     var searched by remember { mutableStateOf(false) }
     var resolving by remember { mutableStateOf<AppStore.App?>(null) }
-    var pickerOpen by remember { mutableStateOf(false) }
 
     fun runSearch() {
         val word = keyword.trim()
@@ -114,9 +113,16 @@ fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BoxSelector(
+                    BoxDropdownSelector(
                         value = source.label,
-                        onClick = { pickerOpen = true },
+                        options = AppStore.sources.map { it.id to it.label },
+                        selected = source.id,
+                        onPick = {
+                            val picked = AppSource.fromId(it)
+                            source = picked
+                            prefs.appStoreSource = picked.id
+                            results = emptyList()
+                        },
                         modifier = Modifier.width(104.dp),
                     )
                     Spacer(Modifier.size(8.dp))
@@ -201,20 +207,6 @@ fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         }
     }
 
-    if (pickerOpen) {
-        BoxPickerSheet(
-            title = "应用来源",
-            options = AppStore.sources.map { it.id to it.label },
-            selected = source.id,
-            onPick = {
-                val picked = AppSource.fromId(it)
-                source = picked
-                prefs.appStoreSource = picked.id
-                results = emptyList()
-            },
-            onDismiss = { pickerOpen = false },
-        )
-    }
 }
 
 /** 一条搜索结果：图标 + 名称 + 版本/大小/分类，右侧一个下载标记。 */

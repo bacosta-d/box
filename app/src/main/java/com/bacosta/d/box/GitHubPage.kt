@@ -52,7 +52,6 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     var repo by remember { mutableStateOf<String?>(null) }
     var releases by remember { mutableStateOf<List<GitHub.Release>>(emptyList()) }
     var selected by remember { mutableIntStateOf(0) }
-    var showVersions by remember { mutableStateOf(false) }
 
     fun resolve() {
         val ref = GitHub.parse(url)
@@ -125,11 +124,17 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 item {
                     PrismSectionHeader("版本", first = true)
                     PrismListGroup {
-                        PrismValueRow(
+                        BoxDropdownRow(
                             title = "当前版本",
                             value = release.tag.ifBlank { release.name }.ifBlank { "—" },
                             showDivider = true,
-                            onClick = { if (releases.size > 1) showVersions = true },
+                            options = releases.mapIndexed { index, item ->
+                                index.toString() to (item.tag.ifBlank { item.name }.ifBlank { "—" } +
+                                    " · " + (item.publishedAt?.take(10) ?: "—") +
+                                    if (item.prerelease) " · 预发布" else "")
+                            },
+                            selected = selected.toString(),
+                            onPick = { selected = it.toInt() },
                         )
                         PrismValueRow(
                             title = "仓库主页",
@@ -195,48 +200,5 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         }
     }
 
-    if (showVersions) {
-        PrismModalSheet(
-            onDismissRequest = { showVersions = false },
-            skipPartiallyExpanded = true,
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                PrismSheetHeader(title = "选择版本")
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                    item {
-                        PrismListGroup {
-                            releases.forEachIndexed { index, item ->
-                                PrismListRow(
-                                    title = item.tag.ifBlank { item.name }.ifBlank { "—" },
-                                    subtitle = buildString {
-                                        append(item.publishedAt?.take(10) ?: "—")
-                                        if (item.prerelease) append(" · 预发布")
-                                    },
-                                    showDivider = index != releases.lastIndex,
-                                    onClick = {
-                                        selected = index
-                                        showVersions = false
-                                    },
-                                    trailing = if (index == selected) {
-                                        {
-                                            Icon(
-                                                Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = colors.primary,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
 }
 

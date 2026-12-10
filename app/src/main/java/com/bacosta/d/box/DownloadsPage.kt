@@ -182,10 +182,9 @@ fun DownloadsPage(
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(padding),
+                Modifier.fillMaxWidth(),
                 state = listState,
+                contentPadding = withDockBottom(padding),
             ) {
                 // 与本机页同一张万能解析卡片：输入回车即解析，结果回传给下面的候选列表
                 item(key = "universal-input") {

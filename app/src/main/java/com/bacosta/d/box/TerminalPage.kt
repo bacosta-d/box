@@ -77,7 +77,6 @@ fun TerminalPage(onBack: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var histOffset by remember { mutableIntStateOf(0) }
-    var showHistory by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val main = remember { Handler(Looper.getMainLooper()) }
@@ -205,19 +204,25 @@ fun TerminalPage(onBack: () -> Unit) {
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PrismPressSurface(
-                    shape = CircleShape,
-                    modifier = Modifier.size(40.dp),
-                    delay = false,
-                    onClick = { showHistory = true },
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.History,
-                            contentDescription = "命令历史",
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp),
-                        )
+                BoxDropdownAnchor(
+                    options = history.mapIndexed { index, cmd -> index.toString() to cmd },
+                    selected = "-1",
+                    onPick = { input = history.getOrNull(it.toIntOrNull() ?: -1).orEmpty(); histOffset = 0 },
+                ) { onClick ->
+                    PrismPressSurface(
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp),
+                        delay = false,
+                        onClick = onClick,
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.History,
+                                contentDescription = "命令历史",
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.width(4.dp))
@@ -280,39 +285,6 @@ fun TerminalPage(onBack: () -> Unit) {
         }
     }
 
-    if (showHistory) {
-        PrismModalSheet(
-            onDismissRequest = { showHistory = false },
-            skipPartiallyExpanded = true,
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                PrismSheetHeader(title = "命令历史")
-                if (history.isEmpty()) {
-                    BoxGroupNote("还没有执行过命令。")
-                } else {
-                    val commands = history.reversed()
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                        item {
-                            PrismListGroup {
-                                commands.forEachIndexed { index, cmd ->
-                                    PrismListRow(
-                                        title = cmd,
-                                        showDivider = index != commands.lastIndex,
-                                        onClick = {
-                                            input = cmd
-                                            histOffset = 0
-                                            showHistory = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.size(16.dp))
-            }
-        }
-    }
 }
 
 /** adb 写法到本机 shell 的转换。 */

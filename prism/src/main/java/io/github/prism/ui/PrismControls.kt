@@ -3,6 +3,7 @@ package io.github.prism.ui
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
@@ -10,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -159,9 +161,12 @@ fun PrismChip(
 }
 
 /**
- * A segmented control on a `block` track; the chosen segment fills `primary` and only
- * one can be chosen. The fill changes colour rather than sliding — the sliding lens
- * belongs to the dock.
+ * A segmented control on a `block` track; only one segment can be chosen.
+ *
+ * The chosen segment is marked by a lens that **slides** between segments on a
+ * spring, the same way the dock's lens does — not by each segment fading its own
+ * background in place. The text colour switches directly with the selection
+ * (the lens carries the emphasis, the ink only needs to follow).
  */
 @Composable
 fun PrismSegmentedControl(
@@ -173,41 +178,57 @@ fun PrismSegmentedControl(
 ) {
     val colors = LocalPrismColors.current
     val track = LocalPrismSurface.current.next.colorOf(colors)
-    Row(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(height)
             .clip(CircleShape)
             .background(track)
             .padding(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        options.forEachIndexed { index, option ->
-            val on = index == selected
-            // 底色与文字色同源（on），用 updateTransition 一起推进，
-            // 避免「底色已变、字色还没变」的半步状态。
-            val transition = updateTransition(targetState = on, label = "segment")
-            val fill by transition.animateColor(label = "segmentFill") { on ->
-                if (on) colors.primary else Color.Transparent
-            }
-            val ink by transition.animateColor(label = "segmentInk") { on ->
-                if (on) colors.onPrimary else colors.onSurfaceVariant
-            }
-            PrismPressSurface(
-                shape = CircleShape,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                fill = fill,
-                delay = false,
-                onClick = { onSelect(index) },
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = option,
-                        style = PrismType.SubheadlineEmphasized,
-                        color = ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        val itemWidth: Dp = if (options.isEmpty()) {
+            maxWidth
+        } else {
+            maxWidth / options.size
+        }
+        // 透镜位移：和 Dock 一样用弹簧在两段之间滑动。
+        val lensOffset by animateDpAsState(
+            targetValue = itemWidth * selected,
+            animationSpec = spring(
+                dampingRatio = 0.8f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+            label = "segmentLensOffset",
+        )
+        // 透镜块：画在文字层下面，跟随位移滑动。
+        Box(
+            Modifier
+                .offset(x = lensOffset)
+                .width(itemWidth)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(colors.primary),
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            options.forEachIndexed { index, option ->
+                val on = index == selected
+                PrismPressSurface(
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    delay = false,
+                    onClick = { onSelect(index) },
+                ) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = option,
+                            style = PrismType.SubheadlineEmphasized,
+                            // 文字色直接跟着选中态切，不做动画：
+                            // 强调由滑动的透镜承载，墨色只需要跟上。
+                            color = if (on) colors.onPrimary else colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

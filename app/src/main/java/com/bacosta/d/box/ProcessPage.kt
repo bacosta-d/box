@@ -71,7 +71,7 @@ private fun formatMem(kb: Long): String = when {
  * （surfaceflinger、system_server 等）没有对应包，归属为 null。
  */
 @Composable
-fun ProcessPage(onBack: () -> Unit) {
+fun ProcessPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
 
     var procs by remember { mutableStateOf<List<ProcEntry>>(emptyList()) }
@@ -113,6 +113,11 @@ fun ProcessPage(onBack: () -> Unit) {
                 bottom = 40.dp,
             ),
         ) {
+            if (header != null) {
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { header() }
+                }
+            }
             item {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     PrismSearchField(
