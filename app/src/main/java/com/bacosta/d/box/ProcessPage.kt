@@ -100,7 +100,8 @@ fun ProcessPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "进程",
-        subtitle = if (loading) "读取中…" else "${shown.size} 个进程",
+        // 副标题是页面级说明，不拿它当加载指示器；条数与加载态都放内容区。
+        subtitle = "结束、冻结与优先级",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { version++ } },
@@ -134,7 +135,11 @@ fun ProcessPage(onBack: () -> Unit) {
             item {
                 PrismSectionHeader(
                     "运行中的进程",
-                    caption = if (loading) "读取中" else "按内存占用排序",
+                    caption = if (loading) {
+                        "读取中"
+                    } else {
+                        "${shown.size} 个 · 按内存占用排序"
+                    },
                     first = true,
                 )
             }

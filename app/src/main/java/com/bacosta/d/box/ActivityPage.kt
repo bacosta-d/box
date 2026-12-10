@@ -88,7 +88,8 @@ fun ActivityPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "Activity",
-        subtitle = if (loading) "读取中…" else "${shown.size} 个 Activity",
+        // 副标题是页面级说明，不拿它当加载指示器；条数与加载态都放内容区。
+        subtitle = "直接打开应用的 Activity",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { version++ } },
@@ -112,7 +113,11 @@ fun ActivityPage(onBack: () -> Unit) {
             item {
                 PrismSectionHeader(
                     "可直接打开",
-                    caption = if (loading) "读取中" else "按应用名排序",
+                    caption = if (loading) {
+                        "读取中"
+                    } else {
+                        "${shown.size} 个 · 按应用名排序"
+                    },
                     first = true,
                 )
             }

@@ -190,6 +190,9 @@ fun DashboardPage(
             error = null
             runCatching { withContext(Dispatchers.IO) { DeviceInfo.load(context) } }
                 .onSuccess { snapshot = it }
+                // 失败时保留旧快照：其它卡片（CPU / 存储 / 电源 / 网络）
+                // 靠它继续显示上次读到的值；把 snapshot 清空会让整页空掉。
+                // 状态卡靠 error 字段单独感知失败。
                 .onFailure { error = it.message ?: it.toString() }
             busy = false
         }
@@ -201,7 +204,9 @@ fun DashboardPage(
 
     PrismScaffold(
         title = "面板",
-        subtitle = if (busy) "读取中…" else "设备与系统",
+        // 副标题是页面级说明，不拿它当加载态指示器：
+        // 读取中与失败都交给状态卡表达（那里本来就有位置）。
+        subtitle = "设备与系统",
         actions = {
             // 管理卡片：进入编辑态（卡片可晃动、可移除，底部出现「可添加」）
             PrismBarButton(
@@ -248,6 +253,7 @@ fun DashboardPage(
                             DashboardWidget.STATUS -> StatusCard(
                                 device = d,
                                 error = error,
+                                busy = busy,
                                 onRefresh = { refresh() },
                             )
                             DashboardWidget.CPU -> CpuCard(device = d, cores = cpuFreqs)
@@ -378,6 +384,7 @@ private fun Glyph(icon: ImageVector, tint: Color) {
 private fun StatusCard(
     device: DeviceSnapshot?,
     error: String?,
+    busy: Boolean,
     onRefresh: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
@@ -391,7 +398,11 @@ private fun StatusCard(
             Spacer(Modifier.width(8.dp))
             Text("状态", style = PrismType.Headline, color = colors.onSurface)
             Spacer(Modifier.width(10.dp))
-            if (device != null) {
+            if (error != null) {
+                // 刷新失败：pill 说清楚失败了，机型那行仍显示上次读到的值，
+                // 不至于让整张卡片空掉。
+                StatusPill("读取失败", colors.error)
+            } else if (device != null) {
                 StatusPill(
                     text = if (device.rooted) "Root 已授权" else "无 Root",
                     tint = if (device.rooted) colors.success else colors.error,
@@ -407,15 +418,26 @@ private fun StatusCard(
                 Text(
                     text = device?.let { displayModel(it.marketName) } ?: (error ?: "—"),
                     style = PrismType.Title1,
-                    color = colors.onSurface,
+                    // 没有旧数据可显示、且这次读失败了：把错误染成 error 色，
+                    // 别和正常机型名长得一样。
+                    color = if (device == null && error != null) colors.error else colors.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = device?.let { systemLine(it) } ?: "正在读取系统信息",
+                    text = when {
+                        error != null -> if (device != null) {
+                            "读取失败，显示的是上次的结果 · 点右侧按钮重试"
+                        } else {
+                            "读取系统信息失败，点右侧按钮重试"
+                        }
+                        device != null -> systemLine(device)
+                        busy -> "正在读取系统信息"
+                        else -> "—"
+                    },
                     style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
+                    color = if (error != null) colors.error else colors.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
