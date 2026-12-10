@@ -45,6 +45,17 @@ data class DownloadLink(
     val size: Long,
     val guestCookie: String = "",
     val referer: String = "",
+    /**
+     * 直链下载必须携带的 User-Agent。多数平台用默认浏览器 UA 即可，
+     * 但迅雷直链必须用官方 App UA——浏览器 UA 会被 CDN 判成网页端并降级（返回 200 整文件、
+     * 不认 Range，导致多线程分片失败）。对齐 YunX `buildDownloadHeaders` 的 XUNLEI 分支。
+     */
+    val userAgent: String = "",
+    /**
+     * 直链下载还要带的其它请求头（如 115 的中转 Cookie、UC 的 Sec-Ch-Ua、蓝奏优享的 Origin）。
+     * 对齐 YunX `buildDownloadHeaders`：这些头缺一个就会被 CDN 限速／拒绝。
+     */
+    val extraHeaders: Map<String, String> = emptyMap(),
 )
 
 /**

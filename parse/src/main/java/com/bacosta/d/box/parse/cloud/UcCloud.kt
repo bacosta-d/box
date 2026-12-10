@@ -47,6 +47,9 @@ object UcConstants {
     /** 下载 OSS 直链必须携带的 Referer（缺它被 Callback 限速）。 */
     const val DOWNLOAD_REFERER = "https://drive.uc.cn/"
 
+    /** 下载 OSS 直链的 Origin（对齐 YunX UCConstants.WEB_ORIGIN）。 */
+    const val WEB_ORIGIN = "https://drive.uc.cn"
+
     const val API_BASE = "https://pc-api.uc.cn"
 
     const val SHARE_TOKEN_URL = "$API_BASE/1/clouddrive/share/sharepage/token?pr=UCBrowser&fr=pc"
@@ -173,6 +176,8 @@ class UcCloud {
             size = item.optLong("size"),
             guestCookie = cookie,
             referer = UcConstants.DOWNLOAD_REFERER,
+            userAgent = UcConstants.USER_AGENT,
+            extraHeaders = mapOf("Origin" to UcConstants.WEB_ORIGIN),
         )
     }
 
@@ -292,6 +297,11 @@ class UcCloud {
             size = item.optLong("size"),
             guestCookie = responsePugs ?: guestPugs,
             referer = UcConstants.DOWNLOAD_REFERER,
+            userAgent = UcConstants.GUEST_UA,
+            extraHeaders = mapOf(
+                "Sec-Ch-Ua" to UcConstants.GUEST_SEC_CH_UA,
+                "Origin" to UcConstants.WEB_ORIGIN,
+            ),
         )
     }
 

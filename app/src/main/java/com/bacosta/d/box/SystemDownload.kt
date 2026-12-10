@@ -48,6 +48,10 @@ object SystemDownload {
         headers = buildMap {
             if (link.guestCookie.isNotBlank()) put("Cookie", link.guestCookie)
             if (link.referer.isNotBlank()) put("Referer", link.referer)
+            // 各平台直链有专属请求头（迅雷 App UA、UC Sec-Ch-Ua、115 中转 Cookie…），
+            // 缺了会被 CDN 限速／拒绝；对齐 YunX buildDownloadHeaders。
+            if (link.userAgent.isNotBlank()) put("User-Agent", link.userAgent)
+            link.extraHeaders.forEach { (key, value) -> if (value.isNotBlank()) put(key, value) }
         },
     )
 

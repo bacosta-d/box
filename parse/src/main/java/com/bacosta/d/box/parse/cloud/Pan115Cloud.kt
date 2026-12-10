@@ -221,8 +221,10 @@ class Pan115Cloud {
             filename = data.optString("fn").ifBlank { file.fname },
             downloadUrl = fileUrl,
             size = data.optString("fs").toLongOrNull() ?: file.fsize,
-            guestCookie = cdnCookie.orEmpty(),
+            // 115 CDN 同时校验登录 Cookie + 直链响应下发的 900 秒中转 Cookie，缺一即 403 no cookie value。
+            guestCookie = listOf(cookie, cdnCookie.orEmpty()).filter { it.isNotBlank() }.joinToString("; "),
             referer = Pan115Constants.DOWNLOAD_REFERER,
+            userAgent = Pan115Constants.CLIENT_UA,
         )
     }
 

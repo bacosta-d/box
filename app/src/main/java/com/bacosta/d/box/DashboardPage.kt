@@ -1,6 +1,8 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,26 +18,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DashboardCustomize
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +55,6 @@ import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismScaffold
-import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +81,8 @@ fun DashboardPage(
     onOpenWallpaperGallery: () -> Unit = {},
     /** 工具箱里的全部工具，收藏卡按这一份渲染。 */
     tools: List<ToolItem> = emptyList(),
+    /** 是否显示卡片名称（设置里的开关，默认 false）。 */
+    showCardNames: Boolean = false,
 ) {
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
@@ -124,7 +123,6 @@ fun DashboardPage(
     var snapshot by remember { mutableStateOf<DeviceSnapshot?>(null) }
     var busy by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var segment by remember { mutableIntStateOf(0) }
     var powerSheet by remember { mutableStateOf(false) }
     var powerAsk by remember { mutableStateOf<PowerAction?>(null) }
     var powerNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -144,9 +142,8 @@ fun DashboardPage(
     //  3. 对应的卡片没有被用户隐藏 —— 卡片不在页面上就不再采样，省电也省 root exec。
     val lifecycleOwner = LocalLifecycleOwner.current
     val showCpu = DashboardWidget.CPU in visibleWidgets
-    val showStorage = DashboardWidget.STORAGE in visibleWidgets
-    // 充电功率同时被「性能与电源」和「网络与构建」用到：任一张可见就需要采样。
-    val showPower = DashboardWidget.POWER in visibleWidgets || DashboardWidget.NETWORK in visibleWidgets
+    // 状态卡用到内存与充电读数，所以没有对应卡片也要按状态卡是否可见来采样。
+    val showStatusExtras = DashboardWidget.STATUS in visibleWidgets
     val sampling = isCurrent
 
     LaunchedEffect(lifecycleOwner, sampling, showCpu) {
@@ -159,8 +156,8 @@ fun DashboardPage(
         }
     }
 
-    LaunchedEffect(lifecycleOwner, sampling, showStorage) {
-        if (!sampling || !showStorage) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, sampling, showStatusExtras) {
+        if (!sampling || !showStatusExtras) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 mem = withContext(Dispatchers.IO) { DeviceInfo.memoryOnly(context) }
@@ -169,8 +166,8 @@ fun DashboardPage(
         }
     }
 
-    LaunchedEffect(lifecycleOwner, sampling, showPower) {
-        if (!sampling || !showPower) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, sampling, showStatusExtras) {
+        if (!sampling || !showStatusExtras) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val charging = withContext(Dispatchers.IO) { ChargePower.isCharging(context) }
@@ -249,22 +246,17 @@ fun DashboardPage(
                         onMoveUp = { moveWidget(index, -1) },
                         onMoveDown = { moveWidget(index, 1) },
                     ) {
+                        CompositionLocalProvider(LocalShowCardNames provides showCardNames) {
                         when (widget) {
                             DashboardWidget.STATUS -> StatusCard(
                                 device = d,
                                 error = error,
                                 busy = busy,
+                                memory = mem,
+                                live = battery,
                                 onRefresh = { refresh() },
                             )
                             DashboardWidget.CPU -> CpuCard(device = d, cores = cpuFreqs)
-                            DashboardWidget.STORAGE -> StorageCard(device = d, memory = mem)
-                            DashboardWidget.POWER -> PowerCard(
-                                device = d,
-                                live = battery,
-                                segment = segment,
-                                onSegment = { segment = it },
-                            )
-                            DashboardWidget.NETWORK -> NetworkCard(device = d)
                             DashboardWidget.PARSE -> ParseCard(
                                 onOpenDownloads = onOpenDownloads,
                                 active = isCurrent,
@@ -278,6 +270,7 @@ fun DashboardPage(
                                 active = isCurrent,
                                 onOpenGallery = onOpenWallpaperGallery,
                             )
+                        }
                         }
                     }
                 }
@@ -379,100 +372,134 @@ private fun Glyph(icon: ImageVector, tint: Color) {
     )
 }
 
-/** 状态卡：机型、系统、Root 状态 + 刷新按钮。不可移除。 */
+/**
+ * 状态卡：拼色设计。
+ * 上半（机型 + 系统版本）用强调色铺底；下半三列概览：
+ * Root 状态、活跃槽、内存、存储、电池温度、充电。
+ */
 @Composable
 private fun StatusCard(
     device: DeviceSnapshot?,
     error: String?,
     busy: Boolean,
+    memory: MemSnapshot?,
+    live: ChargePower.Reading?,
     onRefresh: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
+    val showName = LocalShowCardNames.current
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(22.dp),
+        padding = PaddingValues(0.dp),
         radius = PrismCorners.dashboardCard,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(Icons.Rounded.Devices, colors.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            Text("状态", style = PrismType.Headline, color = colors.onSurface)
-            Spacer(Modifier.width(10.dp))
-            if (error != null) {
-                // 刷新失败：pill 说清楚失败了，机型那行仍显示上次读到的值，
-                // 不至于让整张卡片空掉。
-                StatusPill("读取失败", colors.error)
-            } else if (device != null) {
-                StatusPill(
-                    text = if (device.rooted) "Root 已授权" else "无 Root",
-                    tint = if (device.rooted) colors.success else colors.error,
-                )
-            } else {
-                StatusPill("读取中", colors.onSurfaceVariant)
+        // 上半：强调色底，文字用 onPrimary 保证对比
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(colors.primary)
+                .padding(horizontal = 22.dp, vertical = 20.dp),
+        ) {
+            if (showName) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(Icons.Rounded.Devices, colors.onPrimary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("状态", style = PrismType.Headline, color = colors.onPrimary)
+                }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = device?.let { displayModel(it.marketName) } ?: (error ?: "—"),
-                    style = PrismType.Title1,
-                    // 没有旧数据可显示、且这次读失败了：把错误染成 error 色，
-                    // 别和正常机型名长得一样。
-                    color = if (device == null && error != null) colors.error else colors.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = when {
-                        error != null -> if (device != null) {
-                            "读取失败，显示的是上次的结果 · 点右侧按钮重试"
-                        } else {
-                            "读取系统信息失败，点右侧按钮重试"
-                        }
-                        device != null -> systemLine(device)
-                        busy -> "正在读取系统信息"
-                        else -> "—"
-                    },
-                    style = PrismType.Footnote,
-                    color = if (error != null) colors.error else colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            PrismPressSurface(
-                shape = CircleShape,
-                modifier = Modifier.size(56.dp),
-                fill = colors.primary,
-                delay = false,
-                pressScale = 0.94f,
-                onClick = onRefresh,
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.Refresh,
-                        contentDescription = "刷新",
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(26.dp),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = device?.let { displayModel(it.marketName) } ?: (error ?: "—"),
+                        style = PrismType.Title1,
+                        color = colors.onPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = when {
+                            error != null -> if (device != null) {
+                                "读取失败，显示的是上次的结果"
+                            } else {
+                                "读取系统信息失败"
+                            }
+                            device != null -> systemLine(device)
+                            busy -> "正在读取系统信息"
+                            else -> "—"
+                        },
+                        style = PrismType.Footnote,
+                        color = colors.onPrimary.copy(alpha = 0.82f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                PrismPressSurface(
+                    shape = CircleShape,
+                    modifier = Modifier.size(48.dp),
+                    fill = colors.onPrimary.copy(alpha = 0.18f),
+                    delay = false,
+                    pressScale = 0.94f,
+                    onClick = onRefresh,
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            contentDescription = "刷新",
+                            tint = colors.onPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            KeyValue(
-                label = "运行时长",
-                value = device?.uptimeMs?.formatUptime() ?: "—",
-                modifier = Modifier.weight(1f),
-            )
-            KeyValue(
-                label = "活跃槽",
-                value = device?.slot ?: "—",
-                modifier = Modifier.weight(1f),
-            )
+        // 下半：三列 × 两行概览
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                KeyValue(
+                    label = "Root 状态",
+                    value = when {
+                        device == null -> "—"
+                        device.rooted -> "已授权"
+                        else -> "无 Root"
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                KeyValue(
+                    label = "活跃槽",
+                    value = device?.slot ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                KeyValue(
+                    label = "内存",
+                    value = memory?.let { it.avail.formatBytes() } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                KeyValue(
+                    label = "存储",
+                    value = device?.let { "可用 ${it.freeStorage.formatBytes()}" } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                KeyValue(
+                    label = "电池温度",
+                    value = device?.let { String.format(java.util.Locale.US, "%.1f ℃", it.batteryTemp) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                KeyValue(
+                    label = "充电",
+                    value = batteryStateText(live, device),
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
@@ -500,102 +527,6 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
         } else {
             CpuSpectrum(cores = cores, modifier = Modifier.fillMaxWidth())
         }
-    }
-}
-
-/** 内存与存储卡。 */
-@Composable
-private fun StorageCard(device: DeviceSnapshot?, memory: MemSnapshot?) {
-    DashboardCard(
-        title = "内存与存储",
-        icon = { Glyph(Icons.Rounded.Storage, LocalPrismColors.current.onSurfaceVariant) },
-        modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(20.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val memUsed = (memory?.total ?: 0L) - (memory?.avail ?: 0L)
-            StatBlock(
-                title = "内存",
-                value = memory?.let { it.total.formatBytes() } ?: "—",
-                caption = memory?.let { "可用 ${it.avail.formatBytes()}" } ?: "",
-                fraction = memory?.let { if (it.total > 0) memUsed.toFloat() / it.total else 0f } ?: 0f,
-                modifier = Modifier.weight(1f),
-            )
-            val storageUsed = (device?.totalStorage ?: 0L) - (device?.freeStorage ?: 0L)
-            StatBlock(
-                title = "存储",
-                value = device?.let { it.totalStorage.formatBytes() } ?: "—",
-                caption = device?.let { "可用 ${it.freeStorage.formatBytes()}" } ?: "",
-                fraction = device?.let {
-                    if (it.totalStorage > 0) storageUsed.toFloat() / it.totalStorage else 0f
-                } ?: 0f,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-/** 性能与电源卡：处理器 / 电池 / 网络三段。 */
-@Composable
-private fun PowerCard(
-    device: DeviceSnapshot?,
-    live: ChargePower.Reading?,
-    segment: Int,
-    onSegment: (Int) -> Unit,
-) {
-    DashboardCard(
-        title = "性能与电源",
-        icon = { Glyph(Icons.Rounded.Speed, LocalPrismColors.current.onSurfaceVariant) },
-        modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(20.dp),
-    ) {
-        PrismSegmentedControl(
-            options = listOf("处理器", "电池", "网络"),
-            selected = segment,
-            onSelect = onSegment,
-            height = 38.dp,
-        )
-        Spacer(Modifier.height(8.dp))
-        when (segment) {
-            0 -> {
-                MetricLine("处理器", device?.soc ?: "—")
-                MetricLine("核心数", device?.let { "${it.cores} 核" } ?: "—")
-                MetricLine("架构", device?.abi ?: "—")
-                MetricLine("硬件代号", device?.hardware ?: "—")
-            }
-            1 -> {
-                MetricLine("电量", device?.let { "${it.batteryPercent}%" } ?: "—")
-                MetricLine(
-                    "温度",
-                    device?.let { String.format(java.util.Locale.US, "%.1f ℃", it.batteryTemp) } ?: "—",
-                )
-                MetricLine("健康", device?.batteryHealth ?: "—")
-                MetricLine("状态", batteryStateText(live, device))
-            }
-            else -> {
-                MetricLine("连接方式", device?.networkType ?: "—")
-                MetricLine("内网 IP", device?.localIp ?: "—")
-                MetricLine("构建编号", device?.buildId ?: "—")
-                MetricLine("构建类型", device?.buildType ?: "—")
-            }
-        }
-    }
-}
-
-/** 网络与构建卡：单独放网络和构建信息，不用切段。 */
-@Composable
-private fun NetworkCard(device: DeviceSnapshot?) {
-    DashboardCard(
-        title = "网络与构建",
-        icon = { Glyph(Icons.Rounded.Wifi, LocalPrismColors.current.onSurfaceVariant) },
-        modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(20.dp),
-    ) {
-        MetricLine("连接方式", device?.networkType ?: "—")
-        MetricLine("内网 IP", device?.localIp ?: "—")
-        MetricLine("构建编号", device?.buildId ?: "—")
-        MetricLine("构建类型", device?.buildType ?: "—")
-        MetricLine("安全补丁", device?.securityPatch ?: "—")
     }
 }
 

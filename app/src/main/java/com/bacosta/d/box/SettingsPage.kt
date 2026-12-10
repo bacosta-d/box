@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Ballot
@@ -94,6 +95,8 @@ fun SettingsPage(
     onPureBlack: (Boolean) -> Unit,
     glassDock: Boolean,
     onGlassDock: (Boolean) -> Unit,
+    showDashboardCardNames: Boolean,
+    onShowDashboardCardNames: (Boolean) -> Unit,
     onOpenSources: () -> Unit,
     outputDir: String,
     onOutputDir: (String) -> Unit,
@@ -193,6 +196,16 @@ fun SettingsPage(
                         leading = { BoxLeadingGlyph(Icons.Rounded.Layers) },
                         trailing = {
                             PrismSwitch(checked = glassDock, onCheckedChange = onGlassDock)
+                        },
+                    )
+                    PrismListRow(
+                        title = "显示面板卡片名称",
+                        leading = { BoxLeadingGlyph(Icons.AutoMirrored.Rounded.Article) },
+                        trailing = {
+                            PrismSwitch(
+                                checked = showDashboardCardNames,
+                                onCheckedChange = onShowDashboardCardNames,
+                            )
                         },
                     )
                 }

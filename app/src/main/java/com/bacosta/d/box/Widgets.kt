@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +56,10 @@ fun StatusPill(text: String, tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** 仪表盘卡片：图标 + 标题，然后自由内容。 */
+/** 面板页是否显示卡片名称；只在面板页的 CompositionLocalProvider 内为 true。 */
+val LocalShowCardNames = compositionLocalOf { false }
+
+/** 仪表盘卡片：图标 + 标题（受「显示卡片名称」开关控制），然后自由内容。 */
 @Composable
 fun DashboardCard(
     title: String,
@@ -65,17 +69,20 @@ fun DashboardCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalPrismColors.current
+    val showName = LocalShowCardNames.current
     PrismCard(
         modifier = modifier,
         padding = padding,
         radius = PrismCorners.dashboardCard,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            icon()
-            Spacer(Modifier.width(10.dp))
-            Text(text = title, style = PrismType.Headline, color = colors.onSurface)
+        if (showName) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                icon()
+                Spacer(Modifier.width(10.dp))
+                Text(text = title, style = PrismType.Headline, color = colors.onSurface)
+            }
+            Spacer(Modifier.height(14.dp))
         }
-        Spacer(Modifier.height(14.dp))
         content()
     }
 }

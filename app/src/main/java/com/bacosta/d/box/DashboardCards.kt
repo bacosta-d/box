@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,12 +50,33 @@ object UniversalDraft {
     @Volatile
     var text: String? = null
 
-    @Volatile
-    var result: UniversalParse.Result? = null
+    /**
+     * 解析结果用 Compose 状态承载：面板页与下载页两个解析框直接观察同一份，
+     * 不再各自 `remember` 一份镜像——否则第二次解析拿到的结果结构相等时
+     * `mutableStateOf` 判定无变化，界面就不刷新。
+     */
+    val resultState = mutableStateOf<UniversalParse.Result?>(null)
+
+    /**
+     * 每次开始解析都自增，作为「刷新信号」注入 UI。即便两次结果完全相同
+     * （同一链接重解析），UI 也能靠这个 key 重新读取并刷新。
+     */
+    val version = mutableIntStateOf(0)
+
+    var result: UniversalParse.Result?
+        get() = resultState.value
+        set(value) { resultState.value = value }
+
+    /** 开始一次新解析：作废旧结果 + 递增版本，让两处解析框都强制刷新。 */
+    fun invalidate() {
+        result = null
+        version.value++
+    }
 
     fun clear() {
         text = null
         result = null
+        version.value++
     }
 }
 
@@ -77,13 +99,16 @@ fun ParseCard(
     var input by remember { mutableStateOf(UniversalDraft.text.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var draft by remember { mutableStateOf(UniversalDraft.result) }
+    // 直接观察共享结果，不再本地镜像：面板页与下载页始终看到同一份。
+    // 版本作为额外 key，保证同一链接重解析（结果 equals）时也会重组刷新。
+    val draft = UniversalDraft.resultState.value
+    val refreshKey = UniversalDraft.version.value
 
-    // 卡片可见时把已有草稿回传给宿主：本机页解析后跳来下载页，下载页首帧就带过去。
-    // 卡片被隐藏则清掉进行中状态，不做任何读取。
-    LaunchedEffect(active) {
+    // 卡片可见时把草稿回传给宿主（下载页据此显示候选列表）；隐藏时清掉进行中状态。
+    // key 带 draft + refreshKey：面板页解析后跳来下载页、或同链接重解析，下载页都能跟上。
+    LaunchedEffect(active, draft, refreshKey) {
         if (active) {
-            UniversalDraft.result?.let { onResult(it) }
+            draft?.let { onResult(it) }
         } else {
             busy = false
             error = null
@@ -95,10 +120,10 @@ fun ParseCard(
         if (text.isBlank() || busy) return
         busy = true
         error = null
+        UniversalDraft.invalidate()
         scope.launch {
             runCatching { UniversalParse.parse(context, text, prefs) }
                 .onSuccess {
-                    draft = it
                     UniversalDraft.text = text
                     UniversalDraft.result = it
                     onResult(it)
@@ -160,7 +185,7 @@ fun ParseCard(
     }
 }
 
-/** 工具收藏卡：每行两列，点一下直接打开工具。 */
+/** 工具收藏卡：三列网格，图标在上、名称在下，点一下直接打开工具。 */
 @Composable
 fun FavoritesCard(
     tools: List<ToolItem>,
@@ -191,39 +216,40 @@ fun FavoritesCard(
             PrismButton(text = "去工具箱", onClick = onOpenTools)
             return@DashboardCard
         }
-        // 每行两列：只有图标 + 标题，副标题与说明都去掉
-        val rows = tools.chunked(2)
+        // 四列网格：只有图标 + 名称，副标题与说明都去掉
+        val rows = tools.chunked(4)
         rows.forEachIndexed { rowIndex, rowTools ->
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowTools.forEach { tool ->
                     PrismPressSurface(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp),
+                            .height(84.dp),
                         fill = PrismSurface.Page.next.colorOf(colors),
                         delay = false,
                         onClick = { onOpenTool(tool) },
                     ) {
-                        Row(
+                        Column(
                             Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 4.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(
                                 tool.icon,
                                 contentDescription = null,
                                 tint = colors.primary,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(24.dp),
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.Headline,
+                                style = PrismType.Footnote,
                                 color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -231,8 +257,8 @@ fun FavoritesCard(
                         }
                     }
                 }
-                // 奇数个时最后一行补一个等宽空位，保持两列对齐
-                if (rowTools.size == 1) Spacer(Modifier.weight(1f))
+                // 不足四列时补等宽空位，保持网格对齐
+                repeat(4 - rowTools.size) { Spacer(Modifier.weight(1f)) }
             }
             if (rowIndex != rows.lastIndex) Spacer(Modifier.height(8.dp))
         }

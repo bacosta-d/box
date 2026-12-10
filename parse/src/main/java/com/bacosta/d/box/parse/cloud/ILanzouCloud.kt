@@ -143,6 +143,7 @@ class ILanzouCloud {
                         downloadUrl = resolved,
                         size = 0L,
                         referer = "${ILanzouConstants.WEB_SITE}/",
+                        extraHeaders = mapOf("Origin" to ILanzouConstants.WEB_SITE),
                     )
                 }
                 val body = resp.body?.string().orEmpty()
@@ -164,6 +165,7 @@ class ILanzouCloud {
                     downloadUrl = link,
                     size = 0L,
                     referer = "${ILanzouConstants.WEB_SITE}/",
+                    extraHeaders = mapOf("Origin" to ILanzouConstants.WEB_SITE),
                 )
             }
         }

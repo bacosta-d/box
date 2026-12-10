@@ -347,6 +347,8 @@ class LanzouCloud {
             downloadUrl = finalUrl,
             size = size,
             referer = "$origin/",
+            // 蓝奏下载节点要注入 down_ip=1，否则按网页下载被拦（对齐 YunX LANZOU 分支）。
+            extraHeaders = mapOf("Cookie" to LanzouConstants.DOWN_IP_COOKIE),
         )
     }
 

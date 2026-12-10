@@ -111,6 +111,11 @@ private val sources = listOf(
         note = "临时邮箱工具的来源：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植（MIT）",
     ),
     Source(
+        display = "fmhy/edit",
+        url = "https://github.com/fmhy/edit",
+        note = "资源索引工具的数据来源：docs 下的分类资源条目，随包内置快照并按需从仓库拉取更新",
+    ),
+    Source(
         display = "酷安@鼻炎重症患者",
         url = "https://www.coolapk.com/u/1242221",
         note = "小米主题工具的接口来源，点击打开该酷安主页",

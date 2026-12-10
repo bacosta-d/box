@@ -192,6 +192,9 @@ class BaiduCloud {
             filename = file.fname,
             downloadUrl = dlink,
             size = file.fsize,
+            // 百度 CDN 分片下载要登录 Cookie + 网盘客户端 UA（浏览器 UA 会降级）。对齐 YunX buildDownloadHeaders。
+            guestCookie = cookie,
+            userAgent = BaiduConstants.UA_NETDISK,
         )
     }
 

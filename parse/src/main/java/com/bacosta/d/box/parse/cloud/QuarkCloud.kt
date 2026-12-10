@@ -174,6 +174,7 @@ class QuarkCloud {
             // 登录态直链由账号 Cookie 鉴权，不需要游客令牌
             guestCookie = cookie,
             referer = QuarkConstants.DOWNLOAD_REFERER,
+            userAgent = QuarkConstants.API_USER_AGENT,
         )
     }
 
@@ -301,6 +302,7 @@ class QuarkCloud {
             size = item.optLong("size"),
             guestCookie = responsePugs ?: guestPugs,
             referer = QuarkConstants.DOWNLOAD_REFERER,
+            userAgent = QuarkConstants.API_USER_AGENT,
         )
     }
 

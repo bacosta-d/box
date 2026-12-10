@@ -150,6 +150,7 @@ sealed interface Route {
     data object WallpaperGallery : Route
     data object GhostMode : Route
     data object TempMail : Route
+    data object FmhyIndex : Route
 }
 
 @Composable
@@ -199,6 +200,7 @@ fun BoxApp() {
     var customSeed by remember { mutableIntStateOf(prefs.customSeed) }
     var pureBlack by remember { mutableStateOf(prefs.pureBlack) }
     var glassDock by remember { mutableStateOf(prefs.glassDock) }
+    var showDashboardCardNames by remember { mutableStateOf(prefs.showDashboardCardNames) }
 
     val systemDark = isSystemInDarkThemeCompat()
     val dark = when (themeMode) {
@@ -304,6 +306,7 @@ fun BoxApp() {
                                     if (title == null) tab = 1 else mainScrollWanted.value = title
                                 },
                                 tools = ToolsRegistry.tools,
+                                showCardNames = showDashboardCardNames,
                             )
                             1 -> ToolsPage(
                                 listState = toolsScroll,
@@ -329,6 +332,7 @@ fun BoxApp() {
                                 onOpenWallpaperGallery = { route = Route.WallpaperGallery },
                                 onOpenGhostMode = { route = Route.GhostMode },
                                 onOpenTempMail = { route = Route.TempMail },
+                                onOpenFmhyIndex = { route = Route.FmhyIndex },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -350,6 +354,11 @@ fun BoxApp() {
                                 onPureBlack = { pureBlack = it; prefs.pureBlack = it },
                                 glassDock = glassDock,
                                 onGlassDock = { glassDock = it; prefs.glassDock = it },
+                                showDashboardCardNames = showDashboardCardNames,
+                                onShowDashboardCardNames = {
+                                    showDashboardCardNames = it
+                                    prefs.showDashboardCardNames = it
+                                },
                                 onOpenSources = { route = Route.Sources },
                                 outputDir = outputDir,
                                 onOutputDir = { outputDir = it; prefs.outputDir = it },
@@ -492,6 +501,11 @@ fun BoxApp() {
                 Route.TempMail -> {
                     BackHandler { route = Route.Tabs }
                     TempMailPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.FmhyIndex -> {
+                    BackHandler { route = Route.Tabs }
+                    FmhyIndexPage(onBack = { route = Route.Tabs })
                 }
             }
             }

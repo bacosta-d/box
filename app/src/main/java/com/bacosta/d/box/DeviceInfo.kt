@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
+import android.telephony.TelephonyManager
 import android.util.DisplayMetrics
 import java.io.File
 import java.net.Inet4Address
@@ -52,6 +53,10 @@ data class DeviceSnapshot(
     val uptimeMs: Long,
     val localIp: String,
     val networkType: String,
+    /** 移动运营商名称；读不到为「—」。 */
+    val carrier: String,
+    /** 当前网络的 DNS 服务器地址，多个逗号分隔；读不到为「—」。 */
+    val dnsServers: String,
     val rooted: Boolean,
 )
 
@@ -132,6 +137,8 @@ object DeviceInfo {
             uptimeMs = SystemClock.elapsedRealtime(),
             localIp = localIp(),
             networkType = networkType(context),
+            carrier = carrierName(context, props),
+            dnsServers = dnsServers(context),
             rooted = Root.check(),
         )
     }
@@ -253,6 +260,29 @@ object DeviceInfo {
             "未知"
         }
     }
+
+    /** 移动运营商：优先取 TelephonyManager 的注册网络名，读不到再退回 SIM 运算符属性。 */
+    private fun carrierName(context: Context, props: Map<String, String>): String {
+        val fromTelephony = runCatching {
+            (context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager)
+                ?.networkOperatorName?.trim().orEmpty()
+        }.getOrDefault("")
+        if (fromTelephony.isNotBlank()) return fromTelephony
+        val fromProp = props["gsm.sim.operator.alpha"]?.trim().orEmpty()
+        return fromProp.ifBlank { "—" }
+    }
+
+    /** 当前活跃网络的 DNS 服务器地址，多个逗号分隔；读不到返回「—」。 */
+    private fun dnsServers(context: Context): String = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return "—"
+        val list = cm.getLinkProperties(network)?.dnsServers
+            ?.mapNotNull { it.hostAddress }
+            ?.filter { it.isNotBlank() }
+        if (list.isNullOrEmpty()) "—" else list.joinToString(", ")
+    } catch (t: Throwable) {
+        "—"
+    }
 }
 
 fun Long.formatBytes(): String {
@@ -265,18 +295,6 @@ fun Long.formatBytes(): String {
         i++
     }
     return if (i == 0) "${this} B" else String.format(Locale.US, "%.1f %s", v, units[i])
-}
-
-fun Long.formatUptime(): String {
-    val totalMin = this / 60000
-    val days = totalMin / (60 * 24)
-    val hours = (totalMin / 60) % 24
-    val mins = totalMin % 60
-    return buildString {
-        if (days > 0) append("${days}天 ")
-        if (days > 0 || hours > 0) append("${hours}小时 ")
-        append("${mins}分")
-    }
 }
 
 fun Long.formatTime(): String =

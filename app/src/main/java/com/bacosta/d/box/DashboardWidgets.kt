@@ -23,9 +23,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -66,7 +63,7 @@ enum class DashboardWidget(
     STATUS(
         id = "status",
         title = "状态",
-        summary = "机型、系统版本、运行时长与刷新",
+        summary = "机型、系统版本、处理器与刷新",
         icon = Icons.Rounded.Devices,
     ),
     CPU(
@@ -74,24 +71,6 @@ enum class DashboardWidget(
         title = "实时负载",
         summary = "各核心实时频率与频谱",
         icon = Icons.AutoMirrored.Rounded.TrendingUp,
-    ),
-    STORAGE(
-        id = "storage",
-        title = "内存与存储",
-        summary = "内存、存储的占用与剩余",
-        icon = Icons.Rounded.Storage,
-    ),
-    POWER(
-        id = "power",
-        title = "性能与电源",
-        summary = "处理器、电池、网络三段信息",
-        icon = Icons.Rounded.Speed,
-    ),
-    NETWORK(
-        id = "network",
-        title = "网络与构建",
-        summary = "连接方式、内网 IP、构建编号",
-        icon = Icons.Rounded.Wifi,
     ),
     PARSE(
         id = "parse",

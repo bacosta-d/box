@@ -207,6 +207,7 @@ class Pan123Cloud {
                 downloadUrl = realUrl,
                 size = file.fsize,
                 referer = Pan123Constants.DOWNLOAD_REFERER,
+                userAgent = Pan123Constants.WEB_UA,
             )
         }
 

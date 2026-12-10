@@ -200,25 +200,35 @@ class XunleiCloud {
             ?: throw ParseException(ParseErrorKind.UNKNOWN, "转存没有返回文件")
     }
 
-    /** 个人网盘文件详情里的直链。 */
+    /**
+     * 个人网盘文件详情里的直链。
+     *
+     * 对齐 YunX `XunleiApi.getFileDetail`：必须用**单文件详情**接口
+     * `GET /drive/v1/files/{id}?_magic=2021&usage=PLAY`，直链在
+     * `links."application/octet-stream".url`（带签名，可直接下载）；
+     * `web_content_link` 只是网页预览链接，不能当下载直链用。
+     * 早先用批量接口 `?ids=[id]` + 取 `items[0].web_content_link` 是移植偏差，
+     * 取到的是预览链接／空串，加入下载会失败。
+     */
     suspend fun getFileLink(fileId: String): DownloadLink = withContext(Dispatchers.IO) {
         requireLogin()
-        val url = "${XunleiConstants.FILES_URL}?ids=" +
-            URLEncoder.encode("[$fileId]", "UTF-8") +
-            "&thumbnail_size=SIZE_SMALL"
+        val url = "${XunleiConstants.FILES_URL}/$fileId?_magic=2021&usage=PLAY" +
+            "&thumbnail_size=SIZE_LARGE" +
+            "&with=hdr10&with=subtitle_files&with=task&with=public_share_tag"
         val request = panRequest(url, accessToken, deviceIdOrGuest())
-        val data = panCall(request, "GET:/drive/v1/files")
-        val file = data.optJSONArray("items")?.optJSONObject(0)
-            ?: throw ParseException(ParseErrorKind.UNKNOWN, "没有拿到文件详情")
-        val link = file.optString("web_content_link").ifBlank { file.optString("url") }
+        val data = panCall(request, "GET:/drive/v1/files/$fileId")
+        val links = data.optJSONObject("links")
+        val link = links?.optJSONObject("application/octet-stream")?.optString("url").orEmpty()
+            .ifBlank { data.optString("web_content_link") }
         if (link.isBlank()) {
             throw ParseException(ParseErrorKind.UNKNOWN, "没有拿到下载直链")
         }
         DownloadLink(
-            fid = file.optString("id"),
-            filename = file.optString("name"),
+            fid = data.optString("id").ifBlank { fileId },
+            filename = data.optString("name"),
             downloadUrl = link,
-            size = file.optLong("size"),
+            size = data.optLong("size"),
+            userAgent = XunleiConstants.APP_UA,
         )
     }
 

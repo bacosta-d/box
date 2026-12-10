@@ -64,6 +64,11 @@ object C139Constants {
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Chrome/150.0.0.0 Mobile Safari/537.36"
 
+    /** 直链 redrUrl 下载用的桌面 UA（对齐 YunX C139Constants.PC_UA）。 */
+    const val DOWNLOAD_UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/120.0.0.0 Safari/537.36"
+
     /** 提取 authorization（形如 "Basic cGM6..."）；没有返回 null。 */
     fun extractAuthorization(cookie: String?): String? {
         if (cookie.isNullOrBlank()) return null
@@ -214,6 +219,7 @@ class C139Cloud {
                 .ifEmpty { data.optString("coName").ifEmpty { coId } },
             downloadUrl = url,
             size = data.optLong("coSize", data.optLong("size")),
+            userAgent = C139Constants.DOWNLOAD_UA,
         )
     }
 

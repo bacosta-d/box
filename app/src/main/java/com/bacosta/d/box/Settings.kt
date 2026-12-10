@@ -56,10 +56,10 @@ class BoxPrefs(context: Context) {
     /**
      * 本机页隐藏掉的卡片 id（逗号分隔）。
      *
-     * 存「隐藏」而不是「显示」：新版加的卡片对老用户默认可见。
+     * 存「隐藏」而不是「显示」；默认只显示状态 / 万能解析 / 工具收藏三张卡。
      */
     var hiddenDashboardCards: Set<String>
-        get() = sp.getString("dashboard_hidden", "").orEmpty()
+        get() = sp.getString("dashboard_hidden", DEFAULT_HIDDEN_DASHBOARD_CARDS).orEmpty()
             .split(',')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -73,6 +73,21 @@ class BoxPrefs(context: Context) {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
         set(value) = sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
+
+    /** 面板页是否显示卡片名称（标题行）；默认隐藏。 */
+    var showDashboardCardNames: Boolean
+        get() = sp.getBoolean("show_dashboard_card_names", false)
+        set(value) = sp.edit().putBoolean("show_dashboard_card_names", value).apply()
+
+    /** 资源索引的自动拉取间隔；0 表示关闭。默认 1 天。 */
+    var fmhyUpdateIntervalMs: Long
+        get() = sp.getLong("fmhy_update_interval_ms", 24L * 60 * 60 * 1000)
+        set(value) = sp.edit().putLong("fmhy_update_interval_ms", value).apply()
+
+    /** 上次成功从 fmhy/edit 拉取资源索引的时间（毫秒）。 */
+    var fmhyLastPullMs: Long
+        get() = sp.getLong("fmhy_last_pull_ms", 0L)
+        set(value) = sp.edit().putLong("fmhy_last_pull_ms", value).apply()
 
     /** 上次成功检查更新的时间（毫秒时间戳），0 = 从没检查过。 */
     var lastUpdateCheckMs: Long
@@ -126,7 +141,7 @@ class BoxPrefs(context: Context) {
 
     /** 收藏的工具名（与工具箱卡片标题一致），收藏的工具排在工具箱最前。 */
     var favoriteTools: Set<String>
-        get() = sp.getString("tool_favorites", "").orEmpty()
+        get() = sp.getString("tool_favorites", DEFAULT_FAVORITE_TOOLS).orEmpty()
             .split('\n')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -242,6 +257,12 @@ class BoxPrefs(context: Context) {
     companion object {
         /** 默认输出根目录：所有工具产物都放在它下面。 */
         const val DEFAULT_OUTPUT_DIR = BoxPaths.DEFAULT_OUTPUT_DIR
+
+        /** 面板页初始默认隐藏的卡片：除状态 / 万能解析 / 工具收藏外的全部。 */
+        const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu,bing"
+
+        /** 初始默认收藏的工具，避免首次进入时工具收藏卡空白。 */
+        const val DEFAULT_FAVORITE_TOOLS = "应用商店\n小米主题\n云盘解析\n局域网会话"
 
         /** 旧版本分区提取的默认目录，读到就当作"没设置过"。 */
         private const val LEGACY_FLASH_DIR = "/sdcard/Download/box-images"
