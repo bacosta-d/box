@@ -45,6 +45,15 @@ object BootAnimMaker {
 
     const val MAX_FRAMES = 1200
 
+    // 文件名 / 描述文本的清洗规则：每次导出都要用，正则静态化只编译一次。
+    private val ILLEGAL_NAME_CHARS = Regex("[\\\\/:*?\"<>|\\s]+")
+    private val MULTI_LINE = Regex("\\s*[\\r\\n]+\\s*")
+    private val LINE_BREAK = Regex("\\r?\\n")
+    private val WHITESPACE = Regex("\\s+")
+
+    /** 模块 ID 只允许小写字母开头的短标识。 */
+    private val MODULE_ID = Regex("^[a-z][a-z0-9._-]{0,63}$")
+
     /** 统一输出路径下的开机动画目录（根目录在设置里改）。 */
     fun exportDir(root: String): String = com.bacosta.d.box.core.BoxPaths.canonicalize(root).trimEnd('/') + "/bootanim"
 
@@ -160,14 +169,14 @@ object BootAnimMaker {
             "${fps}fps",
         )
         return parts.joinToString("_")
-            .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
+            .replace(ILLEGAL_NAME_CHARS, "_")
             .trim('_')
             .ifBlank { "bootanim" } + ".zip"
     }
 
     fun moduleProp(module: Module, info: BootInfo, mount: MountOption): String {
         val desc = module.description.trim()
-            .replace(Regex("\\s*[\\r\\n]+\\s*"), " ")
+            .replace(MULTI_LINE, " ")
             .ifBlank {
                 "由 box 开机动画工具生成：${info.frames} 帧 ${info.width}x${info.height} " +
                     "${info.fps}fps 启动动画，覆盖 ${mount.dir}"
@@ -598,8 +607,8 @@ object BootAnimMaker {
                 val descEntry = zip.getEntry("desc.txt")
                     ?: throw IOException("这不是 bootanimation.zip：缺少 desc.txt")
                 val text = zip.getInputStream(descEntry).use { it.readBytes().toString(Charsets.UTF_8) }
-                val lines = text.split(Regex("\\r?\\n")).map { it.trim() }.filter { it.isNotEmpty() }
-                val head = lines.firstOrNull()?.split(Regex("\\s+")) ?: throw IOException("desc.txt 是空的")
+                val lines = text.split(LINE_BREAK).map { it.trim() }.filter { it.isNotEmpty() }
+                val head = lines.firstOrNull()?.split(WHITESPACE) ?: throw IOException("desc.txt 是空的")
                 val width = head.getOrNull(0)?.toIntOrNull() ?: throw IOException("desc.txt 第一行缺宽度")
                 val height = head.getOrNull(1)?.toIntOrNull() ?: throw IOException("desc.txt 第一行缺高度")
                 val fps = head.getOrNull(2)?.toIntOrNull() ?: throw IOException("desc.txt 第一行缺 FPS")
@@ -635,7 +644,7 @@ object BootAnimMaker {
         module: Module,
         mount: MountOption,
     ): Packed {
-        if (!Regex("^[a-z][a-z0-9._-]{0,63}$").matches(module.id)) {
+        if (!MODULE_ID.matches(module.id)) {
             throw IOException("模块 ID 需以小写字母开头，只能含小写字母 / 数字 / . _ -，最长 64 位")
         }
         if (module.name.isBlank()) throw IOException("模块显示名称不能为空")

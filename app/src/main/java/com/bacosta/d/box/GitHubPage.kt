@@ -1,9 +1,7 @@
 package com.bacosta.d.box
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,13 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -42,7 +36,6 @@ import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
-import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
 import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.launch

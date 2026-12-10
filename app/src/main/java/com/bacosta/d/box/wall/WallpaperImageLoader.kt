@@ -5,9 +5,12 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxHttp
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.security.MessageDigest
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * 壁纸列表用的图片加载器。
@@ -23,12 +26,13 @@ object WallpaperImageLoader {
 
     /** 缩略图内存缓存（约 24 MiB）。 */
     private val thumbMemory = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+        // 按字节计；至少记 1，否则解码出 0 字节的图会被 LruCache 直接丢掉。
+        override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
     }
 
     /** 大图内存缓存（约 48 MiB）。 */
     private val fullMemory = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+        override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
     }
 
     /** 磁盘缓存上限 64 MiB。 */
@@ -105,29 +109,39 @@ object WallpaperImageLoader {
         val bytes = download(url) ?: return null
         runCatching {
             file.writeBytes(bytes)
+            synchronized(diskLock) {
+                if (diskTotalBytes >= 0) diskTotalBytes += bytes.size
+            }
             trimDisk()
         }
         return bytes
     }
 
-    /** 直接下载。 */
+    /**
+     * 直接下载。
+     *
+     * 走全局共享的 OkHttpClient：同一图床的缩略图与原图能复用同一条连接，
+     * 不用每次重连。超时比普通接口宽（图更大）。
+     */
     private fun download(url: String): ByteArray? {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", com.bacosta.d.box.core.BoxAgents.BOX)
-            setRequestProperty("Accept", "image/webp,image/jpeg,image/png,*/*")
-        }
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", BoxAgents.BOX)
+            .header("Accept", "image/webp,image/jpeg,image/png,*/*")
+            .build()
         return try {
-            val code = connection.responseCode
-            if (code !in 200..299) return null
-            connection.inputStream.use { it.readBytes() }
+            imageClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                response.body?.bytes()
+            }
         } catch (e: Exception) {
             null
-        } finally {
-            connection.disconnect()
         }
+    }
+
+    /** 图片下载用的客户端：超时比接口宽，共享连接池。 */
+    private val imageClient: OkHttpClient by lazy {
+        BoxHttp.withTimeouts(connectMs = 12_000, readMs = 30_000)
     }
 
     /** 按目标尺寸采样解码。 */
@@ -162,21 +176,50 @@ object WallpaperImageLoader {
         return dir
     }
 
-    /** 清理超出上限的旧文件。 */
+    /**
+     * 清理超出上限的旧文件。
+     *
+     * 每写一张图都全量扫目录算总量是 O(n)，图多了以后每张图都要扫一遍。
+     * 这里记一个上次统计的总量，写入后只累加增量；只有真的超了上限
+     * 才重新全量扫一遍并按最旧优先删。
+     */
     private fun trimDisk() {
         val dir = cacheDir()
-        val files = dir.listFiles()?.sortedBy { it.lastModified() } ?: return
-        var total = files.sumOf { it.length() }
-        for (file in files) {
-            if (total <= DISK_LIMIT) break
-            total -= file.length()
-            file.delete()
+        synchronized(diskLock) {
+            if (diskTotalBytes < 0) {
+                diskTotalBytes = dir.listFiles()?.sumOf { it.length() } ?: 0
+            }
+            if (diskTotalBytes <= DISK_LIMIT) return
+            val files = dir.listFiles()?.sortedBy { it.lastModified() } ?: return
+            var total = files.sumOf { it.length() }
+            for (file in files) {
+                if (total <= DISK_LIMIT) break
+                total -= file.length()
+                if (file.delete()) diskTotalBytes -= file.length()
+            }
+            diskTotalBytes = total
         }
     }
 
+    /** 磁盘缓存目录的锁：写缓存与统计总量共用一把。 */
+    private val diskLock = Any()
+
+    /** 磁盘缓存当前总量；-1 表示还没统计过。 */
+    private var diskTotalBytes = -1L
+
     /** URL 的稳定哈希，用作缓存文件名。 */
     private fun hash(url: String): String {
-        val digest = java.security.MessageDigest.getInstance("MD5").digest(url.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
+        val digest = MessageDigest.getInstance("MD5").digest(url.toByteArray())
+        // 自己拼十六进制：String.format("%02x") 每次都要建 Formatter，
+        // 网格滚动时每张图都要算一次，开销明显。
+        val out = CharArray(digest.size * 2)
+        for (i in digest.indices) {
+            val v = digest[i].toInt() and 0xFF
+            out[i * 2] = HEX[v ushr 4]
+            out[i * 2 + 1] = HEX[v and 0x0F]
+        }
+        return String(out)
     }
+
+    private val HEX = "0123456789abcdef".toCharArray()
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,7 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,7 +175,9 @@ fun EditableCard(
     // 也不会像之前那样伸到卡片外面、和 Dock 叠在一起。
     // 右上角一排：上移 / 下移 / 移除（排序用小箭头，移除用红色 ✕）
     Box {
-        Box(Modifier.rotate(angle)) { content() }
+        // 摆动角在绘制阶段读：只重绘这一层，不重组卡片内容。
+        // 用 .rotate(angle) 会在组合阶段读 angle，摆动期间每帧重组整张卡片。
+        Box(Modifier.graphicsLayer { rotationZ = angle }) { content() }
         Box(
             Modifier
                 .matchParentSize()

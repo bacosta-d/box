@@ -39,6 +39,9 @@ object ChargePower {
     private const val XM_LOG_HEAD = "/sys/class/xm_power/charge_log/charge_log_head"
     private const val XM_LOG_INFO = "/sys/class/xm_power/charge_log/charge_log_info"
 
+    /** 按空白切列；日志是定长空白分隔，字面量正则只编译一次。 */
+    private val WHITESPACE = Regex("\\s+")
+
     /** 读取当前充电状态与功率。优先小米充电日志，其次通用 sysfs。 */
     fun read(context: Context): Reading {
         val charging = isCharging(context)
@@ -79,8 +82,8 @@ object ChargePower {
         val lines = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
         if (lines.size < 2) return null
 
-        val head = lines[0].split(Regex("\\s+"))
-        val info = lines[1].split(Regex("\\s+"))
+        val head = lines[0].split(WHITESPACE)
+        val info = lines[1].split(WHITESPACE)
         if (head.size != info.size || head.size < 10) return null
 
         fun field(name: String): Int? =

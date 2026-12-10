@@ -11,13 +11,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -45,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -135,7 +135,7 @@ sealed interface Route {
     data object AppManager : Route
     data object Github : Route
     data object Speed : Route
-    data object Shortcut : Route
+    data object ActivityProcess : Route
     data object Flash : Route
     data object Theme : Route
     data object AppStore : Route
@@ -214,13 +214,10 @@ fun BoxApp() {
         seed = customSeed.takeIf { it != 0 }?.let { Color(it) },
         style = PrismColorStyle.entries[colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)],
     ) {
-        // 冷启动时先铺一层应用内 splash，与系统启动画面同色衔接
+        // 冷启动时先铺一层应用内 splash，与系统启动画面同色衔接。
+        // 用 AnimatedVisibility 而不是「alpha 淡出」：淡出会让这层一直留在组合里
+        // （只是 alpha=0），还会挡住下层的点击；AnimatedVisibility 退出后移除内容。
         var showSplash by rememberSaveable { mutableStateOf(true) }
-        val splashAlpha by animateFloatAsState(
-            targetValue = if (showSplash) 1f else 0f,
-            animationSpec = tween(durationMillis = 260),
-            label = "splash",
-        )
         LaunchedEffect(Unit) {
             delay(620)
             showSplash = false
@@ -319,7 +316,7 @@ fun BoxApp() {
                                 onOpenAppManager = { route = Route.AppManager },
                                 onOpenGithub = { route = Route.Github },
                                 onOpenSpeed = { route = Route.Speed },
-                                onOpenShortcut = { route = Route.Shortcut },
+                                onOpenActivityProcess = { route = Route.ActivityProcess },
                                 onOpenFlash = { route = Route.Flash },
                                 onOpenTheme = { route = Route.Theme },
                                 onOpenAppStore = { route = Route.AppStore },
@@ -420,9 +417,9 @@ fun BoxApp() {
                     SpeedPage(onBack = { route = Route.Tabs })
                 }
 
-                Route.Shortcut -> {
+                Route.ActivityProcess -> {
                     BackHandler { route = Route.Tabs }
-                    ShortcutPage(onBack = { route = Route.Tabs })
+                    ActivityProcessPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.Flash -> {
@@ -499,10 +496,16 @@ fun BoxApp() {
             }
             }
 
-            if (splashAlpha > 0.01f) {
-                Box(Modifier.fillMaxSize().alpha(splashAlpha)) {
-                    SplashLayer()
-                }
+            // AnimatedVisibility：淡出结束后移除这一层，
+            // 不会留下一个 alpha=0 但仍挡触摸的全屏层。
+            // 进场不淡入：splash 原本就是瞬时出现（冷启动时先盖住底下的内容），
+            // 加 fadeIn 会先露出 App 内容再淡入，多一次闪烁。
+            AnimatedVisibility(
+                visible = showSplash,
+                enter = EnterTransition.None,
+                exit = fadeOut(tween(durationMillis = 260)),
+            ) {
+                SplashLayer()
             }
         }
     }

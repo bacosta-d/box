@@ -2,15 +2,13 @@ package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -19,7 +17,6 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.ghost.GhostGraph
 import com.bacosta.d.box.ghost.data.CommandLogEntry
@@ -53,6 +49,7 @@ import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * 幽灵模式：Foxlape/GhostMode 核心层在 box 里的工具页。
@@ -68,13 +65,13 @@ fun GhostModePage(onBack: () -> Unit) {
     val graph = remember { GhostGraph.of(context) }
     val scope = rememberCoroutineScope()
 
-    val isOn by graph.state.isOn.collectAsState()
-    val busy by graph.controller.isBusy.collectAsState()
-    val presetId by graph.state.activePresetId.collectAsState()
-    val presets by graph.presets.presets.collectAsState()
-    val simMode by graph.state.simSlotMode.collectAsState()
-    val logs by graph.state.logEntries.collectAsState()
-    val pending by graph.state.pendingRestoreCommands.collectAsState()
+    val isOn by graph.state.isOn.collectAsStateWithLifecycle()
+    val busy by graph.controller.isBusy.collectAsStateWithLifecycle()
+    val presetId by graph.state.activePresetId.collectAsStateWithLifecycle()
+    val presets by graph.presets.presets.collectAsStateWithLifecycle()
+    val simMode by graph.state.simSlotMode.collectAsStateWithLifecycle()
+    val logs by graph.state.logEntries.collectAsStateWithLifecycle()
+    val pending by graph.state.pendingRestoreCommands.collectAsStateWithLifecycle()
 
     var diagnostics by remember { mutableStateOf<DiagnosticsReport?>(null) }
     var showAllLogs by remember { mutableStateOf(false) }
@@ -101,7 +98,11 @@ fun GhostModePage(onBack: () -> Unit) {
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = withDockBottom(padding),
+            // 独立路由页：底部没有浮动 Dock，别留 108dp 的空档。
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = 40.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item(key = "hero") {
@@ -288,7 +289,11 @@ fun GhostModePage(onBack: () -> Unit) {
                     }
                 } else {
                     val shown = logs.asReversed().take(60)
-                    items(shown.size) { index -> LogRow(shown[index], index != shown.lastIndex) }
+                    // 日志条目可能内容相同（同毫秒的两条命令），
+                    // key 用「时间戳 + 整条内容」保证唯一。
+                    items(shown.size, key = { shown[it].timestampMs.toString() + shown[it].command }) { index ->
+                        LogRow(shown[index], index != shown.lastIndex)
+                    }
                 }
                 if (logs.isNotEmpty()) {
                     item(key = "log-clear") {

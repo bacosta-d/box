@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import java.util.Locale
+import com.bacosta.d.box.core.BoxShell
 
 /**
  * 系统异常 / 崩溃日志的只读采集。
@@ -144,5 +145,5 @@ object CrashLogs {
         }
     }
 
-    private fun shQuote(s: String): String = Format.shellQuote(s)
+    private fun shQuote(s: String): String = BoxShell.quote(s)
 }

@@ -55,8 +55,13 @@ private fun openEntry(context: Context, entry: ActivityEntry) {
         }
 }
 
+/**
+ * Activity 页：列出各应用里没有桌面入口的 exported Activity，点击直接启动。
+ *
+ * 与进程页同属「Activity 和进程」工具，由 ActivityProcessPage 在两页之间切换。
+ */
 @Composable
-fun ShortcutPage(onBack: () -> Unit) {
+fun ActivityPage(onBack: () -> Unit) {
     val context = LocalContext.current
 
     var entries by remember { mutableStateOf<List<ActivityEntry>>(emptyList()) }
@@ -82,7 +87,7 @@ fun ShortcutPage(onBack: () -> Unit) {
     LaunchedEffect(query) { limit = PAGE }
 
     PrismScaffold(
-        title = "快捷方式",
+        title = "Activity",
         subtitle = if (loading) "读取中…" else "${shown.size} 个 Activity",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,

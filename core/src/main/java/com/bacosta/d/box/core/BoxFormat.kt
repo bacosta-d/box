@@ -38,6 +38,15 @@ object BoxFormat {
     fun speed(bytesPerSecond: Long): String =
         if (bytesPerSecond <= 0L) "0 KB/s" else "${bytes(bytesPerSecond)}/s"
 
+    /**
+     * 字节数转可读文案；0 视为「大小未知」。
+     *
+     * 云盘分享列表里文件大小经常缺字段，之前的本地实现会显示 `0 B`，
+     * 看起来像「空文件」。这里单独给一个口径，其余地方仍用 [bytes]。
+     */
+    fun bytesOrUnknown(bytes: Long): String =
+        if (bytes <= 0L) "大小未知" else bytes(bytes)
+
     /** `--:--` 未知道，小于一小时 `mm:ss`。 */
     fun duration(seconds: Long?): String {
         if (seconds == null) return "--:--"

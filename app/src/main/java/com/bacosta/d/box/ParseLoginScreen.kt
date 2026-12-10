@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bacosta.d.box.parse.cloud.Pan123Constants
@@ -290,7 +289,7 @@ fun ParseLoginScreen(
  *
  * 脚本自己 `return encodeURIComponent(需要的字符串)`，拿不到时返回空串。
  */
-private suspend fun WebView.evaluateJsEncoded(script: String): String =
+internal suspend fun WebView.evaluateJsEncoded(script: String): String =
     withTimeoutOrNull(2_000L) {
         suspendCancellableCoroutine { cont ->
             try {

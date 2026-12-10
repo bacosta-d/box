@@ -2,7 +2,6 @@ package com.bacosta.d.box.dl
 
 import com.bacosta.d.box.core.BoxFiles
 import com.bacosta.d.box.core.BoxFormat
-import java.util.Locale
 import kotlin.math.max
 
 /**
@@ -60,10 +59,13 @@ data class DownloadItem(
         get() = if (status == DownloadStatus.Downloading && speedBps > 0L) remainingBytes / speedBps else null
 }
 
+/** 体积文案（`273 MB`）；实现见 [BoxFormat.bytes]。 */
 fun formatSize(bytes: Long): String = BoxFormat.bytes(bytes)
 
+/** 速度文案（`1.2 MB/s`）；实现见 [BoxFormat.speed]。 */
 fun formatSpeed(bytesPerSecond: Long): String = BoxFormat.speed(bytesPerSecond)
 
+/** 时长文案（`03:21`）；实现见 [BoxFormat.duration]。 */
 fun formatDuration(seconds: Long?): String = BoxFormat.duration(seconds)
 
 /** 从 URL 尽力取文件名：实现见 [BoxFiles.fileNameFromUrl]。 */

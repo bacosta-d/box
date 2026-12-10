@@ -1,7 +1,6 @@
 package com.bacosta.d.box.lan.model
 
 import kotlinx.serialization.Serializable
-import java.io.File
 
 @Serializable
 data class TransferItem(

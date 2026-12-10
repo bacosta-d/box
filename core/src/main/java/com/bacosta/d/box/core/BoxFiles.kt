@@ -34,10 +34,13 @@ object BoxFiles {
         "pdf" to "application/pdf",
     )
 
+    /** 文件名里不能出现的字符（路径分隔符与控制符）。 */
+    private val ILLEGAL_NAME_CHARS = Regex("""[\\/:*?"<>|\r\n]""")
+
     /** 去掉路径与非法字符，截到 [maxLen]，空则回落 [fallback]。 */
     fun sanitizeName(raw: String, maxLen: Int = 180, fallback: String = FALLBACK_NAME): String =
         raw.substringAfterLast('/').substringAfterLast('\\')
-            .replace(Regex("""[\\/:*?"<>|\r\n]"""), "_")
+            .replace(ILLEGAL_NAME_CHARS, "_")
             .trim().trim('.')
             .take(maxLen).ifBlank { fallback }
 

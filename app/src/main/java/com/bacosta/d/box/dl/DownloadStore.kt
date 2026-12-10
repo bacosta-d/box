@@ -174,10 +174,11 @@ object DownloadStore {
                     put("downloaded", item.downloadedBytes)
                     put("status", item.status.name)
                     put("kind", item.kind.name)
-                    put("speed", item.speedBps)
                     put("added", item.addedAt)
                     put("message", item.message ?: JSONObject.NULL)
-                    put("slots", JSONArray(item.slots))
+                    // 速度与分片进度不落盘：它们是纯易变值，每 400ms 变一次，
+                    // 落盘只会让每次状态变更都多写一大段 JSON；
+                    // 进程重启后速度归零、分片进度按分片文件大小重算。
                     put("headers", JSONObject(item.headers))
                     put("threads", item.threads)
                     put("chunk", item.chunkBytes)

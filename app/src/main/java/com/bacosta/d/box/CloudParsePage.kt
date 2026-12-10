@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.parse.CloudPlatform
 import com.bacosta.d.box.parse.ParseException
 import com.bacosta.d.box.parse.ParsedShare
@@ -241,31 +240,44 @@ fun CloudParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
     // 登录页：整页覆盖在工具页之上
     val entry = loginEntry
     if (entry != null) {
-        ParseLoginScreen(
-            entry = entry,
-            readCookie = { prefs.parseCookie(entry.id) },
-            writeCookie = { prefs.setParseCookie(entry.id, it) },
-            onBack = { loginEntry = null },
-            onSaved = {
-                // 登录态可能刚写进存储，重新喂给解析层
-                CloudResolver.setAccountCookie(
-                    CloudPlatform.valueOf(entry.id),
-                    prefs.parseCookie(entry.id),
-                )
-                if (entry.id == CloudPlatform.PAN123.name) {
-                    CloudResolver.setPan123Token(prefs.parseCookie(entry.id))
-                    CloudResolver.setPan123DeviceId(prefs.pan123DeviceId)
-                }
-                if (entry.id == CloudPlatform.XUNLEI.name) {
+        // ★ 迅雷走自己的网页登录页（YunX 的 XunleiWebLoginScreen）：
+        //   它的登录态在 localStorage，需要桌面 UA + client hints + 渲染修补，
+        //   通用登录页只读 Cookie，对迅雷不适用。
+        if (entry.id == CloudPlatform.XUNLEI.name) {
+            XunleiLoginScreen(
+                readCredential = { prefs.parseCookie(entry.id) },
+                writeCredential = { prefs.setParseCookie(entry.id, it) },
+                onBack = { loginEntry = null },
+                onSaved = {
                     CloudResolver.setXunleiAccount(
                         prefs.parseCookie(entry.id),
                         prefs.xunleiDeviceId,
                     )
-                }
-                loginEntry = null
-                toast(context, "${entry.displayName} 登录成功")
-            },
-        )
+                    loginEntry = null
+                    toast(context, "迅雷网盘登录成功")
+                },
+            )
+        } else {
+            ParseLoginScreen(
+                entry = entry,
+                readCookie = { prefs.parseCookie(entry.id) },
+                writeCookie = { prefs.setParseCookie(entry.id, it) },
+                onBack = { loginEntry = null },
+                onSaved = {
+                    // 登录态可能刚写进存储，重新喂给解析层
+                    CloudResolver.setAccountCookie(
+                        CloudPlatform.valueOf(entry.id),
+                        prefs.parseCookie(entry.id),
+                    )
+                    if (entry.id == CloudPlatform.PAN123.name) {
+                        CloudResolver.setPan123Token(prefs.parseCookie(entry.id))
+                        CloudResolver.setPan123DeviceId(prefs.pan123DeviceId)
+                    }
+                    loginEntry = null
+                    toast(context, "${entry.displayName} 登录成功")
+                },
+            )
+        }
     }
 }
 
@@ -445,11 +457,5 @@ internal fun Throwable.parseMessage(): String =
         ?: message?.takeIf { it.isNotBlank() }
         ?: "操作失败"
 
-/** 字节数格式化。 */
-internal fun formatSize(size: Long): String = when {
-    size <= 0L -> "大小未知"
-    size < 1024L -> "$size B"
-    size < 1024L * 1024 -> "${size / 1024} KB"
-    size < 1024L * 1024 * 1024 -> "${size / 1024 / 1024} MB"
-    else -> "${size / 1024 / 1024 / 1024} GB"
-}
+/** 字节数格式化：大小缺失时显示「大小未知」。 */
+internal fun formatSize(size: Long): String = BoxFormat.bytesOrUnknown(size)

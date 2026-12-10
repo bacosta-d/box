@@ -1,14 +1,10 @@
 package com.bacosta.d.box
 
-import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,18 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,25 +33,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.LocalPrismSurface
-import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismHairline
 import io.github.prism.ui.PrismListGroup
-import io.github.prism.ui.PrismMetrics
-import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
@@ -68,8 +53,10 @@ import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxHttp
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * 应用商店：搜应用宝 / 应用汇 / 7723 / 好游快爆，
@@ -356,12 +343,30 @@ private fun AppIcon(url: String, name: String, size: Dp = 44.dp) {
     }
 }
 
+/** 图标下载用的客户端：共享连接池，超时比接口短。 */
+private val iconClient: OkHttpClient by lazy {
+    BoxHttp.withTimeouts(connectMs = 10_000, readMs = 15_000)
+}
+
+/**
+ * 应用图标的内存缓存。
+ *
+ * 之前写成 `LruCache<String, Bitmap>(64)` 但 `sizeOf` 返回的是 KB，
+ * 于是「64」被当成了 64 KB —— 一屏 20 个图标（每个 128×128 ARGB 约 64 KB）
+ * 刚塞进 8 个就全被淘汰，滚动时反复重新下载。
+ * 这里改成按字节算，容量给 16 MiB，够放一屏图标还留余量。
+ */
 private object IconCache {
-    private val cache = object : LruCache<String, Bitmap>(64) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+    /** 缓存上限 16 MiB。 */
+    private const val MAX_BYTES = 16 * 1024 * 1024
+
+    private val cache = object : LruCache<String, Bitmap>(MAX_BYTES) {
+        // 按字节计；至少记 1，避免极小图算出 0 而「放不下」。
+        override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
     }
 
     fun get(url: String): Bitmap? = cache.get(url)
+
     fun put(url: String, bitmap: Bitmap) {
         cache.put(url, bitmap)
     }
@@ -370,15 +375,14 @@ private object IconCache {
 private fun loadIcon(url: String): Bitmap? {
     IconCache.get(url)?.let { return it }
     val bytes = runCatching {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", "Mozilla/5.0")
-        }
-        try {
-            connection.inputStream.use { it.readBytes() }
-        } finally {
-            connection.disconnect()
+        // 走共享的 OkHttpClient：搜索结果的图标多半来自同一个 CDN，
+        // 复用连接省掉反复握手。
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", BoxAgents.CHROME_MOBILE)
+            .build()
+        iconClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.body?.bytes()
         }
     }.getOrNull() ?: return null
 

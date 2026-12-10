@@ -7,9 +7,11 @@ import android.graphics.BitmapFactory
 import com.bacosta.d.box.ui.MediaIndexer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxHttp
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * 壁纸的落盘与设为壁纸。
@@ -22,6 +24,17 @@ object WallpaperActions {
 
     /** 单次解码的字节上限（32 MiB，ARGB_8888）。 */
     private const val MAX_DECODE_BYTES = 32L * 1024 * 1024
+
+    /** 原图下载用的客户端：读超时放宽到 120 秒（大图慢），共享连接池。 */
+    private val imageClient: OkHttpClient by lazy {
+        BoxHttp.withTimeouts(connectMs = 15_000, readMs = 120_000)
+    }
+
+    /** 文件名里不能出现的字符。 */
+    private val ILLEGAL_NAME_CHARS = Regex("[\\\\/:*?\"<>|]")
+
+    /** 连续空白压成一个空格。 */
+    private val WHITESPACE = Regex("\\s+")
 
     /** 下载原图到产物目录，返回文件路径。 */
     suspend fun downloadOriginal(
@@ -161,34 +174,34 @@ object WallpaperActions {
     ): Boolean {
         for (url in urls) {
             if (url.isBlank()) continue
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 120_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", com.bacosta.d.box.core.BoxAgents.BOX)
-            }
+            // 走共享的 OkHttpClient：原图有时几十 MB，和同图床的其它请求
+            // 复用同一条连接，省掉重复握手。
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", BoxAgents.BOX)
+                .build()
             try {
-                val code = connection.responseCode
-                if (code !in 200..299) continue
-                val total = connection.contentLengthLong
-                connection.inputStream.use { input ->
-                    target.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        var written = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            output.write(buffer, 0, read)
-                            written += read
-                            onProgress?.invoke(written, total)
+                imageClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use
+                    val body = response.body ?: return@use
+                    val total = body.contentLength()
+                    body.byteStream().use { input ->
+                        target.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var written = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                written += read
+                                onProgress?.invoke(written, total)
+                            }
                         }
                     }
                 }
                 return target.length() > 0
             } catch (e: Exception) {
                 // 换下一个地址重试
-            } finally {
-                connection.disconnect()
             }
         }
         return false
@@ -197,8 +210,8 @@ object WallpaperActions {
     /** 输出文件名：显示名 + 扩展名。 */
     private fun outputName(wallpaper: Wallpaper): String {
         val raw = wallpaper.displayName
-            .replace(Regex("[\\\\/:*?\"<>|]"), "-")
-            .replace(Regex("\\s+"), " ")
+            .replace(ILLEGAL_NAME_CHARS, "-")
+            .replace(WHITESPACE, " ")
             .trim()
             .ifBlank { "wallpaper" }
         val extension = wallpaper.format.lowercase()

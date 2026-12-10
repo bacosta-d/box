@@ -2,7 +2,6 @@ package com.bacosta.d.box
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -27,7 +26,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers

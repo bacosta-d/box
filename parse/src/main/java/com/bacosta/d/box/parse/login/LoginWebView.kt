@@ -23,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import com.bacosta.d.box.core.BoxAgents
 
 /**
  * 登录用的 WebView 配置。
@@ -52,8 +53,7 @@ data class LoginTarget(
     companion object {
         /** 桌面 Chrome UA：小红书 / B 站的桌面登录页在手机 WebView 里才是可用那一版。 */
         const val DESKTOP_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/131.0.0.0 Safari/537.36"
+            BoxAgents.CHROME_DESKTOP
     }
 }
 
@@ -157,12 +157,18 @@ fun createLoginWebView(
  *   而设备内核可能早已升到 155 —— 服务端只要做一次能力探测就能看出这是伪装指纹。
  */
 fun engineChromeMajor(context: Context): String? = runCatching {
-    Regex("Chrome/(\\d+)").find(WebSettings.getDefaultUserAgent(context))?.groupValues?.get(1)
+    CHROME_MAJOR.find(WebSettings.getDefaultUserAgent(context))?.groupValues?.get(1)
 }.getOrNull()
 
 /** 把 UA 里的 Chrome 版本改写成 `[major].0.0.0`（真实 Chrome UA 就是这个形态）。 */
 fun String.withEngineChromeVersion(major: String): String =
-    replace(Regex("Chrome/\\d+(?:\\.\\d+)*"), "Chrome/$major.0.0.0")
+    replace(CHROME_VERSION, "Chrome/$major.0.0.0")
+
+/** UA 里的 Chrome 大版本号。 */
+private val CHROME_MAJOR = Regex("Chrome/(\\d+)")
+
+/** UA 里的 Chrome 完整版本号。 */
+private val CHROME_VERSION = Regex("Chrome/\\d+(?:\\.\\d+)*")
 
 /**
  * 把 WebView 的**客户端提示**对齐到刚设置的那条 UA。
@@ -205,7 +211,7 @@ internal fun WebSettings.alignClientHintsWith(userAgent: String) {
  * ★ allowlist API 已被废弃，该头重新默认发给所有请求且无法通过公开 API 关闭。
  *   保留调用只是「不支持的版本上静默跳过、支持的版本上尽力而为」。
  */
-internal fun WebSettings.suppressRequestedWithHeader() {
+fun WebSettings.suppressRequestedWithHeader() {
     if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
         WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())
     }

@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,22 +35,16 @@ import com.bacosta.d.box.lan.network.DiscoveryService
 import com.bacosta.d.box.lan.transfer.MessageStore
 import com.bacosta.d.box.lan.settings.SettingsStore
 import com.bacosta.d.box.lan.transfer.TransferStore
-import com.bacosta.d.box.lan.ui.components.DeviceGlyph
 import com.bacosta.d.box.lan.ui.components.MxType
 import com.bacosta.d.box.lan.ui.components.MxDot
-import com.bacosta.d.box.lan.ui.components.dockBottomPadding
 import com.bacosta.d.box.lan.ui.components.formatRelative
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
-import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismEmptyState
-import io.github.prism.ui.PrismMetrics
-import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
-import io.github.prism.ui.PrismType
 import io.github.prism.ui.prismColors
 
 private data class ConversationEntry(

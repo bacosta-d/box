@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -108,9 +109,17 @@ fun PrismPressable(
             ),
     ) {
         content()
-        if (alpha > 0.01f) {
-            Box(Modifier.matchParentSize().background(colors.onSurface.copy(alpha = alpha)))
-        }
+        // 墨层：alpha 在绘制阶段读，不在组合阶段读。
+        // 组合阶段读会把按下过程变成逐帧重组（每次按压都重跑一遍 pressable 的组合），
+        // 而这里本来只需要重绘一层矩形。
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val a = alpha
+                    if (a > 0.01f) drawRect(colors.onSurface, alpha = a)
+                },
+        )
     }
 }
 

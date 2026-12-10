@@ -1,7 +1,6 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +28,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow

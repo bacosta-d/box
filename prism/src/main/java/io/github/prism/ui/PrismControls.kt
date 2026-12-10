@@ -1,10 +1,11 @@
 package io.github.prism.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -183,14 +184,15 @@ fun PrismSegmentedControl(
     ) {
         options.forEachIndexed { index, option ->
             val on = index == selected
-            val fill by animateColorAsState(
-                targetValue = if (on) colors.primary else Color.Transparent,
-                label = "segmentFill",
-            )
-            val ink by animateColorAsState(
-                targetValue = if (on) colors.onPrimary else colors.onSurfaceVariant,
-                label = "segmentInk",
-            )
+            // 底色与文字色同源（on），用 updateTransition 一起推进，
+            // 避免「底色已变、字色还没变」的半步状态。
+            val transition = updateTransition(targetState = on, label = "segment")
+            val fill by transition.animateColor(label = "segmentFill") { on ->
+                if (on) colors.primary else Color.Transparent
+            }
+            val ink by transition.animateColor(label = "segmentInk") { on ->
+                if (on) colors.onPrimary else colors.onSurfaceVariant
+            }
             PrismPressSurface(
                 shape = CircleShape,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -224,19 +226,19 @@ fun PrismSwitch(
     enabled: Boolean = true,
 ) {
     val colors = LocalPrismColors.current
-    val track by animateColorAsState(
-        targetValue = if (checked) {
-            colors.primary
-        } else {
-            colors.onSurface.copy(alpha = 0.16f)
-        },
-        label = "switchTrack",
-    )
-    val offset by animateDpAsState(
-        targetValue = if (checked) 20.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+    // 轨道色与滑块位移来自同一个 checked 状态：用 updateTransition 协调，
+    // 保证两者同步推进（分开写两条 animateXxxAsState 时两条动画各自计时，
+    // 颜色可能已经变完而滑块还在路上）。
+    val transition = updateTransition(targetState = checked, label = "switch")
+    val track by transition.animateColor(label = "switchTrack") { checked ->
+        if (checked) colors.primary else colors.onSurface.copy(alpha = 0.16f)
+    }
+    val offset by transition.animateDp(
+        { spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium) },
         label = "switchKnob",
-    )
+    ) { checked ->
+        if (checked) 20.dp else 0.dp
+    }
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier.width(51.dp).height(31.dp),
@@ -266,11 +268,14 @@ fun PrismCheckbox(
     enabled: Boolean = true,
 ) {
     val colors = LocalPrismColors.current
-    val fill by animateColorAsState(
-        targetValue = if (checked) colors.primary else Color.Transparent,
-        label = "checkFill",
-    )
-    val sweep by animateFloatAsState(if (checked) 1f else 0f, label = "checkSweep")
+    // 填充色与对勾扫掠同源（checked），用 updateTransition 一起推进。
+    val transition = updateTransition(targetState = checked, label = "checkbox")
+    val fill by transition.animateColor(label = "checkFill") { checked ->
+        if (checked) colors.primary else Color.Transparent
+    }
+    val sweep by transition.animateFloat(label = "checkSweep") { checked ->
+        if (checked) 1f else 0f
+    }
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier

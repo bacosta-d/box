@@ -57,6 +57,13 @@ data class DeviceSnapshot(
 
 object DeviceInfo {
 
+    // getprop 每行都是 `[key]: [value]`，一次要解析几百行；
+    // 正则写成语义常量只编译一次，别在循环里现编。
+    private val PROP_LINE = Regex("^\\[(.+?)]: \\[(.*)]$")
+
+    /** 厂商系统版本号，例如 `OS2.0.1.0`。 */
+    private val OS_VERSION = Regex("OS(\\d+(?:\\.\\d+){1,3})")
+
     fun load(context: Context): DeviceSnapshot {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -188,7 +195,7 @@ object DeviceInfo {
         val text = p.inputStream.bufferedReader().use { it.readText() }
         p.waitFor()
         text.lineSequence().mapNotNull { line ->
-            val m = Regex("^\\[(.+?)]: \\[(.*)]$").find(line) ?: return@mapNotNull null
+            val m = PROP_LINE.find(line) ?: return@mapNotNull null
             m.groupValues[1] to m.groupValues[2]
         }.toMap()
     } catch (t: Throwable) {
@@ -209,7 +216,7 @@ object DeviceInfo {
         val incremental = props["ro.mi.os.version.incremental"]
             ?: props["ro.build.version.incremental"]
             ?: ""
-        Regex("OS(\\d+(?:\\.\\d+){1,3})").find(incremental)?.let {
+        OS_VERSION.find(incremental)?.let {
             return "HyperOS ${it.groupValues[1]}"
         }
         val osName = props["ro.mi.os.version.name"].orEmpty()
@@ -279,6 +286,9 @@ fun Long.formatTime(): String =
 data class MemSnapshot(val total: Long, val avail: Long)
 
 /** 单个 CPU 核心的实时频率（MHz）。 */
+/** 按空白切列（root 读回的 CPU 频率行）；文件级常量，CpuLoad 也要用。 */
+private val WHITESPACE = Regex("\\s+")
+
 data class CpuCoreFreq(val index: Int, val mhz: Int, val maxMhz: Int)
 
 /**
@@ -326,7 +336,7 @@ object CpuLoad {
         }
         val out = Root.exec(cmd, 15000)
         return out.lineSequence().mapNotNull { line ->
-            val p = line.trim().split(Regex("\\s+"))
+            val p = line.trim().split(WHITESPACE)
             if (p.size >= 3) {
                 val idx = p[0].toIntOrNull() ?: return@mapNotNull null
                 val cur = p[1].toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null

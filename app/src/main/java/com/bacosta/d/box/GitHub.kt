@@ -6,8 +6,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.URL
-import java.net.URLEncoder
+import com.bacosta.d.box.core.BoxFormat
 
 /**
  * GitHub 链接解析（移植自 ADM 的 GitHub 解析）。
@@ -245,7 +244,7 @@ object GitHub {
         throw IOException(reason)
     }
 
-    private fun encode(value: String): String = Format.urlEncodePath(value)
+    private fun encode(value: String): String = BoxFormat.urlEncodePath(value)
 }
 
 /** 资产名兜底：统一走 [com.bacosta.d.box.core.BoxFiles.fileNameFromUrl]。 */

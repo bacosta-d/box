@@ -34,6 +34,9 @@ dependencies {
     // 解析层只需要数据能力，界面在 :app 里用 prism 画
     api(project(":prism"))
 
+    // 公共层：UA 等「我们是谁」的常量与产物路径规则，与 app 侧一致
+    implementation(project(":core"))
+
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")

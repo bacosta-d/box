@@ -1,12 +1,11 @@
 package com.bacosta.d.box
 
+import com.bacosta.d.box.core.BoxFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.URL
-import java.net.URLEncoder
 import kotlin.random.Random
 
 /**
@@ -49,6 +48,18 @@ object AppStore {
         "<script id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>",
         RegexOption.DOT_MATCHES_ALL,
     )
+
+    // 好游快爆的列表项解析：每条结果要跑 6 个正则，字面量每次调用都会重新编译，
+    // 静态化后只编译一次。
+    private val KUAIBAO_ITEM = Regex("<li[^>]*>[\\s\\S]*?</li>")
+    private val KUAIBAO_ID = Regex("/a/(\\d+)\\.htm")
+    private val KUAIBAO_NAME = Regex("sp-name\">([^<]+)")
+    private val KUAIBAO_STATS = Regex("list-1-4\">([\\s\\S]*?)</p>")
+    private val KUAIBAO_TAGS = Regex("list-1-5\">([\\s\\S]*?)</div>")
+    private val KUAIBAO_SPAN = Regex("<span>([^<]+)</span>")
+    private val KUAIBAO_IMG = Regex("<img[^>]+src=\"([^\"]+)\"")
+    private val KUAIBAO_INTRO = Regex("list-1-3\">([\\s\\S]*?)</p>")
+    private val KUAIBAO_DOWN_INFO = Regex("downInfo\\s*=\\s*(\\{[^{}]*\\})")
 
     data class App(
         val pkg: String,
@@ -309,14 +320,14 @@ object AppStore {
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return emptyList()
         val fragment = root.optString("result").orEmpty()
         val out = mutableListOf<App>()
-        for (match in Regex("<li[^>]*>[\\s\\S]*?</li>").findAll(fragment)) {
+        for (match in KUAIBAO_ITEM.findAll(fragment)) {
             val block = match.value
-            val id = Regex("/a/(\\d+)\\.htm").find(block)?.groupValues?.get(1) ?: continue
-            val name = Regex("sp-name\">([^<]+)").find(block)?.groupValues?.get(1)?.trim().orEmpty()
+            val id = KUAIBAO_ID.find(block)?.groupValues?.get(1) ?: continue
+            val name = KUAIBAO_NAME.find(block)?.groupValues?.get(1)?.trim().orEmpty()
             if (name.isEmpty()) continue
-            val stats = Regex("list-1-4\">([\\s\\S]*?)</p>").find(block)?.groupValues?.get(1).orEmpty()
-            val tags = Regex("list-1-5\">([\\s\\S]*?)</div>").find(block)?.groupValues?.get(1).orEmpty()
-            val category = Regex("<span>([^<]+)</span>").findAll(tags)
+            val stats = KUAIBAO_STATS.find(block)?.groupValues?.get(1).orEmpty()
+            val tags = KUAIBAO_TAGS.find(block)?.groupValues?.get(1).orEmpty()
+            val category = KUAIBAO_SPAN.findAll(tags)
                 .map { it.groupValues[1] }
                 .lastOrNull()
                 .orEmpty()
@@ -325,8 +336,8 @@ object AppStore {
                 name = name,
                 version = "",
                 sizeBytes = parseSize(stats),
-                icon = https(Regex("<img[^>]+src=\"([^\"]+)\"").find(block)?.groupValues?.get(1).orEmpty()),
-                intro = Regex("list-1-3\">([\\s\\S]*?)</p>").find(block)?.groupValues?.get(1).orEmpty().trim(),
+                icon = https(KUAIBAO_IMG.find(block)?.groupValues?.get(1).orEmpty()),
+                intro = KUAIBAO_INTRO.find(block)?.groupValues?.get(1).orEmpty().trim(),
                 developer = "",
                 category = category,
                 url = "",
@@ -342,7 +353,7 @@ object AppStore {
             "https://m.3839.com/a/" + appId + ".htm",
             headers = mapOf("User-Agent" to MOBILE_UA),
         )
-        val raw = Regex("downInfo\\s*=\\s*(\\{[^{}]*\\})").find(html)?.groupValues?.get(1)
+        val raw = KUAIBAO_DOWN_INFO.find(html)?.groupValues?.get(1)
             ?: throw IOException("好游快爆没给出下载地址")
         val json = runCatching { JSONObject(raw) }.getOrNull()
             ?: throw IOException("好游快爆下载信息解析失败")
@@ -353,19 +364,18 @@ object AppStore {
 
     // ---------------------------------------------------------------- 工具
 
-    private fun https(url: String): String = Format.https(url)
+    private fun https(url: String): String = BoxFormat.https(url)
 
-    private fun enc(value: String): String = Format.urlEncode(value)
+    private fun enc(value: String): String = BoxFormat.urlEncode(value)
 
-    private fun encPath(value: String): String = Format.urlEncodePath(value)
+    private fun encPath(value: String): String = BoxFormat.urlEncodePath(value)
 
     /** org.json 的 optString 遇到 JSON null 会吐出 "null"，这里统一按空串处理。 */
     private fun str(item: JSONObject, key: String): String =
-        Format.optStringOrNull(item, key).orEmpty()
+        BoxFormat.optStringOrNull(item, key).orEmpty()
 
-    /** "273.06MB" / "1.63G" → 字节数，实现见 [com.bacosta.d.box.core.BoxFormat.parseBytes]。 */
-    private fun parseSize(text: String): Long =
-        com.bacosta.d.box.core.BoxFormat.parseBytes(text)
+    /** "273.06MB" / "1.63G" → 字节数，实现见 [BoxFormat.parseBytes]。 */
+    private fun parseSize(text: String): Long = BoxFormat.parseBytes(text)
 
     // ---------------------------------------------------------------- HTTP
 

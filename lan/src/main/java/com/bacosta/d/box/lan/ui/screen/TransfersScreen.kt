@@ -29,14 +29,12 @@ import com.bacosta.d.box.lan.ui.components.MxAction
 import com.bacosta.d.box.lan.ui.components.MxProgress
 import com.bacosta.d.box.lan.ui.components.MxRow
 import com.bacosta.d.box.lan.ui.components.MxType
-import com.bacosta.d.box.lan.ui.components.dockBottomPadding
 import com.bacosta.d.box.lan.ui.components.fileIcon
 import com.bacosta.d.box.lan.ui.components.formatRelative
 import com.bacosta.d.box.lan.ui.components.formatSize
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismEmptyState
 import io.github.prism.ui.PrismListGroup
-import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.prismColors

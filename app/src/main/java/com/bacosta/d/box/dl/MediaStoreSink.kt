@@ -1,6 +1,5 @@
 package com.bacosta.d.box.dl
 
-import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri

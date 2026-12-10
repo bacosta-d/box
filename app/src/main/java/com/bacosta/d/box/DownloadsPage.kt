@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +58,7 @@ import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * 编辑器打开的对象：null id 表示新建。
@@ -80,7 +80,7 @@ fun DownloadsPage(
     onEditorConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val items by DownloadStore.items.collectAsState()
+    val items by DownloadStore.items.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val colors = LocalPrismColors.current
     val activeItems = remember(items) {

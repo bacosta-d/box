@@ -24,6 +24,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import com.bacosta.d.box.core.BoxAgents
 
 /** 光鸭云盘常量（与 YunX 的 GuangYaConstants 一致）。 */
 object GuangYaConstants {
@@ -35,8 +36,7 @@ object GuangYaConstants {
     const val DOWNLOAD_REFERER = "$WEB_SITE/"
 
     const val WEB_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
+        BoxAgents.CHROME_DESKTOP
 
     const val SHARE_SUMMARY = "$API_BASE/userres/v1/get_share_summary"
     const val SHARE_ACCESS_TOKEN = "$API_BASE/userres/v1/get_share_access_token"

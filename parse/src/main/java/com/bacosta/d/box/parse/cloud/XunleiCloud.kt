@@ -23,7 +23,6 @@ import com.bacosta.d.box.parse.ParseException
 import com.bacosta.d.box.parse.ParseHttp
 import com.bacosta.d.box.parse.ShareFile
 import java.net.URLEncoder
-import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,11 +39,9 @@ object XunleiConstants {
     const val PAN_BASE = "https://api-pan.xunlei.com"
 
     /** 网页通道的 client_id（与 App 通道不同，不能混用）。 */
-    const val WEB_CLIENT_ID = "Xqp0kJBXWhwaTpB6"
-    const val WEB_CLIENT_VERSION = "1.93.10"
-    const val WEB_PACKAGE_NAME = "pan.xunlei.com"
-    private const val WEB_SIGN_HOST = "pan.xunlei.com"
-    private const val WEB_ALG_VERSION = "1"
+    const val WEB_CLIENT_ID = XunleiWebCredential.CLIENT_ID
+    const val WEB_CLIENT_VERSION = XunleiWebCredential.WEB_CLIENT_VERSION
+    const val WEB_PACKAGE_NAME = XunleiWebCredential.WEB_PACKAGE_NAME
 
     const val APP_UA =
         "ANDROID-com.xunlei.downloadprovider/8.31.0.9726 netWorkType/5G appid/40 " +
@@ -61,28 +58,12 @@ object XunleiConstants {
 
     const val TEMP_DIR_NAME = "box临时转存"
 
-    /** 9 条盐，顺序敏感（来自网页版 public-key 链）。 */
-    private val WEB_CAPTCHA_SALTS = listOf(
-        "DVM8BRQfJWDsIE0JbH5GCUM0z0jU1yGymBTj4Eyloazv1F+w0G7ig",
-        "T",
-        "a1fUxfjOO1/dW++DpGupRgw9P93L",
-        "aktKbp+/lQc3MvlMHIupt65LjAgJOL6ttMFvTKK+7+WKubSf9rT",
-        "SB/ne9FQUnQmWz4Wuv9KqKfGOBOCUubpHpECxOHfD4hNoMclYA2Yq",
-        "sOZFBQ8IMFy3OFjAIf/eA65iqFvS9TIKzLyrhiT6",
-        "ZhJdLgL7MGh2GanboB0yk",
-        "Osf",
-        "v",
-    )
-
     /**
      * 网页版 captcha_sign：`client_id + version + host + device_id + timestamp_ms`
      * → 9 层 `md5(raw + salt)`，前缀 `1.`。
      */
-    fun computeCaptchaSign(deviceId: String, timestampMs: Long): String {
-        var h = WEB_CLIENT_ID + WEB_CLIENT_VERSION + WEB_SIGN_HOST + deviceId + timestampMs
-        WEB_CAPTCHA_SALTS.forEach { salt -> h = md5Hex(h + salt) }
-        return "$WEB_ALG_VERSION.$h"
-    }
+    fun computeCaptchaSign(deviceId: String, timestampMs: Long): String =
+        XunleiWebCredential.computeCaptchaSign(deviceId, timestampMs)
 
     /** 生成设备 id（32 位十六进制）。 */
     fun newDeviceId(): String {
@@ -91,11 +72,6 @@ object XunleiConstants {
         return buildString(32) {
             repeat(32) { append(chars[rnd.nextInt(16)]) }
         }
-    }
-
-    private fun md5Hex(text: String): String {
-        val digest = MessageDigest.getInstance("MD5").digest(text.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
     }
 }
 
@@ -262,6 +238,87 @@ class XunleiCloud {
         }.getOrNull()
     }
 
+    // ---------- 网页登录 ----------
+
+    /**
+     * 校验一个 access_token 是否真的能用（网页登录落库前调用）。
+     *
+     * 只用 localStorage 里读到的东西无法判断登录是否已完成——页面在登录过程中会把中间态写进去，
+     * 所以这里打一次真实的云盘接口（GET /drive/v1/about）再决定要不要落库；
+     * 网络异常也返回 false，交给上层的自动检测继续轮询重试，不会误判成「登录成功」。
+     */
+    suspend fun verifyAccessToken(
+        accessToken: String,
+        deviceId: String,
+        captchaToken: String = "",
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (accessToken.isBlank()) return@withContext false
+        runCatching {
+            val request = panRequest(
+                "${XunleiConstants.PAN_BASE}/drive/v1/about",
+                accessToken,
+                deviceId,
+            ).newBuilder().apply {
+                if (captchaToken.isNotBlank()) header("X-Captcha-Token", captchaToken)
+            }.build()
+            ParseHttp.client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return@use false
+                val json = JSONObject(resp.body?.string() ?: "{}")
+                // 该接口的返回结构随通道不同：App 通道包在 data 里，网页通道是**顶层** kind/quota。
+                // 只判 data 会把网页登录的合法 token 误判成无效 →「登录后提示未检测到登录态」。
+                json.optJSONObject("data") != null || json.optString("kind") == "drive#about"
+            }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * 用 refresh_token 换新的 access_token（网页通道）。
+     *
+     * 网页 token 只能用**网页** client_id 刷新，且不需要 client_secret；
+     * 桌面 UA 与配套的 client hints 必须一起带，否则被风控拒绝。
+     */
+    suspend fun refreshWebToken(
+        refreshToken: String,
+        deviceId: String,
+    ): Pair<String, String>? = withContext(Dispatchers.IO) {
+        if (refreshToken.isBlank()) return@withContext null
+        val body = JSONObject()
+            .put("grant_type", "refresh_token")
+            .put("client_id", XunleiWebCredential.CLIENT_ID)
+            .put("refresh_token", refreshToken)
+            .toString()
+        val request = Request.Builder()
+            .url("${XunleiConstants.AUTH_BASE}/v1/auth/token")
+            .header("Content-Type", "application/json")
+            .header("X-Device-Id", deviceId)
+            .header("X-Client-Id", XunleiWebCredential.CLIENT_ID)
+            .header("Origin", "https://pan.xunlei.com")
+            .header("Referer", "https://pan.xunlei.com/")
+            .header("User-Agent", XunleiWebCredential.DESKTOP_UA)
+            .header("Sec-Ch-Ua", XunleiWebCredential.DESKTOP_SEC_CH_UA)
+            .header("Sec-Ch-Ua-Mobile", XunleiWebCredential.DESKTOP_SEC_CH_UA_MOBILE)
+            .header("Sec-Ch-Ua-Platform", XunleiWebCredential.DESKTOP_SEC_CH_UA_PLATFORM)
+            .post(body.toRequestBody(jsonMediaType))
+            .build()
+        runCatching {
+            ParseHttp.client.newCall(request).execute().use { resp ->
+                val json = JSONObject(resp.body?.string() ?: "{}")
+                val at = json.optString("access_token").ifBlank { json.optString("accessToken") }
+                val rt = json.optString("refresh_token").ifBlank { json.optString("refreshToken") }
+                if (at.isBlank()) null else at to rt
+            }
+        }.getOrNull()
+    }
+
+    /** 解析 JWT 的 exp（秒）；解析失败返回 0。 */
+    fun jwtExp(token: String): Long = runCatching {
+        val payload = token.split(".").getOrNull(1) ?: return@runCatching 0L
+        val json = String(
+            android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING),
+        )
+        JSONObject(json).optLong("exp")
+    }.getOrDefault(0L)
+
     // ---------- 内部 ----------
 
     private fun requireLogin() {
@@ -278,6 +335,10 @@ class XunleiCloud {
      *
      * ★ accessToken 为空 = 游客模式：**不写 Authorization 头** —— 迅雷分享接口允许匿名访问，
      *   但带上失效的 `Bearer ` 反而会被服务端判成 unauthenticated。
+     *
+     * ★ 必须带 `X-Client-Id`：网页通道的 captcha_token 是按 **client_id** 签发的，
+     *   服务端会拿请求头里的 client_id 与 token 里的比对 —— 不一致就直接回
+     *   `captcha_invalid` + 「client_id not match」（表现为用户看到的「验证码无效」）。
      */
     private fun panRequest(
         url: String,
@@ -289,6 +350,7 @@ class XunleiCloud {
             .url(url)
             .header("User-Agent", XunleiConstants.WEB_UA)
             .header("X-Device-Id", deviceId)
+            .header("X-Client-Id", XunleiConstants.WEB_CLIENT_ID)
             .header("X-Client-Version", "8.31.0.9726")
             .header("Content-Type", "application/json")
             .header("Origin", "https://pan.xunlei.com")
@@ -335,6 +397,14 @@ class XunleiCloud {
                 }
                 val err = json.optString("error")
                 if (err == "captcha_invalid" && attempt == 0) {
+                    // client_id 配错：回退网页会话也救不回来（网页会话同样只认网页 client_id），
+                    // 只会白等十几秒再失败，所以直接报错。
+                    if (isClientIdMismatch(json)) {
+                        throw ParseException(
+                            ParseErrorKind.UNKNOWN,
+                            "迅雷校验方式不匹配，请重新登录迅雷网盘",
+                        )
+                    }
                     captcha = initWebCaptcha(deviceIdOrGuest(), action)
                     return@repeat
                 }
@@ -349,6 +419,10 @@ class XunleiCloud {
             }
             throw ParseException(ParseErrorKind.UNKNOWN, "迅雷请求失败")
         }
+
+    /** 服务端是否明确回了 client_id 配错（`error_details[].detail = "client_id not match"`） */
+    private fun isClientIdMismatch(json: JSONObject): Boolean =
+        json.toString().contains("client_id not match")
 
     /**
      * 网页通道 captcha/init：本地用网页 9 盐签名换 token（不依赖 WebView）。

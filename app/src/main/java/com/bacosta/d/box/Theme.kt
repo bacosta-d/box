@@ -6,8 +6,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.URL
-import java.net.URLEncoder
+import com.bacosta.d.box.core.BoxFormat
 
 /**
  * 小米主题商店直连（移植自本机 com.chayedan.hyperthemetool 的链路）。
@@ -190,10 +189,10 @@ object ThemeMarket {
         return "$base?" + encode(all)
     }
 
-    private fun encode(query: Map<String, String>): String = Format.queryString(query)
+    private fun encode(query: Map<String, String>): String = BoxFormat.queryString(query)
 
     private fun first(json: JSONObject, vararg keys: String): String =
-        Format.first(json, *keys)
+        BoxFormat.first(json, *keys)
 
     private fun get(url: String): JSONObject = Net.getJson(
         url,

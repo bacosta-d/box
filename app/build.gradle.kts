@@ -77,4 +77,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
+    // collectAsStateWithLifecycle：页面不可见时自动停止收集
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
 }

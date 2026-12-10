@@ -25,6 +25,7 @@ import com.bacosta.d.box.parse.cloud.QuarkConstants
 import com.bacosta.d.box.parse.cloud.UcCloud
 import com.bacosta.d.box.parse.cloud.UcConstants
 import com.bacosta.d.box.parse.cloud.XunleiCloud
+import com.bacosta.d.box.parse.cloud.XunleiWebCredential
 import com.bacosta.d.box.parse.video.VideoParsers
 import com.bacosta.d.box.parse.video.VideoPlatform
 
@@ -141,10 +142,10 @@ object LoginRegistry {
             displayName = CloudPlatform.XUNLEI.displayName,
             target = LoginTarget(
                 displayName = CloudPlatform.XUNLEI.displayName,
-                loginUrl = "https://pan.xunlei.com/",
+                loginUrl = XunleiWebCredential.LOGIN_URL,
                 cookieUrl = "https://pan.xunlei.com",
             ),
-            // 迅雷的登录态在 localStorage（credentials_<clientId>）
+            // 迅雷的登录态在 localStorage（credentials_<clientId>），不是 Cookie
             credentialIn = CredentialSource.LOCAL_STORAGE,
             validator = { token -> xunlei.fetchNickname(token) },
         ),

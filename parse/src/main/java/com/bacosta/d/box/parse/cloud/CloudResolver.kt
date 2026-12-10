@@ -308,9 +308,25 @@ object CloudResolver {
         pan123.setDeviceId(uuid)
     }
 
-    /** 设置迅雷的登录态（access_token + 设备指纹）。 */
-    fun setXunleiAccount(token: String, deviceId: String) {
-        xunlei.setAccount(token, deviceId)
+    /**
+     * 设置迅雷的登录态。
+     *
+     * ★ 传入的是网页登录页保存的**整段 credential JSON**（`credentials_<clientId>` 的值），
+     *   不能直接当 Bearer token —— 必须解出里面的 access_token。
+     * ★ 设备指纹也必须用这份凭据自带的 device_id：迅雷要求 token / 设备号 / captcha 三者同源，
+     *   拿本机另造的 device_id 配网页 token 会被服务端拒（400）。
+     *   旧数据（裸 token 字符串）照旧兼容，用调用方传进来的 deviceId 兜底。
+     */
+    fun setXunleiAccount(credential: String, deviceId: String) {
+        val tokens = XunleiWebCredential.parse(credential)
+        if (tokens != null && tokens.accessToken.isNotBlank()) {
+            xunlei.setAccount(
+                tokens.accessToken,
+                tokens.deviceId.ifBlank { deviceId },
+            )
+        } else {
+            xunlei.setAccount(credential, deviceId)
+        }
     }
 
     /** 取某平台的账号 Cookie。 */

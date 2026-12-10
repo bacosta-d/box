@@ -233,13 +233,16 @@ object WeiboParser : VideoParser {
         return httpsUrl(value)
     }
 
+    /** 去掉 HTML 标签；静态化后只编译一次。 */
+    private val HTML_TAG = Regex("<[^>]*>")
+
     /** 微博正文里的 `<br />` 换成换行，再去掉其余 HTML 标签。 */
     private fun cleanStatusText(raw: String): String =
-        raw.replace("<br />", "\n").replace(Regex("<[^>]*>"), "")
+        raw.replace("<br />", "\n").replace(HTML_TAG, "")
 
     /** fid 接口的正文：先去标签，再去掉多余空行。 */
     private fun cleanFidText(raw: String): String =
-        raw.replace(Regex("<[^>]*>"), "").replace("\n\n", "").trim()
+        raw.replace(HTML_TAG, "").replace("\n\n", "").trim()
 
     /** `Thu Oct 02 14:39:33 +0800 2025` → 秒级时间戳（Locale.US，否则英文月份解析不出来）。 */
     private fun parseWeiboTime(createdAt: String): Long {

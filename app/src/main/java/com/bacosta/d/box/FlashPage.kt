@@ -22,11 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,11 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
-import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -484,6 +480,9 @@ fun FlashPage(onBack: () -> Unit) {
     }
 }
 
+/** 按空白切列（`df -k` 输出）。 */
+private val WHITESPACE = Regex("\\s+")
+
 private fun timestamp(): String =
     java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
 
@@ -510,7 +509,7 @@ private fun runExtract(
     if (!mk.contains("BOX_OK")) return "无法创建目录 $dir\n${mk.trim()}"
 
     val avail = Root.exec("df -k '$dir' 2>/dev/null | tail -1", timeoutMs = 10000)
-        .trim().split(Regex("\\s+")).getOrNull(3)?.toLongOrNull()?.times(1024L)
+        .trim().split(WHITESPACE).getOrNull(3)?.toLongOrNull()?.times(1024L)
     if (avail != null && part.size > 0 && part.size > avail) {
         return "空间不足：分区 ${part.size.formatBytes()}，目录只剩 ${avail.formatBytes()}"
     }

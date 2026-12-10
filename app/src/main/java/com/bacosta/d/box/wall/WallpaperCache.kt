@@ -51,24 +51,45 @@ object WallpaperCache {
     /** 磁盘缓存上限；分类文件单个 100–400 KB，32 MB 够放全部分类还有余量。 */
     private const val DISK_LIMIT_BYTES = 32L * 1024 * 1024
 
+    /** 缓存目录的锁：写缓存与统计总量共用一把。 */
+    private val diskLock = Any()
+
+    /** 磁盘缓存当前总量；-1 表示还没统计过。 */
+    private var diskTotalBytes = -1L
+
     /** 写入缓存（覆盖），并在超限时按最旧优先清理。 */
     fun write(key: String, text: String) {
         val file = fileFor(key, create = true) ?: return
         runCatching {
+            val before = if (file.isFile) file.length() else 0L
             file.writeText(text)
+            synchronized(diskLock) {
+                if (diskTotalBytes < 0) {
+                    diskTotalBytes = root?.listFiles()?.sumOf { it.length() } ?: 0L
+                } else {
+                    diskTotalBytes += file.length() - before
+                }
+            }
             trim()
         }
     }
 
-    /** 超出上限就从最旧的开始删，避免长期使用越积越多。 */
+    /**
+     * 超出上限就从最旧的开始删，避免长期使用越积越多。
+     *
+     * 只在真的超限时才全量扫目录；平时靠增量计数判断。
+     */
     private fun trim() {
-        val files = root?.listFiles()?.sortedBy { it.lastModified() } ?: return
-        var total = files.sumOf { it.length() }
-        if (total <= DISK_LIMIT_BYTES) return
-        for (file in files) {
-            if (total <= DISK_LIMIT_BYTES) break
-            val size = file.length()
-            if (runCatching { file.delete() }.getOrDefault(false)) total -= size
+        synchronized(diskLock) {
+            if (diskTotalBytes in 0..DISK_LIMIT_BYTES) return
+            val files = root?.listFiles()?.sortedBy { it.lastModified() } ?: return
+            var total = files.sumOf { it.length() }
+            for (file in files) {
+                if (total <= DISK_LIMIT_BYTES) break
+                val size = file.length()
+                if (runCatching { file.delete() }.getOrDefault(false)) total -= size
+            }
+            diskTotalBytes = total
         }
     }
 
@@ -88,6 +109,7 @@ object WallpaperCache {
     /** 清理全部缓存（设置里可留入口）。 */
     fun clear() {
         root?.listFiles()?.forEach { runCatching { it.delete() } }
+        synchronized(diskLock) { diskTotalBytes = 0 }
     }
 
     /** 缓存占用的字节数。 */
@@ -106,6 +128,16 @@ object WallpaperCache {
 
     private fun md5(text: String): String {
         val digest = MessageDigest.getInstance("MD5").digest(text.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
+        // 自己拼十六进制：String.format("%02x") 每次都要建 Formatter，
+        // 每次读缓存都要算一次，开销明显。
+        val out = CharArray(digest.size * 2)
+        for (i in digest.indices) {
+            val v = digest[i].toInt() and 0xFF
+            out[i * 2] = HEX[v ushr 4]
+            out[i * 2 + 1] = HEX[v and 0x0F]
+        }
+        return String(out)
     }
+
+    private val HEX = "0123456789abcdef".toCharArray()
 }

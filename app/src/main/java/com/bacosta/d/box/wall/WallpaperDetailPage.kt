@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.BoxLoadingHint
+import com.bacosta.d.box.core.BoxFormat
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
@@ -37,7 +38,6 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /**
  * 壁纸详情：整屏大图 + 底部操作，图上悬浮一条透明的规格说明。
@@ -256,15 +256,5 @@ private fun specLine(wallpaper: Wallpaper): String {
     return parts.joinToString(" · ")
 }
 
-/** 字节数转可读文案。 */
-private fun formatSize(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB")
-    var value = bytes.toDouble()
-    var index = 0
-    while (value >= 1024 && index < units.lastIndex) {
-        value /= 1024
-        index++
-    }
-    return String.format(Locale.US, "%.1f %s", value, units[index])
-}
+/** 字节数转可读文案；统一走 :core 的 BoxFormat。 */
+private fun formatSize(bytes: Long): String = BoxFormat.bytes(bytes)

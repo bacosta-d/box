@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
+import com.bacosta.d.box.core.BoxAgents
 
 /** 蓝奏云优享版常量（与 YunX 的 ILanzouConstants 一致）。 */
 object ILanzouConstants {
@@ -37,8 +38,7 @@ object ILanzouConstants {
     const val SHARE_REDIRECT = "$SHARE_API_BASE/unproved/file/redirect"
 
     const val WEB_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
+        BoxAgents.CHROME_DESKTOP
 
     const val DEV_TYPE = "6"
     const val DEV_VERSION = "125"

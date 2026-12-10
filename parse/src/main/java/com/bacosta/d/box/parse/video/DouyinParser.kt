@@ -37,6 +37,9 @@ import org.json.JSONObject
  */
 object DouyinParser : VideoParser {
 
+    /** Set-Cookie 里的 ttwid（匿名会话标识）。 */
+    private val TTWID = Regex("""ttwid=([^;]+)""")
+
     override val platform: VideoPlatform = VideoPlatform.DOUYIN
 
     private const val TTWID_REGISTER_URL = "https://ttwid.bytedance.com/ttwid/union/register/"
@@ -643,7 +646,7 @@ object DouyinParser : VideoParser {
     }
 
     private fun extractTtwid(setCookie: String): String? =
-        Regex("""ttwid=([^;]+)""").find(setCookie)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+        TTWID.find(setCookie)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
 
     // ------------------------------------------------------------------ 工具
 

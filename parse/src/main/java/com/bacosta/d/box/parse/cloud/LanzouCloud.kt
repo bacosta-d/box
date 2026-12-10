@@ -24,13 +24,13 @@ import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.Request
 import org.json.JSONObject
+import com.bacosta.d.box.core.BoxAgents
 
 /** 蓝奏云常量（与 YunX 的 LanzouConstants 一致）。 */
 object LanzouConstants {
 
     const val WEB_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
+        BoxAgents.CHROME_DESKTOP
 
     /** 分页上限。 */
     const val MAX_FOLDER_PAGES = 500
@@ -48,12 +48,15 @@ object LanzouConstants {
             RegexOption.IGNORE_CASE,
         )
 
+    /** 明文 http 前缀（分享链接有时给 http）。 */
+    private val HTTP_PREFIX = Regex("^http://", RegexOption.IGNORE_CASE)
+
     fun isLanzouHost(host: String): Boolean = HOST_REGEX.matches(host)
 
     /** 把分享链接规范为 https、去掉 fragment。 */
     fun normalizeShareUrl(url: String): String {
         var u = url.trim()
-        u = u.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
+        u = u.replaceFirst(HTTP_PREFIX, "https://")
         u = u.substringBefore('#')
         return u.trimEnd('/')
     }
@@ -87,6 +90,49 @@ data class LanzouFolderParams(val lx: String, val fid: String, val t: String, va
  * GET  <dom>/file/<url>              → 跟随重定向拿到最终直链
  * ```
  */
+/**
+ * 蓝奏云页面解析用的正则。
+ *
+ * 页面结构解析要跑十几个正则，字面量写在调用处每次都要重新编译；
+ * 收成常量后只编译一次。
+ */
+private object LanzouPatterns {
+    val IFRAME_SRC = Regex("""<iframe[^>]+src=["']([^"']+)["']""")
+    val AJAX_FILE = Regex("""(?:ajaxm|ajaxfile)\.php\?file=(\d+)""")
+    val FILE_INPUT = Regex("""name=["']file["']\s+value=["'](\d+)["']""")
+    val FILE_PARAM = Regex("""file=(\d+)""")
+    val FILE_JSON = Regex("""['"]?file['"]?\s*:\s*['"]([^'"]+)['"]""")
+    val FILE_INPUT_2 = Regex("""name=["']file['"][^>]*value=["']([^"']+)["']""")
+    val SIGN_JSON = Regex("""['"]?sign['"]?\s*:\s*['"]([^'"]+)['"]""")
+    val TITLE = Regex("""<title>([^<]*)</title>""")
+    val SIZE_CLASS = Regex("""class=["']n["']>([^<]+)<""")
+    val VAR_FILENAME = Regex("""var\s+filename\s*=\s*['"]([^'"]+)['"]""")
+    val ARG1 = Regex("""\barg1\s*=\s*'([0-9A-Fa-f]{40})'""")
+    val AJAX_URL_IN_SCRIPT = Regex("""['"]?url['"]?\s*:\s*['"]((?:\./)?[^'"]*ajax(?:m|file)\.php\?file=\d+[^'"]*)['"]""")
+    val ABSOLUTE_AJAX_URL = Regex("""https?://[^'"\s]+/(?:ajaxm|ajaxfile)\.php\?file=\d+""")
+    val DATA_OBJECT = Regex("""\bdata\s*:\s*\{([^{}]*)\}""", RegexOption.DOT_MATCHES_ALL)
+    val JS_PROPERTY = Regex("""(?:['"]([A-Za-z_][\w]*)['"]|([A-Za-z_][\w]*))\s*:\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[A-Za-z_][\w]*|\d+)""")
+    val SIZE_TEXT = Regex("""([\d.]+)\s*([KMGT]?)""", RegexOption.IGNORE_CASE)
+
+    /** 页面里标注的文件大小。 */
+    val DISPLAY_SIZE = Regex(
+        """(?:文件大小|大小)\s*[:：]\s*([\d.]+)\s*([KMGT]?)(?:i?B)?""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** `data : { … }` 对象（允许嵌套一层）。 */
+    val NESTED_DATA_OBJECT = Regex(
+        """data\s*:\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
+
+    /** 按 input 名缓存编译好的正则。 */
+    val inputValuePatterns = java.util.concurrent.ConcurrentHashMap<String, List<Regex>>()
+
+    /** 按变量名缓存编译好的正则。 */
+    val jsVarPatterns = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+}
+
 class LanzouCloud {
 
     /** 每个 host 的 Cookie（放 acw_sc__v2 人机校验值与 down_ip）。 */
@@ -106,11 +152,11 @@ class LanzouCloud {
                 html.contains("function down_p(")
             val isFolder = html.contains("filemoreajax") || html.contains("class=\"filemore\"") ||
                 html.contains("file_more")
-            val iframeUrl = Regex("""<iframe[^>]+src=["']([^"']+)["']""").find(html)?.groupValues?.get(1)
+            val iframeUrl = LanzouPatterns.IFRAME_SRC.find(html)?.groupValues?.get(1)
                 ?.let { absolutize(origin, it) }
-            val fileId = Regex("""(?:ajaxm|ajaxfile)\.php\?file=(\d+)""").find(html)?.groupValues?.get(1)
-                ?: Regex("""name=["']file["']\s+value=["'](\d+)["']""").find(html)?.groupValues?.get(1)
-                ?: Regex("""file=(\d+)""").find(html)?.groupValues?.get(1)
+            val fileId = LanzouPatterns.AJAX_FILE.find(html)?.groupValues?.get(1)
+                ?: LanzouPatterns.FILE_INPUT.find(html)?.groupValues?.get(1)
+                ?: LanzouPatterns.FILE_PARAM.find(html)?.groupValues?.get(1)
             val folderParams = if (isFolder) {
                 val lx = jsVar(html, "lx")
                 val fid = jsVar(html, "fid") ?: uri.path.substringAfterLast('/')
@@ -121,10 +167,8 @@ class LanzouCloud {
                 null
             }
             val shareId = uri.path.trim('/').substringAfterLast('/').ifBlank { uri.path.trim('/') }
-            val displaySize = Regex(
-                """(?:文件大小|大小)\s*[:：]\s*([\d.]+)\s*([KMGT]?)(?:i?B)?""",
-                RegexOption.IGNORE_CASE,
-            ).find(html)?.let { parseDisplaySize("${it.groupValues[1]} ${it.groupValues[2]}") } ?: 0L
+            val displaySize = LanzouPatterns.DISPLAY_SIZE.find(html)
+                ?.let { parseDisplaySize("${it.groupValues[1]} ${it.groupValues[2]}") } ?: 0L
             val singleFile = if (!isFolder) {
                 ShareFile(
                     fid = shareId,
@@ -237,7 +281,7 @@ class LanzouCloud {
         val memberUrl = file.fidToken.takeIf { it.isNotBlank() }
         var referer = memberUrl ?: page.shareUrl
         var html = if (memberUrl != null) fetchPageFollowingLanzou(memberUrl) else page.html
-        val iframeSrc = Regex("""<iframe[^>]+src=["']([^"']+)["']""").find(html)?.groupValues?.get(1)
+        val iframeSrc = LanzouPatterns.IFRAME_SRC.find(html)?.groupValues?.get(1)
             ?.let { absolutize(origin, it) }
         if (iframeSrc != null) {
             val iframeUri = runCatching { URI(iframeSrc) }.getOrNull()
@@ -249,8 +293,8 @@ class LanzouCloud {
             }
         }
         val fileId = page.fileId
-            ?: Regex("""(?:ajaxm|ajaxfile)\.php\?file=(\d+)""").find(html)?.groupValues?.get(1)
-            ?: Regex("""file=(\d+)""").find(html)?.groupValues?.get(1)
+            ?: LanzouPatterns.AJAX_FILE.find(html)?.groupValues?.get(1)
+            ?: LanzouPatterns.FILE_PARAM.find(html)?.groupValues?.get(1)
             ?: throw ParseException(ParseErrorKind.UNKNOWN, "未能解析出文件编号")
         // 是否走「带密码」分支要看**页面本身**要不要提取码，不能只看用户填没填
         val passwordRequired = page.needsPwd || html.contains("function down_p(")
@@ -397,17 +441,16 @@ class LanzouCloud {
     /** 提交「验证并下载」，返回新的直链 URL 或 null。 */
     private fun submitVerify(nodeUrl: String, html: String, shareOrigin: String): String? {
         val uri = runCatching { URI(nodeUrl) }.getOrNull() ?: return null
-        val dataMatch = Regex("""data\s*:\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(html)
+        val dataMatch = LanzouPatterns.NESTED_DATA_OBJECT.findAll(html)
             .map { it.groupValues[1] }
             .firstOrNull { it.contains("'file'") || it.contains("\"file\"") }
         val file = dataMatch?.let {
-            Regex("""['"]?file['"]?\s*:\s*['"]([^'"]+)['"]""").find(it)?.groupValues?.get(1)
+            LanzouPatterns.FILE_JSON.find(it)?.groupValues?.get(1)
         }
-            ?: Regex("""name=["']file['"][^>]*value=["']([^"']+)["']""").find(html)?.groupValues?.get(1)
+            ?: LanzouPatterns.FILE_INPUT_2.find(html)?.groupValues?.get(1)
             ?: return null
         val sign = dataMatch?.let {
-            Regex("""['"]?sign['"]?\s*:\s*['"]([^'"]+)['"]""").find(it)?.groupValues?.get(1)
+            LanzouPatterns.SIGN_JSON.find(it)?.groupValues?.get(1)
         }
             ?: jsVar(html, "sign") ?: inputValue(html, "sign")
             ?: return null
@@ -642,22 +685,29 @@ class LanzouCloud {
     }
 
     private fun extractTitle(html: String): String {
-        Regex("""<title>([^<]*)</title>""").find(html)?.groupValues?.get(1)?.let { t ->
+        LanzouPatterns.TITLE.find(html)?.groupValues?.get(1)?.let { t ->
             val clean = t.replace(" - 蓝奏云", "").replace("蓝奏云", "").trim()
             if (clean.isNotBlank() && !clean.contains("密码")) return clean
         }
-        Regex("""class=["']n["']>([^<]+)<""").find(html)?.groupValues?.get(1)?.let { return it.trim() }
-        Regex("""var\s+filename\s*=\s*['"]([^'"]+)['"]""").find(html)?.groupValues?.get(1)?.let { return it }
+        LanzouPatterns.SIZE_CLASS.find(html)?.groupValues?.get(1)?.let { return it.trim() }
+        LanzouPatterns.VAR_FILENAME.find(html)?.groupValues?.get(1)?.let { return it }
         return ""
     }
 
+    /**
+     * 取页面里的 JS 变量值。
+     *
+     * 模式里变量名是插值的，所以正则要按名字编译；这里缓存编译结果，
+     * 同一个变量名只编译一次（页面解析会反复取同一个名字）。
+     */
     private fun jsVar(html: String, name: String): String? =
-        Regex("""(?:(?:var|let|const)\s+)?$name\s*=\s*['"]([^'"]*)['"]""")
-            .find(html)?.groupValues?.get(1)
+        LanzouPatterns.jsVarPatterns.getOrPut(name) {
+            Regex("""(?:(?:var|let|const)\s+)?$name\s*=\s*['"]([^'"]*)['"]""")
+        }.find(html)?.groupValues?.get(1)
 
     /** 页面若是 acw_sc__v2 校验页则返回应设置的 Cookie 值。 */
     private fun lanzouChallengeCookie(source: String): String? {
-        val arg1 = Regex("""\barg1\s*=\s*'([0-9A-Fa-f]{40})'""").find(source)?.groupValues?.getOrNull(1)
+        val arg1 = LanzouPatterns.ARG1.find(source)?.groupValues?.getOrNull(1)
             ?: return null
         return acwScV2(arg1)
     }
@@ -699,13 +749,11 @@ class LanzouCloud {
      * ★ 同源回退是最后手段：按「有没有密码」猜端点会把页面打错接口。
      */
     private fun resolveAjaxUrl(html: String, origin: String, fileId: String, withPwd: Boolean): String {
-        val fromScript = Regex(
-            """['"]?url['"]?\s*:\s*['"]((?:\./)?[^'"]*ajax(?:m|file)\.php\?file=\d+[^'"]*)['"]""",
-        ).find(html)?.groupValues?.get(1)
+        val fromScript = LanzouPatterns.AJAX_URL_IN_SCRIPT.find(html)?.groupValues?.get(1)
         val candidate = fromScript?.takeIf { it.isNotBlank() }?.let { absolutize(origin, it) }
             ?: jsVar(html, "domain1")?.takeIf { it.contains("/ajax") }
             ?: jsVar(html, "domain2")?.takeIf { it.contains("/ajax") }
-            ?: Regex("""https?://[^'"\s]+/(?:ajaxm|ajaxfile)\.php\?file=\d+""").find(html)?.value
+            ?: LanzouPatterns.ABSOLUTE_AJAX_URL.find(html)?.value
         if (!candidate.isNullOrBlank()) return candidate
         return if (withPwd) "$origin/ajaxfile.php?file=$fileId" else "$origin/ajaxm.php?file=$fileId"
     }
@@ -715,17 +763,14 @@ class LanzouCloud {
      * 返回每个对象的属性表，调用方按出现顺序取最后一个匹配项。
      */
     private fun dataObjects(html: String): List<Map<String, String>> =
-        Regex("""\bdata\s*:\s*\{([^{}]*)\}""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(html)
+        LanzouPatterns.DATA_OBJECT.findAll(html)
             .map { jsProperties(it.groupValues[1], html) }
             .toList()
 
     /** 解析 JS 对象字面量的属性：值可以是带引号字符串、数字，或同一页面里的 var 变量名。 */
     private fun jsProperties(source: String, page: String): Map<String, String> {
         val result = LinkedHashMap<String, String>()
-        Regex(
-            """(?:['"]([A-Za-z_][\w]*)['"]|([A-Za-z_][\w]*))\s*:\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[A-Za-z_][\w]*|\d+)""",
-        ).findAll(source).forEach { match ->
+        LanzouPatterns.JS_PROPERTY.findAll(source).forEach { match ->
             val key = match.groupValues[1].ifBlank { match.groupValues[2] }
             val raw = match.groupValues[3]
             val value = when {
@@ -739,11 +784,23 @@ class LanzouCloud {
         return result
     }
 
-    private fun inputValue(html: String, name: String): String? =
-        Regex("""<input[^>]*name=["']$name["'][^>]*value=["']([^"']*)["']""")
-            .find(html)?.groupValues?.get(1)
-            ?: Regex("""<input[^>]*value=["']([^"']*)["'][^>]*name=["']$name["']""")
-                .find(html)?.groupValues?.get(1)
+    /**
+     * 取隐藏 input 的值。
+     *
+     * 模式里 input 名是插值的，正则要按名字编译；这里缓存编译结果。
+     */
+    private fun inputValue(html: String, name: String): String? {
+        val patterns = LanzouPatterns.inputValuePatterns.getOrPut(name) {
+            listOf(
+                Regex("""<input[^>]*name=["']$name["'][^>]*value=["']([^"']*)["']"""),
+                Regex("""<input[^>]*value=["']([^"']*)["'][^>]*name=["']$name["']"""),
+            )
+        }
+        for (pattern in patterns) {
+            pattern.find(html)?.groupValues?.get(1)?.let { return it }
+        }
+        return null
+    }
 
     /** 相对地址合并：补全 `//host`、`/path`、`?query`、`./`、`../`。 */
     private fun absolutize(base: String, target: String): String {
@@ -761,7 +818,7 @@ class LanzouCloud {
     private fun parseDisplaySize(text: String): Long {
         val t = text.trim()
         if (t.isEmpty()) return 0L
-        val m = Regex("""([\d.]+)\s*([KMGT]?)""", RegexOption.IGNORE_CASE).find(t) ?: return 0L
+        val m = LanzouPatterns.SIZE_TEXT.find(t) ?: return 0L
         val value = m.groupValues[1].toDoubleOrNull() ?: return 0L
         val factor = when (m.groupValues[2].uppercase()) {
             "K" -> 1024L

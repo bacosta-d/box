@@ -9,8 +9,6 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.IOException
-import java.net.URL
 
 /**
  * 应用自更新：查 GitHub Releases → 比对版本 → 把下载交给系统。

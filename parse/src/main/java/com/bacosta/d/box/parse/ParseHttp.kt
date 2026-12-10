@@ -15,12 +15,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
+import com.bacosta.d.box.core.BoxHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
+import com.bacosta.d.box.core.BoxAgents
 
 /**
  * 解析各平台共用的 HTTP 小工具。
@@ -35,22 +37,18 @@ object ParseHttp {
 
     /** 桌面 Chrome UA：多数站点的分享页用桌面 UA 返回完整 SSR。 */
     const val UA_CHROME =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
+        BoxAgents.CHROME_DESKTOP
 
     /** iPhone UA：抖音/快手分享页走 iOS UA 返回的 SSR 结构最稳。 */
     const val UA_IPHONE =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " +
             "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
-    /** 全局 OkHttp 客户端：共享连接池，避免每个解析器各建一套。 */
-    val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
-            .writeTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
-    }
+    /**
+     * 全局 OkHttp 客户端：与 app 侧共用同一套连接池（见 [BoxHttp]），
+     * 避免每个解析器各建一套。
+     */
+    val client: OkHttpClient get() = BoxHttp.client
 
     /** 一次请求的原始响应（需要读 Location / Set-Cookie 时用）。 */
     data class RawResponse(
@@ -75,9 +73,13 @@ object ParseHttp {
             "HEAD" -> builder.head()
             else -> builder.method(method.uppercase(), body)
         }
-        val client = client.newBuilder().followRedirects(followRedirects).build()
+        // 只在真要「不跟跳转」时派生 client：默认路径直接用共享实例，
+        // 省掉每次请求一个 client 对象的分配。
+        val target = if (followRedirects) client else client.newBuilder()
+            .followRedirects(false)
+            .build()
         val response: Response = try {
-            client.newCall(builder.build()).execute()
+            target.newCall(builder.build()).execute()
         } catch (e: IOException) {
             throw ParseException(ParseErrorKind.NETWORK, "请求失败：$url", e)
         }

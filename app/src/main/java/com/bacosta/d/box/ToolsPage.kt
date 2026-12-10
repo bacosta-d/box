@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AppShortcut
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Layers
@@ -39,7 +38,6 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +100,7 @@ fun ToolsPage(
     onOpenAppManager: () -> Unit,
     onOpenGithub: () -> Unit,
     onOpenSpeed: () -> Unit,
-    onOpenShortcut: () -> Unit,
+    onOpenActivityProcess: () -> Unit,
     onOpenFlash: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenAppStore: () -> Unit,
@@ -123,7 +121,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenShortcut, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -154,11 +152,11 @@ fun ToolsPage(
                 onClick = onOpenAppManager,
             ),
             ToolItem(
-                title = "快捷方式",
-                subtitle = "直接打开已导出的 Activity",
+                title = "Activity 和进程",
+                subtitle = "直接打开 Activity，管理运行中的进程",
                 category = "系统",
                 icon = Icons.Rounded.AppShortcut,
-                onClick = onOpenShortcut,
+                onClick = onOpenActivityProcess,
             ),
             ToolItem(
                 title = "分区刷写",
@@ -351,7 +349,9 @@ fun ToolsPage(
                     )
                 }
             }
-            itemsIndexed(shown) { index, tool ->
+            // 工具标题唯一且稳定，做 key：重组时 Compose 能对号入座，
+            // 不会因为列表顺序变化而把每个卡片的局部状态串位。
+            itemsIndexed(shown, key = { _, tool -> tool.title }) { index, tool ->
                 ToolCard(
                     favorite = tool.title in favorites,
                     onLongClick = {

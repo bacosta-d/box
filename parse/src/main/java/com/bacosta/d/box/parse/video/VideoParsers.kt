@@ -70,10 +70,13 @@ object VideoParsers {
 internal fun JSONObject.str(key: String): String =
     optString(key).takeIf { it.isNotBlank() && it != "null" }.orEmpty()
 
+/** 标题里不能出现的文件名字符（含控制符）。 */
+private val ILLEGAL_TITLE_CHARS = Regex("""[\\/:*?"<>|\x00-\x1f]""")
+
 /** 清洗标题里的非法文件名字符并截断。 */
 internal fun safeFileName(title: String, fallback: String): String {
     val cleaned = title
-        .replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_")
+        .replace(ILLEGAL_TITLE_CHARS, "_")
         .trim()
         .take(80)
     return cleaned.ifBlank { fallback }

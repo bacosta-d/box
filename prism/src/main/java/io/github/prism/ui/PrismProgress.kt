@@ -24,8 +24,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * 一条 6 dp 的胶囊进度条：`onSurface` 10% 底 + `primary` 填充。
@@ -57,8 +59,16 @@ fun PrismMeter(
     ) {
         Box(
             Modifier
-                .fillMaxWidth(value)
                 .fillMaxHeight()
+                // 进度值在 layout 阶段读：每一帧只重排填充宽度，不重组子树。
+                // 放在组合阶段读 value 会让动画期间每帧都重跑一次组合。
+                .layout { measurable, constraints ->
+                    val w = (constraints.maxWidth * value).roundToInt().coerceAtLeast(0)
+                    val placeable = measurable.measure(
+                        constraints.copy(minWidth = w, maxWidth = w),
+                    )
+                    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+                }
                 .clip(CircleShape)
                 .background(colour ?: colors.primary),
         )

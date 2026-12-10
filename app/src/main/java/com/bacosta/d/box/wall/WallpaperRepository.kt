@@ -1,10 +1,8 @@
 package com.bacosta.d.box.wall
 
 import com.bacosta.d.box.Net
+import com.bacosta.d.box.core.BoxFormat
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -179,12 +177,8 @@ object WallpaperRepository {
     suspend fun categories(series: Series, forceRefresh: Boolean = false): List<WallpaperCategory> =
         withContext(Dispatchers.IO) {
             if (series == Series.VENDOR) return@withContext vendorCategories()
-            if (series == Series.VENDOR) return@withContext vendorCategories()
-        if (series == Series.MI) return@withContext miCategories()
-            if (series == Series.VENDOR) return@withContext vendorCategories()
-            if (series == Series.VENDOR) return@withContext vendorCategories()
-        if (series == Series.MI) return@withContext miCategories()
-        if (series.isDaily) return@withContext bingCategories()
+            if (series == Series.MI) return@withContext miCategories()
+            if (series.isDaily) return@withContext bingCategories()
 
             val key = "${series.id}/index"
             if (!forceRefresh) {
@@ -231,12 +225,6 @@ object WallpaperRepository {
 
     /** 缓存年龄（毫秒），没有缓存返回 -1；界面用来显示「x 小时前」。 */
     fun categoriesAge(series: Series): Long = WallpaperCache.ageMillis("${series.id}/index")
-
-    /** 读取一个系列的最新条目（`latest.json`），首屏用。 */
-    suspend fun latest(series: Series): List<Wallpaper> = withContext(Dispatchers.IO) {
-        val text = Net.getText(dataUrl(series, "latest.json"), readTimeoutMs = 40_000)
-        parseItems(text, series.id)
-    }
 
     /**
      * 读取某个分类下的条目（优先缓存）。
@@ -351,7 +339,7 @@ object WallpaperRepository {
                 series = Series.VENDOR.id,
                 filename = name,
                 title = name.substringBeforeLast('.')
-                    .replace(Regex("[_-]+"), " ")
+                    .replace(UNDERSCORE_DASH, " ")
                     .trim(),
                 description = "",
                 category = label,
@@ -408,7 +396,7 @@ object WallpaperRepository {
 
         val text = WallpaperCache.read(cacheKey, WallpaperCache.ITEMS_TTL_MS)
             ?: run {
-                val query = com.bacosta.d.box.Format.queryString(
+                val query = BoxFormat.queryString(
                     linkedMapOf("keywords" to word, "cardStart" to start.toString()),
                 )
                 Net.getText(
@@ -585,6 +573,9 @@ object WallpaperRepository {
     private val memoryItems = object : LinkedHashMap<String, List<Wallpaper>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Wallpaper>>) = size > 6
     }
+
+    /** 厂商目录名里的下划线 / 连字符转成空格。 */
+    private val UNDERSCORE_DASH = Regex("[_-]+")
 
     /** 分类索引的解码（`index.json` 的 blob 是分类数组）。 */
     private fun parseCategories(text: String): List<WallpaperCategory> {

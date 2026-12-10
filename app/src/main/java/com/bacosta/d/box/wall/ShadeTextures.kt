@@ -6,7 +6,6 @@ import com.bacosta.d.box.R
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Rect
 
 /**
  * 状态栏阴影与卡片投影的贴图库（对齐原版氢气）。

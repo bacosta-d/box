@@ -1,8 +1,6 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +43,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -98,7 +95,9 @@ fun DashboardPage(
     LaunchedEffect(isCurrent) {
         if (isCurrent) favorites = prefs.favoriteTools
     }
-    val visibleWidgets = DashboardWidget.shown(hidden, order)
+    // 卡片列表只取决于 hidden 与 order；把它们作为 key 缓存住，
+    // 避免每次重组都重跑一遍 filter + sort（sortBy 里的 indexOf 是 O(n²)）。
+    val visibleWidgets = remember(hidden, order) { DashboardWidget.shown(hidden, order) }
 
     fun persistOrder(next: List<DashboardWidget>) {
         val ids = next.map { it.id }

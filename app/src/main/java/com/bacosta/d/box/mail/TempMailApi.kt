@@ -3,13 +3,12 @@ package com.bacosta.d.box.mail
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.core.BoxHttp
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Mail.tm 临时邮箱 API。
@@ -19,12 +18,21 @@ import java.util.concurrent.TimeUnit
  */
 object TempMailApi {
     private const val BASE = "https://api.mail.tm"
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .build()
+
+    // 与全 App 共用同一套连接池（见 BoxHttp），不另起一套。
+    private val client = BoxHttp.withTimeouts(
+        connectMs = 10_000,
+        readMs = 10_000,
+        writeMs = 10_000,
+    )
     private val jsonType = "application/json".toMediaType()
+
+    // 邮件正文转纯文本：每次收信都要跑，正则静态化只编译一次。
+    private val SCRIPT_STYLE = Regex(
+        "<(script|style)[^>]*>.*?</\\1>",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+    )
+    private val TAG = Regex("<[^>]+>")
 
     data class Session(
         val address: String,
@@ -137,8 +145,8 @@ object TempMailApi {
     }
 
     private fun stripHtml(html: String): String = html
-        .replace(Regex("<(script|style)[^>]*>.*?</\\1>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
-        .replace(Regex("<[^>]+>"), "")
+        .replace(SCRIPT_STYLE, "")
+        .replace(TAG, "")
         .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
         .replace("&amp;", "&").replace("&quot;", "\"").trim()
 

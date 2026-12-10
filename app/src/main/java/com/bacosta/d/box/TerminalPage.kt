@@ -3,7 +3,6 @@ package com.bacosta.d.box
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -55,7 +54,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
-import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -184,7 +182,9 @@ fun TerminalPage(onBack: () -> Unit) {
                     bottom = 12.dp,
                 ),
             ) {
-                items(lines) { line ->
+                // 终端输出里同样的行会出现多次，内容不能当 key（会重复）。
+                // 行号在列表尾部追加、不重排，所以用索引做 key 是安全的。
+                itemsIndexed(lines, key = { index, _ -> index }) { _, line ->
                     Text(
                         text = line,
                         style = PrismType.Caption1.copy(fontFamily = FontFamily.Monospace),

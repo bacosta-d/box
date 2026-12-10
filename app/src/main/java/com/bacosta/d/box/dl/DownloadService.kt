@@ -637,19 +637,17 @@ class DownloadService : Service() {
         val format = runCatching {
             android.net.Uri.parse(url).getQueryParameter("format")
         }.getOrNull()?.lowercase()
-        return format?.takeIf { it.matches(Regex("[a-z0-9]{1,8}")) }
+        return format?.takeIf { it.matches(FORMAT_EXT) }
     }
 
     private fun nameFromDisposition(header: String): String? {
-        val star = Regex("""filename\*\s*=\s*([^;]+)""", RegexOption.IGNORE_CASE)
-            .find(header)?.groupValues?.get(1)?.trim()?.trim('"')
+        val star = DISPOSITION_STAR.find(header)?.groupValues?.get(1)?.trim()?.trim('"')
         if (!star.isNullOrBlank()) {
             val parts = star.split('\'', limit = 3)
             val value = if (parts.size == 3) parts[2] else star
             return runCatching { java.net.URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
         }
-        val plain = Regex("""filename\s*=\s*("([^"]*)"|[^;]+)""", RegexOption.IGNORE_CASE)
-            .find(header) ?: return null
+        val plain = DISPOSITION_PLAIN.find(header) ?: return null
         val value = (plain.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
             ?: plain.groupValues.getOrNull(1) ?: return null).trim().trim('"')
         return runCatching { java.net.URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
@@ -676,6 +674,15 @@ class DownloadService : Service() {
 
         /** 桌面 Chrome UA：解析直链大多按它放行；任务头可覆盖。 */
         private const val DEFAULT_UA = BoxAgents.CHROME_DESKTOP
+
+        /** `?format=md` 这类后缀：只允许短小写字母数字。 */
+        private val FORMAT_EXT = Regex("[a-z0-9]{1,8}")
+
+        /** `Content-Disposition: filename*=UTF-8''xxx`（RFC 5987 形式）。 */
+        private val DISPOSITION_STAR = Regex("""filename\*\s*=\s*([^;]+)""", RegexOption.IGNORE_CASE)
+
+        /** `Content-Disposition: filename="xxx"`。 */
+        private val DISPOSITION_PLAIN = Regex("""filename\s*=\s*("([^"]*)"|[^;]+)""", RegexOption.IGNORE_CASE)
 
         fun startIntent(context: Context, id: Long): Intent =
             Intent(context, DownloadService::class.java)
