@@ -15,7 +15,5 @@ class BoxApplication : FileTransferApplication() {
         super.onCreate()
         // 隐藏 WebView 要挂到当前 Activity 上，这里先记住它
         runCatching { HeadlessWebView.install(this) }
-        // FMHY 资源索引：启动时按设定间隔静默检查仓库更新（失败不影响启动）
-        runCatching { FmhyIndexRepository.scheduleLaunchCheck(this) }
     }
 }

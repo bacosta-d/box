@@ -79,16 +79,6 @@ class BoxPrefs(context: Context) {
         get() = sp.getBoolean("show_dashboard_card_names", false)
         set(value) = sp.edit().putBoolean("show_dashboard_card_names", value).apply()
 
-    /** 资源索引的自动拉取间隔；0 表示关闭。默认 1 天。 */
-    var fmhyUpdateIntervalMs: Long
-        get() = sp.getLong("fmhy_update_interval_ms", 24L * 60 * 60 * 1000)
-        set(value) = sp.edit().putLong("fmhy_update_interval_ms", value).apply()
-
-    /** 上次成功从 fmhy/edit 拉取资源索引的时间（毫秒）。 */
-    var fmhyLastPullMs: Long
-        get() = sp.getLong("fmhy_last_pull_ms", 0L)
-        set(value) = sp.edit().putLong("fmhy_last_pull_ms", value).apply()
-
     /** 上次成功检查更新的时间（毫秒时间戳），0 = 从没检查过。 */
     var lastUpdateCheckMs: Long
         get() = sp.getLong("last_update_check_ms", 0L)

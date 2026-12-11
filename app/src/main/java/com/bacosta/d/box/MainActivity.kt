@@ -94,8 +94,20 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleDownloadIntent(intent)
+        handleMusicIntent(intent)
         // recreate() 会重放同一个 launch intent；先清掉
         setIntent(Intent(android.content.Intent.ACTION_MAIN))
+    }
+
+    /**
+     * 音乐通知栏点回来：进音乐工具的播放器页。
+     *
+     * MainActivity 是 singleTask，所以已在前台时走 onNewIntent，
+     * 冷启动走 onCreate；两处都要认，统一交给 BoxApp 轮询消费
+     * （与 pendingEditorUrl 同一套做法）。
+     */
+    private fun handleMusicIntent(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_MUSIC) pendingOpenMusic = true
     }
 
     /**
@@ -122,6 +134,12 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** 冷启动 / onNewIntent 提取到的待编辑链接，由 BoxApp 消费。 */
         var pendingEditorUrl: String? = null
+
+        /** 音乐通知栏点回来的请求，由 BoxApp 消费后打开播放器页。 */
+        var pendingOpenMusic: Boolean = false
+
+        /** 音乐通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
+        const val ACTION_OPEN_MUSIC = "com.bacosta.d.box.action.OPEN_MUSIC"
     }
 }
 
@@ -150,7 +168,7 @@ sealed interface Route {
     data object WallpaperGallery : Route
     data object GhostMode : Route
     data object TempMail : Route
-    data object FmhyIndex : Route
+    data object Music : Route
 }
 
 @Composable
@@ -190,6 +208,10 @@ fun BoxApp() {
                     MainActivity.pendingEditorUrl = null
                     tab = 2
                     route = Route.Tabs
+                }
+                if (MainActivity.pendingOpenMusic) {
+                    MainActivity.pendingOpenMusic = false
+                    route = Route.Music
                 }
                 kotlinx.coroutines.delay(300)
             }
@@ -314,6 +336,7 @@ fun BoxApp() {
                                 },
                                 tools = ToolsRegistry.tools,
                                 showCardNames = showDashboardCardNames,
+                                onOpenMusic = { route = Route.Music },
                             )
                             1 -> ToolsPage(
                                 listState = toolsScroll,
@@ -339,7 +362,7 @@ fun BoxApp() {
                                 onOpenWallpaperGallery = { route = Route.WallpaperGallery },
                                 onOpenGhostMode = { route = Route.GhostMode },
                                 onOpenTempMail = { route = Route.TempMail },
-                                onOpenFmhyIndex = { route = Route.FmhyIndex },
+                                onOpenMusic = { route = Route.Music },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -510,10 +533,9 @@ fun BoxApp() {
                     BackHandler { route = Route.Tabs }
                     TempMailPage(onBack = { route = Route.Tabs })
                 }
-
-                Route.FmhyIndex -> {
+                Route.Music -> {
                     BackHandler { route = Route.Tabs }
-                    FmhyIndexPage(onBack = { route = Route.Tabs })
+                    MusicPage(onBack = { route = Route.Tabs })
                 }
             }
             }

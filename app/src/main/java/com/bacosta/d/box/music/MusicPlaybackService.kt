@@ -1,0 +1,152 @@
+package com.bacosta.d.box.music
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.bacosta.d.box.core.BoxAgents
+import java.io.IOException
+
+/**
+ * 音乐工具的后台播放服务。
+ *
+ * 只负责把 ExoPlayer 跑起来并暴露成 MediaSession：
+ * 界面通过 [MusicPlayer] 里的 MediaController 驱动它，
+ * 退到后台时由系统媒体通知（上一首 / 播放暂停 / 下一首）接管。
+ *
+ * ★ **整队交给播放器**（`setMediaItems`），不是一次只放一首。
+ * 通知栏的「下一首」按钮是按 `hasNextMediaItem()` 决定显示与否的
+ * （实测单曲时系统只给上一首 + 播放暂停），所以队列必须真的在播放器里。
+ *
+ * ★ 直链用 [LazyUriDataSource] 懒解析：队列里每首只带 mediaId，
+ * 播到哪首才把它的直链填进 DataSpec。直链带签名会过期，
+ * 提前给整队解析既浪费也会在没播到时就失效。
+ *
+ * ★ **音频走 [MusicCache] 的磁盘缓存**：播过的歌重播时直接读本地，
+ * 秒开且不耗流量；缓存不可用时自动退回纯网络播放。
+ *
+ * ★ HTTP 数据源必须开 `allowCrossProtocolRedirects`：网易云的
+ * `song/media/outer/url` 是 **https → http** 的 302（实测），
+ * ExoPlayer 默认拒绝跨协议跳转，直接报 `PlaybackException` 播放失败。
+ */
+class MusicPlaybackService : MediaSessionService() {
+
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        MusicCache.init(this)
+        // 多数音乐 CDN 不接受空 UA；给一个桌面 Chrome 的标识
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(BoxAgents.CHROME_DESKTOP)
+            .setAllowCrossProtocolRedirects(true)
+
+        // 缓存层：上游是网络，中间是磁盘缓存，最外层再包懒解析（按 mediaId 填直链）。
+        // FLAG_IGNORE_CACHE_ON_ERROR：缓存损坏时不要中断播放，回退到上游重取。
+        // 音频流磁盘缓存：播过的歌重播时直接读本地
+        val cache = MusicCache.audio
+        val cachedFactory: DataSource.Factory = if (cache != null) {
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(httpFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } else {
+            httpFactory
+        }
+
+        // 先包一层懒解析，再交给媒体源工厂
+        val mediaSourceFactory = DefaultMediaSourceFactory(LazyUriDataSource.Factory(cachedFactory))
+
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA)
+                    .build(),
+                // 通知栏的播放控制要真的接管音量焦点
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
+        // 通知栏点回 box 的音乐播放器页。
+        //
+        // 用显式 Intent + 自定义动作，而不是 getLaunchIntentForPackage：
+        // 后者只会打开 App 的启动页，用户得自己再找到音乐工具。
+        // MainActivity 是 singleTask，已在前台时走 onNewIntent，同样能认出这个动作。
+        val openPlayer = Intent("com.bacosta.d.box.action.OPEN_MUSIC")
+            .setClassName(this, "com.bacosta.d.box.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            openPlayer,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(sessionActivity)
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // 用户划掉 App 时音乐继续播；真正要停的是用户点通知栏的关闭或暂停。
+        // 这里什么都不做，交给 MediaSessionService 的默认行为。
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+}
+
+/**
+ * 把「只有 mediaId、还没解析直链」的 MediaItem 补上地址。
+ *
+ * 队列里的曲目在 [MusicPlayer] 里已经预先解析好直链，这里按 mediaId 查缓存；
+ * 查不到就原样交给底层（多半是详情接口没解析出来，播放器会报错并跳下一首）。
+ */
+private class LazyUriDataSource(
+    private val delegate: DataSource,
+) : DataSource {
+
+    override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+        delegate.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val resolved = MusicPlayer.resolveUri(dataSpec.uri)
+        return delegate.open(if (resolved != null) dataSpec.withUri(resolved) else dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        delegate.read(buffer, offset, length)
+
+    override fun getUri(): Uri? = delegate.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = delegate.responseHeaders
+
+    override fun close() = delegate.close()
+
+    class Factory(private val delegateFactory: DataSource.Factory) : DataSource.Factory {
+        override fun createDataSource(): DataSource = LazyUriDataSource(delegateFactory.createDataSource())
+    }
+}

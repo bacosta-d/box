@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
@@ -138,10 +139,24 @@ fun Meter(fraction: Float, height: Int = 6) {
 
 /** 标签在上、值在下的两列数据。 */
 @Composable
-fun KeyValue(label: String, value: String, modifier: Modifier = Modifier) {
+fun KeyValue(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    /** 内容在分配的列宽内水平居中（状态卡的三列概览用），默认左对齐。 */
+    centered: Boolean = false,
+) {
     val colors = LocalPrismColors.current
-    Column(modifier) {
-        Text(text = label, style = PrismType.Caption2, color = colors.onSurfaceVariant)
+    Column(
+        modifier,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        Text(
+            text = label,
+            style = PrismType.Caption2,
+            color = colors.onSurfaceVariant,
+            textAlign = if (centered) TextAlign.Center else null,
+        )
         Spacer(Modifier.height(2.dp))
         Text(
             text = value,
@@ -149,6 +164,7 @@ fun KeyValue(label: String, value: String, modifier: Modifier = Modifier) {
             color = colors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            textAlign = if (centered) TextAlign.Center else null,
         )
     }
 }

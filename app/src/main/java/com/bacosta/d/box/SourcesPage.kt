@@ -101,6 +101,11 @@ private val sources = listOf(
         note = "云盘解析与视频解析的来源，10 个网盘与 6 个视频平台的解析链路按该项目移植（AGPL-3.0）",
     ),
     Source(
+        display = "CharlesPikachu/musicsquare",
+        url = "https://github.com/CharlesPikachu/musicsquare",
+        note = "音乐工具的来源：四个平台的搜索与详情接口、交错合并、歌词与歌单结构按该项目移植（上游是纯前端单页站）",
+    ),
+    Source(
         display = "Foxlape/GhostMode",
         url = "https://github.com/Foxlape/GhostMode",
         note = "幽灵模式工具的来源：IMS 关闭、网络掩码快照与预设命令按该项目移植（Apache-2.0）",
@@ -109,11 +114,6 @@ private val sources = listOf(
         display = "jjjyu1940/-app",
         url = "https://github.com/jjjyu1940/-app",
         note = "临时邮箱工具的来源：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植（MIT）",
-    ),
-    Source(
-        display = "fmhy/edit",
-        url = "https://github.com/fmhy/edit",
-        note = "资源索引工具的数据来源：docs 下的分类资源条目，随包内置快照并按需从仓库拉取更新",
     ),
     Source(
         display = "酷安@鼻炎重症患者",

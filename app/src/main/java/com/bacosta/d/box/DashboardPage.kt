@@ -83,6 +83,8 @@ fun DashboardPage(
     tools: List<ToolItem> = emptyList(),
     /** 是否显示卡片名称（设置里的开关，默认 false）。 */
     showCardNames: Boolean = false,
+    /** 音乐卡片：点击进入音乐工具。 */
+    onOpenMusic: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
@@ -269,6 +271,9 @@ fun DashboardPage(
                             DashboardWidget.BING -> BingCard(
                                 active = isCurrent,
                                 onOpenGallery = onOpenWallpaperGallery,
+                            )
+                            DashboardWidget.MUSIC -> DashboardMusicCard(
+                                onOpenMusic = onOpenMusic,
                             )
                         }
                         }
@@ -470,16 +475,19 @@ private fun StatusCard(
                         else -> "无 Root"
                     },
                     modifier = Modifier.weight(1f),
+                    centered = true,
                 )
                 KeyValue(
                     label = "活跃槽",
                     value = device?.slot ?: "—",
                     modifier = Modifier.weight(1f),
+                    centered = true,
                 )
                 KeyValue(
                     label = "内存",
                     value = memory?.let { it.avail.formatBytes() } ?: "—",
                     modifier = Modifier.weight(1f),
+                    centered = true,
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -488,16 +496,19 @@ private fun StatusCard(
                     label = "存储",
                     value = device?.let { "可用 ${it.freeStorage.formatBytes()}" } ?: "—",
                     modifier = Modifier.weight(1f),
+                    centered = true,
                 )
                 KeyValue(
                     label = "电池温度",
                     value = device?.let { String.format(java.util.Locale.US, "%.1f ℃", it.batteryTemp) } ?: "—",
                     modifier = Modifier.weight(1f),
+                    centered = true,
                 )
                 KeyValue(
                     label = "充电",
                     value = batteryStateText(live, device),
                     modifier = Modifier.weight(1f),
+                    centered = true,
                 )
             }
         }

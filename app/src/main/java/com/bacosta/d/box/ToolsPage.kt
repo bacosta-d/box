@@ -25,9 +25,9 @@ import androidx.compose.material.icons.rounded.AppShortcut
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Inventory
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
@@ -114,7 +114,7 @@ fun ToolsPage(
     onOpenWallpaperGallery: () -> Unit,
     onOpenGhostMode: () -> Unit,
     onOpenTempMail: () -> Unit,
-    onOpenFmhyIndex: () -> Unit,
+    onOpenMusic: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -123,7 +123,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenFmhyIndex) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -187,6 +187,13 @@ fun ToolsPage(
                 category = "网络",
                 icon = Icons.Rounded.MailOutline,
                 onClick = onOpenTempMail,
+            ),
+            ToolItem(
+                title = "音乐",
+                subtitle = "网易云、QQ、酷我、JOOX 搜索播放与下载",
+                category = "网络",
+                icon = Icons.Rounded.LibraryMusic,
+                onClick = onOpenMusic,
             ),
             ToolItem(
                 title = "GitHub 解析",
@@ -264,13 +271,6 @@ fun ToolsPage(
                 category = "美化",
                 icon = Icons.Rounded.Animation,
                 onClick = onOpenBootAnim,
-            ),
-            ToolItem(
-                title = "资源索引",
-                subtitle = "FMHY 分类资源，支持搜索与定期更新",
-                category = "网络",
-                icon = Icons.Rounded.Language,
-                onClick = onOpenFmhyIndex,
             ),
         )
     }

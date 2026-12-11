@@ -1,0 +1,362 @@
+package com.bacosta.d.box.music
+
+import android.content.ComponentName
+import android.content.Context
+import android.util.Log
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * 音乐播放器的进程内门面。
+ *
+ * 播放走 `:media3` 的 MediaSessionService（[MusicPlaybackService]），
+ * 所以退到后台 / 锁屏时由系统媒体通知接管；界面只订阅这里的 [state]。
+ *
+ * 直链要等详情接口解析完才有（且带签名会过期），所以播到哪首才解析哪首：
+ * [playCurrent] 先解析，再把带直链的 MediaItem 交给播放器。
+ */
+object MusicPlayer {
+
+    private const val TAG = "MusicPlayer"
+
+    data class State(
+        val currentUid: String? = null,
+        val isPlaying: Boolean = false,
+        val buffering: Boolean = false,
+        val positionMs: Long = 0L,
+        val durationMs: Long = 0L,
+        val playMode: PlayMode = PlayMode.LIST,
+        val error: String? = null,
+    ) {
+        val progress: Float
+            get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /**
+     * 当前曲目（已解析出直链与歌词的那一份）。
+     *
+     * 界面不能拿 uid 去搜索结果里反查：结果列表里的条目还没解析过，
+     * 没有直链也没有歌词，播放页会一直显示「没有歌词」。
+     */
+    private val _track = MutableStateFlow<MusicTrack?>(null)
+    val track: StateFlow<MusicTrack?> = _track.asStateFlow()
+
+    /** 当前播放队列（uid 顺序），用于上一首 / 下一首与歌词切换。 */
+    private var queue: List<MusicTrack> = emptyList()
+    private var queueIndex: Int = -1
+
+    /** 队列与当前索引：界面订阅它来驱动分页器与播放列表，避免读缓存的旧值。 */
+    private val _queueState = MutableStateFlow(emptyList<MusicTrack>() to -1)
+    val queueState: StateFlow<Pair<List<MusicTrack>, Int>> = _queueState.asStateFlow()
+
+    /** 队列或索引变化时显式发布一次，避免 setter 分两次发中间态。 */
+    private fun publishQueue() {
+        _queueState.value = queue to queueIndex
+    }
+    private var context: Context? = null
+
+    @Volatile
+    private var controller: MediaController? = null
+
+    private var tickerStarted = false
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            sync(player)
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            Log.w(TAG, "playback error: ${error.errorCodeName}", error)
+            _state.update { it.copy(error = "播放失败：${error.errorCodeName}") }
+            // 单首失败不该卡住整个队列：跳到下一首
+            scope.launch {
+                delay(600)
+                next(auto = true)
+            }
+        }
+
+        override fun onMediaItemTransition(
+            mediaItem: androidx.media3.common.MediaItem?,
+            reason: Int,
+        ) {
+            val uid = mediaItem?.mediaId
+            if (!uid.isNullOrBlank()) {
+                val index = queue.indexOfFirst { it.uid == uid }
+                if (index in queue.indices) {
+                    queueIndex = index
+                    publishQueue()
+                    _track.value = queue[index]
+                }
+            }
+            controller?.let { sync(it) }
+        }
+    }
+
+    fun init(context: Context) {
+        if (this.context != null) return
+        this.context = context.applicationContext
+        val app = context.applicationContext
+        // 详情缓存要早于任何 ensureDetails 可用（服务启动前界面就可能先解析）
+        MusicCache.init(app)
+        val token = SessionToken(app, ComponentName(app, MusicPlaybackService::class.java))
+        // buildAsync 在 Builder 上（不是 MediaController 的静态方法）；
+        // 完成回调跑在 application looper（主线程）上，直接执行即可。
+        val future = MediaController.Builder(app, token).buildAsync()
+        future.addListener(
+            {
+                runCatching { future.get() }
+                    .onSuccess { connected ->
+                        controller = connected
+                        connected.addListener(listener)
+                        sync(connected)
+                    }
+                    .onFailure { Log.w(TAG, "controller 连接失败", it) }
+            },
+            MoreExecutors.directExecutor(),
+        )
+        startTicker()
+    }
+
+    /**
+     * 供服务端的懒解析数据源调用：按 mediaId 找已解析好的直链。
+     *
+     * 队列里的曲目在 [playAll] 时已经并发解析过，所以这里通常直接命中；
+     * 命中不了就返回 null，让播放器报一次错并跳到下一首。
+     */
+    fun resolveUri(uri: android.net.Uri): android.net.Uri? {
+        val uid = uri.toString()
+        val track = queue.firstOrNull { it.uid == uid } ?: return null
+        val url = track.audioUrl?.takeIf { it.isNotBlank() } ?: return null
+        return android.net.Uri.parse(url)
+    }
+
+    /**
+     * 播放一批曲目，从 [startIndex] 开始。
+     *
+     * 整队都交给播放器（`setMediaItems`），这样通知栏才知道「有下一首」，
+     * 上一首 / 下一首也由播放器自己按播放模式算，不用界面维护索引。
+     * 直链在入队前并发解析好，没解析出来的曲子会被跳过。
+     */
+    fun playAll(tracks: List<MusicTrack>, startIndex: Int = 0) {
+        if (tracks.isEmpty()) return
+        queue = tracks
+        queueIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        publishQueue()
+        playCurrent()
+    }
+
+    /** 播放单曲（保持当前队列不变，只把这一首插到当前位置）。 */
+    fun playOne(track: MusicTrack) {
+        val existing = queue.indexOfFirst { it.uid == track.uid }
+        if (existing >= 0) {
+            queueIndex = existing
+        } else {
+            queue = queue + track
+            queueIndex = queue.lastIndex
+        }
+        publishQueue()
+        playCurrent()
+    }
+
+    private fun playCurrent() {
+        val player = controller
+        if (player == null) {
+            _state.update { it.copy(error = "播放器尚未就绪") }
+            return
+        }
+        val startAt = queueIndex
+        _state.update { it.copy(error = null, buffering = true, positionMs = 0L) }
+
+        scope.launch {
+            // 直链要先解析出来再入队：详情接口是网络请求，不能在播放器线程上等。
+            // 并发解析（每首 4 个来源里挑一个），整队通常一两秒内就绪。
+            val resolved = coroutineScope {
+                queue.map { track ->
+                    async { runCatching { MusicApi.ensureDetails(track) }.getOrDefault(track) }
+                }.map { it.await() }
+            }
+            // 解析期间用户可能已经切走了：只接受队列没变的情况
+            if (resolved.map { it.uid } != queue.map { it.uid }) return@launch
+            queue = resolved
+
+            val playable = resolved.filter { !it.audioUrl.isNullOrBlank() }
+            if (playable.isEmpty()) {
+                _state.update { it.copy(error = "这一批歌都解析不到播放地址", buffering = false) }
+                return@launch
+            }
+            // 目标曲目解析失败时退到第一首能播的
+            val wanted = resolved.getOrNull(startAt)
+            val startIndex = if (wanted != null && !wanted.audioUrl.isNullOrBlank()) {
+                playable.indexOfFirst { it.uid == wanted.uid }
+            } else {
+                0
+            }
+            if (wanted != null && wanted.audioUrl.isNullOrBlank()) {
+                _state.update { it.copy(error = "「${wanted.displayTitle}」解析不到播放地址，已跳过") }
+            }
+            _track.value = playable.getOrNull(startIndex)
+
+            player.setMediaItems(playable.map { it.toMediaItem() }, startIndex.coerceAtLeast(0), 0L)
+            player.prepare()
+            player.play()
+            applyPlayMode(player)
+            sync(player)
+        }
+    }
+
+    fun togglePlayPause() {
+        val player = controller ?: return
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    /** 上一首 / 下一首交给播放器自己处理（它知道队列与播放模式）。 */
+    fun next(auto: Boolean = false) {
+        val player = controller ?: return
+        if (!player.hasNextMediaItem()) return
+        player.seekToNextMediaItem()
+        player.play()
+    }
+
+    fun previous() {
+        val player = controller ?: return
+        // 播过 3 秒就回到开头，否则才退到上一首（主流播放器的手感）
+        if (player.currentPosition > 3_000L) {
+            player.seekTo(0L)
+            return
+        }
+        if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
+        player.play()
+    }
+
+    fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs.coerceAtLeast(0L))
+        _state.update { it.copy(positionMs = positionMs) }
+    }
+
+    fun cyclePlayMode() {
+        val next = when (_state.value.playMode) {
+            PlayMode.LIST -> PlayMode.SINGLE
+            PlayMode.SINGLE -> PlayMode.SHUFFLE
+            PlayMode.SHUFFLE -> PlayMode.LIST
+        }
+        _state.update { it.copy(playMode = next) }
+        controller?.let { applyPlayMode(it) }
+    }
+
+    /**
+     * 把界面上的播放模式落到 ExoPlayer 上。
+     *
+     * 列表循环 / 单曲循环用 repeatMode，随机用 shuffleModeEnabled；
+     * 单曲循环时播放器自己在播完时重播，不需要界面再插一手。
+     */
+    private fun applyPlayMode(player: Player) {
+        val mode = _state.value.playMode
+        player.repeatMode = if (mode == PlayMode.SINGLE) {
+            Player.REPEAT_MODE_ONE
+        } else {
+            Player.REPEAT_MODE_ALL
+        }
+        player.shuffleModeEnabled = mode == PlayMode.SHUFFLE
+    }
+
+    /** 外部（例如下载时）请求当前曲目的元信息。 */
+    fun currentTrack(): MusicTrack? = queue.getOrNull(queueIndex)
+
+    /** 当前队列（已解析过直链的顺序），播放器页的队列面板与滑动切歌要用。 */
+    fun queue(): List<MusicTrack> = queue
+
+    /** 当前曲目在队列里的位置；队列为空时为 -1。 */
+    fun queueIndex(): Int = queueIndex
+
+    /**
+     * 跳到队列里的第 [index] 首。
+     *
+     * 整队已经在播放器里，所以直接 seek；单首循环模式下 seek 会被播放器的
+     * repeatMode 接管（仍会切过去，只是播完会重复这一首）。
+     */
+    fun playAt(index: Int) {
+        val player = controller ?: return
+        if (index !in queue.indices) return
+        // seekTo 是异步的：此时 player.currentMediaItem 还是旧的，
+        // 绝不能调 sync()（它会从播放器反查索引，把这里刚设的覆盖回旧曲目）。
+        queueIndex = index
+        publishQueue()
+        _track.value = queue.getOrNull(index)
+        _state.update {
+            it.copy(
+                currentUid = queue.getOrNull(index)?.uid,
+                error = null,
+                buffering = true,
+                positionMs = 0L,
+                durationMs = 0L,
+            )
+        }
+        player.seekTo(index, 0L)
+        player.play()
+    }
+
+    /** 停掉播放并清空当前曲目（清空队列时用）。 */
+    fun clear() {
+        queue = emptyList()
+        queueIndex = -1
+        publishQueue()
+        _track.value = null
+        _state.value = State(playMode = _state.value.playMode)
+        controller?.run {
+            stop()
+            clearMediaItems()
+        }
+    }
+
+    private fun sync(player: Player) {
+        val duration = player.duration.takeIf { it > 0L } ?: 0L
+        val uid = player.currentMediaItem?.mediaId
+        // 注意：这里不再从播放器反写 queueIndex / _track。
+        // seekTo 异步，切歌后立刻 sync 读到的是旧曲目，会把索引覆盖回去
+        // （表现为「翻页了但播的还是第一首」）。曲目切换统一由
+        // onMediaItemTransition 处理，那才是播放器真正切过去的时机。
+        _state.update {
+            it.copy(
+                currentUid = uid ?: it.currentUid,
+                isPlaying = player.isPlaying,
+                buffering = player.playbackState == Player.STATE_BUFFERING,
+                positionMs = player.currentPosition.coerceAtLeast(0L),
+                durationMs = duration,
+            )
+        }
+    }
+
+    /** 进度每 500ms 同步一次；播放位置在播放器线程上，读它很便宜。 */
+    private fun startTicker() {
+        if (tickerStarted) return
+        tickerStarted = true
+        scope.launch {
+            while (true) {
+                delay(500L)
+                val player = controller ?: continue
+                if (!player.isPlaying) continue
+                _state.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0L)) }
+            }
+        }
+    }
+}

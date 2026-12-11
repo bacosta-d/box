@@ -1,0 +1,370 @@
+package com.bacosta.d.box.music
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismBarButton
+import io.github.prism.ui.PrismMeter
+import io.github.prism.ui.PrismSearchField
+import io.github.prism.ui.PrismSheetNote
+import io.github.prism.ui.PrismSpinner
+import io.github.prism.ui.PrismType
+
+/**
+ * 播放器主界面（音乐工具的默认页）。
+ *
+ * 布局自上而下：
+ * 1. 大封面卡（占上半屏），卡内底部是当前歌词；
+ * 2. 当前行 + 下一行歌词预览；
+ * 3. 歌名 + 音质 / 来源标签，歌手行；
+ * 4. 进度条；
+ * 5. 底部三个控件：播放模式、播放 / 暂停、播放列表。
+ *
+ * **上下滑动切歌**：整页放进 [VerticalPager]，一页一首歌，滑到相邻页就切歌。
+ * 底部控件与进度条固定在页面外，不跟着滑。
+ */
+@Composable
+fun MusicPlayerScreen(
+    track: MusicTrack?,
+    state: MusicPlayer.State,
+    favorite: Boolean,
+    lyrics: List<LrcLine>,
+    queue: List<MusicTrack>,
+    queueIndex: Int,
+    onSearch: () -> Unit,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onCycleMode: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDownload: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onPlayAt: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPrismColors.current
+    // 没在播歌时也要显示播放器布局（不是空白页）：占位曲目走同一套 UI，
+    // 控件点了就跳搜索（见下面的 onXxx 包装）。
+    val placeholder = remember {
+        MusicTrack(
+            uid = "__placeholder__",
+            source = MusicSource.NETEASE,
+            songId = "",
+            title = "还没有播放",
+            artist = "搜歌名或歌手，点一下就能播放",
+        )
+    }
+    val shown = track ?: placeholder
+    val empty = track == null
+
+    // 当前唱到第几行：最后一条时间不超过播放位置的歌词
+    val active = remember(state.positionMs, lyrics) {
+        if (lyrics.isEmpty()) -1 else lyrics.indexOfLast { it.time <= state.positionMs / 1000.0 }
+    }
+
+    // 分页器跟随播放器：播放器切歌（通知栏、播完自动下一首）时滑过去
+    val pagerState = rememberPagerState(initialPage = queueIndex.coerceAtLeast(0)) {
+        maxOf(1, queue.size)
+    }
+    LaunchedEffect(queueIndex) {
+        val target = queueIndex.coerceAtLeast(0)
+        if (target < pagerState.pageCount && pagerState.currentPage != target) {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+    // 手指滑到新页：切过去。settledPage 是「停稳了」，避免拖动过程中反复触发。
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (page != queueIndex && page in queue.indices) onPlayAt(page)
+        }
+    }
+
+    Column(modifier.fillMaxSize()) {
+        VerticalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            key = { index -> queue.getOrNull(index)?.uid ?: "empty-$index" },
+        ) { page ->
+            val item = queue.getOrNull(page) ?: shown
+            val isCurrent = item.uid == shown.uid
+            TrackPage(
+                track = item,
+                // 空态时封面下方给一行引导文案，代替歌词
+                hint = if (empty) "去搜索一首歌开始播放" else null,
+                lyrics = if (isCurrent) lyrics else emptyList(),
+                active = if (isCurrent) active else -1,
+                error = if (isCurrent) state.error else null,
+            )
+        }
+
+        // 进度条与底部控件固定在页面下方，不参与滑动
+        PrismMeter(
+            fraction = state.progress,
+            height = 4.dp,
+            modifier = Modifier.padding(horizontal = 22.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PrismBarButton(onClick = if (empty) onSearch else onCycleMode) {
+                Icon(
+                    imageVector = when (state.playMode) {
+                        PlayMode.LIST -> Icons.Rounded.Repeat
+                        PlayMode.SINGLE -> Icons.Rounded.RepeatOne
+                        PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
+                    },
+                    contentDescription = state.playMode.label,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            PrismBarButton(onClick = if (empty) onSearch else onToggle) {
+                if (state.buffering) {
+                    PrismSpinner(diameter = 28.dp)
+                } else {
+                    Icon(
+                        if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (state.isPlaying) "暂停" else "播放",
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+            }
+            PrismBarButton(onClick = if (empty) onSearch else onOpenQueue) {
+                Icon(
+                    Icons.Rounded.QueueMusic,
+                    contentDescription = "播放列表",
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 分页里的一页：大封面卡 + 歌词预览 + 歌名歌手。 */
+@Composable
+private fun TrackPage(
+    track: MusicTrack,
+    hint: String? = null,
+    lyrics: List<LrcLine>,
+    active: Int,
+    error: String?,
+) {
+    val colors = LocalPrismColors.current
+    // 三块（封面 / 歌词 / 歌名歌手）用 SpaceBetween 均分剩余空间：
+    // 歌词上下间距一致、整体被抬高，歌名歌手紧贴底部，留白不会堆在某一处。
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 22.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // 大封面卡：**正方形**（高度 = 宽度），不再吃掉整屏剩余高度。
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(colors.onSurface.copy(alpha = 0.06f)),
+        ) {
+            MusicCover(
+                url = track.cover,
+                fill = true,
+                corner = 0.dp,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // 歌词预览：当前行 + 后三行（原来的两行太少，歌名上方空得慌）
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = PrismType.Title3,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else if (lyrics.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (active..minOf(active + 3, lyrics.lastIndex)).forEach { i ->
+                    if (i < 0) return@forEach
+                    val line = lyrics[i]
+                    Text(
+                        text = line.text,
+                        style = if (i == active) PrismType.Title3 else PrismType.Body,
+                        color = if (i == active) colors.onSurface else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = "这首歌没有歌词",
+                style = PrismType.Body,
+                color = colors.onSurfaceVariant,
+            )
+        }
+
+        // 歌名 + 歌手（一组，紧贴底部，与上方歌词之间由 SpaceBetween 均分剩余空间）
+        Column {
+            // 歌名 + 标签行
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = track.displayTitle,
+                    style = PrismType.Title2,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(10.dp))
+                MusicTag(text = track.source.label)
+                track.quality?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.width(6.dp))
+                    MusicTag(text = it)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = track.displayArtist + if (track.album.isNotBlank()) " | ${track.album}" else "",
+                style = PrismType.Body,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (error != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = error,
+                    style = PrismType.Caption1,
+                    color = colors.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** 歌名右侧的小标签：来源、音质。 */
+@Composable
+private fun MusicTag(text: String) {
+    val colors = LocalPrismColors.current
+    Text(
+        text = text,
+        style = PrismType.Caption2,
+        color = colors.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(colors.onSurface.copy(alpha = 0.10f))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+    )
+}
+
+/** 搜索框 + 来源开关，搜索页顶部用。 */
+@Composable
+fun MusicSearchHeader(
+    keyword: String,
+    onKeyword: (String) -> Unit,
+    onSearch: () -> Unit,
+    sources: Set<MusicSource>,
+    onToggleSource: (MusicSource) -> Unit,
+    searching: Boolean,
+) {
+    val colors = LocalPrismColors.current
+    Column(Modifier.fillMaxWidth()) {
+        PrismSearchField(
+            value = keyword,
+            onValueChange = onKeyword,
+            placeholder = "歌名或歌手，回车搜索",
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MusicSource.entries.forEach { source ->
+                val on = source in sources
+                Text(
+                    text = source.label,
+                    style = if (on) PrismType.FootnoteEmphasized else PrismType.Footnote,
+                    color = if (on) colors.primary else colors.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (on) colors.primary.copy(alpha = 0.14f)
+                            else colors.onSurface.copy(alpha = 0.06f),
+                        )
+                        .clickable { onToggleSource(source) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (searching) PrismSpinner(diameter = 18.dp)
+        }
+    }
+}
+
+/** 进度条之外的时长文案；`--:--` 表示还不知道。 */
+internal fun formatMs(ms: Long): String {
+    if (ms <= 0L) return "--:--"
+    val total = ms / 1000
+    return "%d:%02d".format(total / 60, total % 60)
+}

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -89,6 +90,12 @@ enum class DashboardWidget(
         title = "每日必应",
         summary = "今天的必应壁纸，可看大图或设为桌面",
         icon = Icons.Rounded.Image,
+    ),
+    MUSIC(
+        id = "music",
+        title = "音乐",
+        summary = "在面板页直接控制播放，点击进入音乐工具",
+        icon = Icons.Rounded.MusicNote,
     );
 
     companion object {
