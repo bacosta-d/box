@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
@@ -27,6 +26,7 @@ import io.github.prism.ui.PrismType
  *
  * @param current 当前安装的版本名
  * @param onLater 用户点「以后」：调用方记住这个版本，启动检查时不再提示
+ * @param onDownload 用户点「下载」：由调用方带着 APK 链接跳到下载中心
  * @param onDismiss 手势下滑关闭（不记住版本，下次仍可提示）
  */
 @Composable
@@ -34,9 +34,9 @@ fun UpdateSheet(
     update: AppUpdate.Result.Available,
     current: String,
     onLater: () -> Unit,
+    onDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
     val colors = LocalPrismColors.current
     val sizeText = if (update.sizeBytes > 0) {
         "，约 ${update.sizeBytes.formatBytes()}"
@@ -55,7 +55,7 @@ fun UpdateSheet(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "当前 $current，新版本 ${update.versionName}$sizeText。下载与安装交给系统完成，下载后需手动确认安装。",
+            text = "当前 $current，新版本 ${update.versionName}$sizeText。点「下载」跳转到下载中心，确认后由本应用下载，安装仍需手动确认。",
             style = PrismType.Footnote,
             color = colors.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -93,7 +93,7 @@ fun UpdateSheet(
             PrismButton(
                 text = "下载",
                 onClick = {
-                    AppUpdate.openDownload(context, update.apkUrl)
+                    onDownload()
                     onDismiss()
                 },
                 modifier = Modifier.weight(1f),

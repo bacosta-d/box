@@ -172,6 +172,12 @@ fun BoxApp() {
     var bootUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
     // 默认下载器拦截：外部 http(s) / 分享链接先进编辑面板
     var editorPrefill by remember { mutableStateOf<String?>(null) }
+    /** 更新弹窗点「下载」：跳到下载中心的编辑器，预填 APK 链接。 */
+    fun openUpdateDownload(url: String) {
+        editorPrefill = url
+        tab = 2
+        route = Route.Tabs
+    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
         // 冷启动与 onNewIntent 递来的链接。
@@ -272,6 +278,7 @@ fun BoxApp() {
                         prefs.ignoredUpdateVersion = update.versionName
                         bootUpdate = null
                     },
+                    onDownload = { openUpdateDownload(update.apkUrl) },
                     onDismiss = { bootUpdate = null },
                 )
             }
@@ -360,6 +367,7 @@ fun BoxApp() {
                                     prefs.showDashboardCardNames = it
                                 },
                                 onOpenSources = { route = Route.Sources },
+                                onOpenDownloadCenter = { openUpdateDownload(it) },
                                 outputDir = outputDir,
                                 onOutputDir = { outputDir = it; prefs.outputDir = it },
                                 downloadThreads = downloadThreads,

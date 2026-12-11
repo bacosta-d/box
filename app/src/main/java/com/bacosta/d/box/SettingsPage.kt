@@ -98,6 +98,7 @@ fun SettingsPage(
     showDashboardCardNames: Boolean,
     onShowDashboardCardNames: (Boolean) -> Unit,
     onOpenSources: () -> Unit,
+    onOpenDownloadCenter: (String) -> Unit,
     outputDir: String,
     onOutputDir: (String) -> Unit,
     downloadThreads: Int,
@@ -321,6 +322,10 @@ fun SettingsPage(
             update = update,
             current = versionName,
             onLater = { pendingUpdate = null },
+            onDownload = {
+                onOpenDownloadCenter(update.apkUrl)
+                pendingUpdate = null
+            },
             onDismiss = { pendingUpdate = null },
         )
     }
