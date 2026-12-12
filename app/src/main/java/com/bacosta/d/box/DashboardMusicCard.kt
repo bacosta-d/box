@@ -29,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +55,8 @@ import io.github.prism.ui.tabular
 /**
  * 面板页的音乐卡片：不进音乐工具就能控制播放。
  *
- * 布局：封面 + 歌名 / 歌手；第二行是收藏、上一首、播放暂停、下一首、
- * 播放顺序（收藏在最左、播放顺序在最右，三个播放控件居中）；
+ * 布局：封面 + 歌名 / 歌手；第二行是播放顺序、上一首、播放暂停、下一首、
+ * 收藏（播放顺序在最左、收藏在最右，三个播放控件居中）；
  * 最下面一行是进度条与两侧时间。
  *
  * 没在播歌时也显示播放器布局（占位封面 + 控件 + 进度条），点控件进音乐工具搜歌。
@@ -125,26 +127,40 @@ fun DashboardMusicCard(
 
         Spacer(Modifier.height(14.dp))
 
-        // ---- 第二行：收藏在最左，上一首 / 播放暂停 / 下一首居中，播放顺序在最右
-        val favorite = remember(shown.uid, player.currentUid) {
-            library.favorites().any { it.uid == shown.uid }
+        // ---- 第二行：播放顺序在最左，上一首 / 播放暂停 / 下一首居中，收藏在最右
+        // 收藏状态用可观察 state：切换后要立刻变图标（实心 / 空心 + 主题色），
+        // 换歌时按新的 uid 重新读一次收藏表。
+        var favorite by remember(shown.uid) {
+            mutableStateOf(library.favorites().any { it.uid == shown.uid })
         }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CardGlyph(onClick = {
-                if (empty) {
-                    onOpenMusic()
-                } else {
-                    val added = library.toggleFavorite(shown)
-                    toast(context, if (added) "已加入收藏" else "已从收藏移除")
-                }
-            }) {
+            // 播放顺序：列表循环 / 单曲循环 / 随机播放，循环切换。样式与收藏统一（无底色）。
+            CardGlyph(
+                onClick = {
+                    if (empty) {
+                        onOpenMusic()
+                    } else {
+                        val next = when (player.playMode) {
+                            PlayMode.LIST -> PlayMode.SINGLE
+                            PlayMode.SINGLE -> PlayMode.SHUFFLE
+                            PlayMode.SHUFFLE -> PlayMode.LIST
+                        }
+                        MusicPlayer.cyclePlayMode()
+                        toast(context, next.label)
+                    }
+                },
+            ) {
                 Icon(
-                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = if (favorite) "取消收藏" else "收藏",
-                    tint = if (favorite) colors.primary else colors.onSurface,
+                    imageVector = when (player.playMode) {
+                        PlayMode.LIST -> Icons.Rounded.Repeat
+                        PlayMode.SINGLE -> Icons.Rounded.RepeatOne
+                        PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
+                    },
+                    contentDescription = "播放顺序",
+                    tint = colors.onSurface,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -182,32 +198,21 @@ fun DashboardMusicCard(
                 }
             }
             Spacer(Modifier.weight(1f))
-            // 播放顺序：列表循环 / 单曲循环 / 随机播放，循环切换
-            CardGlyph(
-                onClick = {
-                    if (empty) {
-                        onOpenMusic()
-                    } else {
-                        val next = when (player.playMode) {
-                            PlayMode.LIST -> PlayMode.SINGLE
-                            PlayMode.SINGLE -> PlayMode.SHUFFLE
-                            PlayMode.SHUFFLE -> PlayMode.LIST
-                        }
-                        MusicPlayer.cyclePlayMode()
-                        toast(context, next.label)
-                    }
-                },
-                background = colors.onSurface.copy(alpha = 0.08f),
-            ) {
+            // 收藏：实心 + 主题色表示已收藏，空心表示未收藏；点击立即更新
+            CardGlyph(onClick = {
+                if (empty) {
+                    onOpenMusic()
+                } else {
+                    val added = library.toggleFavorite(shown)
+                    favorite = added
+                    toast(context, if (added) "已加入收藏" else "已从收藏移除")
+                }
+            }) {
                 Icon(
-                    imageVector = when (player.playMode) {
-                        PlayMode.LIST -> Icons.Rounded.Repeat
-                        PlayMode.SINGLE -> Icons.Rounded.RepeatOne
-                        PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
-                    },
-                    contentDescription = "播放顺序",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(22.dp),
+                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = if (favorite) "取消收藏" else "收藏",
+                    tint = if (favorite) colors.primary else colors.onSurface,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
