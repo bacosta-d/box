@@ -78,6 +78,9 @@ object MusicPlayer {
     /** 播放请求代次：每次发起播放/清空自增，用于丢弃解析期间的过期结果。 */
     private var playGeneration = 0
 
+    /** 已重试过换签名的曲目 uid，避免一首歌无限重解析。新队列提交时清空。 */
+    private val retriedUids = mutableSetOf<String>()
+
     @Volatile
     private var controller: MediaController? = null
 
@@ -91,10 +94,40 @@ object MusicPlayer {
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             Log.w(TAG, "playback error: ${error.errorCodeName}", error)
             _state.update { it.copy(error = "播放失败：${error.errorCodeName}") }
-            // 单首失败不该卡住整个队列：跳到下一首
-            scope.launch {
-                delay(600)
-                next(auto = true)
+            // ★ 直链带签名会过期：整队入队时解析的直链，轮到后面几首时往往已失效
+            // （酷我 410 / QQ vkey 过期 → ERROR_CODE_IO_BAD_HTTP_STATUS）。
+            // 失败先强制重解析这首歌拿一条新签名重试一次，仍失败再跳下一首。
+            val player = controller
+            val idx = player?.currentMediaItemIndex ?: -1
+            val failed = queue.getOrNull(idx)
+            if (player != null && failed != null && failed.uid !in retriedUids) {
+                retriedUids += failed.uid
+                val gen = playGeneration
+                scope.launch {
+                    val fresh = runCatching { MusicApi.ensureDetails(failed, force = true) }
+                        .getOrDefault(failed)
+                    // 重试期间用户又切了歌（或清空）：别动新队列，直接退出
+                    if (gen != playGeneration) return@launch
+                    if (fresh.audioUrl.isNullOrBlank()) {
+                        next(auto = true)
+                        return@launch
+                    }
+                    // fresh 可能来自换源、uid 不同：一并记下避免反复重试同一首
+                    retriedUids += fresh.uid
+                    queue = queue.toMutableList().also { if (idx in it.indices) it[idx] = fresh }
+                    publishQueue()
+                    _track.value = fresh
+                    _state.update { it.copy(error = null) }
+                    player.replaceMediaItem(idx, fresh.toMediaItem())
+                    player.prepare()
+                    player.play()
+                }
+            } else {
+                // 没有可重试的曲目（或这首已重试过）：跳到下一首，不让一首卡住整队
+                scope.launch {
+                    delay(600)
+                    next(auto = true)
+                }
             }
         }
 
@@ -193,6 +226,7 @@ object MusicPlayer {
         // 结果当成「队列已变」丢弃，表现就是点了歌一直转圈却不出声（实测 2026-12）。
         // playAll / playOne / clear 每次都会 ++generation，这里记下提交时的值，解析完再比对。
         val generation = ++playGeneration
+        retriedUids.clear()  // 新的一批曲目，重试计数从头来
         val submitQueue = queue
         _state.update { it.copy(error = null, buffering = true, positionMs = 0L) }
 

@@ -268,37 +268,49 @@ object MusicApi {
      * 缓存里存的是「解析结果」而不是原始响应：同一首歌的直链与歌词各来源字段名不同，
      * 存成统一的 JSON 省得下次再解析一遍字段。
      */
-    suspend fun ensureDetails(track: MusicTrack): MusicTrack = withContext(Dispatchers.IO) {
-        if (track.loaded && !track.audioUrl.isNullOrBlank()) return@withContext track
+    suspend fun ensureDetails(track: MusicTrack, force: Boolean = false): MusicTrack =
+        withContext(Dispatchers.IO) {
+            // ★ 直链带签名（QQ vkey / 酷我 / JOOX），有效期远短于详情缓存的 6 小时。
+            // 已解析曲目若直链已失效就不能直接返回，必须重新解析；播放失败重试时传
+            // force=true 强制走网络拿一条全新签名。
+            if (!force && track.loaded && isPlayableUrl(track.audioUrl)) return@withContext track
 
-        val key = cacheKey(track)
-        MusicCache.readDetails(key)?.let { cached ->
-            runCatching { trackFromJson(JSONObject(cached)) }.getOrNull()
-                ?.let { return@withContext it }
-        }
-
-        var resolved = runCatching {
-            when (track.source) {
-                MusicSource.NETEASE -> neteaseDetails(track)
-                MusicSource.KUWO -> kuwoDetails(track)
-                MusicSource.JOOX -> jooxDetails(track)
-                MusicSource.QQ -> qqDetails(track)
+            val key = cacheKey(track)
+            if (!force) {
+                MusicCache.readDetails(key)?.let { cached ->
+                    runCatching { trackFromJson(JSONObject(cached)) }.getOrNull()
+                        ?.takeIf { isPlayableUrl(it.audioUrl) }  // 缓存里的旧签名过期就作废
+                        ?.let { return@withContext it }
+                }
             }
-        }.getOrDefault(track)
 
-        // ★ 网易云的 outer/url 对未登录用户大面积失效：302 到 /404、返回 HTML。
-        // 直接交给播放器就是 PARSING_CONTAINER_UNSUPPORTED。
-        // 探一次，失效就按「歌名 + 歌手」到其它来源找一首能播的。
-        if (resolved.source == MusicSource.NETEASE && !isPlayableUrl(resolved.audioUrl)) {
-            fallbackSource(track)?.let { resolved = it }
-        }
+            var resolved = runCatching {
+                when (track.source) {
+                    MusicSource.NETEASE -> neteaseDetails(track)
+                    MusicSource.KUWO -> kuwoDetails(track)
+                    MusicSource.JOOX -> jooxDetails(track)
+                    MusicSource.QQ -> qqDetails(track)
+                }
+            }.getOrDefault(track)
 
-        // 只有真的解析出了可播直链才缓存：空结果 / 404 链接缓存下来会一直坑后面
-        if (resolved.loaded && isPlayableUrl(resolved.audioUrl)) {
-            MusicCache.writeDetails(key, trackToJson(resolved).toString())
+            // ★ 任何来源解析出的直链都要探测：失效的（网易云 /404、酷我 410、
+            // QQ vkey 过期等）按「歌名 + 歌手」到其它来源找一首能播的。
+            // 之前只对网易云做兜底，酷我 / QQ / JOOX 的过期直链被直接交给播放器 →
+            // ERROR_CODE_IO_BAD_HTTP_STATUS → 自动跳过，表现为很多歌播不了。
+            var playable = isPlayableUrl(resolved.audioUrl)
+            if (!playable) {
+                fallbackSource(track)?.let {
+                    resolved = it
+                    playable = isPlayableUrl(it.audioUrl)
+                }
+            }
+
+            // 只有真的探测出可播直链才缓存，避免把过期链接写回去继续坑后面
+            if (resolved.loaded && playable) {
+                MusicCache.writeDetails(key, trackToJson(resolved).toString())
+            }
+            resolved
         }
-        resolved
-    }
 
     /**
      * 直链可用性探测：发一个 Range 0-0 请求，只接受 2xx 且响应是音频。
