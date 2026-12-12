@@ -75,6 +75,9 @@ object MusicPlayer {
     }
     private var context: Context? = null
 
+    /** 播放请求代次：每次发起播放/清空自增，用于丢弃解析期间的过期结果。 */
+    private var playGeneration = 0
+
     @Volatile
     private var controller: MediaController? = null
 
@@ -185,18 +188,24 @@ object MusicPlayer {
             return
         }
         val startAt = queueIndex
+        // 用「代次」判断解析期间用户是否又切了歌。不能用 uid 列表比对：换源兜底会把
+        // 网易云这类失效来源的曲目换成别的来源，uid 随之改变，旧比对会把正常的兜底
+        // 结果当成「队列已变」丢弃，表现就是点了歌一直转圈却不出声（实测 2026-12）。
+        // playAll / playOne / clear 每次都会 ++generation，这里记下提交时的值，解析完再比对。
+        val generation = ++playGeneration
+        val submitQueue = queue
         _state.update { it.copy(error = null, buffering = true, positionMs = 0L) }
 
         scope.launch {
             // 直链要先解析出来再入队：详情接口是网络请求，不能在播放器线程上等。
             // 并发解析（每首 4 个来源里挑一个），整队通常一两秒内就绪。
             val resolved = coroutineScope {
-                queue.map { track ->
+                submitQueue.map { track ->
                     async { runCatching { MusicApi.ensureDetails(track) }.getOrDefault(track) }
                 }.map { it.await() }
             }
-            // 解析期间用户可能已经切走了：只接受队列没变的情况
-            if (resolved.map { it.uid } != queue.map { it.uid }) return@launch
+            // 解析期间用户又发起了一次播放（或清空），丢弃这次的过期结果
+            if (generation != playGeneration) return@launch
             queue = resolved
 
             val playable = resolved.filter { !it.audioUrl.isNullOrBlank() }
@@ -317,6 +326,7 @@ object MusicPlayer {
 
     /** 停掉播放并清空当前曲目（清空队列时用）。 */
     fun clear() {
+        playGeneration++  // 让正在解析的旧队列结果作废
         queue = emptyList()
         queueIndex = -1
         publishQueue()

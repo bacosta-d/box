@@ -457,7 +457,10 @@ object MusicApi {
     }
 
     private fun kuwoDetail(keyword: String, n: Int): JSONObject? {
-        val url = "https://oiapi.net/api/Kuwo?msg=${BoxFormat.urlEncode(keyword)}&n=$n&br=0"
+        // br=1（flac）与 br=0（ogg/aac）哪档可播上游会变：2026-12 实测 br=0 的
+        // kw-er.kuwo.cn 直链大面积 410 Gone，br=1 反而稳定 206（audio/x-flac）。
+        // 这里改回 br=1；ensureDetails 仍会对直链做可用性探测，万一再失效可兜底换源。
+        val url = "https://oiapi.net/api/Kuwo?msg=${BoxFormat.urlEncode(keyword)}&n=$n&br=1"
         val data = getJson(url)?.optJSONObject("data") ?: return null
         return data.takeIf { it.optString("song").isNotBlank() }
     }
