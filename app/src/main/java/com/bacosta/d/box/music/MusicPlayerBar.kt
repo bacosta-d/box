@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
@@ -142,10 +143,17 @@ fun MusicPlayerScreen(
                 lyrics = if (isCurrent) lyrics else emptyList(),
                 active = if (isCurrent) active else -1,
                 error = if (isCurrent) state.error else null,
+                // 收藏 / 下载只挂在当前这一页的歌手名下方；空态点了就跳搜索
+                favorite = favorite,
+                showActions = isCurrent,
+                onToggleFavorite = if (empty) onSearch else onToggleFavorite,
+                onDownload = if (empty) onSearch else onDownload,
             )
         }
 
-        // 进度条与底部控件固定在页面下方，不参与滑动
+        // 进度条与底部控件固定在页面下方，不参与滑动。
+        // 与上方歌手信息留出更宽的间距，避免歌手名贴着进度条。
+        Spacer(Modifier.height(16.dp))
         PrismMeter(
             fraction = state.progress,
             height = 4.dp,
@@ -201,6 +209,10 @@ private fun TrackPage(
     lyrics: List<LrcLine>,
     active: Int,
     error: String?,
+    favorite: Boolean = false,
+    showActions: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onDownload: () -> Unit = {},
 ) {
     val colors = LocalPrismColors.current
     // 三块（封面 / 歌词 / 歌名歌手）用 SpaceBetween 均分剩余空间：
@@ -283,6 +295,32 @@ private fun TrackPage(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
+            // 歌手名下方：收藏 + 下载（从播放列表挪过来）
+            if (showActions) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PrismBarButton(onClick = onToggleFavorite) {
+                        Icon(
+                            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = if (favorite) "取消收藏" else "收藏",
+                            tint = if (favorite) colors.primary else colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    PrismBarButton(onClick = onDownload) {
+                        Icon(
+                            Icons.Rounded.Download,
+                            contentDescription = "下载",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
 
             if (error != null) {
                 Spacer(Modifier.height(6.dp))

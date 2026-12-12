@@ -654,14 +654,11 @@ fun MusicPage(onBack: () -> Unit) {
                             QueueRow(
                                 track = item,
                                 playing = index == queueIndex,
-                                favorite = favorites.any { it.uid == item.uid },
                                 showDivider = index != queue.lastIndex,
                                 onPlay = {
                                     MusicPlayer.playAt(index)
                                     showQueue = false
                                 },
-                                onToggleFavorite = { toggleFavorite(item) },
-                                onDownload = { download(item) },
                             )
                         }
                     }
@@ -824,21 +821,17 @@ fun MusicPage(onBack: () -> Unit) {
     }
 }
 
-/** 播放列表的一行：封面 + 歌名 / 歌手，歌手名称下方是收藏与下载两个按钮。 */
+/** 播放列表的一行：封面 + 歌名 / 歌手（收藏与下载已挪到播放器页）。 */
 @Composable
 private fun QueueRow(
     track: MusicTrack,
     playing: Boolean,
-    favorite: Boolean,
     showDivider: Boolean,
     onPlay: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onDownload: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val leadingInset = ListInset.leading()
     val trailingInset = ListInset.trailing()
-    // 歌名 / 歌手从封面右侧开始，按钮也按这个起点对齐到歌手名称下方
     val titleStart = leadingInset + PrismMetrics.listLeadingSlot + PrismMetrics.listTitleGap
 
     PrismPressSurface(
@@ -882,35 +875,6 @@ private fun QueueRow(
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            // 歌手名称下方：收藏 + 下载
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = titleStart,
-                        end = trailingInset,
-                        bottom = PrismMetrics.listTwoLinePadding,
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PrismBarButton(onClick = onToggleFavorite) {
-                    Icon(
-                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (favorite) "取消收藏" else "收藏",
-                        tint = if (favorite) colors.primary else colors.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                PrismBarButton(onClick = onDownload) {
-                    Icon(
-                        Icons.Rounded.Download,
-                        contentDescription = "下载",
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
