@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -128,6 +129,9 @@ object RadioPlayer {
         if (mediaId == null || !mediaId.startsWith(UID_PREFIX)) {
             // 当前不是电台在播：清掉当前台，面板上的电台卡片随之消失
             if (_current.value != null) _current.value = null
+            if (_state.value.isPlaying || _state.value.buffering) {
+                _state.update { it.copy(isPlaying = false, buffering = false) }
+            }
             return
         }
         _state.update {
@@ -158,6 +162,7 @@ object RadioPlayer {
             path.endsWith(".m4a") || path.endsWith(".aac") -> "audio/mp4"
             path.endsWith(".ogg") -> "audio/ogg"
             path.endsWith(".opus") -> "audio/opus"
+            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
             else -> null
         }
     }

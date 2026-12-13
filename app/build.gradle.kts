@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 29
-        versionName = "1.4.8"
+        versionCode = 30
+        versionName = "1.4.9"
     }
 
     signingConfigs {
@@ -75,9 +75,11 @@ dependencies {
     // 云盘解析与视频解析：YunX 的解析层移植（夸克 / UC / 蓝奏 / 抖音 / 快手 / 微博 / B 站 …）
     implementation(project(":parse"))
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.palette:palette:1.0.0")
     // 音乐工具（musicsquare 移植）的播放器：ExoPlayer 走 MediaCodec 硬解，
     // session 给后台播放与系统媒体通知；guava 只为 MediaController.buildAsync 的 ListenableFuture。
     implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
     implementation("com.google.guava:guava:33.4.8-jre")
     implementation("androidx.compose.animation:animation")

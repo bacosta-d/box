@@ -67,17 +67,26 @@ fun DashboardCard(
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(20.dp),
+    /** 内容是否贴边铺满整张卡片（图片卡用）：此时标题自带内边距，内容不再留白。 */
+    fullBleed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val showName = LocalShowCardNames.current
     PrismCard(
         modifier = modifier,
-        padding = padding,
+        padding = if (fullBleed) PaddingValues(0.dp) else padding,
         radius = PrismCorners.dashboardCard,
     ) {
         if (showName) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = if (fullBleed) {
+                    Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)
+                } else {
+                    Modifier
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 icon()
                 Spacer(Modifier.width(10.dp))
                 Text(text = title, style = PrismType.Headline, color = colors.onSurface)

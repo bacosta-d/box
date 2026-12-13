@@ -31,15 +31,18 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,6 +109,25 @@ fun MusicPage(onBack: () -> Unit) {
     val currentTrack by MusicPlayer.track.collectAsStateWithLifecycle()
 
     var view by remember { mutableStateOf(MusicView.PLAYER) }
+
+    // 播放页整屏莫奈渐变：封面主色 → 渐变 Brush + 白字配色。
+    val playerCover = currentTrack?.cover
+    val playerSeed by produceState<Color?>(
+        initialValue = CoverMonet.cachedSeed(playerCover),
+        playerCover,
+    ) {
+        value = CoverMonet.loadSeed(playerCover)
+    }
+    val playerBrush = remember(playerSeed, colors.dark) {
+        CoverMonet.gradient(playerSeed, colors.dark)
+    }
+    val playerColors = remember(playerSeed, colors.dark, playerBrush) {
+        val seed = playerSeed
+        if (seed == null || playerBrush == null) colors
+        else CoverMonet.whiteInkScheme(seed, colors.dark)
+    }
+    val playerBackground = playerBrush.takeIf { view == MusicView.PLAYER }
+    val topBarColors = if (playerBackground != null) playerColors else colors
 
     // 从通知栏点回来时，MusicPage 可能是重建的（App 被回收后），
     // 也可能还停在搜索 / 歌单二级页；通知栏的语义是「回到播放器」，所以进页就复位。
@@ -318,13 +340,16 @@ fun MusicPage(onBack: () -> Unit) {
         subtitle = subtitle,
         leading = { BoxBackGlyph() },
         leadingOnClick = { if (view == MusicView.PLAYER) onBack() else view = MusicView.PLAYER },
+        background = playerBackground,
+        transparentBar = playerBackground != null,
+        barColors = if (playerBackground != null) playerColors else null,
         actions = {
             if (view != MusicView.SEARCH) {
                 PrismBarButton(onClick = { view = MusicView.SEARCH }) {
                     Icon(
                         Icons.Rounded.Search,
                         contentDescription = "搜索",
-                        tint = colors.onSurface,
+                        tint = topBarColors.onSurface,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -337,7 +362,7 @@ fun MusicPage(onBack: () -> Unit) {
                     Icon(
                         Icons.Rounded.PlaylistAdd,
                         contentDescription = "歌单与收藏",
-                        tint = colors.onSurface,
+                        tint = topBarColors.onSurface,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -345,6 +370,9 @@ fun MusicPage(onBack: () -> Unit) {
         },
     ) { padding ->
         val top = padding.calculateTopPadding()
+        CompositionLocalProvider(
+            LocalPrismColors provides if (playerBackground != null) playerColors else colors,
+        ) {
         when (view) {
             MusicView.PLAYER -> {
                 MusicPlayerScreen(
@@ -370,7 +398,7 @@ fun MusicPage(onBack: () -> Unit) {
                     onPlayAt = { MusicPlayer.playAt(it) },
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = top, bottom = 24.dp),
+                        .padding(top = top),
                 )
             }
 
@@ -633,6 +661,7 @@ fun MusicPage(onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 

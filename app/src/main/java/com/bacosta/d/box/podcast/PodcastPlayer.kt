@@ -165,13 +165,13 @@ object PodcastPlayer {
         _current.value = queue[startIndex]
         currentIndexForSave = startIndex
         publishQueue()
-        ownsPlayback = true
-        AppPlayer.activatePodcast()
         val player = controller
         if (player == null) {
             _state.update { it.copy(error = "播放器尚未就绪") }
             return
         }
+        ownsPlayback = true
+        AppPlayer.activatePodcast()
         _state.update { it.copy(error = null, buffering = true, positionMs = 0L) }
         savePlaylist()
         player.setMediaItems(queue.map { it.toMediaItem() }, startIndex, resumePositionMs.coerceAtLeast(0L))
@@ -257,6 +257,15 @@ object PodcastPlayer {
     private var currentIndexForSave = -1
 
     private fun sync(player: Player) {
+        // 共享播放器已经交给音乐 / 电台时，播客页只保留自己的队列，
+        // 不读取对方的播放态与进度。
+        if (AppPlayer.kind.value != AppPlayer.Kind.PODCAST) {
+            if (_current.value != null) _current.value = null
+            if (_state.value.isPlaying || _state.value.buffering) {
+                _state.update { it.copy(isPlaying = false, buffering = false) }
+            }
+            return
+        }
         // 只同步播客自己的条目：当前不是播客在播时，把当前单集清掉，迷你条随之消失
         val mediaId = player.currentMediaItem?.mediaId
         if (mediaId == null || !mediaId.startsWith(UID_PREFIX)) {

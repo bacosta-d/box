@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -135,6 +136,8 @@ fun PrismPressSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     fill: Color? = null,
+    /** 渐变底色；设置后优先于 [fill]。 */
+    brush: Brush? = null,
     enabled: Boolean = true,
     delay: Boolean = true,
     pressScale: Float = 1f,
@@ -144,7 +147,13 @@ fun PrismPressSurface(
 ) {
     val base = modifier
         .clip(shape)
-        .then(if (fill != null) Modifier.background(fill) else Modifier)
+        .then(
+            when {
+                brush != null -> Modifier.background(brush)
+                fill != null -> Modifier.background(fill)
+                else -> Modifier
+            },
+        )
     if (onClick == null || !enabled) {
         Box(base) { content() }
     } else {

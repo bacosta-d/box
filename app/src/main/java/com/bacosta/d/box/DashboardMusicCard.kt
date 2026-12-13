@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +73,7 @@ fun DashboardMusicCard(
     onOpenRadio: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val colors = LocalPrismColors.current
+    val baseColors = LocalPrismColors.current
     val library = remember { MusicLibrary(context) }
 
     // 面板页可能先于工具启动，控制器在这里就连上
@@ -147,13 +148,33 @@ fun DashboardMusicCard(
             progress = 0f
         }
     }
+
+    // 封面 → 莫奈渐变：主色从封面图提取，渐变与白字配色统一由 CoverMonet 生成。
+    var coverSeed by remember(cover) { mutableStateOf(CoverMonet.cachedSeed(cover)) }
+    LaunchedEffect(cover) {
+        coverSeed = CoverMonet.loadSeed(cover)
+    }
+    val seedColor = coverSeed
+    val cardBrush = remember(seedColor, baseColors.dark) {
+        CoverMonet.gradient(seedColor, baseColors.dark)
+    }
+    val colors = remember(seedColor, baseColors.dark, cardBrush) {
+        if (seedColor == null || cardBrush == null) {
+            baseColors
+        } else {
+            CoverMonet.whiteInkScheme(seedColor, baseColors.dark)
+        }
+    }
+
     val empty = !isPodcast && !isMusic && !isRadio
     val openActive = if (isPodcast) onOpenPodcast else if (isRadio) onOpenRadio else onOpenMusic
 
+    CompositionLocalProvider(LocalPrismColors provides colors) {
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
         padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         radius = PrismCorners.xl,
+        brush = cardBrush,
     ) {
         // ---- 第一行：封面 + 标题 / 副标题
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -327,6 +348,7 @@ fun DashboardMusicCard(
                 color = colors.onSurfaceVariant,
             )
         }
+    }
     }
 }
 

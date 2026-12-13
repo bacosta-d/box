@@ -144,7 +144,7 @@ fun ParseCard(
             )
         },
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(18.dp),
+        fullBleed = true,
     ) {
         // 没有解析按钮：粘贴链接后按键盘回车（Go）触发
         PrismSearchField(
@@ -154,32 +154,41 @@ fun ParseCard(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { parse() }),
         )
-        if (busy) {
-            BoxLoadingHint("正在取直链…", modifier = Modifier.fillMaxWidth())
-        }
-        error?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, style = PrismType.Footnote, color = colors.destructive)
-        }
-        val result = draft
-        if (result != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "${result.kind} · ${result.title}",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "${result.options.count { !it.folder }} 个可下载条目，去下载中心勾选",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
-            )
-            if (showOpenButton) {
-                Spacer(Modifier.height(10.dp))
-                PrismButton(text = "去下载中心选择", onClick = onOpenDownloads)
+        // 搜索框贴边铺满整张卡片；解析结果等文字内容仍保留内边距，避免贴着卡片边缘
+        if (busy || error != null || draft != null) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
+            ) {
+                if (busy) {
+                    BoxLoadingHint("正在取直链…", modifier = Modifier.fillMaxWidth())
+                }
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, style = PrismType.Footnote, color = colors.destructive)
+                }
+                val result = draft
+                if (result != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "${result.kind} · ${result.title}",
+                        style = PrismType.Footnote,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "${result.options.count { !it.folder }} 个可下载条目，去下载中心勾选",
+                        style = PrismType.Footnote,
+                        color = colors.onSurfaceVariant,
+                    )
+                    if (showOpenButton) {
+                        Spacer(Modifier.height(10.dp))
+                        PrismButton(text = "去下载中心选择", onClick = onOpenDownloads)
+                    }
+                }
             }
         }
     }

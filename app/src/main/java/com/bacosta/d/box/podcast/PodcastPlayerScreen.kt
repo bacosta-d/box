@@ -86,7 +86,8 @@ fun PodcastPlayerScreen(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            key = { index -> queue.getOrNull(index)?.episode?.uid ?: "empty-$index" },
+            // 同一集可能在不同订阅里出现，key 带上页码避免重复 key 崩溃
+            key = { index -> "${queue.getOrNull(index)?.episode?.uid ?: "empty"}#$index" },
         ) { page ->
             val shown = queue.getOrNull(page) ?: item
             EpisodePage(

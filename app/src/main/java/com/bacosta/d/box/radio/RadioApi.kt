@@ -13,6 +13,9 @@ import org.json.JSONArray
  * 国家 / 地区切换，避免混进海外电台。条目自带 `url_resolved`
  * （可直接播放的流地址），请求带一个标识 UA，符合该服务对客户端的要求。
  *
+ * HLS（.m3u8）流也会保留：app 已引入 media3 的 HLS 扩展，国内大量
+ * 央广 / 国际台只提供 HLS，丢掉它们会让可用电台少掉一半。
+ *
  * 服务在全球有多个镜像，任意一个可能临时不可用，所以 [request] 会按
  * 镜像列表逐个尝试，第一个成功的即返回。
  *
@@ -46,6 +49,12 @@ object RadioApi {
         "pop" to "流行",
         "classical" to "古典",
         "jazz" to "爵士",
+        "entertainment" to "娱乐",
+        "crosstalk" to "相声",
+        "storytelling" to "故事",
+        "traffic" to "交通",
+        "oldies" to "怀旧",
+        "culture" to "文化",
     )
 
     /** 国内点击量最高的电台，按 [offset] 已加载条数续页。 */
@@ -105,41 +114,42 @@ object RadioApi {
         }
     }
 
-    private fun request(path: String): List<RadioStation> {
+    private data class Page(val rawCount: Int, val stations: List<RadioStation>)
+
+    private fun request(path: String): Page {
         for (base in mirrors) {
             val array = runCatching { getJsonArray(base + path) }.getOrNull() ?: continue
-            return parse(array)
+            return Page(array.length(), parse(array))
         }
-        return emptyList()
+        return Page(0, emptyList())
     }
 
     /**
      * 补拉直到凑满一页。
      *
-     * 目录的一页里混着 HLS 流（本项目没有 media3-hls 扩展，必须丢掉）和没有流地址的条目，
-     * 过滤后往往只剩一半甚至更少。原实现因此一页 24 条常常只剩 11 条，
-     * 而且「返回不足一页即视为到底」会把这种**过滤造成的短页**误判成数据耗尽，
-     * 于是出现「全部 11 个就到底、音乐分类反而 13 个」的怪现象。
+     * 目录的一页里混着没有流地址 / 没有名称的条目，过滤后可能不足一页。
+     * 如果把「过滤后不足一页」当成到底，就会把这种**过滤造成的短页**
+     * 误判成数据耗尽，于是出现「全部 11 个就到底」的怪现象。
      *
-     * 这里按过滤前的原始条数推进 offset：只要目录还在返回整页数据，就继续往后要，
+     * 这里按过滤前的原始条数（[Page.rawCount]）推进 offset：只要目录还在返回整页数据，就继续往后要，
      * 直到本页可用条目凑够 [want] 或目录真的没货（原始页不满）。
      */
     private fun paged(
         want: Int,
-        fetch: (offset: Int, limit: Int) -> List<RadioStation>,
+        fetch: (offset: Int, limit: Int) -> Page,
     ): List<RadioStation> {
         val out = ArrayList<RadioStation>(want)
         var offset = 0
         var rounds = 0
-        // 最多补给 6 轮：防止目录里整片 HLS 台把界面卡在一次加载里
+        // 最多补给 6 轮：防止目录里整片无流地址台把界面卡在一次加载里
         while (out.size < want && rounds < 6) {
             rounds++
             val raw = want - out.size
             val batch = fetch(offset, raw)
-            out += batch
+            out += batch.stations
             // 目录这一页本身就取不满 → 真的到底了
-            if (batch.size < raw) break
-            offset += batch.size
+            if (batch.rawCount < raw) break
+            offset += batch.rawCount
         }
         return out
     }
@@ -163,10 +173,6 @@ object RadioApi {
             val name = o.optString("name", "").trim().ifBlank { return@mapNotNull null }
             val stream = o.optString("url_resolved", "").ifBlank { o.optString("url", "") }
                 .trim().ifBlank { return@mapNotNull null }
-            // 没有 media3-hls 扩展，HLS 流（.m3u8）交给 ExoPlayer 只会报错，直接丢掉。
-            if (o.optInt("hls", 0) == 1 || stream.contains(".m3u8", ignoreCase = true)) {
-                return@mapNotNull null
-            }
             RadioStation(
                 uuid = o.optString("stationuuid", ""),
                 name = name,

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -71,7 +73,7 @@ data class ToolItem(
     val onClick: () -> Unit,
 )
 
-private val categories = listOf("全部", "系统", "网络", "美化", "其他")
+private val categories = listOf("全部", "系统", "网络", "美化", "娱乐", "其他")
 
 /**
  * 工具箱最近一次构建出来的工具列表（含各工具的 onClick）。
@@ -195,21 +197,21 @@ fun ToolsPage(
             ToolItem(
                 title = "音乐",
                 subtitle = "网易云、QQ、酷我、JOOX 搜索播放与下载",
-                category = "网络",
+                category = "娱乐",
                 icon = Icons.Rounded.LibraryMusic,
                 onClick = onOpenMusic,
             ),
             ToolItem(
                 title = "播客",
                 subtitle = "RSS 订阅、Apple 发现、单集播放与下载",
-                category = "网络",
+                category = "娱乐",
                 icon = Icons.Rounded.Podcasts,
                 onClick = onOpenPodcast,
             ),
             ToolItem(
                 title = "电台",
                 subtitle = "国内在线电台，按标签与关键词收听",
-                category = "网络",
+                category = "娱乐",
                 icon = Icons.Rounded.Radio,
                 onClick = onOpenRadio,
             ),
@@ -346,7 +348,9 @@ fun ToolsPage(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     categories.forEachIndexed { index, name ->

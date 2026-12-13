@@ -4,9 +4,8 @@ package com.bacosta.d.box.radio
  * 在线电台目录里的一台电台。
  *
  * 数据源是 radio-browser.info 的公开目录：条目带一个稳定 [uuid]、
- * 若干流地址，以及最后一次连通性检查的结果。我们只用 `url_resolved`
- * （目录已解析过的直链），并在解析时丢掉 HLS 流——本项目没引入
- * media3-hls 扩展，HLS 地址交给 ExoPlayer 只会播放失败。
+ * 若干流地址，以及最后一次连通性检查的结果。优先用 `url_resolved`
+ * （目录已解析过的直链）；MP3 / AAC / HLS 等媒体类型都交给 ExoPlayer 播放。
  */
 data class RadioStation(
     /** 目录唯一 id，用于收藏去重与点击上报。 */

@@ -226,9 +226,14 @@ object MusicPlayer {
         if (tracks.isEmpty()) return
         // 与播客共用通知：现在轮到音乐占用播放器
         PodcastPlayer.ownsPlayback = false
-        AppPlayer.activateMusic()
-        queue = tracks
-        queueIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        // 搜索结果 / 多页加载可能出现同一首歌（同 uid）多条；Pager 用 uid 做 key，
+        // 重复 key 会直接抛 IllegalArgumentException 让 App 崩溃。这里先按 uid 去重。
+        val selected = tracks.getOrNull(startIndex)
+        val unique = tracks.distinctBy { it.uid }
+        queue = unique
+        queueIndex = selected?.let { s -> unique.indexOfFirst { it.uid == s.uid } }
+            ?.takeIf { it >= 0 }
+            ?: startIndex.coerceIn(0, unique.lastIndex)
         publishQueue()
         savePlaylist()
         playCurrent()
@@ -237,14 +242,11 @@ object MusicPlayer {
     /** 播放单曲（保持当前队列不变，只把这一首插到当前位置）。 */
     fun playOne(track: MusicTrack) {
         PodcastPlayer.ownsPlayback = false
-        AppPlayer.activateMusic()
-        val existing = queue.indexOfFirst { it.uid == track.uid }
-        if (existing >= 0) {
-            queueIndex = existing
-        } else {
-            queue = queue + track
-            queueIndex = queue.lastIndex
-        }
+        // 顺手把历史队列里可能残留的重复项清掉
+        val base = queue.distinctBy { it.uid }
+        val existing = base.indexOfFirst { it.uid == track.uid }
+        queue = if (existing >= 0) base else base + track
+        queueIndex = if (existing >= 0) existing else queue.lastIndex
         publishQueue()
         savePlaylist()
         playCurrent()
@@ -256,6 +258,9 @@ object MusicPlayer {
             _state.update { it.copy(error = "播放器尚未就绪") }
             return
         }
+        // 控制器就绪、真正要开播了，才登记为当前占用者：从播客 / 电台手里接管共享播放器。
+        PodcastPlayer.ownsPlayback = false
+        AppPlayer.activateMusic()
         val startAt = queueIndex
         // 用「代次」判断解析期间用户是否又切了歌。不能用 uid 列表比对：换源兜底会把
         // 网易云这类失效来源的曲目换成别的来源，uid 随之改变，旧比对会把正常的兜底
@@ -304,12 +309,27 @@ object MusicPlayer {
     }
 
     fun togglePlayPause() {
+        // 音乐页的播放键在播客 / 电台占用播放器时，应把音乐接管回来，
+        // 不能直接 toggle 共享 ExoPlayer（那会暂停 / 继续播客）。
+        if (AppPlayer.kind.value != AppPlayer.Kind.MUSIC) {
+            if (queue.isEmpty()) return
+            playCurrent()
+            return
+        }
         val player = controller ?: return
         if (player.isPlaying) player.pause() else player.play()
     }
 
     /** 上一首 / 下一首交给播放器自己处理（它知道队列与播放模式）。 */
     fun next(auto: Boolean = false) {
+        if (AppPlayer.kind.value != AppPlayer.Kind.MUSIC) {
+            if (queue.isEmpty()) return
+            val nextIndex = if (queueIndex + 1 in queue.indices) queueIndex + 1 else 0
+            queueIndex = nextIndex
+            publishQueue()
+            playCurrent()
+            return
+        }
         val player = controller ?: return
         if (!player.hasNextMediaItem()) return
         player.seekToNextMediaItem()
@@ -317,6 +337,14 @@ object MusicPlayer {
     }
 
     fun previous() {
+        if (AppPlayer.kind.value != AppPlayer.Kind.MUSIC) {
+            if (queue.isEmpty()) return
+            val prevIndex = (queueIndex - 1).coerceAtLeast(0)
+            queueIndex = prevIndex
+            publishQueue()
+            playCurrent()
+            return
+        }
         val player = controller ?: return
         // 播过 3 秒就回到开头，否则才退到上一首（主流播放器的手感）
         if (player.currentPosition > 3_000L) {
@@ -328,6 +356,8 @@ object MusicPlayer {
     }
 
     fun seekTo(positionMs: Long) {
+        // 不能把音乐页的进度条 seek 到共享 ExoPlayer 当前正在播的播客 / 电台上。
+        if (AppPlayer.kind.value != AppPlayer.Kind.MUSIC) return
         controller?.seekTo(positionMs.coerceAtLeast(0L))
         _state.update { it.copy(positionMs = positionMs) }
     }
@@ -390,6 +420,12 @@ object MusicPlayer {
                 durationMs = 0L,
             )
         }
+        // 滑动切歌时如果播客 / 电台仍占着共享播放器，先重建成音乐队列，
+        // 否则 seekTo(index) 会落到播客的队列上（用户看到的是播客被切集）。
+        if (AppPlayer.kind.value != AppPlayer.Kind.MUSIC) {
+            playCurrent()
+            return
+        }
         player.seekTo(index, 0L)
         player.play()
     }
@@ -409,6 +445,14 @@ object MusicPlayer {
     }
 
     private fun sync(player: Player) {
+        // 共享播放器由播客 / 电台占用时，音乐页只保留自己的曲目与暂停态，
+        // 不读取对方的 isPlaying / position / buffering。
+        if (AppPlayer.kind.value != AppPlayer.Kind.MUSIC) {
+            if (_state.value.isPlaying || _state.value.buffering) {
+                _state.update { it.copy(isPlaying = false, buffering = false) }
+            }
+            return
+        }
         val duration = player.duration.takeIf { it > 0L } ?: 0L
         val uid = player.currentMediaItem?.mediaId
         // 注意：这里不再从播放器反写 queueIndex / _track。

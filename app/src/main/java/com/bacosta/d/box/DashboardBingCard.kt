@@ -5,13 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Icon
@@ -24,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -140,15 +137,15 @@ fun BingCard(active: Boolean, onOpenGallery: () -> Unit) {
             )
         },
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(18.dp),
+        fullBleed = true,
     ) {
         val image = bitmap
-        // 整张图可点：进入壁纸图库
+        // 整张图可点：进入壁纸图库。
+        // fullBleed 下卡片内边距为 0，图片直接贴到卡片边缘，圆角由 PrismCard 自身裁出。
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(14.dp))
                 .background(colors.outlineVariant)
                 .clickable { onOpenGallery() },
         ) {

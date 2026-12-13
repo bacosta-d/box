@@ -62,6 +62,10 @@ fun PrismCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     radius: Dp = PrismCorners.md,
+    /** 显式卡片底色；为空时仍按当前 surface 层级自动推导。 */
+    fill: Color? = null,
+    /** 渐变卡片底色；设置后优先于 [fill]。 */
+    brush: Brush? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -76,7 +80,8 @@ fun PrismCard(
         modifier = modifier
             .fillMaxWidth()
             .shadow(elevation = 8.dp, shape = shape, ambientColor = shadowColor, spotColor = shadowColor),
-        fill = level.colorOf(colors),
+        fill = fill ?: level.colorOf(colors),
+        brush = brush,
         delay = false,
         onClick = onClick,
         onLongClick = onLongClick,

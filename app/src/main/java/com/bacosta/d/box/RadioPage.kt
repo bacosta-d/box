@@ -347,10 +347,10 @@ fun RadioPage(onBack: () -> Unit) {
 }
 
 /**
- * 每页条数（过滤掉 HLS 流之后仍要凑满这么多）。
+ * 每页条数（过滤掉没有流地址的条目之后仍要凑满这么多）。
  *
  * 与播客工具一致：首屏只取一小页，界面尽快出来；滚到底部再按同一条件
- * 续下一页。目录一页里混着 HLS 台，过滤后常只剩一半，所以由
+ * 续下一页。目录一页里常混着无流地址的台，过滤后不足一页，所以由
  * [RadioApi] 内部补拉凑满，这边只按「已加载条数」推进 offset。
  */
 private const val PAGE = RadioApi.PAGE
@@ -384,7 +384,7 @@ private fun StationList(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 12.dp),
         ) {
-            itemsIndexed(stations, key = { _, s -> s.uid }) { _, station ->
+            itemsIndexed(stations, key = { i, s -> "${s.uid}#$i" }) { _, station ->
                 val isFavorite = favorites.any { it.uid == station.uid }
                 val isCurrent = station.uid == currentUid
                 PrismListRow(

@@ -45,11 +45,13 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,6 +126,25 @@ fun PodcastPage(onBack: () -> Unit) {
     val playerState by PodcastPlayer.state.collectAsState()
     val currentItem by PodcastPlayer.current.collectAsState()
     val playerQueue by PodcastPlayer.queueState.collectAsState()
+
+    // 播放页整屏莫奈渐变：跟随当前单集封面取色。
+    val playerCover = currentItem?.episode?.imageUrl?.ifBlank { null }
+    val playerSeed by produceState<Color?>(
+        initialValue = CoverMonet.cachedSeed(playerCover),
+        playerCover,
+    ) {
+        value = CoverMonet.loadSeed(playerCover)
+    }
+    val playerBrush = remember(playerSeed, colors.dark) {
+        CoverMonet.gradient(playerSeed, colors.dark)
+    }
+    val playerColors = remember(playerSeed, colors.dark, playerBrush) {
+        val seed = playerSeed
+        if (seed == null || playerBrush == null) colors
+        else CoverMonet.whiteInkScheme(seed, colors.dark)
+    }
+    val playerBackground = playerBrush.takeIf { showPlayer }
+    val topBarColors = if (playerBackground != null) playerColors else colors
 
     LaunchedEffect(Unit) {
         PodcastPlayer.init(context)
@@ -257,13 +279,16 @@ fun PodcastPage(onBack: () -> Unit) {
         subtitle = subtitle,
         leading = { BoxBackGlyph() },
         leadingOnClick = { goBack() },
+        background = playerBackground,
+        transparentBar = playerBackground != null,
+        barColors = if (playerBackground != null) playerColors else null,
         actions = {
             if (showPlayer) {
                 PrismBarButton(onClick = { showPlayer = false }) {
                     Icon(
                         androidx.compose.material.icons.Icons.Rounded.ExpandMore,
                         contentDescription = "收起播放器",
-                        tint = colors.onSurface,
+                        tint = topBarColors.onSurface,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -295,6 +320,9 @@ fun PodcastPage(onBack: () -> Unit) {
             }
         },
     ) { padding ->
+        CompositionLocalProvider(
+            LocalPrismColors provides if (playerBackground != null) playerColors else colors,
+        ) {
         Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             when {
                 showPlayer && currentItem != null -> PodcastPlayerScreen(
@@ -397,6 +425,7 @@ fun PodcastPage(onBack: () -> Unit) {
                     onClose = { PodcastPlayer.stop() },
                 )
             }
+        }
         }
     }
 
@@ -523,7 +552,7 @@ private fun Library(
                     BoxEmptyState(title = "还没有单集", message = "订阅节目后，单集会汇总到这里")
                 }
             } else {
-                itemsIndexed(flat, key = { _, pair -> pair.second.uid }) { i, (feed, ep) ->
+                itemsIndexed(flat, key = { i, pair -> "${pair.second.uid}#$i" }) { i, (feed, ep) ->
                     PrismListGroup {
                         PrismListRow(
                             title = ep.title,
@@ -636,7 +665,7 @@ private fun PreviewDetail(
         if (parsed.episodes.isEmpty()) {
             item { BoxEmptyState(title = "没有单集", message = "这个节目暂时没有可播放的内容") }
         } else {
-            itemsIndexed(parsed.episodes, key = { _, ep -> ep.uid }) { i, ep ->
+            itemsIndexed(parsed.episodes, key = { i, ep -> "${ep.uid}#$i" }) { i, ep ->
                 PrismListGroup {
                     PrismListRow(
                         title = ep.title,

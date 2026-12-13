@@ -132,7 +132,8 @@ fun MusicPlayerScreen(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            key = { index -> queue.getOrNull(index)?.uid ?: "empty-$index" },
+            // 队列里历史数据可能有重复 uid，key 必须带上页码才能保证唯一
+            key = { index -> "${queue.getOrNull(index)?.uid ?: "empty"}#$index" },
         ) { page ->
             val item = queue.getOrNull(page) ?: shown
             val isCurrent = item.uid == shown.uid
@@ -198,6 +199,7 @@ fun MusicPlayerScreen(
                 )
             }
         }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
