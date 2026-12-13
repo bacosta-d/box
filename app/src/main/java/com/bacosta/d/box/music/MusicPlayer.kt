@@ -8,6 +8,10 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.bacosta.d.box.AppPlayer
+import com.bacosta.d.box.radio.RadioPlayer
+import com.bacosta.d.box.PlaybackMemory
+import com.bacosta.d.box.podcast.PodcastPlayer
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -92,6 +96,12 @@ object MusicPlayer {
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            // 与播客共用同一个 player：当前若是播客条目在播，换源重试只能认音乐队列，
+            // 直接返回，交给 PodcastPlayer 处理，别拿音乐逻辑去 replace 播客的条目。
+            val currentId = controller?.currentMediaItem?.mediaId.orEmpty()
+            if (currentId.startsWith(PodcastPlayer.UID_PREFIX) ||
+                currentId.startsWith(RadioPlayer.UID_PREFIX)
+            ) return
             Log.w(TAG, "playback error: ${error.errorCodeName}", error)
             _state.update { it.copy(error = "播放失败：${error.errorCodeName}") }
             // ★ 直链带签名会过期：整队入队时解析的直链，轮到后面几首时往往已失效
@@ -142,6 +152,7 @@ object MusicPlayer {
                     queueIndex = index
                     publishQueue()
                     _track.value = queue[index]
+                    savePlaylist() // 切歌时记下当前播放列表
                 }
             }
             controller?.let { sync(it) }
@@ -152,8 +163,11 @@ object MusicPlayer {
         if (this.context != null) return
         this.context = context.applicationContext
         val app = context.applicationContext
+        PlaybackMemory.init(app)
         // 详情缓存要早于任何 ensureDetails 可用（服务启动前界面就可能先解析）
         MusicCache.init(app)
+        // 封面磁盘缓存：注入目录，重启后封面不再重新下载
+        CoverCache.init(app)
         val token = SessionToken(app, ComponentName(app, MusicPlaybackService::class.java))
         // buildAsync 在 Builder 上（不是 MediaController 的静态方法）；
         // 完成回调跑在 application looper（主线程）上，直接执行即可。
@@ -171,6 +185,21 @@ object MusicPlayer {
             MoreExecutors.directExecutor(),
         )
         startTicker()
+    }
+
+    /** 只记住播放列表（队列本身），不记进度、不记当前曲目、不自动恢复。 */
+    private fun savePlaylist() {
+        if (queue.isEmpty()) return
+        PlaybackMemory.save(
+            PlaybackMemory.Snapshot.Music(
+                PlaybackMemory.MusicSnapshot(
+                    tracks = queue.map { it.copy(audioUrl = null, lrc = null, loaded = false) },
+                    index = 0,
+                    positionMs = 0L,
+                    playMode = _state.value.playMode,
+                )
+            )
+        )
     }
 
     /**
@@ -195,14 +224,20 @@ object MusicPlayer {
      */
     fun playAll(tracks: List<MusicTrack>, startIndex: Int = 0) {
         if (tracks.isEmpty()) return
+        // 与播客共用通知：现在轮到音乐占用播放器
+        PodcastPlayer.ownsPlayback = false
+        AppPlayer.activateMusic()
         queue = tracks
         queueIndex = startIndex.coerceIn(0, tracks.lastIndex)
         publishQueue()
+        savePlaylist()
         playCurrent()
     }
 
     /** 播放单曲（保持当前队列不变，只把这一首插到当前位置）。 */
     fun playOne(track: MusicTrack) {
+        PodcastPlayer.ownsPlayback = false
+        AppPlayer.activateMusic()
         val existing = queue.indexOfFirst { it.uid == track.uid }
         if (existing >= 0) {
             queueIndex = existing
@@ -211,6 +246,7 @@ object MusicPlayer {
             queueIndex = queue.lastIndex
         }
         publishQueue()
+        savePlaylist()
         playCurrent()
     }
 

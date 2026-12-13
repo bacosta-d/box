@@ -85,6 +85,9 @@ fun DashboardPage(
     showCardNames: Boolean = false,
     /** 音乐卡片：点击进入音乐工具。 */
     onOpenMusic: () -> Unit = {},
+    /** 播客卡片：播客在播时点击进入播客工具。 */
+    onOpenPodcast: () -> Unit = {},
+    onOpenRadio: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
@@ -274,6 +277,8 @@ fun DashboardPage(
                             )
                             DashboardWidget.MUSIC -> DashboardMusicCard(
                                 onOpenMusic = onOpenMusic,
+                                onOpenPodcast = onOpenPodcast,
+                                onOpenRadio = onOpenRadio,
                             )
                         }
                         }

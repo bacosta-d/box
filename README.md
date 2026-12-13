@@ -36,6 +36,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 局域网会话：同一 Wi-Fi 下聊天与传文件
   - 幽灵模式：关闭 IMS（VoLTE \/ VoWiFi）注册并把网络锁到 LTE，让来电显示「用户不可达」而移动数据继续可用；开启前的网络掩码与设置会存成快照，关闭时逐项还原；内置通用 / 原生 Android / 小米 HyperOS / 三星 One UI / 一加 / vivo \/ Android 9–11 七套预设，可单卡或双卡，配合诊断与命令日志排查（需 root）
   - 临时邮箱：基于 Mail.tm 公共服务生成一次性邮箱，接收验证码与一次性邮件；自动轮询收件箱、可读正文、可复制地址，token 失效自动续期，重启应用后仍是同一个邮箱
+  - 播客：粘贴 RSS / Atom 地址订阅，或从 Apple Podcasts 搜索与榜单一键订阅；解析节目与单集，后台播放（续播、倍速、快进快退、媒体通知）与下载到下载中心；支持 OPML 导入导出（数据源移植自 aimok04/podium）
+  - 电台：国内在线电台（固定 countrycode=CN），按标签与关键词浏览搜索，收藏、后台播放与媒体通知；复用音乐 / 播客的同一条播放器（目录来自 radio-browser.info）
 - **下载中心**（底栏独立一页）
   - 内建下载器：分片多线程（1–16）+ Range 断点续传 + 多任务排队，ADM 式分段进度条与通知栏进度
   - 暂停 / 继续 / 重新下载 / 删除 / 打开；每任务可覆盖线程数与分片大小，全局默认在 设置 → 下载器
@@ -61,6 +63,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [hunshcn/gh-proxy](https://github.com/hunshcn/gh-proxy) | GitHub 解析使用的加速镜像 |
 | [Foxlape/GhostMode](https://github.com/Foxlape/GhostMode) | 幽灵模式工具（Apache-2.0）：IMS 关闭、网络掩码快照与七套内置预设命令按该项目移植 |
 | [jjjyu1940/-app](https://github.com/jjjyu1940/-app) | 临时邮箱工具（MIT）：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植 |
+| [aimok04/podium](https://github.com/aimok04/podium) | 播客工具（GPL-3.0）：Apple Podcasts 搜索 / lookup / 榜单接口、RSS 订阅结构与 OPML 备份按该项目移植 |
+| [radio-browser.info](https://www.radio-browser.info/) | 电台工具的公开目录：固定国内（CN）标签 / 名称检索与在线流地址 |
 | 酷安 [@鼻炎重症患者](https://www.coolapk.com/u/1242221) | 小米主题工具的接口来源 |
 | 酷安 [@for_hk流星](https://www.coolapk.com/u/555883) | 氢壁纸的合成思路与贴图（原版氢气应用作者） |
 

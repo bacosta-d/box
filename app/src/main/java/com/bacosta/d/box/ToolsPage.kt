@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
@@ -115,6 +117,8 @@ fun ToolsPage(
     onOpenGhostMode: () -> Unit,
     onOpenTempMail: () -> Unit,
     onOpenMusic: () -> Unit,
+    onOpenPodcast: () -> Unit,
+    onOpenRadio: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -123,7 +127,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -194,6 +198,20 @@ fun ToolsPage(
                 category = "网络",
                 icon = Icons.Rounded.LibraryMusic,
                 onClick = onOpenMusic,
+            ),
+            ToolItem(
+                title = "播客",
+                subtitle = "RSS 订阅、Apple 发现、单集播放与下载",
+                category = "网络",
+                icon = Icons.Rounded.Podcasts,
+                onClick = onOpenPodcast,
+            ),
+            ToolItem(
+                title = "电台",
+                subtitle = "国内在线电台，按标签与关键词收听",
+                category = "网络",
+                icon = Icons.Rounded.Radio,
+                onClick = onOpenRadio,
             ),
             ToolItem(
                 title = "GitHub 解析",

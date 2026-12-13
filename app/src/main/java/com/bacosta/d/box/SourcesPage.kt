@@ -106,6 +106,16 @@ private val sources = listOf(
         note = "音乐工具的来源：四个平台的搜索与详情接口、交错合并、歌词与歌单结构按该项目移植（上游是纯前端单页站）",
     ),
     Source(
+        display = "radio-browser.info",
+        url = "https://www.radio-browser.info",
+        note = "电台工具的公开目录：固定取国内（CN）电台，按标签 / 名称检索与流地址来自该服务",
+    ),
+    Source(
+        display = "aimok04/podium",
+        url = "https://github.com/aimok04/podium",
+        note = "播客工具的来源：Apple Podcasts 搜索、lookup 与榜单接口、RSS 订阅结构与 OPML 备份按该项目移植（GPL-3.0）",
+    ),
+    Source(
         display = "Foxlape/GhostMode",
         url = "https://github.com/Foxlape/GhostMode",
         note = "幽灵模式工具的来源：IMS 关闭、网络掩码快照与预设命令按该项目移植（Apache-2.0）",

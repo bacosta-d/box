@@ -35,17 +35,17 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 
 /**
- * 封面加载：内存 LRU（按字节计）+ 共享 OkHttp 连接池。
+ * 封面加载：内存 LRU + 磁盘缓存 + 共享 OkHttp 连接池。
  *
- * box 里没有 Coil，壁纸图库的加载器是给「大图 + 磁盘缓存」用的，
- * 歌曲封面只有几十 KB 到 1 MB，一屏十几张，内存缓存足够，不必落盘。
+ * 磁盘缓存放在 App 私有 cache 目录，重启后不再重新下载封面；内存 LRU 命中最快。
+ * 缓存的是按显示档位采样后的小图（列表 512 / 大封面 1024），不是原图，省空间。
  *
  * ★ **必须按显示尺寸采样解码**。网易云给的封面原图是 3000×3000（实测），
  * 直接原样解码是 36 MB 一张；一屏只要凑够几张，绘制时就会抛
  * `Canvas: trying to draw too large(351750016bytes) bitmap` 把整个 App 带走。
  * 所以分两档：列表小图缩到 [MAX_SIDE_LIST]，播放器大封面缩到 [MAX_SIDE_FULL]。
  */
-private object CoverCache {
+internal object CoverCache {
 
     /** 列表封面的解码上限（像素）。列表封面最大 88dp ≈ 264px，2 倍余量足够清晰。 */
     private const val MAX_SIDE_LIST = 512
@@ -61,6 +61,33 @@ private object CoverCache {
 
     private val memory = object : LruCache<String, Bitmap>(MEMORY_LIMIT_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
+    }
+
+    /** 磁盘缓存目录；由 MusicPlayer.init / 首次使用注入，避免到处传 Context。 */
+    @Volatile
+    private var diskDir: java.io.File? = null
+
+    fun init(context: android.content.Context) {
+        if (diskDir != null) return
+        diskDir = java.io.File(context.applicationContext.cacheDir, "cover-cache").apply { mkdirs() }
+    }
+
+    /** URL + 档位 → 文件名（用 hashCode 的十六进制，避免非法字符）。 */
+    private fun diskFile(key: String): java.io.File? =
+        diskDir?.let { java.io.File(it, key.hashCode().toUInt().toString(16) + ".png") }
+
+    private fun readDisk(key: String): Bitmap? {
+        val f = diskFile(key)?.takeIf { it.exists() } ?: return null
+        return runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
+    }
+
+    private fun writeDisk(key: String, bitmap: Bitmap) {
+        val f = diskFile(key) ?: return
+        runCatching {
+            java.io.FileOutputStream(f).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+        }
     }
 
     /**
@@ -83,6 +110,11 @@ private object CoverCache {
         // 两档尺寸的缓存键分开：列表小图和大封面不能互相顶掉
         val key = if (full) "f:$target" else "s:$target"
         memory.get(key)?.let { return@withContext it }
+        // 内存没命中查磁盘：重启后不用再下载
+        readDisk(key)?.let { cached ->
+            memory.put(key, cached)
+            return@withContext cached
+        }
         val request = Request.Builder()
             .url(target)
             .header("User-Agent", BoxAgents.CHROME_DESKTOP)
@@ -101,6 +133,7 @@ private object CoverCache {
                 .getOrNull()
         } ?: return@withContext null
         memory.put(key, bitmap)
+        writeDisk(key, bitmap)
         bitmap
     }
 

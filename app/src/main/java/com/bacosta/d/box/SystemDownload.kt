@@ -36,6 +36,7 @@ object SystemDownload {
         const val GITHUB = "github"
         const val UPDATE = "update"
         const val MUSIC = "music"
+        const val PODCAST = "podcast"
     }
 
     /**

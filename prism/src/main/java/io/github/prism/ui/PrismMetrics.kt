@@ -26,6 +26,16 @@ object PrismMetrics {
     /** Between one grouped section and the next. */
     val listSectionGap = 35.dp
 
+    /**
+     * 相邻两张独立列表卡之间的间距。
+     *
+     * 一个 LazyColumn 里每项各自是一张 [PrismListGroup] 卡（而不是同一组里的行）时，
+     * 卡与卡之间必须有这个留白，否则会贴在一起。列表用
+     * `verticalArrangement = Arrangement.spacedBy(PrismMetrics.listCardGap)` 即可，
+     * 不必每个页面各写一个 magic number。
+     */
+    val listCardGap = 12.dp
+
     /** Below a section's header, above its first row. */
     val listHeaderGap = 6.dp
 

@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
         com.bacosta.d.box.dl.DownloadStore.init(this)
         // 默认下载器拦截（ADM 方式）：VIEW http(s) / SEND 分享的链接先进编辑面板
         handleDownloadIntent(intent)
+        handleMusicIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -100,7 +101,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * 音乐通知栏点回来：进音乐工具的播放器页。
+     * 媒体通知栏点回来。音乐与播客共用同一个 MediaSessionService 和同一条通知
+     * （action 都是 [ACTION_OPEN_MUSIC]），具体进哪个工具页由 BoxApp 消费时
+     * 按 [com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback] 决定。
      *
      * MainActivity 是 singleTask，所以已在前台时走 onNewIntent，
      * 冷启动走 onCreate；两处都要认，统一交给 BoxApp 轮询消费
@@ -135,10 +138,10 @@ class MainActivity : ComponentActivity() {
         /** 冷启动 / onNewIntent 提取到的待编辑链接，由 BoxApp 消费。 */
         var pendingEditorUrl: String? = null
 
-        /** 音乐通知栏点回来的请求，由 BoxApp 消费后打开播放器页。 */
+        /** 媒体通知栏点回来的请求，由 BoxApp 消费后打开音乐/播客播放器页。 */
         var pendingOpenMusic: Boolean = false
 
-        /** 音乐通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
+        /** 音乐与播客共用通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
         const val ACTION_OPEN_MUSIC = "com.bacosta.d.box.action.OPEN_MUSIC"
     }
 }
@@ -169,6 +172,8 @@ sealed interface Route {
     data object GhostMode : Route
     data object TempMail : Route
     data object Music : Route
+    data object Podcast : Route
+    data object Radio : Route
 }
 
 @Composable
@@ -211,7 +216,12 @@ fun BoxApp() {
                 }
                 if (MainActivity.pendingOpenMusic) {
                     MainActivity.pendingOpenMusic = false
-                    route = Route.Music
+                    // 共用通知：当前是谁在播就进谁的页面
+                    route = when {
+                        com.bacosta.d.box.radio.RadioPlayer.ownsPlayback -> Route.Radio
+                        com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback -> Route.Podcast
+                        else -> Route.Music
+                    }
                 }
                 kotlinx.coroutines.delay(300)
             }
@@ -337,6 +347,8 @@ fun BoxApp() {
                                 tools = ToolsRegistry.tools,
                                 showCardNames = showDashboardCardNames,
                                 onOpenMusic = { route = Route.Music },
+                                onOpenPodcast = { route = Route.Podcast },
+                                onOpenRadio = { route = Route.Radio },
                             )
                             1 -> ToolsPage(
                                 listState = toolsScroll,
@@ -363,6 +375,8 @@ fun BoxApp() {
                                 onOpenGhostMode = { route = Route.GhostMode },
                                 onOpenTempMail = { route = Route.TempMail },
                                 onOpenMusic = { route = Route.Music },
+                                onOpenPodcast = { route = Route.Podcast },
+                                onOpenRadio = { route = Route.Radio },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -536,6 +550,14 @@ fun BoxApp() {
                 Route.Music -> {
                     BackHandler { route = Route.Tabs }
                     MusicPage(onBack = { route = Route.Tabs })
+                }
+                Route.Podcast -> {
+                    BackHandler { route = Route.Tabs }
+                    PodcastPage(onBack = { route = Route.Tabs })
+                }
+                Route.Radio -> {
+                    BackHandler { route = Route.Tabs }
+                    RadioPage(onBack = { route = Route.Tabs })
                 }
             }
             }

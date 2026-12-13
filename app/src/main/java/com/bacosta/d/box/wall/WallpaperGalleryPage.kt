@@ -1,5 +1,6 @@
 package com.bacosta.d.box.wall
 
+import com.bacosta.d.box.MarqueeText
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -414,12 +415,11 @@ private fun WallpaperGridCell(
             }
         }
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(
+            // 名称过长时滚动显示
+            MarqueeText(
                 text = wallpaper.displayName,
                 style = PrismType.Subheadline,
                 color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             val meta = buildString {
                 if (wallpaper.resolution.label.isNotBlank()) {
