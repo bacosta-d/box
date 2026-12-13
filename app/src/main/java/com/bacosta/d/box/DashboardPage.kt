@@ -494,7 +494,7 @@ private fun StatusCard(
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 KeyValue(
                     label = "存储",
-                    value = device?.let { "可用 ${it.freeStorage.formatBytes()}" } ?: "—",
+                    value = device?.let { it.freeStorage.formatBytes() } ?: "—",
                     modifier = Modifier.weight(1f),
                     centered = true,
                 )
