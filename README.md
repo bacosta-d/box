@@ -38,6 +38,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 临时邮箱：基于 Mail.tm 公共服务生成一次性邮箱，接收验证码与一次性邮件；自动轮询收件箱、可读正文、可复制地址，token 失效自动续期，重启应用后仍是同一个邮箱
   - 播客：粘贴 RSS / Atom 地址订阅，或从 Apple Podcasts 搜索与榜单一键订阅；解析节目与单集，后台播放（续播、倍速、快进快退、媒体通知）与下载到下载中心；支持 OPML 导入导出（数据源移植自 aimok04/podium）
   - 电台：国内在线电台（固定 countrycode=CN），按标签与关键词浏览搜索，收藏、后台播放与媒体通知；复用音乐 / 播客的同一条播放器（目录来自 radio-browser.info）
+  - rss订阅：RSS / Atom 订阅阅读器，卡片列表按来源与时间排布；支持搜索、只看收藏、长按收藏、未读标记、订阅源管理与增量刷新、本地 OPML 文件导入订阅；点开在应用内读正文（保留原文图片 / 链接 / 排版，跟随深浅主题），也可跳浏览器看原文
+  - 小说：支持阅读（Legado）书源的小说阅读器。书源可粘贴 JSON / 本地文件 / 网络订阅导入；跨书源搜书、取书籍详情与目录、沉浸式章节阅读；书架保存阅读进度。阅读页点击正文呼出操作栏，支持 5 种背景（白 / 黑 / 深灰 / 浅灰 / 护眼）、4 种翻页方式（滑动 / 翻页 / 滚动 / 仿真）、字号行距调节、换源、下载章节；滑动/翻页按屏幕分段，本章读完才进下一章。点朗读显示悬浮底栏（开始/暂停、上下章、速度 ±0.1），后台播放（系统 TTS 或填 API Key 用 MiMoTTS / SeedTTS）。规则解析覆盖 Jsoup 风格 `@` 选择器、`@CSS:` / `@XPath:` / `@Json:` / `$.`、`||` / `%%` / `##正则##替换` 与 `{{key/page}}` 变量；整段 JS 脚本书源、登录与付费章节不支持
 - **下载中心**（底栏独立一页）
   - 内建下载器：分片多线程（1–16）+ Range 断点续传 + 多任务排队，ADM 式分段进度条与通知栏进度
   - 暂停 / 继续 / 重新下载 / 删除 / 打开；每任务可覆盖线程数与分片大小，全局默认在 设置 → 下载器
@@ -49,6 +51,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 
 | 来源 | 用在哪 |
 | --- | --- |
+| [gitcode gh_mirrors/read3/read](https://gitcode.com/gh_mirrors/read3/read) | 小说工具的书源格式与真实示例来源（阅读书源索引仓库） |
+| [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | 小说工具的规则语法参考：Jsoup / JSONPath / XPath 书源解析 |
 | [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
 | [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |
 | [bacosta-d/adm-prism](https://github.com/bacosta-d/adm-prism) | 内建下载器引擎（ADM-COUI），分片下载、断点续传、进度与通知的移植来源 |

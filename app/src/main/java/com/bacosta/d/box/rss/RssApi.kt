@@ -1,0 +1,343 @@
+package com.bacosta.d.box.rss
+
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxHttp
+import okhttp3.Request
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
+import java.io.StringReader
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * RSS 阅读器的数据源。
+ *
+ * 只解析订阅本身的 RSS 2.0 / Atom 内容（Android 内置 XmlPullParser，无新依赖），
+ * 网络层用 core 的共享 OkHttp 客户端。带 If-None-Match / If-Modified-Since 做增量，
+ * 服务端 304 时不覆盖缓存。与播客工具的区别：这里盯的是 item 的 link 与正文，
+ * 不要求 enclosure，所以普通资讯站点的 RSS 也能直接订阅。
+ */
+object RssApi {
+
+    private val client = BoxHttp.withTimeouts(connectMs = 12_000, readMs = 25_000)
+
+    private const val MAX_CONTENT_CHARS = 60_000
+    private const val MAX_HTML_CHARS = 120_000
+
+    sealed interface FetchResult {
+        data class Success(val feed: ParsedRssFeed) : FetchResult
+        data object NotModified : FetchResult
+        data class Error(val message: String) : FetchResult
+    }
+
+    /**
+     * 拉取并解析 feed。新增订阅传空 eTag/lastModified 走全量；
+     * 刷新时带上上次的校验头，服务端 304 返回 [FetchResult.NotModified]。
+     */
+    fun fetch(origin: String, eTag: String = "", lastModified: String = ""): FetchResult {
+        return try {
+            val builder = Request.Builder()
+                .url(origin)
+                .header("User-Agent", BoxAgents.CHROME_DESKTOP)
+                .header(
+                    "Accept",
+                    "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+                )
+                .header("Accept-Encoding", "identity")
+            if (eTag.isNotBlank()) builder.header("If-None-Match", eTag)
+            if (lastModified.isNotBlank()) builder.header("If-Modified-Since", lastModified)
+            client.newCall(builder.build()).execute().use { response ->
+                if (response.code == 304) return FetchResult.NotModified
+                if (!response.isSuccessful) {
+                    return FetchResult.Error("HTTP ${response.code}")
+                }
+                val xml = response.body?.string().orEmpty()
+                if (xml.isBlank()) return FetchResult.Error("订阅内容为空")
+
+                // 源站可能返回 HTML（403 拦截页、登录页）而不是 feed，先识别出来，
+                // 避免把它丢给 XmlPullParser 后抛看不懂的解析异常。
+                // 去掉 UTF-8 BOM 与根节点前的空白，XML 声明必须紧贴根节点。
+                val body = xml.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+                val head = body.take(512).lowercase()
+                if (head.startsWith("<!doctype html") || head.startsWith("<html") ||
+                    head.startsWith("<head") || head.contains("<title>403") ||
+                    head.contains("<title>404")
+                ) {
+                    return FetchResult.Error("源站返回了网页而非订阅内容（可能被限制访问）")
+                }
+                if (!head.startsWith("<?xml") && !head.startsWith("<rss") &&
+                    !head.startsWith("<feed") && !head.startsWith("<!--")
+                ) {
+                    return FetchResult.Error("地址返回的不是有效的 RSS / Atom 内容")
+                }
+
+                val parsed = try {
+                    parseFeed(body)
+                } catch (e: Exception) {
+                    return FetchResult.Error("订阅内容格式错误，无法解析")
+                }
+                if (parsed.articles.isEmpty() && parsed.title.isBlank()) {
+                    return FetchResult.Error("订阅内容为空或格式不受支持")
+                }
+                FetchResult.Success(
+                    parsed.copy(
+                        eTag = response.header("ETag") ?: "",
+                        lastModified = response.header("Last-Modified") ?: "",
+                    ),
+                )
+            }
+        } catch (e: Exception) {
+            FetchResult.Error(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** 解析 RSS 2.0 / Atom。字段不同，但都用同一条状态机收文本。 */
+    fun parseFeed(xml: String): ParsedRssFeed {
+        val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = false }.newPullParser()
+        parser.setInput(StringReader(xml))
+
+        var inItem = false
+        var feedTitle = ""
+        var feedLink = ""
+        var feedDesc = ""
+        var depth = 0
+
+        var itemTitle = ""
+        var itemLink = ""
+        var itemGuid = ""
+        var itemAuthor = ""
+        var itemDate = ""
+        var itemContent = ""
+        var itemSummary = ""
+        var itemImage = ""
+
+        val articles = mutableListOf<RssArticle>()
+
+        // 文本捕获栈：栈顶正在收集某个标签内的全部文本（含嵌套标签的文本）。
+        // Atom 的 <content type="xhtml"> 里会再套一层 <div>，只把文字接在同一个
+        // 捕获帧上，不被内层标签打断。
+        class Capture(val tag: String, val depth: Int, val field: String, val sb: StringBuilder)
+
+        val captures = ArrayDeque<Capture>()
+
+        fun resetItem() {
+            itemTitle = ""; itemLink = ""; itemGuid = ""; itemAuthor = ""
+            itemDate = ""; itemContent = ""; itemSummary = ""; itemImage = ""
+        }
+
+        fun finalizeCapture(c: Capture) {
+            val text = c.sb.toString().trim()
+            if (text.isEmpty()) return
+            when (c.field) {
+                "feedTitle" -> if (feedTitle.isBlank()) feedTitle = text
+                "feedDesc" -> if (text.length > feedDesc.length) feedDesc = text
+                "link" -> {
+                    if (text.startsWith("http")) {
+                        if (inItem) {
+                            if (itemLink.isBlank()) itemLink = text
+                        } else if (feedLink.isBlank()) {
+                            feedLink = text
+                        }
+                    }
+                }
+                "itemTitle" -> if (itemTitle.isBlank()) itemTitle = text
+                "itemGuid" -> if (itemGuid.isBlank()) itemGuid = text
+                "itemDate" -> if (itemDate.isBlank()) itemDate = text
+                "itemAuthor" -> if (itemAuthor.isBlank()) itemAuthor = text
+                "itemSummary" -> if (text.length > itemSummary.length) itemSummary = text
+                "itemContent" -> if (text.length > itemContent.length) itemContent = text
+            }
+        }
+
+        fun finishItem() {
+            if (itemTitle.isBlank() && itemLink.isBlank()) {
+                resetItem()
+                return
+            }
+            val rawContent = itemContent.ifBlank { itemSummary }
+            val plainContent = htmlToText(rawContent).take(MAX_CONTENT_CHARS)
+            val plainSummary = htmlToText(itemSummary.ifBlank { itemContent }).take(300)
+            val uid = itemGuid.ifBlank {
+                itemLink.ifBlank { (itemTitle + "|" + itemDate).hashCode().toUInt().toString(16) }
+            }
+            articles += RssArticle(
+                uid = uid,
+                title = itemTitle.ifBlank { "（无标题）" },
+                link = itemLink,
+                author = itemAuthor,
+                pubDate = itemDate,
+                timestamp = parseDate(itemDate),
+                summary = plainSummary,
+                content = plainContent,
+                contentHtml = rawContent.take(MAX_HTML_CHARS),
+                imageUrl = itemImage,
+            )
+            resetItem()
+        }
+
+        fun isRichField(field: String) =
+            field == "itemContent" || field == "itemSummary" || field == "feedDesc"
+
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    depth++
+                    val name = parser.name.lowercase()
+                    val richActive = captures.any { isRichField(it.field) }
+                    when (name) {
+                        "item", "entry" -> { inItem = true; resetItem() }
+                        "enclosure" -> {
+                            if (inItem) {
+                                val url = parser.getAttributeValue(null, "url").orEmpty()
+                                if (url.isNotBlank() && itemImage.isBlank()) itemImage = url
+                            }
+                        }
+                        "media:thumbnail", "media:content", "itunes:image" -> {
+                            if (inItem) {
+                                val url = parser.getAttributeValue(null, "url")
+                                    ?: parser.getAttributeValue(null, "href").orEmpty()
+                                if (!url.isNullOrBlank() && itemImage.isBlank()) itemImage = url
+                            }
+                        }
+                        "link" -> {
+                            val href = parser.getAttributeValue(null, "href")
+                            val rel = (parser.getAttributeValue(null, "rel") ?: "").lowercase()
+                            if (!href.isNullOrBlank()) {
+                                if (inItem) {
+                                    if (itemLink.isBlank() && (rel.isEmpty() || rel == "alternate")) {
+                                        itemLink = href
+                                    }
+                                } else if (feedLink.isBlank() && (rel.isEmpty() || rel == "alternate")) {
+                                    feedLink = href
+                                }
+                            } else if (!richActive) {
+                                // RSS 的 <link>https://..</link>
+                                captures.addLast(Capture("link", depth, "link", StringBuilder()))
+                            }
+                        }
+                        else -> {
+                            if (!richActive) {
+                                val field = when (name) {
+                                    "title" -> if (inItem) "itemTitle" else "feedTitle"
+                                    "description", "summary", "subtitle" ->
+                                        if (inItem) "itemSummary" else "feedDesc"
+                                    "content", "content:encoded" -> if (inItem) "itemContent" else ""
+                                    "guid", "id" -> if (inItem) "itemGuid" else ""
+                                    "pubdate", "published", "updated", "dc:date" ->
+                                        if (inItem) "itemDate" else ""
+                                    "author", "dc:creator", "creator", "name" ->
+                                        if (inItem) "itemAuthor" else ""
+                                    else -> ""
+                                }
+                                if (field.isNotEmpty()) {
+                                    captures.addLast(Capture(name, depth, field, StringBuilder()))
+                                }
+                            }
+                        }
+                    }
+                }
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> {
+                    captures.lastOrNull()?.sb?.append(parser.text.orEmpty())
+                }
+                XmlPullParser.END_TAG -> {
+                    val name = parser.name.lowercase()
+                    if (name == "item" || name == "entry") {
+                        while (captures.isNotEmpty()) finalizeCapture(captures.removeLast())
+                        finishItem()
+                        inItem = false
+                    } else {
+                        val top = captures.lastOrNull()
+                        if (top != null && top.tag == name && top.depth == depth) {
+                            finalizeCapture(captures.removeLast())
+                        }
+                    }
+                    depth--
+                }
+            }
+            event = parser.next()
+        }
+        finishItem()
+
+        return ParsedRssFeed(
+            title = feedTitle,
+            siteLink = feedLink,
+            description = htmlToText(feedDesc).take(1000),
+            articles = articles,
+        )
+    }
+
+    // --------------------------------------------------------------- 日期 / 纯文本
+
+    private val DATE_PATTERNS = listOf(
+        "EEE, dd MMM yyyy HH:mm:ss Z",
+        "EEE, dd MMM yyyy HH:mm:ss z",
+        "EEE, dd MMM yyyy HH:mm Z",
+        "dd MMM yyyy HH:mm:ss Z",
+        "yyyy-MM-dd HH:mm:ss",
+        "yyyy/MM/dd HH:mm:ss",
+    )
+
+    /** RFC 822 / ISO 8601 / 常见日期串 → epoch 毫秒；认不出返回 0。 */
+    fun parseDate(raw: String): Long {
+        val s = raw.trim()
+        if (s.isEmpty()) return 0L
+        runCatching { return OffsetDateTime.parse(s).toInstant().toEpochMilli() }
+        runCatching { return ZonedDateTime.parse(s).toInstant().toEpochMilli() }
+        runCatching { return Instant.parse(s).toEpochMilli() }
+        runCatching {
+            return LocalDateTime.parse(s).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }
+        for (pattern in DATE_PATTERNS) {
+            runCatching {
+                val fmt = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("GMT")
+                }
+                val d = fmt.parse(s)
+                if (d != null) return d.time
+            }
+        }
+        return 0L
+    }
+
+    /** 把 feed 里的 HTML / CDATA 正文转成可读纯文本，保留段落换行。 */
+    fun htmlToText(html: String): String {
+        if (html.isBlank()) return ""
+        if (!html.contains('<') && !html.contains('&')) return html.trim()
+        var s = html
+        s = s.replace(Regex("(?is)<(script|style)[^>]*>.*?</(?:script|style)>"), " ")
+        s = s.replace(Regex("(?i)<br\\s*/?>"), "\n")
+        s = s.replace(
+            Regex("(?i)</(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|figure|figcaption)>"),
+            "\n\n",
+        )
+        s = s.replace(Regex("(?i)<li[^>]*>"), "• ")
+        s = s.replace(Regex("<[^>]+>"), "")
+        s = decodeEntities(s)
+        s = s.replace(Regex("[ \\t\\u00A0]+"), " ")
+        s = s.replace(Regex(" *\\n *"), "\n")
+        s = s.replace(Regex("\\n{3,}"), "\n\n")
+        return s.trim()
+    }
+
+    private fun decodeEntities(input: String): String {
+        var s = input
+            .replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&apos;", "'")
+            .replace("&nbsp;", " ")
+        s = Regex("&#(\\d+);").replace(s) { m ->
+            m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+        }
+        s = Regex("&#[xX]([0-9a-fA-F]+);").replace(s) { m ->
+            m.groupValues[1].toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
+        }
+        s = s.replace("&amp;", "&")
+        return s
+    }
+}

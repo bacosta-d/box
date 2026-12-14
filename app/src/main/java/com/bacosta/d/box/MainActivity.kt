@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -64,6 +65,7 @@ import io.github.prism.ui.PrismTheme
 import io.github.prism.ui.isSystemInDarkThemeCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import com.bacosta.d.box.novel.NovelReadPlayer
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -174,6 +176,8 @@ sealed interface Route {
     data object Music : Route
     data object Podcast : Route
     data object Radio : Route
+    data object Rss : Route
+    data object Novel : Route
 }
 
 @Composable
@@ -191,6 +195,8 @@ fun BoxApp() {
     val downloadsScroll = remember { LazyListState() }
     val settingsScroll = remember { LazyListState() }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
+    var audioBarExpanded by remember { mutableStateOf(true) }
+    val audioState by NovelReadPlayer.state.collectAsStateWithLifecycle()
     // 启动检查更新：发现新版本时弹层；用户点「以后」记入 prefs，之后不再提示
     var bootUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
     // 默认下载器拦截：外部 http(s) / 分享链接先进编辑面板
@@ -377,6 +383,8 @@ fun BoxApp() {
                                 onOpenMusic = { route = Route.Music },
                                 onOpenPodcast = { route = Route.Podcast },
                                 onOpenRadio = { route = Route.Radio },
+                                onOpenRss = { route = Route.Rss },
+                                onOpenNovel = { route = Route.Novel },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -559,7 +567,48 @@ fun BoxApp() {
                     BackHandler { route = Route.Tabs }
                     RadioPage(onBack = { route = Route.Tabs })
                 }
+                Route.Rss -> {
+                    BackHandler { route = Route.Tabs }
+                    RssPage(onBack = { route = Route.Tabs })
+                }
+                Route.Novel -> {
+                    BackHandler { route = Route.Tabs }
+                    NovelPage(onBack = { route = Route.Tabs })
+                }
             }
+            }
+
+            // 朗读悬浮条在 App 层：切到工具箱 / 设置 / 下载页也保留，可收起
+            if (audioState.audioActive) {
+                FloatingReadBar(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    state = audioState,
+                    expanded = audioBarExpanded,
+                    onToggleExpanded = {
+                        if (audioBarExpanded) {
+                            audioBarExpanded = false
+                        } else {
+                            audioBarExpanded = true
+                            route = Route.Novel
+                        }
+                    },
+                    onToggle = { NovelReadPlayer.toggle(context) },
+                    onPrev = {
+                        NovelReadPlayer.requestChapterStep(-1)
+                        route = Route.Novel
+                    },
+                    onNext = {
+                        NovelReadPlayer.requestChapterStep(1)
+                        route = Route.Novel
+                    },
+                    onSlower = {
+                        NovelReadPlayer.setSpeed(context, ((audioState.speed - 0.1f) * 10).toInt().coerceIn(5, 30) / 10f)
+                    },
+                    onFaster = {
+                        NovelReadPlayer.setSpeed(context, ((audioState.speed + 0.1f) * 10).toInt().coerceIn(5, 30) / 10f)
+                    },
+                    onClose = { NovelReadPlayer.stop(context) },
+                )
             }
 
             // AnimatedVisibility：淡出结束后移除这一层，

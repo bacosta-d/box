@@ -22,6 +22,9 @@ class PodcastStore(context: Context) {
     @Volatile
     private var cache: List<PodcastFeed>? = null
 
+    @Volatile
+    private var hiddenCache: Set<String>? = null
+
     /** 全部订阅，按添加顺序。 */
     fun feeds(): List<PodcastFeed> = cache ?: run {
         val parsed = readAll(sp.getString(KEY_FEEDS, null))
@@ -45,6 +48,10 @@ class PodcastStore(context: Context) {
     fun remove(origin: String): List<PodcastFeed> {
         val current = feeds().filterNot { it.origin == origin }
         save(current)
+        // 这个订阅下的单集隐藏记录一并清掉
+        val prefix = key(origin, "")
+        val nextHidden = hiddenKeys().filterNot { it.startsWith(prefix) }.toSet()
+        saveHidden(nextHidden)
         return current
     }
 
@@ -60,6 +67,10 @@ class PodcastStore(context: Context) {
         if (index < 0) return feeds()
         val old = current[index]
         val liveUids = episodes.map { it.uid }.toSet()
+        val prefix = key(origin, "")
+        val nextHidden = hiddenKeys().filter { h ->
+            !h.startsWith(prefix) || h.removePrefix(prefix) in liveUids
+        }.toSet()
         current[index] = old.copy(
             episodes = episodes,
             eTag = eTag.ifBlank { old.eTag },
@@ -70,7 +81,52 @@ class PodcastStore(context: Context) {
             positions = old.positions.filterKeys { it in liveUids },
         )
         save(current)
+        saveHidden(nextHidden)
         return current
+    }
+
+    // --------------------------------------------------------------- 播放列表隐藏项
+
+    /** 播放列表里删掉的单集：用 feed 地址 + uid 定位，不影响订阅本身。 */
+    fun key(origin: String, uid: String): String = "$origin\u0001$uid"
+
+    fun hiddenKeys(): Set<String> = hiddenCache ?: run {
+        val parsed = parseSet(sp.getString(KEY_HIDDEN, null))
+        hiddenCache = parsed
+        parsed
+    }
+
+    fun isHidden(origin: String, uid: String): Boolean = hiddenKeys().contains(key(origin, uid))
+
+    /** 隐藏单集；返回更新后的隐藏集合。 */
+    fun hide(origin: String, uid: String): Set<String> {
+        val next = hiddenKeys() + key(origin, uid)
+        saveHidden(next)
+        return next
+    }
+
+    /** 批量隐藏；返回更新后的隐藏集合。 */
+    fun hideAll(pairs: Collection<Pair<String, String>>): Set<String> {
+        val next = hiddenKeys() + pairs.map { key(it.first, it.second) }
+        saveHidden(next)
+        return next
+    }
+
+    /** 恢复所有被移出播放列表的单集。 */
+    fun clearHidden(): Set<String> {
+        saveHidden(emptySet())
+        return emptySet()
+    }
+
+    private fun saveHidden(set: Set<String>) {
+        hiddenCache = set
+        sp.edit().putString(KEY_HIDDEN, JSONArray(set.toList()).toString()).apply()
+    }
+
+    private fun parseSet(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        val arr = runCatching { JSONArray(raw) }.getOrNull() ?: return emptySet()
+        return (0 until arr.length()).mapNotNull { i -> arr.optString(i, "").ifBlank { null } }.toSet()
     }
 
     fun markPlayed(origin: String, uid: String, played: Boolean): List<PodcastFeed> {
@@ -229,5 +285,6 @@ class PodcastStore(context: Context) {
     companion object {
         private const val PREFS = "box_podcast"
         private const val KEY_FEEDS = "feeds"
+        private const val KEY_HIDDEN = "playlist_hidden"
     }
 }

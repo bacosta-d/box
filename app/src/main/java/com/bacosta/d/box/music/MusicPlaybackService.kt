@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.bacosta.d.box.AppPlayer
 import com.bacosta.d.box.core.BoxAgents
 import java.io.IOException
 
@@ -64,8 +65,13 @@ class MusicPlaybackService : MediaSessionService() {
             httpFactory
         }
 
+        // 直播电台不能走磁盘缓存：缓存只有前面一小段，播完后按 Range 回源，
+        // 电台服务器多不支持，于是十几秒后报 ERROR_CODE_IO_UNSPECIFIED。
+        // 按当前占用者选路：音乐/播客走缓存，电台（含 HLS 分片）直连网络。
+        val routedFactory: DataSource.Factory = LiveAwareDataSource.Factory(cachedFactory, httpFactory)
+
         // 先包一层懒解析，再交给媒体源工厂
-        val mediaSourceFactory = DefaultMediaSourceFactory(LazyUriDataSource.Factory(cachedFactory))
+        val mediaSourceFactory = DefaultMediaSourceFactory(LazyUriDataSource.Factory(routedFactory))
 
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -115,6 +121,49 @@ class MusicPlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+}
+
+/**
+ * 音乐 / 播客走磁盘缓存，直播电台直连网络。
+ *
+ * CacheDataSource 按 URL 把流缓存成本地片段；直播流没有固定长度，
+ * 缓存片段播完后再按 Range 回源，电台服务器通常不支持，表现为
+ * 播十几秒就报 IO 错。这里在每次 open 时按 AppPlayer 的归属选路，
+ * 电台的 HLS 分片也会一并走直连。
+ */
+private class LiveAwareDataSource(
+    private val cached: DataSource,
+    private val direct: DataSource,
+) : DataSource {
+
+    private var delegate: DataSource = cached
+
+    override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+        cached.addTransferListener(transferListener)
+        direct.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        delegate = if (AppPlayer.kind.value == AppPlayer.Kind.RADIO) direct else cached
+        return delegate.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        delegate.read(buffer, offset, length)
+
+    override fun getUri(): Uri? = delegate.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = delegate.responseHeaders
+
+    override fun close() = delegate.close()
+
+    class Factory(
+        private val cached: DataSource.Factory,
+        private val direct: DataSource.Factory,
+    ) : DataSource.Factory {
+        override fun createDataSource(): DataSource =
+            LiveAwareDataSource(cached.createDataSource(), direct.createDataSource())
     }
 }
 

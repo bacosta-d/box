@@ -11,6 +11,7 @@ import androidx.media3.session.SessionToken
 import com.bacosta.d.box.AppPlayer
 import com.bacosta.d.box.PlaybackMemory
 import com.bacosta.d.box.music.MusicPlaybackService
+import com.bacosta.d.box.radio.RadioPlayer
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -171,6 +172,7 @@ object PodcastPlayer {
             return
         }
         ownsPlayback = true
+        RadioPlayer.ownsPlayback = false
         AppPlayer.activatePodcast()
         _state.update { it.copy(error = null, buffering = true, positionMs = 0L) }
         savePlaylist()

@@ -260,6 +260,7 @@ object MusicPlayer {
         }
         // 控制器就绪、真正要开播了，才登记为当前占用者：从播客 / 电台手里接管共享播放器。
         PodcastPlayer.ownsPlayback = false
+        RadioPlayer.ownsPlayback = false
         AppPlayer.activateMusic()
         val startAt = queueIndex
         // 用「代次」判断解析期间用户是否又切了歌。不能用 uid 列表比对：换源兜底会把

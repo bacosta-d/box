@@ -52,6 +52,13 @@ object RadioPlayer {
     @Volatile
     private var controller: MediaController? = null
 
+    @Volatile
+    private var lastStation: RadioStation? = null
+
+    /** 每次显式 play 只自动重连一次，避免流失效时无限重试。 */
+    @Volatile
+    private var retryLeft = 0
+
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync(player)
 
@@ -59,6 +66,19 @@ object RadioPlayer {
             // 非电台条目报错时不要污染电台页状态
             if (controller?.currentMediaItem?.mediaId?.startsWith(UID_PREFIX) != true) return
             Log.w(TAG, "playback error: ${error.errorCodeName}", error)
+            val station = lastStation
+            // 直播流偶尔会断一下，IO 错误自动重连一次再报失败
+            if (retryLeft > 0 && station != null && error.errorCodeName.startsWith("ERROR_CODE_IO_")) {
+                retryLeft = 0
+                Log.w(TAG, "radio IO error, retry once: ${error.errorCodeName}")
+                controller?.run {
+                    setMediaItems(listOf(station.toMediaItem()), 0, 0L)
+                    prepare()
+                    play()
+                }
+                _state.update { it.copy(buffering = true, error = null, isPlaying = false) }
+                return
+            }
             _state.update {
                 it.copy(error = "播放失败：${error.errorCodeName}", buffering = false, isPlaying = false)
             }
@@ -94,6 +114,8 @@ object RadioPlayer {
         ownsPlayback = true
         AppPlayer.activateRadio()
         store?.saveLast(station)
+        lastStation = station
+        retryLeft = 1
         _current.value = station
         _state.update { it.copy(error = null, buffering = true) }
 
@@ -116,6 +138,8 @@ object RadioPlayer {
     fun stop() {
         ownsPlayback = false
         AppPlayer.deactivate()
+        lastStation = null
+        retryLeft = 0
         _current.value = null
         _state.value = State()
         controller?.run {

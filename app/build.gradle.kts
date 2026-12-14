@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "1.4.9"
+        versionCode = 31
+        versionName = "1.5.0"
     }
 
     signingConfigs {
@@ -74,6 +74,10 @@ dependencies {
     implementation(project(":lan"))
     // 云盘解析与视频解析：YunX 的解析层移植（夸克 / UC / 蓝奏 / 抖音 / 快手 / 微博 / B 站 …）
     implementation(project(":parse"))
+    // 小说阅读器：书源规则解析（Jsoup 选择器 / XPath / JSONPath）
+    implementation("org.jsoup:jsoup:1.17.2")
+    implementation("com.jayway.jsonpath:json-path:2.9.0")
+    implementation("cn.wanghaomiao:JsoupXpath:2.5.2")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.palette:palette:1.0.0")
     // 音乐工具（musicsquare 移植）的播放器：ExoPlayer 走 MediaCodec 硬解，

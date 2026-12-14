@@ -67,6 +67,12 @@
             </intent-filter>
         </service>
 
+        <!-- 小说朗读后台播放 -->
+        <service
+            android:name=".novel.NovelReadService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- 打开接收到的文件时用的 FileProvider -->
         <provider
             android:name="androidx.core.content.FileProvider"

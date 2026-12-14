@@ -77,6 +77,7 @@ import com.bacosta.d.box.podcast.PodcastPlayerScreen
 import com.bacosta.d.box.podcast.PodcastStore
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
+import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismChip
@@ -122,6 +123,9 @@ fun PodcastPage(onBack: () -> Unit) {
     var showPlayer by remember { mutableStateOf(false) } // 播客全屏播放器（与音乐一致）
     var showAddSheet by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingSubscribe?>(null) }
+    var hiddenKeys by remember { mutableStateOf(store.hiddenKeys()) }
+    var pendingDeleteFeed by remember { mutableStateOf<PodcastFeed?>(null) }
+    var pendingClear by remember { mutableStateOf(false) }
 
     val playerState by PodcastPlayer.state.collectAsState()
     val currentItem by PodcastPlayer.current.collectAsState()
@@ -186,6 +190,7 @@ fun PodcastPage(onBack: () -> Unit) {
                     )
                 } else {
                     feeds = store.updateEpisodes(origin, parsed.episodes, parsed.eTag, parsed.lastModified)
+                    hiddenKeys = store.hiddenKeys()
                 }
                 true
             }
@@ -387,6 +392,17 @@ fun PodcastPage(onBack: () -> Unit) {
                     onOpen = { detailOrigin = it.origin },
                     onAdd = { showAddSheet = true },
                     onRefresh = { origin -> scope.launch { refreshFeed(origin) } },
+                    hiddenKeys = hiddenKeys,
+                    onDeleteFeed = { pendingDeleteFeed = it },
+                    onDeleteEpisode = { feed, ep ->
+                        hiddenKeys = store.hide(feed.origin, ep.uid)
+                        toast(context, "已从播放列表移除")
+                    },
+                    onClearPlaylist = { pendingClear = true },
+                    onRestorePlaylist = {
+                        hiddenKeys = store.clearHidden()
+                        toast(context, "已恢复所有单集")
+                    },
                     onPlay = { feed, ep ->
                         val items = feed.episodes.map { PodcastPlayer.Item(feed.origin, it, feed.title) }
                         PodcastPlayer.play(items, ep.uid, feed.positions[ep.uid] ?: 0L)
@@ -457,6 +473,43 @@ fun PodcastPage(onBack: () -> Unit) {
     }
 
     pending?.let { p -> SubscribePreviewSheet(p, onDismiss = { pending = null }, onConfirm = { confirmSubscribe(p) }) }
+
+    pendingDeleteFeed?.let { feed ->
+        PrismAlert(
+            title = "删除订阅",
+            message = "将取消订阅「${feed.title}」，并清除它的播放列表与收听记录。",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                feeds = store.remove(feed.origin)
+                hiddenKeys = store.hiddenKeys()
+                if (detailOrigin == feed.origin) detailOrigin = null
+                pendingDeleteFeed = null
+                toast(context, "已删除「${feed.title}」")
+            },
+            onDismiss = { pendingDeleteFeed = null },
+        )
+    }
+
+    if (pendingClear) {
+        PrismAlert(
+            title = "清空播放列表",
+            message = "把当前所有单集从播放列表移除，订阅和收听记录不受影响。",
+            confirmText = "清空",
+            destructive = true,
+            onConfirm = {
+                val pairs = feeds.flatMap { f ->
+                    f.episodes
+                        .filterNot { store.key(f.origin, it.uid) in hiddenKeys }
+                        .map { f.origin to it.uid }
+                }
+                hiddenKeys = store.hideAll(pairs)
+                pendingClear = false
+                toast(context, if (pairs.isEmpty()) "播放列表已经是空的" else "已清空 ${pairs.size} 集")
+            },
+            onDismiss = { pendingClear = false },
+        )
+    }
 }
 
 /** 页面层级：发现（默认）→ 我的播客 → 节目详情。 */
@@ -474,13 +527,23 @@ private fun Library(
     onOpen: (PodcastFeed) -> Unit,
     onAdd: () -> Unit,
     onRefresh: (String) -> Unit,
+    hiddenKeys: Set<String>,
+    onDeleteFeed: (PodcastFeed) -> Unit,
+    onDeleteEpisode: (PodcastFeed, PodcastEpisode) -> Unit,
+    onClearPlaylist: () -> Unit,
+    onRestorePlaylist: () -> Unit,
     onPlay: (PodcastFeed, PodcastEpisode) -> Unit,
     onDownload: (PodcastEpisode) -> Unit,
     currentUid: String?,
     playerState: PodcastPlayer.State,
 ) {
-    val flat = remember(feeds) {
-        feeds.flatMap { feed -> feed.episodes.map { feed to it } }
+    val colors = LocalPrismColors.current
+    val flat = remember(feeds, hiddenKeys) {
+        feeds.flatMap { feed ->
+            feed.episodes
+                .filterNot { "${feed.origin}\u0001${it.uid}" in hiddenKeys }
+                .map { feed to it }
+        }
             .sortedByDescending { (_, ep) -> ep.pubDate }
     }
     LazyColumn(
@@ -531,8 +594,13 @@ private fun Library(
                                     MusicCover(url = feed.imageUrl.ifBlank { null }, size = 44.dp, corner = 10.dp)
                                 },
                                 trailing = {
-                                    PrismBarButton(onClick = { onRefresh(feed.origin) }) {
-                                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = LocalPrismColors.current.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        PrismBarButton(onClick = { onRefresh(feed.origin) }) {
+                                            Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        }
+                                        PrismBarButton(onClick = { onDeleteFeed(feed) }) {
+                                            Icon(Icons.Rounded.Delete, contentDescription = "删除订阅", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 },
                                 showDivider = i < feeds.lastIndex,
@@ -545,7 +613,19 @@ private fun Library(
         } else {
             // 播放列表：对应音乐的「歌单」，把所有订阅的单集汇总成一条可播放列表
             item(key = "pl-header") {
-                PrismSectionHeader(title = "播放列表", caption = "共 ${flat.size} 集", first = true)
+                PrismSectionHeader(
+                    title = "播放列表",
+                    caption = "共 ${flat.size} 集",
+                    first = true,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (hiddenKeys.isNotEmpty()) {
+                                BoxInlineAction(text = "恢复", onClick = onRestorePlaylist)
+                            }
+                            BoxInlineAction(text = "清空", onClick = onClearPlaylist)
+                        }
+                    },
+                )
             }
             if (flat.isEmpty()) {
                 item(key = "pl-empty") {
@@ -578,8 +658,13 @@ private fun Library(
                                 }
                             },
                             trailing = {
-                                PrismBarButton(onClick = { onDownload(ep) }) {
-                                    Icon(Icons.Rounded.Download, contentDescription = "下载", tint = LocalPrismColors.current.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    PrismBarButton(onClick = { onDeleteEpisode(feed, ep) }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "从播放列表移除", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    }
+                                    PrismBarButton(onClick = { onDownload(ep) }) {
+                                        Icon(Icons.Rounded.Download, contentDescription = "下载", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             },
                             showDivider = i < flat.lastIndex,

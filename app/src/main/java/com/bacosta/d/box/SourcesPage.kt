@@ -41,6 +41,16 @@ private val sources = listOf(
         note = "本应用源码",
     ),
     Source(
+        display = "gh_mirrors/read3/read",
+        url = "https://gitcode.com/gh_mirrors/read3/read",
+        note = "小说工具的书源格式与真实示例来源（阅读书源索引仓库）",
+    ),
+    Source(
+        display = "LegadoTeam/legado",
+        url = "https://github.com/LegadoTeam/legado",
+        note = "小说工具的规则语法参考：Jsoup / JSONPath / XPath 书源解析",
+    ),
+    Source(
         display = "bacosta-d/adm-prism",
         url = "https://github.com/bacosta-d/adm-prism",
         note = "内建下载器引擎的来源（ADM-COUI），分片下载、断点续传、进度与通知按该项目移植",
