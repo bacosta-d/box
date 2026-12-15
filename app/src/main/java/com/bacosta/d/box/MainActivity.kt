@@ -157,6 +157,7 @@ sealed interface Route {
     data object Terminal : Route
     data object AppManager : Route
     data object Storage : Route
+    data object AppCaches : Route
     data object NetworkDiag : Route
     data object Github : Route
     data object Speed : Route
@@ -368,6 +369,7 @@ fun BoxApp() {
                                 onOpenTerminal = { route = Route.Terminal },
                                 onOpenAppManager = { route = Route.AppManager },
                                 onOpenStorage = { route = Route.Storage },
+                                onOpenAppCaches = { route = Route.AppCaches },
                                 onOpenNetworkDiag = { route = Route.NetworkDiag },
                                 onOpenGithub = { route = Route.Github },
                                 onOpenSpeed = { route = Route.Speed },
@@ -475,7 +477,15 @@ fun BoxApp() {
 
                 Route.Storage -> {
                     BackHandler { route = Route.Tabs }
-                    StoragePage(onBack = { route = Route.Tabs })
+                    StoragePage(
+                        onBack = { route = Route.Tabs },
+                        onOpenAppCaches = { route = Route.AppCaches },
+                    )
+                }
+
+                Route.AppCaches -> {
+                    BackHandler { route = Route.Storage }
+                    AppCachePage(onBack = { route = Route.Storage })
                 }
 
                 Route.NetworkDiag -> {

@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import android.content.Context
 import android.os.StatFs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +33,10 @@ import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxShell
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismAlert
+import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismChip
+import io.github.prism.ui.PrismCheckbox
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -47,58 +46,77 @@ import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 首屏默认看公共存储，根目录能从快捷入口跳过去。 */
-private const val STORAGE_START = "/sdcard"
+/** 只看内部存储：`/data` 与 `/system` 不能动，分析它们没有意义。 */
+internal const val INTERNAL_ROOT = "/storage/emulated/0"
 
-/** 大文件的门槛：低于这个数在手机上没意义。 */
 private const val BIG_FILE_BYTES = 20L * 1024 * 1024
 
-private data class StorageNode(
+private data class DiskFile(val path: String, val name: String, val bytes: Long)
+
+private data class JunkDir(
     val path: String,
     val name: String,
+    val reason: String,
     val bytes: Long,
-    val dir: Boolean,
+    /** 可能含着用户内容（比如已卸载的聊天软件收到的媒体），需要用户自己确认。 */
+    val risky: Boolean = false,
 )
 
 private data class StorageUsage(val total: Long, val available: Long)
 
 private data class StorageScan(
-    val root: String,
     val usage: StorageUsage,
-    val children: List<StorageNode>,
-    val bigFiles: List<StorageNode>,
+    val bigFiles: List<DiskFile>,
+    val junkDirs: List<JunkDir>,
+    val cacheBytes: Long,
+    val cacheApps: Int,
     val error: String? = null,
 )
 
 /**
- * 存储分析：按目录看占用，再列一遍 20 MB 以上的大文件。
+ * 存储分析：只针对内部存储，目标只有一个 —— 腾地方。
  *
- * 大小统一走 root 的 `du -x`：普通应用既读不到 `/data` 下各 App 目录，
- * 也数不清别的应用写进去的缓存；`-x` 保证不跨分区重复计算。
- * 这一版只读，删除留给后续。
+ * - 大文件：20 MB 以上，勾选后批量删；
+ * - 失效文件夹：已卸载应用留在 `Android/data`、`Android/obb` 的目录，
+ *   以及缩略图 / 回收站 / 临时目录；
+ * - 应用缓存单独一页（[AppCachePage]），这里只显示总量并给入口。
+ *
+ * 只读扫描走 root 的 `find` / `du`；删除前都要确认，且路径必须在内部存储之下。
  */
 @Composable
-fun StoragePage(onBack: () -> Unit) {
+fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
 
-    var path by remember { mutableStateOf(STORAGE_START) }
     var scan by remember { mutableStateOf<StorageScan?>(null) }
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
-    var showBig by remember { mutableStateOf(true) }
+    var selectedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedJunk by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pending by remember { mutableStateOf<List<String>?>(null) }
 
-    LaunchedEffect(path, reload) {
+    LaunchedEffect(reload) {
         loading = true
-        scan = withContext(Dispatchers.IO) { scanStorage(path) }
+        val result = withContext(Dispatchers.IO) { scanStorage(context) }
+        scan = result
+        selectedFiles = emptySet()
+        selectedJunk = emptySet()
         loading = false
     }
 
     val current = scan
-    val parent = current?.root?.let { root ->
-        // /sdcard 是指向 /storage/emulated/0 的软链接，上一级没有意义
-        if (root == "/" || root == "/sdcard") null
-        else root.substringBeforeLast('/', "").ifEmpty { "/" }
+    val chosen = selectedFiles + selectedJunk
+    val freed = remember(scan, chosen) {
+        val files = scan?.bigFiles.orEmpty().filter { it.path in chosen }.sumOf { it.bytes }
+        val junk = scan?.junkDirs.orEmpty().filter { it.path in chosen }.sumOf { it.bytes }
+        files + junk
+    }
+
+    fun removeSelection() {
+        val targets = chosen.toList()
+        val result = deletePaths(targets)
+        toast(context, result)
+        reload++
     }
 
     PrismScaffold(
@@ -106,7 +124,7 @@ fun StoragePage(onBack: () -> Unit) {
         subtitle = when {
             loading -> "扫描中…"
             current?.error != null -> "读取失败"
-            else -> current?.root?.let { displayPath(it) } ?: path
+            else -> "内部存储 · ${BoxFormat.bytes(current?.usage?.available ?: 0)} 可用"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -119,138 +137,167 @@ fun StoragePage(onBack: () -> Unit) {
                 bottom = 40.dp,
             ),
         ) {
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PrismChip(
-                        text = "内部存储",
-                        selected = path == "/sdcard",
-                        onClick = { path = "/sdcard" },
-                    )
-                    PrismChip(
-                        text = "/data",
-                        selected = path == "/data",
-                        onClick = { path = "/data" },
-                    )
-                    PrismChip(
-                        text = "/system",
-                        selected = path == "/system",
-                        onClick = { path = "/system" },
-                    )
-                    if (parent != null) {
-                        PrismChip(
-                            text = "上一级",
-                            selected = false,
-                            onClick = { path = parent },
-                        )
-                    }
-                }
-            }
-
             if (loading) {
-                item { BoxLoadingHint("正在统计目录大小…") }
+                item { BoxLoadingHint("正在统计内部存储…") }
             } else if (current?.error != null) {
                 item {
                     BoxEmptyState(
-                        title = "读不到这个目录",
+                        title = "扫描失败",
                         message = current.error,
                     )
                 }
             } else if (current != null) {
-                item { UsageCard(usage = current.usage, path = current.root) }
-
+                item { UsageCard(usage = current.usage) }
                 item {
-                    PrismSectionHeader(
-                        "目录占用",
-                        caption = "共 ${current.children.size} 项 · 按大小排序",
-                    )
-                }
-                if (current.children.isEmpty()) {
-                    item {
-                        BoxEmptyState(
-                            title = "这个目录是空的",
-                            message = "换一个位置再看看",
-                        )
-                    }
-                } else {
-                    item {
-                        PrismListGroup {
-                            val shown = current.children.take(60)
-                            val max = shown.maxOfOrNull { it.bytes }?.coerceAtLeast(1L) ?: 1L
-                            shown.forEachIndexed { index, node ->
-                                StorageRow(
-                                    node = node,
-                                    fraction = (node.bytes.toDouble() / max.toDouble()).toFloat(),
-                                    showDivider = index != shown.lastIndex,
-                                    onClick = {
-                                        if (node.dir) path = node.path
-                                        else copyText(context, node.path, "路径")
-                                    },
+                    PrismCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        onClick = onOpenAppCaches,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "应用缓存",
+                                    style = PrismType.Headline,
+                                    color = colors.onSurface,
+                                )
+                                Text(
+                                    text = "${current.cacheApps} 个应用 · ${BoxFormat.bytes(current.cacheBytes)}，" +
+                                        "QQ / 微信这类只清缓存，聊天记录不碰",
+                                    style = PrismType.Footnote,
+                                    color = colors.onSurfaceVariant,
                                 )
                             }
-                        }
-                    }
-                    if (current.children.size > 60) {
-                        item {
-                            PrismListFooter("只列出最大的 60 项，进目录可以继续往下看。")
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
                 }
 
                 item {
                     PrismSectionHeader(
-                        "20 MB 以上的文件",
-                        caption = "共 ${current.bigFiles.size} 个",
-                        trailing = {
-                            PrismChip(
-                                text = if (showBig) "收起" else "展开",
-                                selected = showBig,
-                                onClick = { showBig = !showBig },
-                            )
-                        },
+                        "大文件",
+                        caption = "${current.bigFiles.size} 个 · 20 MB 以上",
                     )
                 }
                 if (current.bigFiles.isEmpty()) {
                     item {
                         BoxEmptyState(
                             title = "没有大文件",
-                            message = "这个目录下没有超过 20 MB 的文件",
+                            message = "内部存储里没有超过 20 MB 的文件",
                         )
                     }
-                } else if (showBig) {
+                } else {
                     item {
                         PrismListGroup {
-                            val shown = current.bigFiles.take(40)
-                            shown.forEachIndexed { index, node ->
-                                FileRow(
-                                    node = node,
-                                    showDivider = index != shown.lastIndex,
-                                    onClick = { copyText(context, node.path, "路径") },
+                            current.bigFiles.forEachIndexed { index, file ->
+                                MultiSelectRow(
+                                    title = file.name,
+                                    subtitle = displayPath(file.path),
+                                    bytes = file.bytes,
+                                    checked = file.path in selectedFiles,
+                                    showDivider = index != current.bigFiles.lastIndex,
+                                    onToggle = {
+                                        selectedFiles = selectedFiles.toggle(file.path)
+                                    },
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            item {
-                PrismListFooter(
-                    "大小用 du -x 统计，不跨分区重复计算；读取 /data 需要 root。" +
-                        "点目录进入，点文件复制路径。",
-                )
-                Spacer(Modifier.height(16.dp))
+                item {
+                    PrismSectionHeader(
+                        "失效文件夹",
+                        caption = "${current.junkDirs.size} 个 · 可整体删除",
+                    )
+                }
+                if (current.junkDirs.isEmpty()) {
+                    item {
+                        BoxEmptyState(
+                            title = "没有可清理的目录",
+                            message = "已卸载应用的残留、缩略图缓存都已经干净了",
+                        )
+                    }
+                } else {
+                    item {
+                        PrismListGroup {
+                            current.junkDirs.forEachIndexed { index, dir ->
+                                MultiSelectRow(
+                                    title = dir.name,
+                                    subtitle = buildString {
+                                        if (dir.risky) append("谨慎 · ")
+                                        append(dir.reason)
+                                        append(" · ")
+                                        append(displayPath(dir.path))
+                                    },
+                                    bytes = dir.bytes,
+                                    checked = dir.path in selectedJunk,
+                                    showDivider = index != current.junkDirs.lastIndex,
+                                    onToggle = {
+                                        selectedJunk = selectedJunk.toggle(dir.path)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (chosen.isNotEmpty()) {
+                    item {
+                        PrismButton(
+                            text = "删除选中 ${chosen.size} 项 · ${BoxFormat.bytes(freed)}",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            onClick = { pending = chosen.toList() },
+                        )
+                    }
+                }
+
+                item {
+                    PrismListFooter(
+                        "只分析内部存储（/storage/emulated/0）。删除走 root 的 rm -rf，" +
+                            "会先弹确认；应用缓存与聊天记录是两回事，缓存页只清 cache 目录。",
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
             }
         }
+    }
+
+    val targets = pending
+    if (targets != null) {
+        val total = remember(targets) {
+            val files = scan?.bigFiles.orEmpty().filter { it.path in targets }.sumOf { it.bytes }
+            val junk = scan?.junkDirs.orEmpty().filter { it.path in targets }.sumOf { it.bytes }
+            files + junk
+        }
+        val riskyCount = scan?.junkDirs.orEmpty().count { it.path in targets && it.risky } ?: 0
+        PrismAlert(
+            title = "删除 ${targets.size} 项？",
+            message = buildString {
+                append("共 ${BoxFormat.bytes(total)}，删掉之后无法恢复。")
+                if (riskyCount > 0) {
+                    append("其中 $riskyCount 项在 Android/media 下，可能包含聊天软件收到的照片或视频。")
+                }
+            },
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                pending = null
+                removeSelection()
+            },
+            onDismiss = { pending = null },
+        )
     }
 }
 
 @Composable
-private fun UsageCard(usage: StorageUsage, path: String) {
+private fun UsageCard(usage: StorageUsage) {
     val colors = LocalPrismColors.current
     val used = (usage.total - usage.available).coerceAtLeast(0L)
     val fraction = if (usage.total > 0) (used.toDouble() / usage.total.toDouble()).toFloat() else 0f
@@ -269,191 +316,230 @@ private fun UsageCard(usage: StorageUsage, path: String) {
         }
         Spacer(Modifier.height(10.dp))
         Meter(fraction)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = displayPath(path),
+            text = "内部存储",
             style = PrismType.Caption2,
             color = colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun StorageRow(
-    node: StorageNode,
-    fraction: Float,
+private fun MultiSelectRow(
+    title: String,
+    subtitle: String,
+    bytes: Long,
+    checked: Boolean,
     showDivider: Boolean,
-    onClick: () -> Unit,
+    onToggle: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     PrismListRow(
-        title = node.name,
-        subtitle = BoxFormat.bytes(node.bytes),
+        title = title,
+        subtitle = subtitle,
         showDivider = showDivider,
-        onClick = onClick,
+        onClick = onToggle,
         leading = {
-            Icon(
-                imageVector = if (node.dir) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile,
-                contentDescription = null,
-                tint = if (node.dir) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        },
-        trailing = {
-            Box(Modifier.width(56.dp)) {
-                Meter(fraction, height = 4)
-            }
-        },
-    )
-}
-
-@Composable
-private fun FileRow(node: StorageNode, showDivider: Boolean, onClick: () -> Unit) {
-    val colors = LocalPrismColors.current
-    PrismListRow(
-        title = node.name,
-        subtitle = node.path,
-        showDivider = showDivider,
-        onClick = onClick,
-        leading = {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.InsertDriveFile,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+            PrismCheckbox(checked = checked, onCheckedChange = { onToggle() })
         },
         trailing = {
             Text(
-                text = BoxFormat.bytes(node.bytes),
+                text = BoxFormat.bytes(bytes),
                 style = PrismType.FootnoteEmphasized,
                 color = colors.onSurface,
+                maxLines = 1,
             )
         },
     )
 }
 
-private fun scanStorage(input: String): StorageScan {
-    val root = resolveRoot(input)
+private fun Set<String>.toggle(path: String): Set<String> =
+    if (path in this) this - path else this + path
+
+private fun displayPath(path: String): String =
+    path.replaceFirst(INTERNAL_ROOT, "/sdcard")
+
+private fun deletePaths(paths: List<String>): String {
+    if (paths.isEmpty()) return "没有选中要删除的内容"
+    val safe = paths.filter { it.startsWith("$INTERNAL_ROOT/") && !it.contains("..") }
+    if (safe.isEmpty()) return "选中的路径不在内部存储里，已取消"
+    val cmd = safe.joinToString("; ") { "rm -rf ${BoxShell.quote(it)}" }
+    val out = Root.exec(cmd, 120_000).trim()
+    return if (out.isEmpty()) "已删除 ${safe.size} 项" else "删除完成：${out.take(120)}"
+}
+
+private fun scanStorage(context: Context): StorageScan {
     val usage = runCatching {
-        val stat = StatFs(root)
+        val stat = StatFs(INTERNAL_ROOT)
         StorageUsage(stat.totalBytes, stat.availableBytes)
     }.getOrElse { StorageUsage(0L, 0L) }
 
-    val quoted = BoxShell.quote(root)
-    // du -d 1 会把文件也算进来，用 ls -p 的尾斜杠标出哪些真是目录。
-    val entries = Root.exec("ls -1pA $quoted 2>/dev/null", 15_000)
-        .lineSequence()
-        .map { it.trimEnd('\r') }
-        .filter { it.isNotEmpty() }
-        .toList()
-    val dirNames = entries.filter { it.endsWith("/") }.map { it.dropLast(1) }.toSet()
-    val children = run {
-        val direct = parseDu(Root.exec("du -kx -d 1 $quoted 2>/dev/null", 90_000))
-            .filter { it.second.trimEnd('/') != root }
-            .map { (bytes, childPath) ->
-                val name = childPath.trimEnd('/').substringAfterLast('/').ifEmpty { childPath }
-                StorageNode(
-                    path = childPath,
-                    name = name,
-                    bytes = bytes,
-                    // ls 没输出（SELinux 之类）时保持旧行为，当作目录
-                    dir = dirNames.isEmpty() || name in dirNames,
-                )
-            }
-        // 部分旧 toybox 的 du 没有 -d：退化成逐个 du -s，顺带用 -d 判断是目录还是文件。
-        if (direct.isNotEmpty()) {
-            direct
-        } else {
-            val script = "for p in $quoted/* $quoted/.[!.]*; do [ -e \"\$p\" ] || continue; " +
-                "s=\$(du -kx -s \"\$p\" 2>/dev/null | cut -f1); " +
-                "[ -n \"\$s\" ] || continue; " +
-                "t=\$([ -d \"\$p\" ] && echo d || echo f); echo \"\$s \$t \$p\"; done"
-            Root.exec(script, 120_000).lineSequence().mapNotNull { line ->
-                val match = Regex("^(\\d+)\\s+([df])\\s+(.+)$").find(line.trim())
-                    ?: return@mapNotNull null
-                val bytes = match.groupValues[1].toLongOrNull()?.times(1024) ?: return@mapNotNull null
-                val path = match.groupValues[3]
-                StorageNode(
-                    path = path,
-                    name = path.trimEnd('/').substringAfterLast('/').ifEmpty { path },
-                    bytes = bytes,
-                    dir = match.groupValues[2] == "d",
-                )
-            }.toList()
-        }
-    }.sortedByDescending { it.bytes }
+    val bigFiles = findBigFiles(INTERNAL_ROOT)
+    val junkDirs = findJunkDirs(context)
+    val (cacheBytes, cacheApps) = readCacheSummary()
 
-    if (children.isEmpty()) {
+    if (bigFiles.isEmpty() && junkDirs.isEmpty() && usage.total == 0L) {
         return StorageScan(
-            root = root,
             usage = usage,
-            children = emptyList(),
             bigFiles = emptyList(),
-            error = "du 没有输出。root 未授权、目录不存在或被 SELinux 拦住了。",
+            junkDirs = emptyList(),
+            cacheBytes = 0L,
+            cacheApps = 0,
+            error = "读不到内部存储。root 未授权，或 /storage/emulated/0 不可访问。",
         )
     }
-
-    return StorageScan(root, usage, children, findBigFiles(root))
+    return StorageScan(usage, bigFiles, junkDirs, cacheBytes, cacheApps)
 }
 
-/**
- * 找 20 MB 以上的文件。
- *
- * 各版本 toybox 的 `find -exec … +`、`stat -c`、`awk` 支持程度不一样，
- * 这里按「命令越简单越可靠」排三条路，前一条没输出就换下一条：
- * 1. find + 一次 stat 收全部尺寸；
- * 2. find 出路径后交给 xargs 再来一次 stat；
- * 3. 完全不依赖 find，用 du -a 列出所有文件按 KB 过滤。
- */
-private fun findBigFiles(root: String): List<StorageNode> {
+/** 20 MB 以上的文件：先 find 交给 stat 收尺寸，失败再用 xargs 走一遍。 */
+private fun findBigFiles(root: String): List<DiskFile> {
     val quoted = BoxShell.quote(root)
     val attempts = listOf(
-        "find $quoted -xdev -type f -size +20M -exec stat -c '%s\\t%n' {} + 2>/dev/null" to false,
-        "find $quoted -xdev -type f -size +20M 2>/dev/null | xargs -r stat -c '%s\\t%n' 2>/dev/null" to false,
-        "find $quoted -xdev -type f -size +20M 2>/dev/null | while IFS= read -r f; " +
-            "do s=\$(stat -c '%s' \"\$f\" 2>/dev/null) || continue; echo \"\$s \$f\"; done" to false,
-        "du -kx -a $quoted 2>/dev/null | awk '\\$1 > 20480 { print \\$1 \" \" \\$2 }'" to true,
+        "find $quoted -xdev -type f -size +20M -exec stat -c '%s %n' {} + 2>/dev/null",
+        "find $quoted -xdev -type f -size +20M 2>/dev/null | xargs -r stat -c '%s %n' 2>/dev/null",
     )
-    for ((cmd, kilobytes) in attempts) {
-        val nodes = parseBigFiles(Root.exec(cmd, 120_000), kilobytes)
-        if (nodes.isNotEmpty()) return nodes
+    for (cmd in attempts) {
+        val list = parseBigFiles(Root.exec(cmd, 120_000))
+        if (list.isNotEmpty()) return list
     }
     return emptyList()
 }
 
-private fun parseBigFiles(out: String, kilobytes: Boolean): List<StorageNode> = out.lineSequence()
+private fun parseBigFiles(out: String): List<DiskFile> = out.lineSequence()
     .mapNotNull { line ->
         val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@mapNotNull null
-        val raw = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-        val bytes = if (kilobytes) raw * 1024 else raw
+        val bytes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
         if (bytes < BIG_FILE_BYTES) return@mapNotNull null
         val path = match.groupValues[2].trim()
-        StorageNode(path, path.substringAfterLast('/'), bytes, dir = false)
+        if (!path.startsWith("$INTERNAL_ROOT/")) return@mapNotNull null
+        DiskFile(path = path, name = path.substringAfterLast('/'), bytes = bytes)
     }
     .distinctBy { it.path }
     .sortedByDescending { it.bytes }
     .take(200)
     .toList()
 
-/** 展示口径：把规范路径换回手机上更好认的 /sdcard。 */
-private fun displayPath(path: String): String =
-    path.replaceFirst("/storage/emulated/0", "/sdcard")
+/**
+ * 失效文件夹：已卸载应用留下的 `Android/data|obb/<包名>`，以及缩略图 / 回收站。
+ *
+ * 只认这几类路径，避免误删；删除前还有确认。
+ */
+private fun findJunkDirs(context: Context): List<JunkDir> {
+    val installed = runCatching {
+        context.packageManager.getInstalledPackages(0)
+            .mapNotNull { it.applicationInfo?.packageName }
+            .toMutableSet()
+    }.getOrElse { mutableSetOf<String>() }
+    // 被「为当前用户移除」的应用也叫已卸载，但它还能恢复，数据目录不算垃圾
+    runCatching {
+        Root.exec("pm list packages -u", 20_000)
+            .lineSequence()
+            .map { it.trim().removePrefix("package:") }
+            .filter { it.isNotEmpty() }
+            .forEach { installed.add(it) }
+    }
 
-/** `/sdcard` 是软链接，`find` 默认不跟随：先换成真实路径再扫。 */
-private fun resolveRoot(input: String): String {
-    val trimmed = input.trimEnd('/').ifEmpty { "/" }
-    if (trimmed == "/sdcard") return "/storage/emulated/0"
-    if (!trimmed.startsWith("/storage/self/")) return trimmed
-    val out = Root.exec("readlink -f ${BoxShell.quote(trimmed)}", 5_000).trim()
-    return out.ifEmpty { trimmed }
+    val result = ArrayList<JunkDir>()
+    // Android/data 与 obb 是纯应用数据，媒体目录（Android/media）可能存着聊天软件收到的照片，
+    // 和 SD Maid 的 CorpseFinder 一样标成谨慎项，不默认勾选。
+    for ((base, risky) in listOf(
+        "$INTERNAL_ROOT/Android/data" to false,
+        "$INTERNAL_ROOT/Android/obb" to false,
+        "$INTERNAL_ROOT/Android/media" to true,
+    )) {
+        val entries = Root.exec("ls -1pA ${BoxShell.quote(base)} 2>/dev/null", 20_000)
+            .lineSequence()
+            .map { it.trimEnd('\r') }
+            .filter { it.isNotEmpty() }
+            .toList()
+        for (entry in entries) {
+            val name = entry.trimEnd('/')
+            if (installed.contains(name)) continue
+            val path = "$base/$name"
+            val bytes = duBytes(path)
+            result.add(
+                JunkDir(
+                    path = path,
+                    name = name,
+                    reason = when {
+                        base.endsWith("obb") -> "已卸载应用的 OBB 残留"
+                        base.endsWith("media") -> "已卸载应用的媒体目录"
+                        else -> "已卸载应用的数据残留"
+                    },
+                    bytes = bytes,
+                    risky = risky,
+                ),
+            )
+        }
+    }
+
+    // 常见缓存目录：相册缩略图、回收站、下载缓存
+    val known = listOf(
+        "$INTERNAL_ROOT/DCIM/.thumbnails",
+        "$INTERNAL_ROOT/Pictures/.thumbnails",
+        "$INTERNAL_ROOT/.thumbnails",
+        "$INTERNAL_ROOT/.trash",
+        "$INTERNAL_ROOT/.recycle",
+        "$INTERNAL_ROOT/Android/.cache",
+    )
+    for (path in known) {
+        val exists = Root.exec("test -d ${BoxShell.quote(path)} && echo yes", 8_000).contains("yes")
+        if (!exists) continue
+        result.add(
+            JunkDir(
+                path = path,
+                name = path.substringAfter(INTERNAL_ROOT).trim('/'),
+                reason = "缩略图 / 回收站缓存",
+                bytes = duBytes(path),
+            ),
+        )
+    }
+
+    return result.sortedByDescending { it.bytes }
 }
 
-private fun parseDu(out: String): List<Pair<Long, String>> = out.lineSequence().mapNotNull { line ->
-    val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@mapNotNull null
-    val bytes = match.groupValues[1].toLongOrNull()?.times(1024) ?: return@mapNotNull null
-    bytes to match.groupValues[2]
-}.toList()
+private fun duBytes(path: String): Long {
+    val out = Root.exec("du -kx -s ${BoxShell.quote(path)} 2>/dev/null", 30_000)
+    val kb = Regex("^(\\d+)").find(out.trim())?.groupValues?.get(1)?.toLongOrNull() ?: return 0L
+    return kb * 1024
+}
 
+/** 应用缓存总量：只统计 cache / code_cache / 外部 cache 三类目录。 */
+private fun readCacheSummary(): Pair<Long, Int> {
+    val out = Root.exec(
+        "du -sk /data/data/*/cache /data/data/*/code_cache " +
+            "$INTERNAL_ROOT/Android/data/*/cache 2>/dev/null",
+        60_000,
+    )
+    val packages = HashSet<String>()
+    var bytes = 0L
+    out.lineSequence().forEach { line ->
+        val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@forEach
+        val kb = match.groupValues[1].toLongOrNull() ?: return@forEach
+        val path = match.groupValues[2]
+        val pkg = Regex("/(?:data/data|Android/data)/([^/]+)/")
+            .find(path)?.groupValues?.get(1) ?: return@forEach
+        packages.add(pkg)
+        bytes += kb * 1024
+    }
+    return bytes to packages.size
+}
+
+/** 给应用缓存页复用：每个应用的缓存大小（内 + 外）。 */
+internal fun readCacheSizes(root: String = INTERNAL_ROOT): Map<String, Long> {
+    val out = Root.exec(
+        "du -sk /data/data/*/cache /data/data/*/code_cache $root/Android/data/*/cache 2>/dev/null",
+        90_000,
+    )
+    val sizes = HashMap<String, Long>()
+    out.lineSequence().forEach { line ->
+        val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@forEach
+        val kb = match.groupValues[1].toLongOrNull() ?: return@forEach
+        val path = match.groupValues[2]
+        val pkg = Regex("/(?:data/data|Android/data)/([^/]+)/")
+            .find(path)?.groupValues?.get(1) ?: return@forEach
+        sizes[pkg] = (sizes[pkg] ?: 0L) + kb * 1024
+    }
+    return sizes
+}

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
@@ -109,6 +110,7 @@ fun ToolsPage(
     onOpenGithub: () -> Unit,
     onOpenSpeed: () -> Unit,
     onOpenStorage: () -> Unit,
+    onOpenAppCaches: () -> Unit,
     onOpenNetworkDiag: () -> Unit,
     onOpenActivityProcess: () -> Unit,
     onOpenFlash: () -> Unit,
@@ -136,7 +138,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenAppCaches, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -168,10 +170,17 @@ fun ToolsPage(
             ),
             ToolItem(
                 title = "存储分析",
-                subtitle = "目录占用排行与大文件扫描",
+                subtitle = "大文件、失效目录与应用缓存清理",
                 category = "系统",
                 icon = Icons.Rounded.Storage,
                 onClick = onOpenStorage,
+            ),
+            ToolItem(
+                title = "应用缓存",
+                subtitle = "按应用清理缓存，聊天记录不动",
+                category = "系统",
+                icon = Icons.Rounded.AutoDelete,
+                onClick = onOpenAppCaches,
             ),
             ToolItem(
                 title = "Activity 和进程",
