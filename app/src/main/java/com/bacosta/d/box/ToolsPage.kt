@@ -35,7 +35,9 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Terminal
@@ -106,6 +108,8 @@ fun ToolsPage(
     onOpenAppManager: () -> Unit,
     onOpenGithub: () -> Unit,
     onOpenSpeed: () -> Unit,
+    onOpenStorage: () -> Unit,
+    onOpenNetworkDiag: () -> Unit,
     onOpenActivityProcess: () -> Unit,
     onOpenFlash: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -132,7 +136,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -157,10 +161,17 @@ fun ToolsPage(
             ),
             ToolItem(
                 title = "应用管理",
-                subtitle = "卸载、禁用与恢复系统应用",
+                subtitle = "卸载、禁用、冻结、导出安装包与签名检查",
                 category = "系统",
                 icon = Icons.Rounded.Inventory,
                 onClick = onOpenAppManager,
+            ),
+            ToolItem(
+                title = "存储分析",
+                subtitle = "目录占用排行与大文件扫描",
+                category = "系统",
+                icon = Icons.Rounded.Storage,
+                onClick = onOpenStorage,
             ),
             ToolItem(
                 title = "Activity 和进程",
@@ -259,6 +270,13 @@ fun ToolsPage(
                 category = "网络",
                 icon = Icons.Rounded.Speed,
                 onClick = onOpenSpeed,
+            ),
+            ToolItem(
+                title = "网络诊断",
+                subtitle = "DNS 查询、局域网扫描与端口探测",
+                category = "网络",
+                icon = Icons.Rounded.SettingsEthernet,
+                onClick = onOpenNetworkDiag,
             ),
             ToolItem(
                 title = "应用商店",

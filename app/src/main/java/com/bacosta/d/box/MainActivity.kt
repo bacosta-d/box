@@ -156,6 +156,8 @@ sealed interface Route {
     data object GlassDock : Route
     data object Terminal : Route
     data object AppManager : Route
+    data object Storage : Route
+    data object NetworkDiag : Route
     data object Github : Route
     data object Speed : Route
     data object ActivityProcess : Route
@@ -365,6 +367,8 @@ fun BoxApp() {
                                 onOpenGlassDock = { route = Route.GlassDock },
                                 onOpenTerminal = { route = Route.Terminal },
                                 onOpenAppManager = { route = Route.AppManager },
+                                onOpenStorage = { route = Route.Storage },
+                                onOpenNetworkDiag = { route = Route.NetworkDiag },
                                 onOpenGithub = { route = Route.Github },
                                 onOpenSpeed = { route = Route.Speed },
                                 onOpenActivityProcess = { route = Route.ActivityProcess },
@@ -467,6 +471,16 @@ fun BoxApp() {
                 Route.AppManager -> {
                     BackHandler { route = Route.Tabs }
                     AppManagerPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Storage -> {
+                    BackHandler { route = Route.Tabs }
+                    StoragePage(onBack = { route = Route.Tabs })
+                }
+
+                Route.NetworkDiag -> {
+                    BackHandler { route = Route.Tabs }
+                    NetworkDiagPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.Github -> {

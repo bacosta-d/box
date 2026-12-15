@@ -19,7 +19,9 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 默认应用：桌面、浏览器、安装器、下载器等默认项，走系统角色与首选应用记录
   - 系统异常日志：dropbox、tombstone、logcat 崩溃缓冲区，只读
   - 终端：持久 root shell，命令历史、`adb shell …` 自动去前缀
-  - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复
+  - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复，冻结/解冻（`pm suspend`）、导出安装包（base 与 split 进输出目录）、签名指纹与危险权限
+  - 存储分析：root 统计 `/sdcard`、`/data` 等目录的占用排行，逐层下钻，另列 20 MB 以上的大文件
+  - 网络诊断：本机接口/网关/DNS、UDP 直连的 DNS 查询（A/AAAA/CNAME）、局域网 1–254 扫描并读 ARP 表、TCP 端口探测
   - 快捷方式：列出没有桌面入口的 exported Activity 并直接打开
   - 文本选中选项：删除或恢复各 App 加进「文本选中菜单」的选项
   - 分区刷写 / 提取：`/dev/block/by-name` 分区表；刷写走流式 `dd` + MD5 回读校验，提取用 root `dd` 写到指定目录（默认跟随设置的输出路径 `…/images`），可按需再读一遍分区比对 MD5

@@ -3,7 +3,10 @@ package com.bacosta.d.box
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -41,6 +45,7 @@ import androidx.core.graphics.drawable.toBitmap
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
+import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
@@ -54,7 +59,10 @@ import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.core.BoxPaths
+import com.bacosta.d.box.core.BoxShell
 import java.io.File
+import java.security.MessageDigest
 
 /** 一次渲染多少行；「显示更多」每次再加这么多。 */
 private const val PAGE = 100
@@ -65,6 +73,7 @@ private data class AppEntry(
     val system: Boolean,
     val enabled: Boolean,
     val installed: Boolean,
+    val suspended: Boolean = false,
 )
 
 private enum class AppAction(val label: String) {
@@ -73,6 +82,8 @@ private enum class AppAction(val label: String) {
     Enable("启用"),
     Clear("清除数据"),
     Restore("恢复"),
+    Suspend("冻结"),
+    Unsuspend("解冻"),
 }
 
 private val filters = listOf("全部", "用户", "系统", "已禁用", "可恢复")
@@ -90,6 +101,7 @@ fun AppManagerPage(onBack: () -> Unit) {
     var refreshKey by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<AppEntry?>(null) }
     var confirm by remember { mutableStateOf<Pair<AppEntry, AppAction>?>(null) }
+    var inspect by remember { mutableStateOf<AppEntry?>(null) }
     // 应用列表可能有几百个，分批渲染。
     var limit by remember { mutableIntStateOf(PAGE) }
 
@@ -123,12 +135,21 @@ fun AppManagerPage(onBack: () -> Unit) {
                 AppAction.Enable -> "pm enable ${app.pkg}"
                 AppAction.Clear -> "pm clear ${app.pkg}"
                 AppAction.Restore -> "cmd package install-existing --user 0 ${app.pkg}"
+                AppAction.Suspend -> "pm suspend --user 0 ${app.pkg}"
+                AppAction.Unsuspend -> "pm unsuspend --user 0 ${app.pkg}"
             }
             val out = withContext(Dispatchers.IO) {
                 Root.exec(cmd, 25000).trim().ifEmpty { "无输出" }
             }
             toast(context, "${action.label}：${out.take(80)}")
             refreshKey++
+        }
+    }
+
+    fun exportApk(app: AppEntry) {
+        scope.launch {
+            val message = withContext(Dispatchers.IO) { exportInstalledApk(context, app) }
+            toast(context, message)
         }
     }
 
@@ -241,6 +262,14 @@ fun AppManagerPage(onBack: () -> Unit) {
                     else -> execute(current, action)
                 }
             },
+            onExport = {
+                selected = null
+                exportApk(current)
+            },
+            onInspect = {
+                selected = null
+                inspect = current
+            },
             onOpenInfo = {
                 selected = null
                 runCatching {
@@ -253,6 +282,11 @@ fun AppManagerPage(onBack: () -> Unit) {
                 }
             },
         )
+    }
+
+    val inspecting = inspect
+    if (inspecting != null) {
+        AppInspectSheet(app = inspecting, onDismiss = { inspect = null })
     }
 
     val pending = confirm
@@ -281,6 +315,7 @@ private fun AppRow(app: AppEntry, showDivider: Boolean = false, onClick: () -> U
     val colors = LocalPrismColors.current
     val status = when {
         !app.installed -> "可恢复"
+        app.suspended -> "已冻结"
         !app.enabled -> "已禁用"
         app.system -> "系统"
         else -> "用户"
@@ -297,7 +332,7 @@ private fun AppRow(app: AppEntry, showDivider: Boolean = false, onClick: () -> U
                 style = PrismType.Caption2,
                 color = when (status) {
                     "可恢复" -> colors.success
-                    "已禁用" -> colors.warning
+                    "已禁用", "已冻结" -> colors.warning
                     else -> colors.onSurfaceVariant
                 },
                 maxLines = 1,
@@ -339,6 +374,8 @@ private fun AppActionSheet(
     app: AppEntry,
     onDismiss: () -> Unit,
     onAction: (AppAction) -> Unit,
+    onExport: () -> Unit,
+    onInspect: () -> Unit,
     onOpenInfo: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
@@ -362,6 +399,33 @@ private fun AppActionSheet(
                     )
                 }
                 if (app.installed) {
+                    if (app.suspended) {
+                        PrismListRow(
+                            title = "解冻",
+                            subtitle = "pm unsuspend --user 0，恢复图标与运行",
+                            showDivider = true,
+                            onClick = { onAction(AppAction.Unsuspend) },
+                        )
+                    } else {
+                        PrismListRow(
+                            title = "冻结",
+                            subtitle = "pm suspend --user 0，图标变灰、后台不再运行",
+                            showDivider = true,
+                            onClick = { onAction(AppAction.Suspend) },
+                        )
+                    }
+                    PrismListRow(
+                        title = "导出安装包",
+                        subtitle = "复制 base.apk 与 split 到输出目录的 apk/",
+                        showDivider = true,
+                        onClick = onExport,
+                    )
+                    PrismListRow(
+                        title = "签名与权限",
+                        subtitle = "看签名指纹、目标 SDK 与危险权限",
+                        showDivider = true,
+                        onClick = onInspect,
+                    )
                     if (app.enabled) {
                         PrismListRow(
                             title = "禁用",
@@ -401,6 +465,147 @@ private fun AppActionSheet(
     }
 }
 
+/** 导出已安装的 base.apk 与 split，放进输出目录的 apk/ 下。 */
+private fun exportInstalledApk(context: Context, app: AppEntry): String {
+    val paths = Root.exec("pm path ${app.pkg}", 15_000)
+        .lineSequence()
+        .map { it.trim().removePrefix("package:") }
+        .filter { it.isNotEmpty() }
+        .toList()
+    if (paths.isEmpty()) return "没有找到 ${app.pkg} 的安装包路径"
+
+    val dir = File(BoxPaths.outputRoot(context), "apk").apply { mkdirs() }
+    val safe = app.label.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_").take(40).ifEmpty { app.pkg }
+    var exported = 0
+    paths.forEachIndexed { index, source ->
+        val name = if (index == 0) "$safe.apk" else "$safe-${source.substringAfterLast('/')}"
+        val target = File(dir, name)
+        val out = Root.exec(
+            "cp ${BoxShell.quote(source)} ${BoxShell.quote(target.absolutePath)} && echo copied",
+            20_000,
+        )
+        if (out.contains("copied")) exported++
+    }
+    return if (exported > 0) "已导出 $exported 个 APK 到 ${dir.absolutePath}" else "导出失败（root 未授权？）"
+}
+
+private data class AppInspect(
+    val sha256: String?,
+    val minSdk: Int,
+    val targetSdk: Int,
+    val permissions: List<String>,
+    val dangerous: List<String>,
+)
+
+private fun loadInspect(context: Context, pkg: String): AppInspect {
+    val pm = context.packageManager
+    val digest = runCatching {
+        val info = if (Build.VERSION.SDK_INT >= 28) {
+            pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+        }
+        @Suppress("DEPRECATION")
+        val signer = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.firstOrNull()
+        } else {
+            info.signatures?.firstOrNull()
+        }
+        signer?.toByteArray()?.let { bytes ->
+            MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString(":") { String.format("%02X", it) }
+        }
+    }.getOrNull()
+
+    val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+    val permissions = runCatching {
+        pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.toList().orEmpty()
+    }.getOrDefault(emptyList())
+    val dangerous = permissions.filter { name ->
+        runCatching {
+            val level = pm.getPermissionInfo(name, 0).protectionLevel
+            (level and 0xf) == PermissionInfo.PROTECTION_DANGEROUS
+        }.getOrDefault(false)
+    }
+    return AppInspect(
+        sha256 = digest,
+        minSdk = appInfo?.minSdkVersion ?: 0,
+        targetSdk = appInfo?.targetSdkVersion ?: 0,
+        permissions = permissions,
+        dangerous = dangerous,
+    )
+}
+
+@Composable
+private fun AppInspectSheet(app: AppEntry, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val colors = LocalPrismColors.current
+    val data by produceState<AppInspect?>(initialValue = null, app.pkg) {
+        value = withContext(Dispatchers.IO) { loadInspect(context, app.pkg) }
+    }
+
+    PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
+        Column(Modifier.fillMaxWidth()) {
+            PrismSheetHeader(
+                title = "签名与权限",
+                subtitle = app.pkg,
+                leadingSlot = { AppIcon(app.pkg) },
+            )
+            val inspect = data
+            if (inspect == null) {
+                BoxLoadingHint("读取安装信息…")
+            } else {
+                PrismCard(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text(
+                        text = inspect.sha256 ?: "签名读取失败",
+                        style = PrismType.Caption2,
+                        color = colors.onSurface,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "签名 SHA-256",
+                        style = PrismType.Caption2,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                PrismListGroup {
+                    PrismListRow(
+                        title = "目标 SDK",
+                        subtitle = if (inspect.targetSdk > 0) "${inspect.targetSdk}" else "未知",
+                        showDivider = true,
+                    )
+                    PrismListRow(
+                        title = "最低 SDK",
+                        subtitle = if (inspect.minSdk > 0) "${inspect.minSdk}" else "未知",
+                        showDivider = true,
+                    )
+                    PrismListRow(
+                        title = "申请的权限",
+                        subtitle = "共 ${inspect.permissions.size} 个，其中危险权限 ${inspect.dangerous.size} 个",
+                    )
+                }
+                if (inspect.dangerous.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    PrismSectionHeader("危险权限", caption = "${inspect.dangerous.size} 个")
+                    PrismListGroup {
+                        inspect.dangerous.forEachIndexed { index, name ->
+                            PrismListRow(
+                                title = name.substringAfterLast('.'),
+                                subtitle = name,
+                                showDivider = index != inspect.dangerous.lastIndex,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
 private fun loadApps(context: Context): List<AppEntry> {
     val pm = context.packageManager
     val installed = runCatching { pm.getInstalledPackages(0) }.getOrDefault(emptyList())
@@ -416,6 +621,7 @@ private fun loadApps(context: Context): List<AppEntry> {
                 system = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                 enabled = ai.enabled,
                 installed = true,
+                suspended = (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0,
             ),
         )
     }
