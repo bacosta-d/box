@@ -444,6 +444,8 @@ fun PrismButtonRow(
     Row(
         modifier.fillMaxWidth().padding(horizontal = ListInset.margin()),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        // 按钮高度按各自规格（40 / 36）走，行里默认垂直居中，调用方不用再逐个 align
+        verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }
