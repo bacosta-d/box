@@ -106,7 +106,7 @@ fun StoragePage(onBack: () -> Unit) {
         subtitle = when {
             loading -> "扫描中…"
             current?.error != null -> "读取失败"
-            else -> current?.root ?: path
+            else -> current?.root?.let { displayPath(it) } ?: path
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -271,7 +271,7 @@ private fun UsageCard(usage: StorageUsage, path: String) {
         Meter(fraction)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = path,
+            text = displayPath(path),
             style = PrismType.Caption2,
             color = colors.onSurfaceVariant,
             maxLines = 1,
@@ -336,22 +336,31 @@ private fun FileRow(node: StorageNode, showDivider: Boolean, onClick: () -> Unit
 }
 
 private fun scanStorage(input: String): StorageScan {
-    val root = input.trimEnd('/').ifEmpty { "/" }
+    val root = resolveRoot(input)
     val usage = runCatching {
         val stat = StatFs(root)
         StorageUsage(stat.totalBytes, stat.availableBytes)
     }.getOrElse { StorageUsage(0L, 0L) }
 
     val quoted = BoxShell.quote(root)
+    // du -d 1 会把文件也算进来，用 ls -p 的尾斜杠标出哪些真是目录。
+    val entries = Root.exec("ls -1pA $quoted 2>/dev/null", 15_000)
+        .lineSequence()
+        .map { it.trimEnd('\r') }
+        .filter { it.isNotEmpty() }
+        .toList()
+    val dirNames = entries.filter { it.endsWith("/") }.map { it.dropLast(1) }.toSet()
     val children = run {
         val direct = parseDu(Root.exec("du -kx -d 1 $quoted 2>/dev/null", 90_000))
             .filter { it.second.trimEnd('/') != root }
             .map { (bytes, childPath) ->
+                val name = childPath.trimEnd('/').substringAfterLast('/').ifEmpty { childPath }
                 StorageNode(
                     path = childPath,
-                    name = childPath.trimEnd('/').substringAfterLast('/').ifEmpty { childPath },
+                    name = name,
                     bytes = bytes,
-                    dir = true,
+                    // ls 没输出（SELinux 之类）时保持旧行为，当作目录
+                    dir = dirNames.isEmpty() || name in dirNames,
                 )
             }
         // 部分旧 toybox 的 du 没有 -d：退化成逐个 du -s，顺带用 -d 判断是目录还是文件。
@@ -387,19 +396,59 @@ private fun scanStorage(input: String): StorageScan {
         )
     }
 
-    val find = Root.exec(
-        "find $quoted -xdev -type f -size +20M -exec stat -c '%s\\t%n' {} + 2>/dev/null",
-        90_000,
-    )
-    val bigFiles = find.lineSequence().mapNotNull { line ->
-        val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@mapNotNull null
-        val bytes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-        if (bytes < BIG_FILE_BYTES) return@mapNotNull null
-        val filePath = match.groupValues[2]
-        StorageNode(filePath, filePath.substringAfterLast('/'), bytes, dir = false)
-    }.sortedByDescending { it.bytes }.take(200).toList()
+    return StorageScan(root, usage, children, findBigFiles(root))
+}
 
-    return StorageScan(root, usage, children, bigFiles)
+/**
+ * 找 20 MB 以上的文件。
+ *
+ * 各版本 toybox 的 `find -exec … +`、`stat -c`、`awk` 支持程度不一样，
+ * 这里按「命令越简单越可靠」排三条路，前一条没输出就换下一条：
+ * 1. find + 一次 stat 收全部尺寸；
+ * 2. find 出路径后交给 xargs 再来一次 stat；
+ * 3. 完全不依赖 find，用 du -a 列出所有文件按 KB 过滤。
+ */
+private fun findBigFiles(root: String): List<StorageNode> {
+    val quoted = BoxShell.quote(root)
+    val attempts = listOf(
+        "find $quoted -xdev -type f -size +20M -exec stat -c '%s\\t%n' {} + 2>/dev/null" to false,
+        "find $quoted -xdev -type f -size +20M 2>/dev/null | xargs -r stat -c '%s\\t%n' 2>/dev/null" to false,
+        "find $quoted -xdev -type f -size +20M 2>/dev/null | while IFS= read -r f; " +
+            "do s=\$(stat -c '%s' \"\$f\" 2>/dev/null) || continue; echo \"\$s \$f\"; done" to false,
+        "du -kx -a $quoted 2>/dev/null | awk '\\$1 > 20480 { print \\$1 \" \" \\$2 }'" to true,
+    )
+    for ((cmd, kilobytes) in attempts) {
+        val nodes = parseBigFiles(Root.exec(cmd, 120_000), kilobytes)
+        if (nodes.isNotEmpty()) return nodes
+    }
+    return emptyList()
+}
+
+private fun parseBigFiles(out: String, kilobytes: Boolean): List<StorageNode> = out.lineSequence()
+    .mapNotNull { line ->
+        val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@mapNotNull null
+        val raw = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+        val bytes = if (kilobytes) raw * 1024 else raw
+        if (bytes < BIG_FILE_BYTES) return@mapNotNull null
+        val path = match.groupValues[2].trim()
+        StorageNode(path, path.substringAfterLast('/'), bytes, dir = false)
+    }
+    .distinctBy { it.path }
+    .sortedByDescending { it.bytes }
+    .take(200)
+    .toList()
+
+/** 展示口径：把规范路径换回手机上更好认的 /sdcard。 */
+private fun displayPath(path: String): String =
+    path.replaceFirst("/storage/emulated/0", "/sdcard")
+
+/** `/sdcard` 是软链接，`find` 默认不跟随：先换成真实路径再扫。 */
+private fun resolveRoot(input: String): String {
+    val trimmed = input.trimEnd('/').ifEmpty { "/" }
+    if (trimmed == "/sdcard") return "/storage/emulated/0"
+    if (!trimmed.startsWith("/storage/self/")) return trimmed
+    val out = Root.exec("readlink -f ${BoxShell.quote(trimmed)}", 5_000).trim()
+    return out.ifEmpty { trimmed }
 }
 
 private fun parseDu(out: String): List<Pair<Long, String>> = out.lineSequence().mapNotNull { line ->
