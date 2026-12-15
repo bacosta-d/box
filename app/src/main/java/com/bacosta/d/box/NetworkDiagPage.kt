@@ -24,10 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.PrismButton
+import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismListFooter
@@ -78,7 +80,24 @@ private data class LanDevice(val ip: String, val mac: String?)
 
 private data class PortProbe(val port: Int, val open: Boolean)
 
-private val dnsServers = listOf("223.5.5.5", "119.29.29.29", "1.1.1.1", "8.8.8.8")
+private data class DnsPreset(val label: String, val address: String)
+
+/** 国内常用公共 DNS；地址为空表示跟随系统。 */
+private val dnsPresets = listOf(
+    DnsPreset("系统", ""),
+    DnsPreset("114DNS", "114.114.114.114"),
+    DnsPreset("阿里", "223.5.5.5"),
+    DnsPreset("腾讯", "119.29.29.29"),
+    DnsPreset("百度", "180.76.76.76"),
+    DnsPreset("360", "101.226.4.6"),
+    DnsPreset("Cloudflare", "1.1.1.1"),
+    DnsPreset("Google", "8.8.8.8"),
+)
+
+private val ipv4 = Regex("^(\\d{1,3}\\.){3}\\d{1,3}${'$'}")
+
+private fun systemServer(snapshot: NetSnapshot?): String =
+    snapshot?.dns?.firstOrNull { ipv4.matches(it) } ?: "114.114.114.114"
 
 /**
  * 网络诊断：本机地址、DNS 查询、局域网扫描、端口探测。
@@ -95,13 +114,11 @@ fun NetworkDiagPage(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
 
+    val prefs = remember { BoxPrefs(context) }
     var domain by remember { mutableStateOf("") }
-    // 系统 DNS 排第一：部分运营商会把 223.5.5.5 这类公共解析封掉
-    val servers = remember(snapshot) {
-        val system = snapshot?.dns?.firstOrNull { it != "0.0.0.0" }
-        listOfNotNull(system?.takeIf { it !in dnsServers }) + dnsServers
-    }
-    var serverIndex by remember { mutableIntStateOf(0) }
+    // 默认解析服务器可在页面里改并记住；空串 = 跟随系统
+    var server by remember { mutableStateOf(prefs.defaultDns) }
+    var customDns by remember { mutableStateOf("") }
     var lookup by remember { mutableStateOf<DnsLookup?>(null) }
     var dnsBusy by remember { mutableStateOf(false) }
 
@@ -131,20 +148,20 @@ fun NetworkDiagPage(onBack: () -> Unit) {
         dnsBusy = true
         lookup = null
         scope.launch {
-            val server = servers.getOrElse(serverIndex) { dnsServers.first() }
+            val address = if (server.isEmpty()) systemServer(snapshot) else server
             val started = SystemClock.elapsedRealtime()
             val answers = ArrayList<DnsAnswer>()
             var failure: String? = null
             withContext(Dispatchers.IO) {
-                runCatching { DnsClient.query(server, name, 1) }
+                runCatching { DnsClient.query(address, name, 1) }
                     .onSuccess { records -> records.forEach { answers.add(DnsAnswer("A", it)) } }
                     .onFailure { failure = it.message ?: it.toString() }
-                runCatching { DnsClient.query(server, name, 28) }
+                runCatching { DnsClient.query(address, name, 28) }
                     .onSuccess { records -> records.forEach { answers.add(DnsAnswer("AAAA", it)) } }
             }
             val elapsed = SystemClock.elapsedRealtime() - started
             lookup = DnsLookup(
-                server = server,
+                server = if (server.isEmpty()) "系统 · $address" else address,
                 name = name,
                 latencyMs = elapsed,
                 answers = answers,
@@ -236,7 +253,10 @@ fun NetworkDiagPage(onBack: () -> Unit) {
             }
 
             item {
-                PrismSectionHeader("DNS 查询", caption = "UDP 直连，绕过系统解析缓存")
+                PrismSectionHeader(
+                    "DNS 查询",
+                    caption = "默认 ${prefs.defaultDns.ifEmpty { "系统解析" }} · UDP 直连",
+                )
             }
             item {
                 PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -252,13 +272,57 @@ fun NetworkDiagPage(onBack: () -> Unit) {
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        servers.forEachIndexed { index, server ->
+                        dnsPresets.forEach { preset ->
                             PrismChip(
-                                text = server,
-                                selected = serverIndex == index,
-                                onClick = { serverIndex = index },
+                                text = preset.label,
+                                selected = server == preset.address,
+                                onClick = { server = preset.address },
                             )
                         }
+                        if (server.isNotEmpty() && dnsPresets.none { it.address == server }) {
+                            PrismChip(text = "自定义", selected = true, onClick = { })
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PrismSearchField(
+                            value = customDns,
+                            onValueChange = { customDns = it },
+                            placeholder = "自定义 DNS，例如 1.2.4.8",
+                            modifier = Modifier.weight(1f),
+                        )
+                        PrismTonalButton(
+                            text = "使用",
+                            enabled = ipv4.matches(customDns.trim()),
+                            onClick = {
+                                server = customDns.trim()
+                                customDns = ""
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "默认：${prefs.defaultDns.ifEmpty { "系统解析" }}",
+                            style = PrismType.Caption2,
+                            color = LocalPrismColors.current.onSurfaceVariant,
+                        )
+                        PrismTonalButton(
+                            text = "设为默认",
+                            enabled = prefs.defaultDns != server,
+                            onClick = {
+                                prefs.defaultDns = server
+                                toast(context, "默认 DNS：${server.ifEmpty { "系统解析" }}")
+                            },
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
                     PrismButton(
@@ -417,8 +481,8 @@ fun NetworkDiagPage(onBack: () -> Unit) {
             item {
                 PrismListFooter(
                     "DNS 查询直接走 UDP 53 端口，不受系统 Private DNS 影响；" +
-                        "局域网扫描依赖 ICMP 与 ARP 表，某些系统会限制 ARP 读取。" +
-                        "换 DNS 与连通性测试还没做，先看结果。",
+                        "默认服务器可在本页手动输入并「设为默认」，会记在设置里。" +
+                        "局域网扫描依赖 ICMP 与 ARP 表，某些系统会限制 ARP 读取。",
                 )
                 Spacer(Modifier.height(16.dp))
             }

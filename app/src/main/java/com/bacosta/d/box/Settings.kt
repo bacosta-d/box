@@ -80,6 +80,11 @@ class BoxPrefs(context: Context) {
             .ifEmpty { DEFAULT_DASHBOARD_ORDER.split(',') }
         set(value) = sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
 
+    /** 网络诊断里默认使用的 DNS；空串表示跟随系统解析。 */
+    var defaultDns: String
+        get() = sp.getString("default_dns", "").orEmpty()
+        set(value) = sp.edit().putString("default_dns", value.trim()).apply()
+
     /** 面板页是否显示卡片名称（标题行）；默认隐藏。 */
     var showDashboardCardNames: Boolean
         get() = sp.getBoolean("show_dashboard_card_names", false)
