@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
+import io.github.prism.ui.LocalPrismColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,8 +58,10 @@ private data class NetSnapshot(
     val ifaces: List<IfaceInfo>,
     val gateway: String?,
     val dns: List<String>,
-    /** 首选局域网地址，扫描网段与默认探测主机都用它。 */
+    /** 首选地址，扫描网段与默认探测主机都用它。 */
     val preferred: String?,
+    /** 首选地址所在的接口名，用来区分 Wi-Fi 与移动数据。 */
+    val primaryIface: String?,
 )
 
 private data class DnsAnswer(val type: String, val value: String)
@@ -93,6 +96,11 @@ fun NetworkDiagPage(onBack: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
 
     var domain by remember { mutableStateOf("") }
+    // 系统 DNS 排第一：部分运营商会把 223.5.5.5 这类公共解析封掉
+    val servers = remember(snapshot) {
+        val system = snapshot?.dns?.firstOrNull { it != "0.0.0.0" }
+        listOfNotNull(system?.takeIf { it !in dnsServers }) + dnsServers
+    }
     var serverIndex by remember { mutableIntStateOf(0) }
     var lookup by remember { mutableStateOf<DnsLookup?>(null) }
     var dnsBusy by remember { mutableStateOf(false) }
@@ -123,7 +131,7 @@ fun NetworkDiagPage(onBack: () -> Unit) {
         dnsBusy = true
         lookup = null
         scope.launch {
-            val server = dnsServers[serverIndex]
+            val server = servers.getOrElse(serverIndex) { dnsServers.first() }
             val started = SystemClock.elapsedRealtime()
             val answers = ArrayList<DnsAnswer>()
             var failure: String? = null
@@ -217,8 +225,12 @@ fun NetworkDiagPage(onBack: () -> Unit) {
                     PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         MetricLine("接口", current.ifaces.joinToString("、") { it.name }.ifEmpty { "无" })
                         MetricLine("地址", current.preferred ?: "无")
-                        MetricLine("网关", current.gateway ?: "无")
-                        MetricLine("DNS", current.dns.joinToString("  ").ifEmpty { "读取不到（部分系统需要 root）" })
+                        MetricLine("网关", current.gateway ?: "直连（无网关）")
+                        MetricLine(
+                            "DNS",
+                            current.dns.filter { it != "0.0.0.0" }.joinToString("  ")
+                                .ifEmpty { "读取不到（部分系统需要 root）" },
+                        )
                     }
                 }
             }
@@ -240,7 +252,7 @@ fun NetworkDiagPage(onBack: () -> Unit) {
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        dnsServers.forEachIndexed { index, server ->
+                        servers.forEachIndexed { index, server ->
                             PrismChip(
                                 text = server,
                                 selected = serverIndex == index,
@@ -299,7 +311,17 @@ fun NetworkDiagPage(onBack: () -> Unit) {
             }
             item {
                 PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    val mobile = snapshot?.primaryIface?.startsWith("rmnet") == true ||
+                        snapshot?.primaryIface?.startsWith("ccmni") == true
                     MetricLine("网段", snapshot?.let { guessSubnet(it) }?.let { "${it}.0/24" } ?: "未连接")
+                    if (mobile) {
+                        Text(
+                            text = "当前走移动数据，扫不到家里的设备，连上 Wi-Fi 再扫。",
+                            style = PrismType.Caption2,
+                            color = LocalPrismColors.current.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Spacer(Modifier.height(10.dp))
                     PrismButton(
                         text = if (lanBusy) "扫描中…" else "扫描本网段",
@@ -461,6 +483,7 @@ private fun readNetwork(): NetSnapshot {
     val dns = Regex("(\\d{1,3}(?:\\.\\d{1,3}){3})")
         .findAll(dnsOut)
         .map { it.value }
+        .filter { it != "0.0.0.0" }
         .distinct()
         .take(4)
         .toList()
@@ -470,6 +493,7 @@ private fun readNetwork(): NetSnapshot {
         gateway = gateway,
         dns = dns,
         preferred = preferred?.addresses?.firstOrNull(),
+        primaryIface = preferred?.name,
     )
 }
 
