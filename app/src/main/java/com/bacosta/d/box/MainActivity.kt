@@ -158,6 +158,11 @@ sealed interface Route {
     data object AppManager : Route
     data object Storage : Route
     data object AppCaches : Route
+    data object Props : Route
+    data object Battery : Route
+    data object Hardware : Route
+    data object Media : Route
+    data object ClipText : Route
     data object NetworkDiag : Route
     data object Github : Route
     data object Speed : Route
@@ -370,6 +375,11 @@ fun BoxApp() {
                                 onOpenAppManager = { route = Route.AppManager },
                                 onOpenStorage = { route = Route.Storage },
                                 onOpenAppCaches = { route = Route.AppCaches },
+                                onOpenProps = { route = Route.Props },
+                                onOpenBattery = { route = Route.Battery },
+                                onOpenHardware = { route = Route.Hardware },
+                                onOpenMedia = { route = Route.Media },
+                                onOpenClipText = { route = Route.ClipText },
                                 onOpenNetworkDiag = { route = Route.NetworkDiag },
                                 onOpenGithub = { route = Route.Github },
                                 onOpenSpeed = { route = Route.Speed },
@@ -486,6 +496,31 @@ fun BoxApp() {
                 Route.AppCaches -> {
                     BackHandler { route = Route.Storage }
                     AppCachePage(onBack = { route = Route.Storage })
+                }
+
+                Route.Props -> {
+                    BackHandler { route = Route.Tabs }
+                    PropPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Battery -> {
+                    BackHandler { route = Route.Tabs }
+                    BatteryPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Hardware -> {
+                    BackHandler { route = Route.Tabs }
+                    HardwarePage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Media -> {
+                    BackHandler { route = Route.Tabs }
+                    MediaPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.ClipText -> {
+                    BackHandler { route = Route.Tabs }
+                    ClipTextPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.NetworkDiag -> {

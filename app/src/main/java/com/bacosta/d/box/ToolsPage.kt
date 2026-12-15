@@ -36,6 +36,11 @@ import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.AutoDelete
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Hardware
+import androidx.compose.material.icons.rounded.PermMedia
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
@@ -112,6 +117,11 @@ fun ToolsPage(
     onOpenStorage: () -> Unit,
     onOpenAppCaches: () -> Unit,
     onOpenNetworkDiag: () -> Unit,
+    onOpenProps: () -> Unit,
+    onOpenBattery: () -> Unit,
+    onOpenHardware: () -> Unit,
+    onOpenMedia: () -> Unit,
+    onOpenClipText: () -> Unit,
     onOpenActivityProcess: () -> Unit,
     onOpenFlash: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -138,7 +148,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenAppCaches, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenAppCaches, onOpenProps, onOpenBattery, onOpenHardware, onOpenMedia, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -174,6 +184,27 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.Storage,
                 onClick = onOpenStorage,
+            ),
+            ToolItem(
+                title = "系统属性",
+                subtitle = "build.prop / getprop，resetprop 写入",
+                category = "系统",
+                icon = Icons.Rounded.Tune,
+                onClick = onOpenProps,
+            ),
+            ToolItem(
+                title = "电池与唤醒",
+                subtitle = "耗电估算与唤醒锁，只读分析",
+                category = "系统",
+                icon = Icons.Rounded.BatterySaver,
+                onClick = onOpenBattery,
+            ),
+            ToolItem(
+                title = "硬件自检",
+                subtitle = "屏幕纯色、触摸画板与传感器实时值",
+                category = "系统",
+                icon = Icons.Rounded.Hardware,
+                onClick = onOpenHardware,
             ),
             ToolItem(
                 title = "应用缓存",
@@ -307,6 +338,20 @@ fun ToolsPage(
                 category = "网络",
                 icon = Icons.Rounded.WifiTethering,
                 onClick = onOpenLan,
+            ),
+            ToolItem(
+                title = "媒体处理",
+                subtitle = "图片压缩、视频截帧、提取音频",
+                category = "其他",
+                icon = Icons.Rounded.PermMedia,
+                onClick = onOpenMedia,
+            ),
+            ToolItem(
+                title = "剪贴板与文本",
+                subtitle = "剪贴板历史、JSON / Base64 / URL 处理",
+                category = "其他",
+                icon = Icons.Rounded.ContentPaste,
+                onClick = onOpenClipText,
             ),
             ToolItem(
                 title = "玻璃 Dock",
