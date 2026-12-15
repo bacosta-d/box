@@ -89,9 +89,9 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
 
-    // 进页面不自动扫描：上次的结果留在进程里，用户点「开始扫描」才真正跑
-    var scan by remember { mutableStateOf(StorageScanCache.last) }
-    var started by remember { mutableStateOf(StorageScanCache.last != null) }
+    // 进页面不自动扫描：永远是「未扫描」状态，刷新或开始扫描才真正跑
+    var scan by remember { mutableStateOf<StorageScan?>(null) }
+    var started by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var request by remember { mutableIntStateOf(0) }
     var selectedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -102,7 +102,6 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
         if (request == 0) return@LaunchedEffect
         scanning = true
         val result = withContext(Dispatchers.IO) { scanStorage(context) }
-        StorageScanCache.last = result
         scan = result
         selectedFiles = emptySet()
         selectedJunk = emptySet()
@@ -134,7 +133,7 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { if (started) BoxRefreshButton { request++ } },
+        actions = { BoxRefreshButton { request++ } },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -305,11 +304,6 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
             onDismiss = { pending = null },
         )
     }
-}
-
-/** 扫描结果在进程内保留：切到应用缓存页再回来不用重扫。 */
-internal object StorageScanCache {
-    var last: StorageScan? = null
 }
 
 @Composable

@@ -318,7 +318,9 @@ fun PrismCheckbox(
         onClick = { onCheckedChange(!checked) },
     ) {
         if (sweep > 0.1f) {
-            PrismGlyphs.Check(color = colors.onPrimary.copy(alpha = sweep), size = 16.dp)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                PrismGlyphs.Check(color = colors.onPrimary.copy(alpha = sweep), size = 16.dp)
+            }
         }
     }
 }
