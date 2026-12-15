@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,7 +28,7 @@ import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxShell
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
-import io.github.prism.ui.PrismButton
+import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismCheckbox
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismListFooter
@@ -135,17 +137,28 @@ fun AppCachePage(onBack: () -> Unit) {
                             "已选 ${selected.size} 个 · ${BoxFormat.bytes(chosenBytes)}"
                         },
                         trailing = {
-                            if (selected.isEmpty()) {
-                                PrismChip(
-                                    text = "全选",
-                                    selected = false,
-                                    onClick = { selected = entries.map { it.pkg }.toSet() },
-                                )
-                            } else {
-                                PrismChip(
-                                    text = "取消",
-                                    selected = true,
-                                    onClick = { selected = emptySet() },
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (selected.isEmpty()) {
+                                    PrismChip(
+                                        text = "全选",
+                                        selected = false,
+                                        onClick = { selected = entries.map { it.pkg }.toSet() },
+                                    )
+                                } else {
+                                    PrismChip(
+                                        text = "取消",
+                                        selected = true,
+                                        onClick = { selected = emptySet() },
+                                    )
+                                }
+                                PrismTonalButton(
+                                    text = if (selected.isEmpty()) "清理全部" else "清理",
+                                    onClick = {
+                                        pending = if (selected.isEmpty()) entries else chosen
+                                    },
                                 )
                             }
                         },
@@ -168,22 +181,6 @@ fun AppCachePage(onBack: () -> Unit) {
                             )
                         }
                     }
-                }
-                item {
-                    Spacer(Modifier.height(10.dp))
-                    PrismButton(
-                        text = if (selected.isEmpty()) {
-                            "清理全部缓存 · ${BoxFormat.bytes(total)}"
-                        } else {
-                            "清理选中 ${selected.size} 个 · ${BoxFormat.bytes(chosenBytes)}"
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        onClick = {
-                            pending = if (selected.isEmpty()) entries else chosen
-                        },
-                    )
                 }
                 item {
                     PrismListFooter(
