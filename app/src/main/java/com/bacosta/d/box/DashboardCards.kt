@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,10 +31,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismPressSurface
+import io.github.prism.ui.PrismCard
+import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismSearchField
-import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
 
@@ -151,26 +150,29 @@ fun ParseCard(
             value = input,
             onValueChange = { input = it },
             placeholder = "支持 GitHub、视频或云盘链接，回车解析",
+            textStyle = PrismType.BodyLight,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { parse() }),
+            // 底色跟随卡片本身：解析框与卡片融为一体，不再是一块更亮的独立输入框。
+            fill = LocalPrismSurface.current.colorOf(colors),
         )
         // 搜索框贴边铺满整张卡片；解析结果等文字内容仍保留内边距，避免贴着卡片边缘
         if (busy || error != null || draft != null) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 12.dp),
             ) {
                 if (busy) {
                     BoxLoadingHint("正在取直链…", modifier = Modifier.fillMaxWidth())
                 }
                 error?.let {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(it, style = PrismType.Footnote, color = colors.destructive)
                 }
                 val result = draft
                 if (result != null) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = "${result.kind} · ${result.title}",
                         style = PrismType.Footnote,
@@ -178,14 +180,14 @@ fun ParseCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = "${result.options.count { !it.folder }} 个可下载条目，去下载中心勾选",
                         style = PrismType.Footnote,
                         color = colors.onSurfaceVariant,
                     )
                     if (showOpenButton) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         PrismButton(text = "去下载中心选择", onClick = onOpenDownloads)
                     }
                 }
@@ -194,7 +196,10 @@ fun ParseCard(
     }
 }
 
-/** 工具收藏卡：三列网格，图标在上、名称在下，点一下直接打开工具。 */
+/**
+ * 工具收藏：每个工具一张独立小卡（与面板其它卡同一圆角），四列排布，点一下直接打开。
+ * 没有收藏时退回一张带说明的卡片。
+ */
 @Composable
 fun FavoritesCard(
     tools: List<ToolItem>,
@@ -202,20 +207,20 @@ fun FavoritesCard(
     onOpenTool: (ToolItem) -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    DashboardCard(
-        title = "工具收藏",
-        icon = {
-            Icon(
-                Icons.Rounded.Star,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        },
-        modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(18.dp),
-    ) {
-        if (tools.isEmpty()) {
+    if (tools.isEmpty()) {
+        DashboardCard(
+            title = "工具收藏",
+            icon = {
+                Icon(
+                    Icons.Rounded.Star,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+            modifier = Modifier.padding(horizontal = 16.dp),
+            padding = PaddingValues(16.dp),
+        ) {
             Text(
                 text = "还没有收藏。去工具箱长按工具卡片即可收藏，收藏的工具会排在最前面。",
                 style = PrismType.Footnote,
@@ -223,39 +228,38 @@ fun FavoritesCard(
             )
             Spacer(Modifier.height(10.dp))
             PrismButton(text = "去工具箱", onClick = onOpenTools)
-            return@DashboardCard
         }
-        // 四列网格：只有图标 + 名称，副标题与说明都去掉
-        val rows = tools.chunked(4)
+        return
+    }
+    // 每个工具一张独立卡片，四列一行
+    val rows = tools.chunked(4)
+    Column(Modifier.fillMaxWidth()) {
         rows.forEachIndexed { rowIndex, rowTools ->
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 rowTools.forEach { tool ->
-                    PrismPressSurface(
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(84.dp),
-                        fill = PrismSurface.Page.next.colorOf(colors),
-                        delay = false,
+                    PrismCard(
+                        modifier = Modifier.weight(1f),
+                        padding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                        radius = PrismCorners.md,
                         onClick = { onOpenTool(tool) },
                     ) {
                         Column(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 4.dp, vertical = 12.dp),
+                            Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(
                                 tool.icon,
                                 contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(24.dp),
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(22.dp),
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = tool.title,
                                 style = PrismType.Footnote,
@@ -269,7 +273,7 @@ fun FavoritesCard(
                 // 不足四列时补等宽空位，保持网格对齐
                 repeat(4 - rowTools.size) { Spacer(Modifier.weight(1f)) }
             }
-            if (rowIndex != rows.lastIndex) Spacer(Modifier.height(8.dp))
+            if (rowIndex != rows.lastIndex) Spacer(Modifier.height(6.dp))
         }
     }
 }

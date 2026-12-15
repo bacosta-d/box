@@ -24,6 +24,7 @@ object PrismType {
     val Title3 = style(20, 25)
     val Headline = style(17, 22, FontWeight.SemiBold)
     val Body = style(17, 22)
+    val BodyLight = style(17, 22, FontWeight.Light)
     val Callout = style(16, 21)
     val Subheadline = style(15, 20)
     val Footnote = style(13, 18)

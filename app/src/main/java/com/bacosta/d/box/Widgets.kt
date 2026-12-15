@@ -3,8 +3,13 @@ package com.bacosta.d.box
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,13 +32,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
+import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismPalettes
+import io.github.prism.ui.PrismSeedColors
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 
@@ -76,7 +85,7 @@ fun DashboardCard(
     PrismCard(
         modifier = modifier,
         padding = if (fullBleed) PaddingValues(0.dp) else padding,
-        radius = PrismCorners.dashboardCard,
+        radius = PrismCorners.md,
     ) {
         if (showName) {
             Row(
@@ -208,10 +217,52 @@ fun copyText(context: Context, text: String, label: String) {
 fun toast(context: Context, text: String) {
     // 后台线程（如 applyRule 的 IO 协程）直接 toast 会崩，切回主线程
     if (Looper.myLooper() == Looper.getMainLooper()) {
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        showToast(context, text)
     } else {
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT).show()
+            showToast(context.applicationContext, text)
         }
     }
+}
+
+/** 无背景 toast：一段文字浮在悬浮底栏上方，颜色与普通正文一致。 */
+private fun showToast(context: Context, text: String) {
+    val density = context.resources.displayMetrics.density
+    val view = TextView(context).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        setTextColor(themeOnSurfaceColor(context))
+        // 去系统默认底色
+        background = null
+        typeface = Typeface.DEFAULT
+        setPadding(0, 0, 0, 0)
+    }
+    Toast(context).apply {
+        this.view = view
+        duration = Toast.LENGTH_SHORT
+        // 抬到悬浮底栏（底部约 108dp）之上
+        setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, (124 * density).toInt())
+        show()
+    }
+}
+
+/** 按当前设置算出主题的正文色（onSurface），供非 Compose 场景使用。 */
+private fun themeOnSurfaceColor(context: Context): Int {
+    val prefs = BoxPrefs(context)
+    val systemDark = (context.resources.configuration.uiMode and
+        Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    val dark = when (prefs.themeMode) {
+        ThemeMode.System -> systemDark
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    val palette = PrismPalettes.all[prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)]
+    val style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)]
+    val seed = prefs.customSeed.takeIf { it != 0 }?.let { androidx.compose.ui.graphics.Color(it) }
+    val colors = if (seed != null) {
+        PrismSeedColors.of(seed, dark, style, prefs.pureBlack)
+    } else {
+        PrismSeedColors.of(palette.seed, dark, style, prefs.pureBlack)
+    }
+    return colors.onSurface.toArgb()
 }

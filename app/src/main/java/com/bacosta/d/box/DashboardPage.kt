@@ -241,7 +241,7 @@ fun DashboardPage(
         ) {
             visibleWidgets.forEachIndexed { index, widget ->
                 item(key = widget.id) {
-                    if (index != 0) Spacer(Modifier.height(14.dp))
+                    if (index != 0) Spacer(Modifier.height(10.dp))
                     EditableCard(
                         widget = widget,
                         editing = editing,
@@ -255,11 +255,8 @@ fun DashboardPage(
                         when (widget) {
                             DashboardWidget.STATUS -> StatusCard(
                                 device = d,
-                                error = error,
-                                busy = busy,
                                 memory = mem,
                                 live = battery,
-                                onRefresh = { refresh() },
                             )
                             DashboardWidget.CPU -> CpuCard(device = d, cores = cpuFreqs)
                             DashboardWidget.PARSE -> ParseCard(
@@ -290,7 +287,7 @@ fun DashboardPage(
                     AddableCardsSection(hidden) { widget -> setHidden(hidden - widget.id) }
                 }
             }
-            item(key = "bottom-space") { Spacer(Modifier.height(32.dp)) }
+            item(key = "bottom-space") { Spacer(Modifier.height(16.dp)) }
         }
     }
 
@@ -383,95 +380,21 @@ private fun Glyph(icon: ImageVector, tint: Color) {
 }
 
 /**
- * 状态卡：拼色设计。
- * 上半（机型 + 系统版本）用强调色铺底；下半三列概览：
- * Root 状态、活跃槽、内存、存储、电池温度、充电。
+ * 状态卡：三列 × 两行概览 —— Root 状态、活跃槽、内存、存储、电池温度、充电。
  */
 @Composable
 private fun StatusCard(
     device: DeviceSnapshot?,
-    error: String?,
-    busy: Boolean,
     memory: MemSnapshot?,
     live: ChargePower.Reading?,
-    onRefresh: () -> Unit,
 ) {
-    val colors = LocalPrismColors.current
-    val showName = LocalShowCardNames.current
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(0.dp),
-        radius = PrismCorners.dashboardCard,
+        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        radius = PrismCorners.md,
     ) {
-        // 上半：强调色底，文字用 onPrimary 保证对比
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(colors.primary)
-                .padding(horizontal = 22.dp, vertical = 20.dp),
-        ) {
-            if (showName) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(Icons.Rounded.Devices, colors.onPrimary)
-                    Spacer(Modifier.width(8.dp))
-                    Text("状态", style = PrismType.Headline, color = colors.onPrimary)
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = device?.let { displayModel(it.marketName) } ?: (error ?: "—"),
-                        style = PrismType.Title1,
-                        color = colors.onPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = when {
-                            error != null -> if (device != null) {
-                                "读取失败，显示的是上次的结果"
-                            } else {
-                                "读取系统信息失败"
-                            }
-                            device != null -> systemLine(device)
-                            busy -> "正在读取系统信息"
-                            else -> "—"
-                        },
-                        style = PrismType.Footnote,
-                        color = colors.onPrimary.copy(alpha = 0.82f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                PrismPressSurface(
-                    shape = CircleShape,
-                    modifier = Modifier.size(48.dp),
-                    fill = colors.onPrimary.copy(alpha = 0.18f),
-                    delay = false,
-                    pressScale = 0.94f,
-                    onClick = onRefresh,
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.Refresh,
-                            contentDescription = "刷新",
-                            tint = colors.onPrimary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-        }
-        // 下半：三列 × 两行概览
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KeyValue(
                     label = "Root 状态",
                     value = when {
@@ -495,8 +418,8 @@ private fun StatusCard(
                     centered = true,
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KeyValue(
                     label = "存储",
                     value = device?.let { it.freeStorage.formatBytes() } ?: "—",
@@ -528,7 +451,7 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
         title = "实时负载",
         icon = { Glyph(Icons.AutoMirrored.Rounded.TrendingUp, colors.onSurfaceVariant) },
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(18.dp),
+        padding = PaddingValues(12.dp),
     ) {
         if (cores.isEmpty()) {
             Text(
@@ -582,8 +505,8 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Canvas(Modifier.fillMaxWidth().height(118.dp)) {
+        Spacer(Modifier.height(2.dp))
+        Canvas(Modifier.fillMaxWidth().height(100.dp)) {
             val w = size.width
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
@@ -621,7 +544,7 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth()) {
             cores.forEach { core ->
                 Column(

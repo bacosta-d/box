@@ -12,7 +12,8 @@ import org.json.JSONObject
 /**
  * 上次播放的持久化快照（音乐与播客共用一份，只记当时占用播放器的那一方）。
  *
- * 只存「能重建队列」的持久字段：音乐不存会过期的 audioUrl\/lrc（重启后重新解析），
+ * 只存「能重建队列」的持久字段：音乐存 audioUrl（直链会过期，但恢复后先直接用，
+ * 报错再强制重解析，省掉每次开工具都联网一遍），不存 lrc（体积大且会重解析）；
  * 播客存 enclosure 直链（稳定）与所属订阅 origin（回写续播位置用）。
  * 恢复时停在暂停态、定位到上次的进度，由用户点一下才播。
  */
@@ -58,6 +59,14 @@ object PlaybackMemory {
         }
     }
 
+    /** 清掉快照：用户主动清空队列时使用，避免下次进入又恢复旧内容。 */
+    fun clear() {
+        val p = prefs ?: return
+        scope.launch {
+            runCatching { p.edit().remove(KEY).apply() }
+        }
+    }
+
     private fun saveNow(p: android.content.SharedPreferences, snapshot: Snapshot) {
         val root = JSONObject()
         when (snapshot) {
@@ -78,6 +87,10 @@ object PlaybackMemory {
                                 .put("durationSec", t.durationSec)
                                 .put("keyword", t.keyword)
                                 .put("index", t.index)
+                                // 直链会过期，但刚升级重开时往往还能用；
+                                // 存下来让恢复后的队列直接开播，不用再联网解析一遍。
+                                // 真过期时播放器报错，MusicPlayer 会强制重解析换新签名。
+                                .put("audioUrl", t.audioUrl.orEmpty())
                                 .put("quality", t.quality.orEmpty())
                                 .put("pageUrl", t.pageUrl.orEmpty())
                                 .put("badge", t.badge.orEmpty()),
@@ -129,6 +142,7 @@ object PlaybackMemory {
                     val source = MusicSource.of(o.optString("source", "")) ?: return@mapNotNull null
                     val uid = o.optString("uid", "")
                     if (uid.isBlank()) return@mapNotNull null
+                    val audioUrl = o.optString("audioUrl", "").ifBlank { null }
                     MusicTrack(
                         uid = uid,
                         source = source,
@@ -140,6 +154,9 @@ object PlaybackMemory {
                         durationSec = o.optLong("durationSec", 0L),
                         keyword = o.optString("keyword", ""),
                         index = o.optInt("index", 0),
+                        audioUrl = audioUrl,
+                        // 有直链就当作已解析，恢复后可以直接播放
+                        loaded = audioUrl != null,
                         quality = o.optString("quality", "").ifBlank { null },
                         pageUrl = o.optString("pageUrl", "").ifBlank { null },
                         badge = o.optString("badge", "").ifBlank { null },

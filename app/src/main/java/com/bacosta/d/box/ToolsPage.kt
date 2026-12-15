@@ -1,16 +1,16 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.Animation
@@ -57,12 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
@@ -357,12 +356,12 @@ fun ToolsPage(
 
     PrismScaffold(title = "工具箱", subtitle = "${tools.size} 个工具") { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(4),
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = withDockBottom(padding),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
@@ -410,8 +409,8 @@ fun ToolsPage(
                     },
                     tool = tool,
                     modifier = Modifier.padding(
-                        start = if (index % 2 == 0) 16.dp else 0.dp,
-                        end = if (index % 2 == 0) 0.dp else 16.dp,
+                        start = if (index % 4 == 0) 16.dp else 0.dp,
+                        end = if (index % 4 == 3) 16.dp else 0.dp,
                     ),
                     onClick = tool.onClick,
                 )
@@ -433,48 +432,42 @@ fun ToolCard(
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
-    PrismCard(
-        modifier = modifier.combinedClickable(
-            onClick = {
-                // 记一次使用，下次进工具箱就按真实使用频率排
-                runCatching { BoxPrefs(context).recordToolOpen(tool.title) }
-                onClick()
-            },
-            onLongClick = onLongClick,
-        ),
-        padding = PaddingValues(18.dp),
-        radius = PrismCorners.md,
+    // 与面板页「工具收藏」卡同一套样式：小方块里图标在上、名称在下，去掉副标题与分类。
+    PrismPressSurface(
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.height(72.dp),
+        delay = false,
+        onClick = {
+            // 记一次使用，下次进工具箱就按真实使用频率排
+            runCatching { BoxPrefs(context).recordToolOpen(tool.title) }
+            onClick()
+        },
+        onLongClick = onLongClick,
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                tool.icon,
+                contentDescription = null,
+                // 收藏不再用强调色，统一用图标色，靠下方名称的字重区分
+                tint = colors.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = tool.title,
-                style = PrismType.Headline,
+                style = PrismType.Footnote,
                 color = colors.onSurface,
+                // 收藏的工具加粗，普通工具保持常规字重
+                fontWeight = if (favorite) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            if (favorite) {
-                Icon(
-                    Icons.Rounded.Star,
-                    contentDescription = "已收藏",
-                    tint = colors.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
         }
-        Spacer(Modifier.height(38.dp))
-        Text(
-            text = tool.category,
-            style = PrismType.Footnote,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        Icon(
-            imageVector = tool.icon,
-            contentDescription = null,
-            tint = colors.primary,
-            modifier = Modifier.size(22.dp),
-        )
     }
 }

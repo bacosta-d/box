@@ -279,7 +279,10 @@ object MusicApi {
             if (!force) {
                 MusicCache.readDetails(key)?.let { cached ->
                     runCatching { trackFromJson(JSONObject(cached)) }.getOrNull()
-                        ?.takeIf { isPlayableUrl(it.audioUrl) }  // 缓存里的旧签名过期就作废
+                        // 信任 6 小时内的缓存，不再逐首发网络探测：否则每次进播放页
+                        // 整队并发探测一遍，等于每次都重新加载。直链真过期时播放会报错，
+                        // onPlayerError 会用 force=true 重新解析签名。
+                        ?.takeIf { !it.audioUrl.isNullOrBlank() }
                         ?.let { return@withContext it }
                 }
             }
@@ -311,6 +314,19 @@ object MusicApi {
             }
             resolved
         }
+
+    /**
+     * 只读本地详情缓存，不联网。
+     *
+     * 恢复上次播放的队列时用：曲目已经带着上次的直链，缺的是歌词；
+     * 这时走 [ensureDetails] 会为了探测直链再联网一遍，正是开播要等的原因。
+     * 缓存里没有就返回 null，调用方保留原曲目即可。
+     */
+    suspend fun cachedDetails(track: MusicTrack): MusicTrack? = withContext(Dispatchers.IO) {
+        MusicCache.readDetails(cacheKey(track))
+            ?.let { raw -> runCatching { trackFromJson(JSONObject(raw)) }.getOrNull() }
+            ?.takeIf { !it.audioUrl.isNullOrBlank() }
+    }
 
     /**
      * 直链可用性探测：发一个 Range 0-0 请求，只接受 2xx 且响应是音频。

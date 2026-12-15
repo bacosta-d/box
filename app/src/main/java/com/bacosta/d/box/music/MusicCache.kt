@@ -69,6 +69,8 @@ object MusicCache {
 
     // ------------------------------------------------------------ 音频流
 
+    private fun audioDir(): File = File(context().filesDir, AUDIO_DIR)
+
     /**
      * 音频缓存实例；同一目录只能被一个 `SimpleCache` 占用，
      * 所以全局只建一次，进程内复用（重复 new 会抛 `IllegalStateException`）。
@@ -77,7 +79,7 @@ object MusicCache {
         get() = runCatching {
             audioCache ?: synchronized(this) {
                 audioCache ?: SimpleCache(
-                    File(context().filesDir, AUDIO_DIR),
+                    audioDir(),
                     LeastRecentlyUsedCacheEvictor(AUDIO_LIMIT_BYTES),
                     StandaloneDatabaseProvider(context()),
                 ).also { audioCache = it }
@@ -153,12 +155,28 @@ object MusicCache {
         }
     }
 
-    /** 清空全部音乐缓存；正在播放的那一首会在下次读取时重新走网络。 */
-    fun clear() {
+    /**
+     * 清空全部音乐缓存；正在播放的那一首会在下次读取时重新走网络。
+     *
+     * **不能 `release()` 音频缓存实例**：播放服务持有的 `CacheDataSource` 里是同一个
+     * `SimpleCache`，release 之后它的磁盘索引已关闭，之后每次读取都抛
+     * `ERROR_CODE_IO_UNSPECIFIED`，播放器于是不断重试/跳歌，表现为频繁切歌闪烁。
+     * 改为逐条 `removeResource`，实例保持可用，清空后只是缓存未命中、回源网络。
+     */
+    fun clear(keepKey: String? = null) {
         runCatching {
-            audioCache?.release()
-            audioCache = null
-        }.onFailure { Log.w(TAG, "释放音频缓存失败", it) }
+            val cache = audioCache
+            if (cache != null) {
+                // 先集齐 key 再删：getKeys() 返回的是实时集合，边遍历边删会并发修改
+                // keepKey 是正在播放的 URL：删掉会让当前这首歌读失败，跳过
+                cache.keys.toList()
+                    .filter { it != keepKey }
+                    .forEach { key -> runCatching { cache.removeResource(key) } }
+            } else {
+                // 还没有实例：直接清磁盘，等下次播放再重建
+                runCatching { audioDir().listFiles()?.forEach { it.deleteRecursively() } }
+            }
+        }.onFailure { Log.w(TAG, "清空音频缓存失败", it) }
         runCatching {
             detailsDir().listFiles()?.forEach { it.delete() }
             synchronized(detailsLock) { detailsTotalBytes = 0L }

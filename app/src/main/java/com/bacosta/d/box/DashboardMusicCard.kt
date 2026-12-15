@@ -37,8 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bacosta.d.box.music.MusicCover
@@ -172,202 +179,242 @@ fun DashboardMusicCard(
     CompositionLocalProvider(LocalPrismColors provides colors) {
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        radius = PrismCorners.xl,
+        padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        radius = PrismCorners.md,
         brush = cardBrush,
     ) {
-        // ---- 第一行：封面 + 标题 / 副标题
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clickable(onClick = openActive)) {
-                MusicCover(cover, size = 56.dp, corner = 12.dp)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f).clickable(onClick = openActive)) {
-                Text(
-                    text = title,
-                    style = PrismType.Title3,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = PrismType.Subheadline,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // ---- 第二行：左（播放顺序 / 倍速） · 中（上一首/播放/下一首） · 右（收藏，仅音乐）
+        // ---- 第一行：左封面；右侧歌名 / 歌手 + 控制按钮
         var favorite by remember(musicTrack?.uid) {
             mutableStateOf(musicTrack?.let { library.favorites().any { f -> f.uid == it.uid } } == true)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CardGlyph(
-                onClick = {
-                    if (empty) {
-                        onOpenMusic()
-                    } else if (isPodcast) {
-                        PodcastPlayer.cycleSpeed()
-                        toast(context, "${podcastState.speed}x")
-                    } else if (isRadio) {
-                        onOpenRadio()
-                    } else {
-                        val next = when (musicState.playMode) {
-                            PlayMode.LIST -> PlayMode.SINGLE
-                            PlayMode.SINGLE -> PlayMode.SHUFFLE
-                            PlayMode.SHUFFLE -> PlayMode.LIST
-                        }
-                        MusicPlayer.cyclePlayMode()
-                        toast(context, next.label)
-                    }
-                },
-            ) {
-                if (isPodcast) {
-                    Text("${podcastState.speed}x", style = PrismType.Caption1, color = colors.onSurface)
-                } else {
-                    Icon(
-                        imageVector = when (musicState.playMode) {
-                            PlayMode.LIST -> Icons.Rounded.Repeat
-                            PlayMode.SINGLE -> Icons.Rounded.RepeatOne
-                            PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
+        Layout(
+            modifier = Modifier.fillMaxWidth(),
+            content = {
+                // 宽度固定 96dp；高度不写死，等右侧内容量出来再按同样的高度摆放。
+                // 不依赖 IntrinsicSize：封面里的图片本身有内在尺寸，会把整行撑高。
+                MusicCover(
+                    cover,
+                    modifier = Modifier
+                        .width(96.dp)
+                        .clickable(onClick = openActive),
+                    fill = true,
+                    corner = 14.dp,
+                )
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // 歌名与歌手同一行：歌名用半粗、歌手用常规，靠字重区分
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(
+                                SpanStyle(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.onSurface,
+                                ),
+                            ) { append(title) }
+                            if (subtitle.isNotBlank()) {
+                                withStyle(
+                                    SpanStyle(
+                                        fontWeight = FontWeight.Normal,
+                                        color = colors.onSurfaceVariant,
+                                    ),
+                                ) {
+                                    append("  ·  ")
+                                    append(subtitle)
+                                }
+                            }
                         },
-                        contentDescription = "播放顺序",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(24.dp),
+                        style = PrismType.Subheadline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = openActive),
                     )
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CardGlyph(onClick = {
-                    if (empty) onOpenMusic()
-                    else if (isRadio) toast(context, "直播电台不支持上一首")
-                    else AppPlayer.previous()
-                }) {
-                    Icon(
-                        Icons.Rounded.SkipPrevious,
-                        contentDescription = "上一首",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                CardGlyph(onClick = { if (empty) onOpenMusic() else AppPlayer.togglePlayPause() }) {
-                    if (buffering) {
-                        PrismSpinner(diameter = 30.dp)
-                    } else {
-                        Icon(
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (playing) "暂停" else "播放",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                CardGlyph(onClick = {
-                    if (empty) onOpenMusic()
-                    else if (isRadio) toast(context, "直播电台不支持下一首")
-                    else AppPlayer.next()
-                }) {
-                    if (isPodcast) {
-                        Icon(
-                            Icons.Rounded.FastForward,
-                            contentDescription = "下一集",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    } else {
-                        Icon(
-                            Icons.Rounded.SkipNext,
-                            contentDescription = "下一首",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            // 收藏只对音乐有意义；播客时这一枚改为进播客工具
-            CardGlyph(onClick = {
-                when {
-                    empty -> onOpenMusic()
-                    isPodcast -> onOpenPodcast()
-                    isRadio -> onOpenRadio()
-                    else -> {
-                        musicTrack?.let { t ->
-                            val added = library.toggleFavorite(t)
-                            favorite = added
-                            toast(context, if (added) "已加入收藏" else "已从收藏移除")
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        CardGlyph(
+                            size = 34.dp,
+                            onClick = {
+                                if (empty) {
+                                    onOpenMusic()
+                                } else if (isPodcast) {
+                                    PodcastPlayer.cycleSpeed()
+                                    toast(context, "${podcastState.speed}x")
+                                } else if (isRadio) {
+                                    onOpenRadio()
+                                } else {
+                                    val next = when (musicState.playMode) {
+                                        PlayMode.LIST -> PlayMode.SINGLE
+                                        PlayMode.SINGLE -> PlayMode.SHUFFLE
+                                        PlayMode.SHUFFLE -> PlayMode.LIST
+                                    }
+                                    MusicPlayer.cyclePlayMode()
+                                    toast(context, next.label)
+                                }
+                            },
+                        ) {
+                            if (isPodcast) {
+                                Text("${podcastState.speed}x", style = PrismType.Caption1, color = colors.onSurface)
+                            } else {
+                                Icon(
+                                    imageVector = when (musicState.playMode) {
+                                        PlayMode.LIST -> Icons.Rounded.Repeat
+                                        PlayMode.SINGLE -> Icons.Rounded.RepeatOne
+                                        PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
+                                    },
+                                    contentDescription = "播放顺序",
+                                    tint = colors.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        CardGlyph(size = 34.dp, onClick = {
+                            if (empty) onOpenMusic()
+                            else if (isRadio) toast(context, "直播电台不支持上一首")
+                            else AppPlayer.previous()
+                        }) {
+                            Icon(
+                                Icons.Rounded.SkipPrevious,
+                                contentDescription = "上一首",
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        CardGlyph(size = 38.dp, onClick = { if (empty) onOpenMusic() else AppPlayer.togglePlayPause() }) {
+                            if (buffering) {
+                                PrismSpinner(diameter = 26.dp)
+                            } else {
+                                Icon(
+                                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (playing) "暂停" else "播放",
+                                    tint = colors.onSurface,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
+                        }
+                        CardGlyph(size = 34.dp, onClick = {
+                            if (empty) onOpenMusic()
+                            else if (isRadio) toast(context, "直播电台不支持下一首")
+                            else AppPlayer.next()
+                        }) {
+                            if (isPodcast) {
+                                Icon(
+                                    Icons.Rounded.FastForward,
+                                    contentDescription = "下一集",
+                                    tint = colors.onSurface,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Rounded.SkipNext,
+                                    contentDescription = "下一首",
+                                    tint = colors.onSurface,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                        // 收藏只对音乐有意义；播客 / 电台时这一枚改为进对应工具
+                        CardGlyph(size = 34.dp, onClick = {
+                            when {
+                                empty -> onOpenMusic()
+                                isPodcast -> onOpenPodcast()
+                                isRadio -> onOpenRadio()
+                                else -> {
+                                    musicTrack?.let { t ->
+                                        val added = library.toggleFavorite(t)
+                                        favorite = added
+                                        toast(context, if (added) "已加入收藏" else "已从收藏移除")
+                                    }
+                                }
+                            }
+                        }) {
+                            when {
+                                empty || isPodcast -> Icon(
+                                    Icons.Rounded.FavoriteBorder,
+                                    contentDescription = if (isPodcast) "播客" else "收藏",
+                                    tint = colors.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                else -> Icon(
+                                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = if (favorite) "取消收藏" else "收藏",
+                                    tint = if (favorite) colors.primary else colors.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
+                    Spacer(Modifier.height(6.dp))
+                    // ---- 进度：时间 + 条 + 时间（右侧栏内）
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (isRadio) "LIVE" else formatMs(positionMs),
+                            style = PrismType.Footnote.tabular(),
+                            color = if (isRadio) colors.primary else colors.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        PrismMeter(
+                            fraction = if (isRadio) 1f else if (progress.isNaN()) 0f else progress,
+                            height = 6.dp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (isRadio) "直播" else formatMs(durationMs),
+                            style = PrismType.Footnote.tabular(),
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
-            }) {
-                when {
-                    empty || isPodcast -> Icon(
-                        Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isPodcast) "播客" else "收藏",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    else -> Icon(
-                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (favorite) "取消收藏" else "收藏",
-                        tint = if (favorite) colors.primary else colors.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+            },
+        ) { measurables, constraints ->
+            val coverWidth = 96.dp.roundToPx()
+            val gap = 14.dp.roundToPx()
+            val rightWidth = (constraints.maxWidth - coverWidth - gap).coerceAtLeast(0)
+            // 只让右侧内容决定整行高度，封面被动跟随
+            val column = measurables[1].measure(
+                Constraints(minWidth = rightWidth, maxWidth = rightWidth),
+            )
+            val coverPlaceable = measurables[0].measure(
+                Constraints(
+                    minWidth = coverWidth,
+                    maxWidth = coverWidth,
+                    minHeight = column.height,
+                    maxHeight = column.height,
+                ),
+            )
+            layout(constraints.maxWidth, column.height) {
+                coverPlaceable.placeRelative(0, 0)
+                column.placeRelative(coverWidth + gap, 0)
             }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // ---- 第三行：时间 + 进度条 + 时间
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (isRadio) "LIVE" else formatMs(positionMs),
-                style = PrismType.Footnote.tabular(),
-                color = if (isRadio) colors.primary else colors.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(12.dp))
-            PrismMeter(
-                fraction = if (isRadio) 1f else if (progress.isNaN()) 0f else progress,
-                height = 6.dp,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                if (isRadio) "直播" else formatMs(durationMs),
-                style = PrismType.Footnote.tabular(),
-                color = colors.onSurfaceVariant,
-            )
         }
     }
     }
 }
 
-/** 卡片里的圆形图标按钮：48dp 命中区，按压有收缩。 */
+/** 卡片里的圆形图标按钮：44dp 命中区，按压有收缩。 */
 @Composable
 private fun CardGlyph(
     onClick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp = 44.dp,
     background: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Transparent,
     content: @Composable () -> Unit,
 ) {
     PrismPressSurface(
         shape = CircleShape,
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(size),
         fill = background,
         delay = false,
         pressScale = 0.9f,
         onClick = onClick,
     ) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { content() }
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) { content() }
     }
 }
 

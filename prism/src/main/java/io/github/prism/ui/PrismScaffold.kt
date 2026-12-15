@@ -217,17 +217,21 @@ fun PrismSearchField(
     placeholder: String = "搜索",
     height: Dp = PrismMetrics.searchField,
     enabled: Boolean = true,
+    /** 输入框与占位文字的字形；默认正文，需要更轻时可传 [PrismType.BodyLight]。 */
+    textStyle: TextStyle = PrismType.Body,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** 显式底色；为空时沿用「上一层」的填充（默认行为，其它搜索框不受影响）。 */
+    fill: Color? = null,
 ) {
     val colors = LocalPrismColors.current
-    val fill = LocalPrismSurface.current.next.colorOf(colors)
+    val fieldFill = fill ?: LocalPrismSurface.current.next.colorOf(colors)
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
             .clip(CircleShape)
-            .background(fill)
+            .background(fieldFill)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -238,7 +242,7 @@ fun PrismSearchField(
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        style = PrismType.Body,
+                        style = textStyle,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
                     )
@@ -248,7 +252,7 @@ fun PrismSearchField(
                     onValueChange = onValueChange,
                     enabled = enabled,
                     singleLine = true,
-                    textStyle = PrismType.Body.copy(color = colors.onSurface),
+                    textStyle = textStyle.copy(color = colors.onSurface),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = keyboardOptions,
                     keyboardActions = keyboardActions,

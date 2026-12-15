@@ -183,7 +183,13 @@ private class LazyUriDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         val resolved = MusicPlayer.resolveUri(dataSpec.uri)
-        return delegate.open(if (resolved != null) dataSpec.withUri(resolved) else dataSpec)
+        var spec = if (resolved != null) dataSpec.withUri(resolved) else dataSpec
+        // 缓存键用稳定的歌曲 uid：直链换签名（重新解析 / 升级）后仍能命中旧缓存，
+        // 不然每次重新解析都按新 URL 存一份，播过的歌也要重新下载。
+        MusicPlayer.cacheKeyFor(dataSpec.uri)?.let { key ->
+            spec = spec.buildUpon().setKey(key).build()
+        }
+        return delegate.open(spec)
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
