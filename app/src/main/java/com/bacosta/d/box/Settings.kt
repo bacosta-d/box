@@ -56,7 +56,8 @@ class BoxPrefs(context: Context) {
     /**
      * 本机页隐藏掉的卡片 id（逗号分隔）。
      *
-     * 存「隐藏」而不是「显示」；默认只显示状态 / 万能解析 / 工具收藏三张卡。
+     * 存「隐藏」而不是「显示」；默认显示每日必应 / 万能解析 / 状态 / 工具收藏 / 音乐，
+     * 只把实时负载收起来。
      */
     var hiddenDashboardCards: Set<String>
         get() = sp.getString("dashboard_hidden", DEFAULT_HIDDEN_DASHBOARD_CARDS).orEmpty()
@@ -66,12 +67,17 @@ class BoxPrefs(context: Context) {
             .toSet()
         set(value) = sp.edit().putString("dashboard_hidden", value.joinToString(",")).apply()
 
-    /** 本机页卡片的显示顺序（卡片 id 列表）；不在表里的卡片按枚举默认顺序排在后面。 */
+    /**
+     * 本机页卡片的显示顺序（卡片 id 列表）；不在表里的卡片按枚举默认顺序排在后面。
+     *
+     * 没排过顺序时用 [DEFAULT_DASHBOARD_ORDER]：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐。
+     */
     var dashboardOrder: List<String>
-        get() = sp.getString("dashboard_order", "").orEmpty()
+        get() = sp.getString("dashboard_order", DEFAULT_DASHBOARD_ORDER).orEmpty()
             .split(',')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
+            .ifEmpty { DEFAULT_DASHBOARD_ORDER.split(',') }
         set(value) = sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
 
     /** 面板页是否显示卡片名称（标题行）；默认隐藏。 */
@@ -248,8 +254,11 @@ class BoxPrefs(context: Context) {
         /** 默认输出根目录：所有工具产物都放在它下面。 */
         const val DEFAULT_OUTPUT_DIR = BoxPaths.DEFAULT_OUTPUT_DIR
 
-        /** 面板页初始默认隐藏的卡片：除状态 / 万能解析 / 工具收藏外的全部。 */
-        const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu,bing"
+        /** 面板页初始默认隐藏的卡片：只收起实时负载，其余五张默认显示。 */
+        const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu"
+
+        /** 面板页初始默认顺序：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐。 */
+        const val DEFAULT_DASHBOARD_ORDER = "bing,parse,status,favorites,music"
 
         /** 初始默认收藏的工具，避免首次进入时工具收藏卡空白。 */
         const val DEFAULT_FAVORITE_TOOLS = "应用商店\n小米主题\n云盘解析\n局域网会话"
