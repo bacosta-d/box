@@ -96,7 +96,9 @@ fun StoragePage(onBack: () -> Unit) {
 
     val current = scan
     val parent = current?.root?.let { root ->
-        if (root == "/") null else root.substringBeforeLast('/', "").ifEmpty { "/" }
+        // /sdcard 是指向 /storage/emulated/0 的软链接，上一级没有意义
+        if (root == "/" || root == "/sdcard") null
+        else root.substringBeforeLast('/', "").ifEmpty { "/" }
     }
 
     PrismScaffold(
