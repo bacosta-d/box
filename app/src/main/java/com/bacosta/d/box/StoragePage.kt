@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,9 +52,9 @@ internal const val INTERNAL_ROOT = "/storage/emulated/0"
 
 private const val BIG_FILE_BYTES = 20L * 1024 * 1024
 
-private data class DiskFile(val path: String, val name: String, val bytes: Long)
+internal data class DiskFile(val path: String, val name: String, val bytes: Long)
 
-private data class JunkDir(
+internal data class JunkDir(
     val path: String,
     val name: String,
     val reason: String,
@@ -62,9 +63,9 @@ private data class JunkDir(
     val risky: Boolean = false,
 )
 
-private data class StorageUsage(val total: Long, val available: Long)
+internal data class StorageUsage(val total: Long, val available: Long)
 
-private data class StorageScan(
+internal data class StorageScan(
     val usage: StorageUsage,
     val bigFiles: List<DiskFile>,
     val junkDirs: List<JunkDir>,
@@ -88,20 +89,24 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
 
-    var scan by remember { mutableStateOf<StorageScan?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var reload by remember { mutableIntStateOf(0) }
+    // 进页面不自动扫描：上次的结果留在进程里，用户点「开始扫描」才真正跑
+    var scan by remember { mutableStateOf(StorageScanCache.last) }
+    var started by remember { mutableStateOf(StorageScanCache.last != null) }
+    var scanning by remember { mutableStateOf(false) }
+    var request by remember { mutableIntStateOf(0) }
     var selectedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedJunk by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pending by remember { mutableStateOf<List<String>?>(null) }
 
-    LaunchedEffect(reload) {
-        loading = true
+    LaunchedEffect(request) {
+        if (request == 0) return@LaunchedEffect
+        scanning = true
         val result = withContext(Dispatchers.IO) { scanStorage(context) }
+        StorageScanCache.last = result
         scan = result
         selectedFiles = emptySet()
         selectedJunk = emptySet()
-        loading = false
+        scanning = false
     }
 
     val current = scan
@@ -116,19 +121,20 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
         val targets = chosen.toList()
         val result = deletePaths(targets)
         toast(context, result)
-        reload++
+        request++
     }
 
     PrismScaffold(
         title = "存储分析",
         subtitle = when {
-            loading -> "扫描中…"
+            scanning -> "扫描中…"
+            !started -> "还没扫描"
             current?.error != null -> "读取失败"
             else -> "内部存储 · ${BoxFormat.bytes(current?.usage?.available ?: 0)} 可用"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = { if (started) BoxRefreshButton { request++ } },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -137,13 +143,18 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                 bottom = 40.dp,
             ),
         ) {
-            if (loading) {
-                item { BoxLoadingHint("正在统计内部存储…") }
+            if (!started) {
+                item { StartPanel(onStart = { started = true; request++ }) }
+            } else if (scanning) {
+                item { ScanningPanel() }
             } else if (current?.error != null) {
                 item {
                     BoxEmptyState(
                         title = "扫描失败",
                         message = current.error,
+                        action = {
+                            PrismButton(text = "重新扫描", onClick = { request++ })
+                        },
                     )
                 }
             } else if (current != null) {
@@ -292,6 +303,89 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                 removeSelection()
             },
             onDismiss = { pending = null },
+        )
+    }
+}
+
+/** 扫描结果在进程内保留：切到应用缓存页再回来不用重扫。 */
+internal object StorageScanCache {
+    var last: StorageScan? = null
+}
+
+@Composable
+private fun StartPanel(onStart: () -> Unit) {
+    val colors = LocalPrismColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Storage,
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(44.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "扫描内部存储",
+            style = PrismType.Title2,
+            color = colors.onSurface,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "只看 /storage/emulated/0，不碰系统分区",
+            style = PrismType.Footnote,
+            color = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(22.dp))
+        Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                "20 MB 以上的大文件",
+                "已卸载应用的残留目录",
+                "缩略图、回收站这类缓存目录",
+                "各应用的缓存总量",
+            ).forEach { line ->
+                Text(
+                    text = "·  $line",
+                    style = PrismType.Footnote,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        PrismButton(
+            text = "开始扫描",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onStart,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "文件多的话要十几秒，扫描期间可以退出页面",
+            style = PrismType.Caption2,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ScanningPanel() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BoxLoadingHint("正在扫描内部存储…")
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "统计大文件、残留目录与缓存，文件多时需要十几秒",
+            style = PrismType.Caption2,
+            color = LocalPrismColors.current.onSurfaceVariant,
         )
     }
 }
