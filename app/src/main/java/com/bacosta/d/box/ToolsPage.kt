@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Hardware
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SettingsEthernet
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Storefront
@@ -148,6 +149,7 @@ fun ToolsPage(
     onOpenRadio: () -> Unit,
     onOpenRss: () -> Unit,
     onOpenNovel: () -> Unit,
+    onOpenShareSave: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -156,7 +158,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenHardware, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenHardware, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -339,6 +341,13 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.ContentPaste,
                 onClick = onOpenClipText,
+            ),
+            ToolItem(
+                title = "分享保存",
+                subtitle = "分享菜单里一键存到指定目录",
+                category = "系统",
+                icon = Icons.Rounded.SaveAlt,
+                onClick = onOpenShareSave,
             ),
             ToolItem(
                 title = "玻璃 Dock",

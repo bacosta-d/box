@@ -116,8 +116,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * ADM 式链接拦截：从 VIEW uri、分享文本、HTML 或剪贴板里提取第一个 URL，
+     * ADM 式链接拦截：从 VIEW uri（以及显式 SEND）里提取第一个 URL，
      * 交给下载中心的编辑面板（用户确认后再建任务）。
+     *
+     * 系统分享面板里的文件 / 文本由 ShareSaveActivity 接住；在那里点
+     * 「交给下载中心」时，也是先把 URL 放进 [pendingEditorUrl]，再回到这里消费。
      */
     private fun handleDownloadIntent(intent: Intent?) {
         if (intent == null) return
@@ -142,6 +145,9 @@ class MainActivity : ComponentActivity() {
 
         /** 媒体通知栏点回来的请求，由 BoxApp 消费后打开音乐/播客播放器页。 */
         var pendingOpenMusic: Boolean = false
+
+        /** 分享保存页要求打开某个工具箱工具（例如「分享保存」）时，由 BoxApp 消费。 */
+        var pendingOpenTool: String? = null
 
         /** 音乐与播客共用通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
         const val ACTION_OPEN_MUSIC = "com.bacosta.d.box.action.OPEN_MUSIC"
@@ -184,6 +190,7 @@ sealed interface Route {
     data object Radio : Route
     data object Rss : Route
     data object Novel : Route
+    data object ShareSave : Route
 }
 
 @Composable
@@ -234,6 +241,12 @@ fun BoxApp() {
                         com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback -> Route.Podcast
                         else -> Route.Music
                     }
+                }
+                MainActivity.pendingOpenTool?.let { title ->
+                    MainActivity.pendingOpenTool = null
+                    tab = 1
+                    mainScrollWanted.value = title
+                    route = Route.Tabs
                 }
                 kotlinx.coroutines.delay(300)
             }
@@ -396,6 +409,7 @@ fun BoxApp() {
                                 onOpenRadio = { route = Route.Radio },
                                 onOpenRss = { route = Route.Rss },
                                 onOpenNovel = { route = Route.Novel },
+                                onOpenShareSave = { route = Route.ShareSave },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -618,6 +632,10 @@ fun BoxApp() {
                 Route.Novel -> {
                     BackHandler { route = Route.Tabs }
                     NovelPage(onBack = { route = Route.Tabs })
+                }
+                Route.ShareSave -> {
+                    BackHandler { route = Route.Tabs }
+                    ShareSavePage(onBack = { route = Route.Tabs })
                 }
             }
             }

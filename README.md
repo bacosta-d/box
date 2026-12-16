@@ -25,6 +25,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 系统属性：`getprop` 全量列表 + 搜索，写入优先 `resetprop`（Magisk），没有就退回 `setprop`
   - 硬件自检：屏幕纯色、触摸画板、传感器实时值
   - 剪贴板与文本：读剪贴板并保留最近 50 条历史；可开启「后台采集」，由 root 把 READ_CLIPBOARD appop 设为 allow 后由前台服务跨应用记录，关闭时复位；JSON 美化/压缩、Base64、URL 编解码
+  - 分享保存：在任意应用点「分享」选「保存到工具箱」，点一个目录即落盘；支持多文件、任意类型、链接内容下载与纯文本存成 `.txt`；保存位置可增删改（默认图片 / 下载 / 视频 / 音乐），同名文件可自动改名、覆盖或跳过，保存后按设置通知相册（落盘流程参考 Phone Saver，MIT）
   - 快捷方式：列出没有桌面入口的 exported Activity 并直接打开
   - 文本选中选项：删除或恢复各 App 加进「文本选中菜单」的选项
   - 分区刷写 / 提取：`/dev/block/by-name` 分区表；刷写走流式 `dd` + MD5 回读校验，提取用 root `dd` 写到指定目录（默认跟随设置的输出路径 `…/images`），可按需再读一遍分区比对 MD5
@@ -58,6 +59,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | --- | --- |
 | [gitcode gh_mirrors/read3/read](https://gitcode.com/gh_mirrors/read3/read) | 小说工具的书源格式与真实示例来源（阅读书源索引仓库） |
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | 小说工具的规则语法参考：Jsoup / JSONPath / XPath 书源解析 |
+| [ScreamingHawk/phone-saver](https://github.com/ScreamingHawk/phone-saver) | 分享保存（MIT）：分享入口、文件名解析、同名文件策略与保存后通知相册的流程参考 |
 | [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
 | [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |
 | [bacosta-d/adm-prism](https://github.com/bacosta-d/adm-prism) | 内建下载器引擎（ADM-COUI），分片下载、断点续传、进度与通知的移植来源 |

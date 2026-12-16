@@ -45,6 +45,7 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Box"
         android:usesCleartextTraffic="true"
+        android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true">
 
         <!-- 局域网会话的前台服务：退到后台仍持续发现设备并接收文件 -->
@@ -96,6 +97,31 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!--
+            系统分享面板的落点：ACTION_SEND / SEND_MULTIPLE 统一由这个轻量 Activity
+            接住，点一个保存位置就落盘。与 MainActivity 的 VIEW 下载入口分开，
+            不再把整个工具箱的四个 tab 拉起来。
+        -->
+        <activity
+            android:name=".ShareSaveActivity"
+            android:exported="true"
+            android:label="保存到工具箱"
+            android:taskAffinity="com.bacosta.d.box.share"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -105,7 +131,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 默认下载器拦截（ADM 方式）：http(s) 链接、带类型的链接、分享文本都进下载中心编辑器 -->
+            <!-- 默认下载器拦截（ADM 方式）：http(s) 链接进下载中心编辑器。分享文件 / 文本走 ShareSaveActivity。 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -120,16 +146,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="http" android:mimeType="*/*" />
                 <data android:scheme="https" android:mimeType="*/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
             </intent-filter>
             <!-- 出现在系统「下载器 / 下载管理」的默认应用候选里 -->
             <intent-filter>

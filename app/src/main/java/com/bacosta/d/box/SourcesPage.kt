@@ -41,6 +41,11 @@ private val sources = listOf(
         note = "本应用源码",
     ),
     Source(
+        display = "ScreamingHawk/phone-saver",
+        url = "https://github.com/ScreamingHawk/phone-saver",
+        note = "分享保存的落盘流程参考：分享入口、文件名解析、同名策略与相册通知（MIT）",
+    ),
+    Source(
         display = "gh_mirrors/read3/read",
         url = "https://gitcode.com/gh_mirrors/read3/read",
         note = "小说工具的书源格式与真实示例来源（阅读书源索引仓库）",
