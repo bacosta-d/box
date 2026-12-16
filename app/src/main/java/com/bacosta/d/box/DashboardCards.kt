@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,7 +47,7 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismColors
 import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismSeeds
-import io.github.prism.ui.hct.Hct
+import io.github.prism.ui.luminanceTone
 import kotlinx.coroutines.launch
 
 /**
@@ -290,7 +289,7 @@ fun FavoritesCard(
  * 工具图标的小色块：面板收藏卡与工具箱共用。
  *
  * 不按分类上色，而是从「设置 → 主题色」里能选到的那 30 枚颜色中按标题挑一枚，
- * 再按亮 / 暗主题折算成浅底 + 深图标。挑法稳定，同一个工具每次进来颜色不变。
+ * 直接用原色做底。挑法稳定，同一个工具每次进来颜色不变。
  */
 @Composable
 fun ToolIconChip(
@@ -346,14 +345,13 @@ private object ToolAccent {
             cache[key]?.let { return it }
             // 稳定「随机」：标题决定池子里的哪一枚，不看当前选中的主题色
             val seed = pool[(title.hashCode() and 0x7fffffff) % pool.size]
-            val hct = Hct.fromInt(seed.toArgb())
-            val pair = if (colors.dark) {
-                Color(Hct.from(hct.hue, hct.chroma, 30.0).toInt()) to
-                    Color(Hct.from(hct.hue, hct.chroma, 85.0).toInt())
+            // 原色底上不再做淡化；图标按底色亮度取黑或白，保证看得清
+            val ink = if (seed.luminanceTone() >= 62.0) {
+                Color.Black.copy(alpha = 0.88f)
             } else {
-                Color(Hct.from(hct.hue, hct.chroma, 92.0).toInt()) to
-                    Color(Hct.from(hct.hue, hct.chroma, 36.0).toInt())
+                Color.White
             }
+            val pair = seed to ink
             if (cache.size > 160) cache.clear()
             cache[key] = pair
             pair
