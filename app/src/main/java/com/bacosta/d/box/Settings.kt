@@ -80,13 +80,18 @@ class BoxPrefs(context: Context) {
             .ifEmpty { DEFAULT_DASHBOARD_ORDER.split(',') }
         set(value) = sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
 
+    /** 是否开启后台剪贴板采集（需要 root 给 READ_CLIPBOARD appop）。 */
+    var clipWatch: Boolean
+        get() = sp.getBoolean("clip_watch", false)
+        set(value) = sp.edit().putBoolean("clip_watch", value).apply()
+
     /** 剪贴板历史（最新的在前）；用 \u0001 分隔，避免条目里的换行破坏结构。 */
     var clipHistory: List<String>
         get() = sp.getString("clip_history", "").orEmpty()
             .split('\u0001')
             .filter { it.isNotEmpty() }
         set(value) = sp.edit()
-            .putString("clip_history", value.take(20).joinToString("\u0001"))
+            .putString("clip_history", value.take(50).joinToString("\u0001"))
             .apply()
 
     /** 网络诊断里默认使用的 DNS；空串表示跟随系统解析。 */

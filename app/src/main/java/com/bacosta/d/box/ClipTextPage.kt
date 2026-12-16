@@ -23,7 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
+import com.bacosta.d.box.clip.ClipWatchService
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +70,19 @@ fun ClipTextPage(onBack: () -> Unit) {
     var output by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(prefs.clipHistory) }
+    var watching by remember { mutableStateOf(prefs.clipWatch || ClipWatchService.running) }
+    var watchNote by remember { mutableStateOf<String?>(null) }
+
+    // 服务在后台写历史，页面每 1.5 秒同步一次，复制完立刻能看到
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1500)
+            val latest = prefs.clipHistory
+            if (latest != history) history = latest
+            val running = ClipWatchService.running
+            if (running != watching) watching = running
+        }
+    }
 
     fun clipboard(): ClipboardManager? =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -121,7 +137,72 @@ fun ClipTextPage(onBack: () -> Unit) {
                 bottom = 40.dp,
             ),
         ) {
-            item { PrismSectionHeader("文本", first = true) }
+            item { PrismSectionHeader("采集", first = true) }
+            item {
+                PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (watching) "后台采集已开启" else "后台采集未开启",
+                                style = PrismType.Headline,
+                                color = colors.onSurface,
+                            )
+                            Text(
+                                text = if (watching) {
+                                    "别的应用复制的文字也会记下来，只存本机"
+                                } else {
+                                    "只在前台读剪贴板；开启后跨应用记录"
+                                },
+                                style = PrismType.Caption2,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        PrismTonalButton(
+                            text = if (watching) "关闭" else "开启",
+                            onClick = {
+                                if (watching) {
+                                    ClipWatchService.stop(context)
+                                    Root.exec(
+                                        "appops set ${context.packageName} READ_CLIPBOARD default",
+                                        8_000,
+                                    )
+                                    prefs.clipWatch = false
+                                    watching = false
+                                    watchNote = "已关闭后台采集，权限已复位"
+                                } else {
+                                    Root.exec(
+                                        "appops set ${context.packageName} READ_CLIPBOARD allow",
+                                        8_000,
+                                    )
+                                    val check = Root.exec(
+                                        "appops get ${context.packageName} READ_CLIPBOARD",
+                                        8_000,
+                                    )
+                                    ClipWatchService.start(context)
+                                    prefs.clipWatch = true
+                                    watching = true
+                                    watchNote = if (check.contains("allow")) {
+                                        "已开启，后台可读取剪贴板"
+                                    } else {
+                                        "服务已启动，但 appops 没生效（可能没 root），只在页面里采集"
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    val hint = watchNote
+                    if (hint != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(text = hint, style = PrismType.Caption2, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+
+            item { PrismSectionHeader("文本") }
             item {
                 PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     TextArea(
@@ -254,8 +335,9 @@ fun ClipTextPage(onBack: () -> Unit) {
 
             item {
                 PrismListFooter(
-                    "剪贴板历史只存在本机设置里，最多 20 条；Android 10+ 只允许前台应用读剪贴板，" +
-                        "所以不会在后台采集。",
+                    "历史只存在本机设置里，最多 50 条。Android 10+ 默认只允许前台读剪贴板；" +
+                        "开启「后台采集」会由 root 把 READ_CLIPBOARD appop 设为 allow，" +
+                        "再由前台服务持续记录，关闭时复位。",
                 )
                 Spacer(Modifier.height(16.dp))
             }
