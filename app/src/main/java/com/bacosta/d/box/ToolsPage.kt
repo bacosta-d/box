@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Hardware
@@ -115,7 +114,6 @@ fun ToolsPage(
     onOpenGithub: () -> Unit,
     onOpenSpeed: () -> Unit,
     onOpenStorage: () -> Unit,
-    onOpenAppCaches: () -> Unit,
     onOpenNetworkDiag: () -> Unit,
     onOpenProps: () -> Unit,
     onOpenBattery: () -> Unit,
@@ -148,7 +146,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenAppCaches, onOpenProps, onOpenBattery, onOpenHardware, onOpenMedia, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenBattery, onOpenHardware, onOpenMedia, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -205,13 +203,6 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.Hardware,
                 onClick = onOpenHardware,
-            ),
-            ToolItem(
-                title = "应用缓存",
-                subtitle = "按应用清理缓存，聊天记录不动",
-                category = "系统",
-                icon = Icons.Rounded.AutoDelete,
-                onClick = onOpenAppCaches,
             ),
             ToolItem(
                 title = "Activity 和进程",

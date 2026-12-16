@@ -374,7 +374,6 @@ fun BoxApp() {
                                 onOpenTerminal = { route = Route.Terminal },
                                 onOpenAppManager = { route = Route.AppManager },
                                 onOpenStorage = { route = Route.Storage },
-                                onOpenAppCaches = { route = Route.AppCaches },
                                 onOpenProps = { route = Route.Props },
                                 onOpenBattery = { route = Route.Battery },
                                 onOpenHardware = { route = Route.Hardware },

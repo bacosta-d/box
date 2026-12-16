@@ -20,8 +20,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 系统异常日志：dropbox、tombstone、logcat 崩溃缓冲区，只读
   - 终端：持久 root shell，命令历史、`adb shell …` 自动去前缀
   - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复，冻结/解冻（`pm suspend`）、导出安装包（base 与 split 进输出目录）、签名指纹与危险权限
-  - 存储分析：只针对内部存储 `/storage/emulated/0`，列 20 MB 以上的大文件、已卸载应用的残留目录（`Android/data|obb`，`Android/media` 单独标「谨慎」）与缩略图/回收站缓存，勾选后批量删除（带确认）
-  - 应用缓存：按应用统计 cache / code_cache / 外部 cache，单个或批量清理；微信、QQ 这类只清缓存，`MicroMsg`、`Tencent` 等聊天记录与图片目录一律不碰
+  - 存储分析：只针对内部存储 `/storage/emulated/0`，列 20 MB 以上的大文件、已卸载应用的残留目录（`Android/data|obb`，`Android/media` 单独标「谨慎」）与缩略图/回收站缓存，勾选后批量删除（带确认）；页内「应用缓存」入口按应用统计 cache / code_cache / 外部 cache，单个或批量清理，微信、QQ 只清缓存，`MicroMsg`、`Tencent` 等聊天记录与图片目录一律不碰
   - 网络诊断：本机接口/网关/DNS、UDP 直连的 DNS 查询（A/AAAA/CNAME）、局域网 1–254 扫描并读 ARP 表、TCP 端口探测
   - 系统属性：`getprop` 全量列表 + 搜索，写入优先 `resetprop`（Magisk），没有就退回 `setprop`
   - 电池与唤醒：`dumpsys battery` 的电量/温度/电压/健康，`batterystats` 的耗电估算与 `dumpsys power` 的唤醒锁
