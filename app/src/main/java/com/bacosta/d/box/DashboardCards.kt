@@ -46,6 +46,8 @@ import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismColors
+import io.github.prism.ui.PrismPalettes
+import io.github.prism.ui.PrismSeeds
 import io.github.prism.ui.hct.Hct
 import kotlinx.coroutines.launch
 
@@ -287,9 +289,8 @@ fun FavoritesCard(
 /**
  * 工具图标的小色块：面板收藏卡与工具箱共用。
  *
- * 不按分类上色，而是把标题哈希成 10 个 36° 的色相偏移，再套用当前主题种子色的
- * 彩度与色调——看起来是「随机」的彩色块，实际仍整组落在主题色系里，
- * 同一个工具每次进来都是同一个颜色。
+ * 不按分类上色，而是从「设置 → 主题色」里能选到的那 30 枚颜色中按标题挑一枚，
+ * 再按亮 / 暗主题折算成浅底 + 深图标。挑法稳定，同一个工具每次进来颜色不变。
  */
 @Composable
 fun ToolIconChip(
@@ -331,22 +332,27 @@ fun ToolIconChip(
 }
 
 private object ToolAccent {
-    private data class Key(val title: String, val seed: Int, val dark: Boolean)
+    /** 主题色设置里的 30 枚：8 枚预设 + 22 枚自定义（18 个色相 + 灰 / 黑 / 白 / 淡蓝）。 */
+    private val pool: List<Color> by lazy {
+        PrismPalettes.all.map { it.seed } + PrismSeeds.swatches()
+    }
 
+    private data class Key(val title: String, val dark: Boolean)
     private val cache = LinkedHashMap<Key, Pair<Color, Color>>()
 
     fun of(title: String, colors: PrismColors): Pair<Color, Color> =
         synchronized(cache) {
-            val key = Key(title, colors.primary.toArgb(), colors.dark)
+            val key = Key(title, colors.dark)
             cache[key]?.let { return it }
-            val base = Hct.fromInt(colors.primary.toArgb())
-            val hue = (base.hue + ((title.hashCode() and 0x7fffffff) % 10) * 36.0) % 360.0
-            // 灰 · 单色主题的彩度是 0，色块也会跟着保持中性
-            val chroma = base.chroma.coerceIn(0.0, 48.0)
+            // 稳定「随机」：标题决定池子里的哪一枚，不看当前选中的主题色
+            val seed = pool[(title.hashCode() and 0x7fffffff) % pool.size]
+            val hct = Hct.fromInt(seed.toArgb())
             val pair = if (colors.dark) {
-                Color(Hct.from(hue, chroma, 30.0).toInt()) to Color(Hct.from(hue, chroma, 85.0).toInt())
+                Color(Hct.from(hct.hue, hct.chroma, 30.0).toInt()) to
+                    Color(Hct.from(hct.hue, hct.chroma, 85.0).toInt())
             } else {
-                Color(Hct.from(hue, chroma, 92.0).toInt()) to Color(Hct.from(hue, chroma, 36.0).toInt())
+                Color(Hct.from(hct.hue, hct.chroma, 92.0).toInt()) to
+                    Color(Hct.from(hct.hue, hct.chroma, 36.0).toInt())
             }
             if (cache.size > 160) cache.clear()
             cache[key] = pair
