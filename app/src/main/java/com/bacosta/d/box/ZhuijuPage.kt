@@ -141,6 +141,8 @@ fun ZhuijuPage(onBack: () -> Unit) {
                 word.isEmpty() ||
                     it.name.lowercase(Locale.getDefault()).contains(word) ||
                     it.summary.lowercase(Locale.getDefault()).contains(word) ||
+                    it.url.lowercase(Locale.getDefault()).contains(word) ||
+                    it.linkUrl.orEmpty().lowercase(Locale.getDefault()).contains(word) ||
                     it.category.label.lowercase(Locale.getDefault()).contains(word) ||
                     it.tags.any { tag -> tag.lowercase(Locale.getDefault()).contains(word) } ||
                     it.platforms.any { platform ->
@@ -220,6 +222,12 @@ fun ZhuijuPage(onBack: () -> Unit) {
                             onClick = { onlyFeatured = !onlyFeatured },
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "第三方资源导航，版权与安全风险请自行判断",
+                        style = PrismType.Caption1,
+                        color = colors.onSurfaceVariant,
+                    )
                 }
             }
 

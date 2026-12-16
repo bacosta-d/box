@@ -127,7 +127,8 @@ data class ZhuijuResource(
         get() = linkUrl?.takeIf { it.startsWith("http") } ?: url
 
     val isConfig: Boolean
-        get() = category == ZhuijuCategory.TVBOX_CONFIG || category == ZhuijuCategory.SUBSCRIPTION
+        get() = category == ZhuijuCategory.TVBOX_CONFIG ||
+            (category == ZhuijuCategory.SUBSCRIPTION && !url.contains("github.com"))
 
     val freeLabel: String
         get() = when (freeLevel) {
