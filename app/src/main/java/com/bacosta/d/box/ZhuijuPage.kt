@@ -507,7 +507,7 @@ private fun ZhuijuDetailSheet(resource: ZhuijuResource, onDismiss: () -> Unit) {
                 PrismListRow(
                     title = "人工验证",
                     subtitle = "验证于 ${resource.verification.lastChecked.ifBlank { "—" }} · " +
-                        resource.verification.method,
+                        resource.verification.methodLabel,
                     trailing = { BoxTrailingValue(resource.verification.label) },
                 )
             }

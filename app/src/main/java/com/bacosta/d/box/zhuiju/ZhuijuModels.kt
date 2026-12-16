@@ -68,6 +68,14 @@ data class ZhuijuVerification(
     val method: String,
     val notes: String,
 ) {
+    val methodLabel: String
+        get() = when (method) {
+            "manual" -> "人工"
+            "automated" -> "自动"
+            "mixed" -> "人工 + 自动"
+            else -> method
+        }
+
     val label: String
         get() = when (status) {
             "recommended" -> "推荐"
