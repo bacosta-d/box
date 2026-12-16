@@ -468,7 +468,7 @@ private fun StatusCell(
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            style = PrismType.Headline,
+            style = PrismType.Subheadline,
             fontWeight = FontWeight.Normal,
             color = valueColor ?: colors.onSurface,
             maxLines = 1,
