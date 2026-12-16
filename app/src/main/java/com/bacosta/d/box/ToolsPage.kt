@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,7 +65,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -364,18 +369,12 @@ fun ToolsPage(
 
     // 使用频率只在进入页面时读一次 SharedPreferences；不放在重组路径里反复解析字符串
     val prefs = remember { BoxPrefs(context) }
-    val opens = remember { runCatching { prefs.toolOpens() }.getOrDefault(emptyMap()) }
     // 收藏：长按工具卡片切换
     var favorites by remember { mutableStateOf(prefs.favoriteTools) }
-    val byCategory = remember(category, opens, favorites) {
+    val byCategory = remember(category, favorites) {
         if (category == 0) {
-            // 「全部」排序：收藏最前，其次按点开次数，从没用过的保持原顺序垫在后面
-            val original = tools.withIndex().associate { it.value.title to it.index }
-            tools.sortedWith(
-                compareByDescending<ToolItem> { it.title in favorites }
-                    .thenByDescending { opens[it.title] ?: 0 }
-                    .thenBy { original[it.title] ?: Int.MAX_VALUE },
-            )
+            // 「全部」只把收藏提到最前，其余保持工具箱里的原始顺序，不按使用频率排
+            if (favorites.isEmpty()) tools else tools.sortedByDescending { it.title in favorites }
         } else {
             tools.filter { it.category == categories[category] }
         }
@@ -484,46 +483,57 @@ fun ToolCard(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    val context = LocalContext.current
     val shape = RoundedCornerShape(16.dp)
     // 卡片取「页面上一层」的填充（浅色下是近白），不然在灰底上只剩一颗悬空的图标。
     val fill = LocalPrismSurface.current.next.colorOf(colors)
     val shadowColor = Color.Black.copy(alpha = if (colors.dark) 0.34f else 0.07f)
-    PrismPressSurface(
-        shape = shape,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(92.dp)
-            .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor),
-        fill = fill,
-        pressScale = 0.96f,
-        delay = false,
-        onClick = {
-            // 记一次使用，下次进工具箱就按真实使用频率排
-            runCatching { BoxPrefs(context).recordToolOpen(tool.title) }
-            onClick()
+    val haptics = LocalHapticFeedback.current
+    // 系统默认 500ms 就判长按，网格卡片在滑动时很容易被按住误收藏；
+    // 这里把长按阈值拉到 800ms，并在真正触发时给一次震动反馈。
+    val longPress: (() -> Unit)? = onLongClick?.let { callback ->
+        {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            callback()
+        }
+    }
+    val baseConfig = LocalViewConfiguration.current
+    CompositionLocalProvider(
+        LocalViewConfiguration provides object : ViewConfiguration by baseConfig {
+            override val longPressTimeoutMillis: Long = 800L
         },
-        onLongClick = onLongClick,
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 4.dp, vertical = 9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        PrismPressSurface(
+            shape = shape,
+            modifier = modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor),
+            fill = fill,
+            pressScale = 0.96f,
+            delay = false,
+            onClick = onClick,
+            onLongClick = longPress,
         ) {
-            ToolIconChip(tool = tool, favorite = favorite)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = tool.title,
-                style = PrismType.Caption1,
-                color = colors.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                lineHeight = 15.sp,
-            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                ToolIconChip(tool = tool, favorite = favorite)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = tool.title,
+                    style = PrismType.Caption1,
+                    color = colors.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 15.sp,
+                )
+            }
         }
     }
 }
