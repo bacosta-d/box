@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +43,8 @@ import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.PrismColors
+import io.github.prism.ui.hct.Hct
 import kotlinx.coroutines.launch
 
 /**
@@ -278,7 +282,13 @@ fun FavoritesCard(
     }
 }
 
-/** 工具图标的小色块：面板收藏卡与工具箱共用同一套分类配色。 */
+/**
+ * 工具图标的小色块：面板收藏卡与工具箱共用。
+ *
+ * 不按分类上色，而是把标题哈希成 10 个 36° 的色相偏移，再套用当前主题种子色的
+ * 彩度与色调——看起来是「随机」的彩色块，实际仍整组落在主题色系里，
+ * 同一个工具每次进来都是同一个颜色。
+ */
 @Composable
 fun ToolIconChip(
     tool: ToolItem,
@@ -286,13 +296,7 @@ fun ToolIconChip(
     corner: androidx.compose.ui.unit.Dp = 12.dp,
 ) {
     val colors = LocalPrismColors.current
-    val (fill, ink) = when (tool.category) {
-        "系统" -> colors.primaryContainer to colors.onPrimaryContainer
-        "网络" -> colors.secondaryContainer to colors.onSecondaryContainer
-        "美化" -> colors.errorContainer to colors.onErrorContainer
-        "娱乐" -> colors.warningContainer to colors.onWarningContainer
-        else -> colors.surfaceContainerHighest to colors.onSurfaceVariant
-    }
+    val (fill, ink) = remember(tool.title, colors) { ToolAccent.of(tool.title, colors) }
     Box(
         Modifier
             .size(size)
@@ -307,4 +311,28 @@ fun ToolIconChip(
             modifier = Modifier.size(size * 0.52f),
         )
     }
+}
+
+private object ToolAccent {
+    private data class Key(val title: String, val seed: Int, val dark: Boolean)
+
+    private val cache = LinkedHashMap<Key, Pair<Color, Color>>()
+
+    fun of(title: String, colors: PrismColors): Pair<Color, Color> =
+        synchronized(cache) {
+            val key = Key(title, colors.primary.toArgb(), colors.dark)
+            cache[key]?.let { return it }
+            val base = Hct.fromInt(colors.primary.toArgb())
+            val hue = (base.hue + ((title.hashCode() and 0x7fffffff) % 10) * 36.0) % 360.0
+            // 灰 · 单色主题的彩度是 0，色块也会跟着保持中性
+            val chroma = base.chroma.coerceIn(0.0, 48.0)
+            val pair = if (colors.dark) {
+                Color(Hct.from(hue, chroma, 30.0).toInt()) to Color(Hct.from(hue, chroma, 85.0).toInt())
+            } else {
+                Color(Hct.from(hue, chroma, 92.0).toInt()) to Color(Hct.from(hue, chroma, 36.0).toInt())
+            }
+            if (cache.size > 160) cache.clear()
+            cache[key] = pair
+            pair
+        }
 }
