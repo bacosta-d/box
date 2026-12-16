@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,7 +48,7 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismColors
 import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismSeeds
-import io.github.prism.ui.luminanceTone
+import io.github.prism.ui.hct.Hct
 import kotlinx.coroutines.launch
 
 /**
@@ -288,8 +289,8 @@ fun FavoritesCard(
 /**
  * 工具图标的小色块：面板收藏卡与工具箱共用。
  *
- * 不按分类上色，而是从「设置 → 主题色」里能选到的那 30 枚颜色中按标题挑一枚，
- * 直接用原色做底。挑法稳定，同一个工具每次进来颜色不变。
+ * 不按分类、也不按工具名称算，而是从「设置 → 主题色」那 30 枚原色里随机派发：
+ * 每次启动重新洗牌，同一次运行内每个工具的颜色保持稳定（滚动、切页、排序都不会变）。
  */
 @Composable
 fun ToolIconChip(
@@ -299,8 +300,8 @@ fun ToolIconChip(
     /** 已收藏：在色块右上角折一个角，不再靠标题字重或颜色区分。 */
     favorite: Boolean = false,
 ) {
-    val colors = LocalPrismColors.current
-    val (fill, ink) = remember(tool.title, colors) { ToolAccent.of(tool.title, colors) }
+    val dark = LocalPrismColors.current.dark
+    val (fill, ink) = remember(tool.title, dark) { ToolAccent.of(tool.title, dark) }
     Box(
         Modifier
             .size(size)
@@ -324,7 +325,8 @@ fun ToolIconChip(
                     lineTo(w, edge)
                     close()
                 }
-                drawPath(fold, colors.primary)
+                // 折角跟图标同色，原色底上都能看清
+                drawPath(fold, ink)
             }
         }
     }
@@ -336,24 +338,40 @@ private object ToolAccent {
         PrismPalettes.all.map { it.seed } + PrismSeeds.swatches()
     }
 
-    private data class Key(val title: String, val dark: Boolean)
-    private val cache = LinkedHashMap<Key, Pair<Color, Color>>()
+    /** 每次启动洗一次牌：进程内固定，重启后换一组。 */
+    private val order: List<Color> = pool.shuffled()
+    private val seeds = LinkedHashMap<String, Color>()
+    private var next = 0
 
-    fun of(title: String, colors: PrismColors): Pair<Color, Color> =
-        synchronized(cache) {
-            val key = Key(title, colors.dark)
-            cache[key]?.let { return it }
-            // 稳定「随机」：标题决定池子里的哪一枚，不看当前选中的主题色
-            val seed = pool[(title.hashCode() and 0x7fffffff) % pool.size]
-            // 原色底上不再做淡化；图标按底色亮度取黑或白，保证看得清
-            val ink = if (seed.luminanceTone() >= 62.0) {
-                Color.Black.copy(alpha = 0.88f)
-            } else {
-                Color.White
-            }
-            val pair = seed to ink
-            if (cache.size > 160) cache.clear()
-            cache[key] = pair
-            pair
+    @Synchronized
+    fun of(title: String, dark: Boolean): Pair<Color, Color> {
+        // 颜色只跟「第一次出现」有关，与工具名无关；工具名只是记住分到了哪枚
+        val seed = seeds.getOrPut(title) {
+            order[next++ % order.size]
         }
+        return chip(seed, dark)
+    }
+
+    /** 图标用原色，底色用同色相的淡彩；暗色主题下反过来压暗底色、提亮图标。 */
+    private fun chip(seed: Color, dark: Boolean): Pair<Color, Color> {
+        val hct = Hct.fromInt(seed.toArgb())
+        return if (dark) {
+            val fill = Color(Hct.from(hct.hue, hct.chroma, 30.0).toInt())
+            val ink = if (hct.tone <= 20.0) {
+                Color(Hct.from(hct.hue, hct.chroma, 78.0).toInt())
+            } else {
+                seed
+            }
+            fill to ink
+        } else {
+            val fill = Color(Hct.from(hct.hue, hct.chroma, 92.0).toInt())
+            // 白、浅黄这类原色落在淡底上看不清，压一档再画图标
+            val ink = if (hct.tone >= 82.0) {
+                Color(Hct.from(hct.hue, hct.chroma, 55.0).toInt())
+            } else {
+                seed
+            }
+            fill to ink
+        }
+    }
 }
