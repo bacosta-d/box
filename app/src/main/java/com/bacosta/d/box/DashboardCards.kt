@@ -1,8 +1,6 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -34,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -265,7 +259,7 @@ fun FavoritesCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            ToolIconChip(tool = tool)
+                            ToolIcon(tool = tool)
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = tool.title,
@@ -287,50 +281,29 @@ fun FavoritesCard(
 }
 
 /**
- * 工具图标的小色块：面板收藏卡与工具箱共用。
+ * 工具箱 / 面板收藏卡里的工具图标：只画原色图标，不带背景色块。
  *
- * 不按分类、也不按工具名称算，而是从「设置 → 主题色」那 30 枚原色里随机派发：
+ * 颜色不按分类、也不按工具名称算，而是从「设置 → 主题色」那 30 枚原色里随机派发：
  * 每次启动重新洗牌，同一次运行内每个工具的颜色保持稳定（滚动、切页、排序都不会变）。
  */
 @Composable
-fun ToolIconChip(
+fun ToolIcon(
     tool: ToolItem,
-    size: androidx.compose.ui.unit.Dp = 38.dp,
-    corner: androidx.compose.ui.unit.Dp = 12.dp,
-    /** 已收藏：在色块右上角折一个角，不再靠标题字重或颜色区分。 */
-    favorite: Boolean = false,
+    size: androidx.compose.ui.unit.Dp = 24.dp,
+    tint: Color? = null,
 ) {
     val dark = LocalPrismColors.current.dark
-    val (fill, ink) = remember(tool.title, dark) { ToolAccent.of(tool.title, dark) }
-    Box(
-        Modifier
-            .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(fill),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            tool.icon,
-            contentDescription = null,
-            tint = ink,
-            modifier = Modifier.size(size * 0.52f),
-        )
-        if (favorite) {
-            Canvas(Modifier.matchParentSize()) {
-                val edge = this.size.minDimension * 0.34f
-                val w = this.size.width
-                val fold = Path().apply {
-                    moveTo(w - edge, 0f)
-                    lineTo(w, 0f)
-                    lineTo(w, edge)
-                    close()
-                }
-                // 折角跟图标同色，原色底上都能看清
-                drawPath(fold, ink)
-            }
-        }
-    }
+    val fallback = remember(tool.title, dark) { ToolAccent.of(tool.title, dark).second }
+    Icon(
+        tool.icon,
+        contentDescription = null,
+        tint = tint ?: fallback,
+        modifier = Modifier.size(size),
+    )
 }
+
+/** 工具当前的强调色（收藏折角等地方要用）。 */
+fun toolAccent(title: String, dark: Boolean): Color = ToolAccent.of(title, dark).second
 
 private object ToolAccent {
     /** 主题色设置里的 30 枚：8 枚预设 + 22 枚自定义（18 个色相 + 灰 / 黑 / 白 / 淡蓝）。 */

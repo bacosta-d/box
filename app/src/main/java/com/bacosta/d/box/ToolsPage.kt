@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,11 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -483,6 +487,7 @@ fun ToolCard(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
+    val accent = remember(tool.title, colors.dark) { toolAccent(tool.title, colors.dark) }
     val shape = RoundedCornerShape(16.dp)
     // 卡片取「页面上一层」的填充（浅色下是近白），不然在灰底上只剩一颗悬空的图标。
     val fill = LocalPrismSurface.current.next.colorOf(colors)
@@ -514,25 +519,40 @@ fun ToolCard(
             onClick = onClick,
             onLongClick = longPress,
         ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 4.dp, vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                ToolIconChip(tool = tool, favorite = favorite)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = tool.title,
-                    style = PrismType.Caption1,
-                    color = colors.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 15.sp,
-                )
+            Box(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp, vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    ToolIcon(tool = tool, size = 26.dp, tint = accent)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = tool.title,
+                        style = PrismType.Caption1,
+                        color = colors.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 15.sp,
+                    )
+                }
+                // 收藏：卡片右上角折一个角，跟图标同色
+                if (favorite) {
+                    Canvas(Modifier.align(Alignment.TopEnd).size(18.dp)) {
+                        val edge = this.size.minDimension
+                        val fold = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(edge, 0f)
+                            lineTo(edge, edge)
+                            close()
+                        }
+                        drawPath(fold, accent)
+                    }
+                }
             }
         }
     }
