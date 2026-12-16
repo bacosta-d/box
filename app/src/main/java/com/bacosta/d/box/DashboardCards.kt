@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -294,6 +296,8 @@ fun ToolIconChip(
     tool: ToolItem,
     size: androidx.compose.ui.unit.Dp = 38.dp,
     corner: androidx.compose.ui.unit.Dp = 12.dp,
+    /** 已收藏：在色块右上角折一个角，不再靠标题字重或颜色区分。 */
+    favorite: Boolean = false,
 ) {
     val colors = LocalPrismColors.current
     val (fill, ink) = remember(tool.title, colors) { ToolAccent.of(tool.title, colors) }
@@ -310,6 +314,19 @@ fun ToolIconChip(
             tint = ink,
             modifier = Modifier.size(size * 0.52f),
         )
+        if (favorite) {
+            Canvas(Modifier.matchParentSize()) {
+                val edge = this.size.minDimension * 0.34f
+                val w = this.size.width
+                val fold = Path().apply {
+                    moveTo(w - edge, 0f)
+                    lineTo(w, 0f)
+                    lineTo(w, edge)
+                    close()
+                }
+                drawPath(fold, colors.primary)
+            }
+        }
     }
 }
 

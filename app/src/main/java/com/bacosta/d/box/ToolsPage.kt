@@ -512,14 +512,13 @@ fun ToolCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            ToolIconChip(tool = tool)
+            ToolIconChip(tool = tool, favorite = favorite)
             Spacer(Modifier.height(6.dp))
             Text(
                 text = tool.title,
                 style = PrismType.Caption1,
                 color = colors.onSurface,
-                // 收藏的工具加粗，普通工具保持常规字重
-                fontWeight = if (favorite) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
