@@ -2,9 +2,11 @@ package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
@@ -407,14 +409,21 @@ fun ToolsPage(
             columns = GridCells.Fixed(4),
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = withDockBottom(padding),
+            // 左右留白交给网格本身：如果按「第几列」给每张卡加 padding，
+            // 首尾两列的卡片会比中间两列窄一截，同一行的色块宽度就不一致了。
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding(),
+                bottom = 108.dp,
+            ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp)
+                        .padding(top = 4.dp, bottom = 6.dp)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -432,7 +441,7 @@ fun ToolsPage(
                     value = keyword,
                     onValueChange = { keyword = it },
                     placeholder = "搜工具名或功能",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
             if (shown.isEmpty()) {
@@ -441,13 +450,13 @@ fun ToolsPage(
                         text = if (keyword0.isEmpty()) "这个分类还没有工具" else "没有匹配“$keyword0”的工具",
                         style = PrismType.Footnote,
                         color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                        modifier = Modifier.padding(vertical = 24.dp),
                     )
                 }
             }
             // 工具标题唯一且稳定，做 key：重组时 Compose 能对号入座，
             // 不会因为列表顺序变化而把每个卡片的局部状态串位。
-            itemsIndexed(shown, key = { _, tool -> tool.title }) { index, tool ->
+            itemsIndexed(shown, key = { _, tool -> tool.title }) { _, tool ->
                 ToolCard(
                     favorite = tool.title in favorites,
                     onLongClick = {
@@ -456,10 +465,6 @@ fun ToolsPage(
                         toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
                     },
                     tool = tool,
-                    modifier = Modifier.padding(
-                        start = if (index % 4 == 0) 16.dp else 0.dp,
-                        end = if (index % 4 == 3) 16.dp else 0.dp,
-                    ),
                     onClick = tool.onClick,
                 )
             }
@@ -487,6 +492,7 @@ fun ToolCard(
     PrismPressSurface(
         shape = shape,
         modifier = modifier
+            .fillMaxWidth()
             .height(92.dp)
             .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor),
         fill = fill,
