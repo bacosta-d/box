@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Hardware
-import androidx.compose.material.icons.rounded.PermMedia
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Speed
@@ -116,7 +115,6 @@ fun ToolsPage(
     onOpenNetworkDiag: () -> Unit,
     onOpenProps: () -> Unit,
     onOpenHardware: () -> Unit,
-    onOpenMedia: () -> Unit,
     onOpenClipText: () -> Unit,
     onOpenActivityProcess: () -> Unit,
     onOpenFlash: () -> Unit,
@@ -144,7 +142,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenHardware, onOpenMedia, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenHardware, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -322,16 +320,9 @@ fun ToolsPage(
                 onClick = onOpenLan,
             ),
             ToolItem(
-                title = "媒体处理",
-                subtitle = "图片压缩、视频截帧、提取音频",
-                category = "其他",
-                icon = Icons.Rounded.PermMedia,
-                onClick = onOpenMedia,
-            ),
-            ToolItem(
                 title = "剪贴板与文本",
                 subtitle = "剪贴板历史、JSON / Base64 / URL 处理",
-                category = "其他",
+                category = "系统",
                 icon = Icons.Rounded.ContentPaste,
                 onClick = onOpenClipText,
             ),

@@ -24,7 +24,6 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 网络诊断：本机接口/网关/DNS、UDP 直连的 DNS 查询（A/AAAA/CNAME）、局域网 1–254 扫描并读 ARP 表、TCP 端口探测
   - 系统属性：`getprop` 全量列表 + 搜索，写入优先 `resetprop`（Magisk），没有就退回 `setprop`
   - 硬件自检：屏幕纯色、触摸画板、传感器实时值
-  - 媒体处理：图片压缩、视频截帧、提取音轨（系统解码，不打包 ffmpeg）
   - 剪贴板与文本：读剪贴板并保留最近 50 条历史；可开启「后台采集」，由 root 把 READ_CLIPBOARD appop 设为 allow 后由前台服务跨应用记录，关闭时复位；JSON 美化/压缩、Base64、URL 编解码
   - 快捷方式：列出没有桌面入口的 exported Activity 并直接打开
   - 文本选中选项：删除或恢复各 App 加进「文本选中菜单」的选项
