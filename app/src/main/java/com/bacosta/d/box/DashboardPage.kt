@@ -469,7 +469,7 @@ private fun StatusCell(
         Text(
             text = value,
             style = PrismType.Headline,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
             color = valueColor ?: colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
