@@ -46,6 +46,11 @@ private val sources = listOf(
         note = "分享保存的落盘流程参考：分享入口、文件名解析、同名策略与相册通知（MIT）",
     ),
     Source(
+        display = "laoma528/awesome-zhuiju-free",
+        url = "https://github.com/laoma528/awesome-zhuiju-free",
+        note = "影视资源工具的 136 条资源数据与可用性检测结果（CC BY 4.0）",
+    ),
+    Source(
         display = "gh_mirrors/read3/read",
         url = "https://gitcode.com/gh_mirrors/read3/read",
         note = "小说工具的书源格式与真实示例来源（阅读书源索引仓库）",

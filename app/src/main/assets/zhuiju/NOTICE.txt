@@ -1,0 +1,8 @@
+影视资源数据来自：
+https://github.com/laoma528/awesome-zhuiju-free
+
+项目：Awesome Zhuiju Free（免费无广告的追剧资源指南）
+作者：laoma528 与贡献者
+许可：CC BY 4.0
+数据文件：resources/resources.json、reports/availability.json
+本应用仅做离线收录与在线刷新展示，不存储、不转码影视内容。

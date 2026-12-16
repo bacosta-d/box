@@ -188,6 +188,7 @@ sealed interface Route {
     data object Rss : Route
     data object Novel : Route
     data object ShareSave : Route
+    data object Zhuiju : Route
 }
 
 @Composable
@@ -401,6 +402,7 @@ fun BoxApp() {
                                 onOpenRss = { route = Route.Rss },
                                 onOpenNovel = { route = Route.Novel },
                                 onOpenShareSave = { route = Route.ShareSave },
+                                onOpenZhuiju = { route = Route.Zhuiju },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -633,6 +635,10 @@ fun BoxApp() {
                             route = Route.Tabs
                         },
                     )
+                }
+                Route.Zhuiju -> {
+                    BackHandler { route = Route.Tabs }
+                    ZhuijuPage(onBack = { route = Route.Tabs })
                 }
             }
             }
