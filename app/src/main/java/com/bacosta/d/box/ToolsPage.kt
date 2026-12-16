@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -19,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
@@ -405,8 +408,8 @@ fun ToolsPage(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = withDockBottom(padding),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
@@ -477,10 +480,17 @@ fun ToolCard(
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
-    // 与面板页「工具收藏」卡同一套样式：小方块里图标在上、名称在下，去掉副标题与分类。
+    val shape = RoundedCornerShape(16.dp)
+    // 卡片取「页面上一层」的填充（浅色下是近白），不然在灰底上只剩一颗悬空的图标。
+    val fill = LocalPrismSurface.current.next.colorOf(colors)
+    val shadowColor = Color.Black.copy(alpha = if (colors.dark) 0.34f else 0.07f)
     PrismPressSurface(
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.height(72.dp),
+        shape = shape,
+        modifier = modifier
+            .height(92.dp)
+            .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor),
+        fill = fill,
+        pressScale = 0.96f,
         delay = false,
         onClick = {
             // 记一次使用，下次进工具箱就按真实使用频率排
@@ -492,26 +502,22 @@ fun ToolCard(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                tool.icon,
-                contentDescription = null,
-                // 收藏不再用强调色，统一用图标色，靠下方名称的字重区分
-                tint = colors.onSurface,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.height(4.dp))
+            ToolIconChip(tool = tool)
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = tool.title,
-                style = PrismType.Footnote,
+                style = PrismType.Caption1,
                 color = colors.onSurface,
                 // 收藏的工具加粗，普通工具保持常规字重
-                fontWeight = if (favorite) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (favorite) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                lineHeight = 15.sp,
             )
         }
     }

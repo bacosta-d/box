@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -149,8 +153,8 @@ fun ParseCard(
         PrismSearchField(
             value = input,
             onValueChange = { input = it },
-            placeholder = "支持 GitHub、视频或云盘链接，回车解析",
-            textStyle = PrismType.BodyLight,
+            placeholder = "粘贴 GitHub / 视频 / 云盘链接，回车解析",
+            textStyle = PrismType.Subheadline,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { parse() }),
             // 底色跟随卡片本身：解析框与卡片融为一体，不再是一块更亮的独立输入框。
@@ -244,7 +248,7 @@ fun FavoritesCard(
                 rowTools.forEach { tool ->
                     PrismCard(
                         modifier = Modifier.weight(1f),
-                        padding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                        padding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
                         radius = PrismCorners.md,
                         onClick = { onOpenTool(tool) },
                     ) {
@@ -253,17 +257,13 @@ fun FavoritesCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(
-                                tool.icon,
-                                contentDescription = null,
-                                tint = colors.onSurface,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(Modifier.height(4.dp))
+                            ToolIconChip(tool = tool)
+                            Spacer(Modifier.height(6.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.Footnote,
+                                style = PrismType.Caption1,
                                 color = colors.onSurface,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -275,5 +275,36 @@ fun FavoritesCard(
             }
             if (rowIndex != rows.lastIndex) Spacer(Modifier.height(6.dp))
         }
+    }
+}
+
+/** 工具图标的小色块：面板收藏卡与工具箱共用同一套分类配色。 */
+@Composable
+fun ToolIconChip(
+    tool: ToolItem,
+    size: androidx.compose.ui.unit.Dp = 38.dp,
+    corner: androidx.compose.ui.unit.Dp = 12.dp,
+) {
+    val colors = LocalPrismColors.current
+    val (fill, ink) = when (tool.category) {
+        "系统" -> colors.primaryContainer to colors.onPrimaryContainer
+        "网络" -> colors.secondaryContainer to colors.onSecondaryContainer
+        "美化" -> colors.errorContainer to colors.onErrorContainer
+        "娱乐" -> colors.warningContainer to colors.onWarningContainer
+        else -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+    }
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .background(fill),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            tool.icon,
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(size * 0.52f),
+        )
     }
 }

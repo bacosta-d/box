@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
@@ -356,17 +359,14 @@ private fun systemLine(d: DeviceSnapshot): String {
 }
 
 /**
- * 电池状态文案：
- * 充电时显示充电功率（如「充电中 9.7 W」），读不到功率就退回「充电中」；
- * 未充电时显示「未充电」。
- *
- * 优先用每秒刷新的实时读数，没有时退回手动刷新拿到的快照。
+ * 状态卡充电一栏：充电时只给功率（如「9.7 W」），读不到功率就说「充电中」，
+ * 没插电就是「未充电」。优先用实时读数，没有时退回手动刷新拿到的快照。
  */
-private fun batteryStateText(live: ChargePower.Reading?, d: DeviceSnapshot?): String {
+private fun chargePowerText(live: ChargePower.Reading?, d: DeviceSnapshot?): String {
     val charging = live?.charging ?: d?.charging ?: return "—"
     if (!charging) return "未充电"
     val w = live?.displayWatts ?: d?.chargeWatts
-    return if (w != null) String.format(java.util.Locale.US, "充电中 %.1f W", w) else "充电中"
+    return if (w != null) String.format(java.util.Locale.US, "%.1f W", w) else "充电中"
 }
 
 @Composable
@@ -388,14 +388,16 @@ private fun StatusCard(
     memory: MemSnapshot?,
     live: ChargePower.Reading?,
 ) {
+    val colors = LocalPrismColors.current
+    val rooted = device?.rooted == true
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        padding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
         radius = PrismCorners.md,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KeyValue(
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                StatusCell(
                     label = "Root 状态",
                     value = when {
                         device == null -> "—"
@@ -403,44 +405,99 @@ private fun StatusCard(
                         else -> "无 Root"
                     },
                     modifier = Modifier.weight(1f),
-                    centered = true,
+                    valueColor = when {
+                        device == null -> null
+                        rooted -> colors.success
+                        else -> colors.error
+                    },
                 )
-                KeyValue(
+                StatusRule()
+                StatusCell(
                     label = "活跃槽",
                     value = device?.slot ?: "—",
                     modifier = Modifier.weight(1f),
-                    centered = true,
                 )
-                KeyValue(
+                StatusRule()
+                StatusCell(
                     label = "内存",
                     value = memory?.let { it.avail.formatBytes() } ?: "—",
                     modifier = Modifier.weight(1f),
-                    centered = true,
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KeyValue(
+            StatusRule(horizontal = true, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                StatusCell(
                     label = "存储",
                     value = device?.let { it.freeStorage.formatBytes() } ?: "—",
                     modifier = Modifier.weight(1f),
-                    centered = true,
                 )
-                KeyValue(
+                StatusRule()
+                StatusCell(
                     label = "电池温度",
                     value = device?.let { String.format(java.util.Locale.US, "%.1f ℃", it.batteryTemp) } ?: "—",
                     modifier = Modifier.weight(1f),
-                    centered = true,
                 )
-                KeyValue(
-                    label = "充电",
-                    value = batteryStateText(live, device),
+                StatusRule()
+                StatusCell(
+                    label = "充电功率",
+                    value = chargePowerText(live, device),
                     modifier = Modifier.weight(1f),
-                    centered = true,
                 )
             }
         }
     }
+}
+
+/** 状态卡的一格：小号灰标签 + 大号数值。 */
+@Composable
+private fun StatusCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color? = null,
+) {
+    val colors = LocalPrismColors.current
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            style = PrismType.Caption2,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = value,
+            style = PrismType.Headline,
+            color = valueColor ?: colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** 状态卡里的一根内嵌细线：竖线分隔同行的格子，横线分隔两行。 */
+@Composable
+private fun StatusRule(
+    horizontal: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPrismColors.current
+    val line = colors.outlineVariant.copy(alpha = 0.5f)
+    Box(
+        modifier.then(
+            if (horizontal) {
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+            } else {
+                Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .padding(vertical = 4.dp)
+            },
+        ).background(line),
+    )
 }
 
 /** 实时负载卡：各核心频率 + 频谱。 */
