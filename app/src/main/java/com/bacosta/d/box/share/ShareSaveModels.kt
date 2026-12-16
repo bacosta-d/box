@@ -82,7 +82,7 @@ data class SharePayload(
                 append("${items.size} 项")
                 if (totalSize > 0) append(" · ${BoxFormat.bytes(totalSize)}")
             }
-            downloadUrl != null -> "点保存位置会下载链接内容"
+            downloadUrl != null -> "点保存会下载链接内容"
             else -> "会保存成 .txt 文本"
         }
 }

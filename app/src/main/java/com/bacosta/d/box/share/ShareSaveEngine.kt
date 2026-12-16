@@ -106,7 +106,6 @@ object ShareSaveEngine {
         }
 
         if (saved.isNotEmpty()) {
-            ShareSaveStore.markUsed(context, folder)
             ShareSaveStore.addHistory(context, folder, saved)
         }
         SaveOutcome(folder, saved, skipped, errors)

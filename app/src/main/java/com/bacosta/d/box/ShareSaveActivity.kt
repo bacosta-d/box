@@ -79,7 +79,7 @@ import kotlinx.coroutines.launch
  * 分享菜单的落点。
  *
  * 单独一个 Activity，而不是让 MainActivity 再解析一次 SEND：分享面板点进来时
- * 只需要展示「待保存的东西 + 位置列表」，点一下位置就结束，不把整个工具箱的
+ * 只需要展示「待保存的东西 + 统一输出路径」，点一下保存就结束，不把整个工具箱的
  * 四个 tab、Dock 和后台任务都拉起来。主题仍然沿用 BoxPrefs，视觉与主界面一致。
  */
 class ShareSaveActivity : ComponentActivity() {
@@ -113,7 +113,6 @@ class ShareSaveActivity : ComponentActivity() {
                     hasStorageAccess = hasStorageAccess,
                     onClose = { finish() },
                     onRequestAccess = { ShareSaveEngine.requestStorageAccess(this) },
-                    onManageLocations = ::openLocationManager,
                     onOpenDownloads = ::openDownloads,
                     onSaved = {
                         setResult(RESULT_OK)
@@ -159,15 +158,6 @@ class ShareSaveActivity : ComponentActivity() {
         runCatching { SharePayloadReader.read(this, intent) }
             .getOrDefault(SharePayloadReader.empty())
 
-    private fun openLocationManager() {
-        MainActivity.pendingOpenTool = "分享保存"
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-        )
-        finish()
-    }
-
     private fun openDownloads(url: String) {
         MainActivity.pendingEditorUrl = url
         startActivity(
@@ -190,7 +180,6 @@ private fun ShareSaveScreen(
     hasStorageAccess: Boolean,
     onClose: () -> Unit,
     onRequestAccess: () -> Unit,
-    onManageLocations: () -> Unit,
     onOpenDownloads: (String) -> Unit,
     onSaved: () -> Unit,
     onStorageAccessChanged: () -> Unit,
@@ -198,10 +187,9 @@ private fun ShareSaveScreen(
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
-    val locations = remember { ShareSaveStore.locations(context) }
+    val folder = remember { ShareSaveStore.outputFolder(context) }
     val strategy = remember { ShareSaveStore.duplicateStrategy(context) }
     val scanMedia = remember { ShareSaveStore.scanMedia(context) }
-    val lastLocationId = remember { ShareSaveStore.lastLocationId(context) }
     var busy by remember { mutableStateOf(false) }
     var alert by remember { mutableStateOf<ShareAlert?>(null) }
 
@@ -239,9 +227,9 @@ private fun ShareSaveScreen(
                     toast(
                         context,
                         if (outcome.saved.size == 1) {
-                            "已保存到「${folder.name}」"
+                            "已保存到 ${folder.displayPath}"
                         } else {
-                            "已保存 ${outcome.saved.size} 个文件到「${folder.name}」"
+                            "已保存 ${outcome.saved.size} 个文件到 ${folder.displayPath}"
                         },
                     )
                     onSaved()
@@ -301,7 +289,7 @@ private fun ShareSaveScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "回到原来的应用重新分享一次；也可以先检查保存位置。",
+                            text = "回到原来的应用重新分享一次；也可以先去设置里检查输出路径。",
                             style = PrismType.Subheadline,
                             color = colors.onSurfaceVariant,
                         )
@@ -337,37 +325,20 @@ private fun ShareSaveScreen(
             }
 
             item {
-                PrismSectionHeader("保存位置", first = true)
-                if (locations.isEmpty()) {
-                    PrismListGroup {
-                        PrismListRow(
-                            title = "还没有保存位置",
-                            subtitle = "先添加一个目录，分享时才能一键落盘",
-                            leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
-                            onClick = onManageLocations,
-                        )
-                    }
-                } else {
-                    PrismListGroup {
-                        locations.forEachIndexed { index, folder ->
-                            PrismListRow(
-                                title = folder.name,
-                                subtitle = folder.displayPath,
-                                leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
-                                trailing = {
-                                    if (folder.id == lastLocationId) {
-                                        BoxTrailingValue("最近")
-                                    }
-                                },
-                                showDivider = index != locations.lastIndex,
-                                onClick = { saveTo(folder) },
-                            )
-                        }
-                    }
+                PrismSectionHeader("保存到", first = true)
+                PrismListGroup {
+                    PrismListRow(
+                        title = "box 统一输出路径",
+                        subtitle = folder.displayPath,
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
+                        trailing = { BoxTrailingValue("一键保存") },
+                        onClick = { saveTo(folder) },
+                    )
                 }
                 PrismListFooter(
-                    "点一个位置立即保存 · 同名文件${strategy.label} · " +
-                        if (scanMedia) "保存后通知相册" else "不通知相册",
+                    "点这一行立即保存 · 同名文件${strategy.label} · " +
+                        (if (scanMedia) "保存后通知相册" else "不通知相册") +
+                        " · 路径在「设置 → 存储 → 输出路径」修改",
                 )
             }
 
@@ -395,7 +366,7 @@ private fun ShareSaveScreen(
                     }
                     PrismListFooter(
                         if (payload.downloadUrl != null) {
-                            "点上面的保存位置会直接下载；交给下载中心可以多线程续传。"
+                            "点上面的保存按钮会直接下载；交给下载中心可以多线程续传。"
                         } else {
                             "文字里夹着链接，默认只保存文字；需要下载就交给下载中心。"
                         },
@@ -403,20 +374,14 @@ private fun ShareSaveScreen(
                 }
             }
 
-            item {
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    PrismTonalButton(
-                        text = "管理保存位置",
-                        modifier = Modifier.weight(1f),
-                        onClick = onManageLocations,
-                    )
-                    if (payload.detectedUrl != null) {
+            if (payload.detectedUrl != null) {
+                item {
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    ) {
                         PrismTonalButton(
                             text = "下载中心",
                             onClick = { onOpenDownloads(payload.detectedUrl) },
@@ -457,7 +422,7 @@ private fun ShareSaveScreen(
                                 color = colors.onSurface,
                             )
                             Text(
-                                text = "文件会直接写入所选目录",
+                                text = "文件会直接写入 box 输出目录",
                                 style = PrismType.Footnote,
                                 color = colors.onSurfaceVariant,
                             )
@@ -593,7 +558,7 @@ private fun kindIcon(item: ShareItem): ImageVector = when (item.kind) {
 private fun saveReport(outcome: SaveOutcome): String {
     val lines = mutableListOf<String>()
     if (outcome.saved.isNotEmpty()) {
-        lines += "已保存 ${outcome.saved.size} 个文件到「${outcome.folder.name}」"
+        lines += "已保存 ${outcome.saved.size} 个文件到 ${outcome.folder.displayPath}"
         outcome.saved.take(3).forEach { lines += "· ${it.name}" }
         if (outcome.saved.size > 3) lines += "· 还有 ${outcome.saved.size - 3} 个"
     }

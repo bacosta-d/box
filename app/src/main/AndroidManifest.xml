@@ -99,7 +99,7 @@
 
         <!--
             系统分享面板的落点：ACTION_SEND / SEND_MULTIPLE 统一由这个轻量 Activity
-            接住，点一个保存位置就落盘。与 MainActivity 的 VIEW 下载入口分开，
+            接住，点保存就落盘到 box 统一输出路径。与 MainActivity 的 VIEW 下载入口分开，
             不再把整个工具箱的四个 tab 拉起来。
         -->
         <activity
