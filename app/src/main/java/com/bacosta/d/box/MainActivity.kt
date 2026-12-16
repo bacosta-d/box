@@ -159,7 +159,6 @@ sealed interface Route {
     data object Storage : Route
     data object AppCaches : Route
     data object Props : Route
-    data object Battery : Route
     data object Hardware : Route
     data object Media : Route
     data object ClipText : Route
@@ -375,7 +374,6 @@ fun BoxApp() {
                                 onOpenAppManager = { route = Route.AppManager },
                                 onOpenStorage = { route = Route.Storage },
                                 onOpenProps = { route = Route.Props },
-                                onOpenBattery = { route = Route.Battery },
                                 onOpenHardware = { route = Route.Hardware },
                                 onOpenMedia = { route = Route.Media },
                                 onOpenClipText = { route = Route.ClipText },
@@ -500,11 +498,6 @@ fun BoxApp() {
                 Route.Props -> {
                     BackHandler { route = Route.Tabs }
                     PropPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.Battery -> {
-                    BackHandler { route = Route.Tabs }
-                    BatteryPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.Hardware -> {

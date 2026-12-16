@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Hardware
 import androidx.compose.material.icons.rounded.PermMedia
@@ -116,7 +115,6 @@ fun ToolsPage(
     onOpenStorage: () -> Unit,
     onOpenNetworkDiag: () -> Unit,
     onOpenProps: () -> Unit,
-    onOpenBattery: () -> Unit,
     onOpenHardware: () -> Unit,
     onOpenMedia: () -> Unit,
     onOpenClipText: () -> Unit,
@@ -146,7 +144,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenBattery, onOpenHardware, onOpenMedia, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenHardware, onOpenMedia, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -189,13 +187,6 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.Tune,
                 onClick = onOpenProps,
-            ),
-            ToolItem(
-                title = "电池与唤醒",
-                subtitle = "耗电估算与唤醒锁，只读分析",
-                category = "系统",
-                icon = Icons.Rounded.BatterySaver,
-                onClick = onOpenBattery,
             ),
             ToolItem(
                 title = "硬件自检",
