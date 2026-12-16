@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -424,7 +425,7 @@ private fun StatusCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            StatusRule(horizontal = true, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.height(IntrinsicSize.Min)) {
                 StatusCell(
                     label = "存储",
@@ -468,6 +469,7 @@ private fun StatusCell(
         Text(
             text = value,
             style = PrismType.Headline,
+            fontWeight = FontWeight.Medium,
             color = valueColor ?: colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -476,27 +478,16 @@ private fun StatusCell(
     }
 }
 
-/** 状态卡里的一根内嵌细线：竖线分隔同行的格子，横线分隔两行。 */
+/** 状态卡同一行里的内嵌竖线；上下两行之间不加线。 */
 @Composable
-private fun StatusRule(
-    horizontal: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
+private fun StatusRule(modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
-    val line = colors.outlineVariant.copy(alpha = 0.5f)
     Box(
-        modifier.then(
-            if (horizontal) {
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-            } else {
-                Modifier
-                    .fillMaxHeight()
-                    .width(1.dp)
-                    .padding(vertical = 4.dp)
-            },
-        ).background(line),
+        modifier
+            .fillMaxHeight()
+            .width(1.dp)
+            .padding(vertical = 4.dp)
+            .background(colors.outlineVariant.copy(alpha = 0.5f)),
     )
 }
 
