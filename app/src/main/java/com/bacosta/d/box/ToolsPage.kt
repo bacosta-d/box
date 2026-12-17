@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,11 +85,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismPressSurface
+import io.github.prism.ui.PrismPressable
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
@@ -636,13 +633,8 @@ fun ToolCard(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    val foldColor = remember(tool.title) { ToolTint.of(tool.title).second }
-    val shape = squircle(PrismCorners.md)
-    // 卡片取「页面上一层」的填充（浅色下是近白），不然在灰底上只剩一颗悬空的图标。
-    val fill = LocalPrismSurface.current.next.colorOf(colors)
-    val shadowColor = Color.Black.copy(alpha = if (colors.dark) 0.34f else 0.07f)
     val haptics = LocalHapticFeedback.current
-    // 系统默认 500ms 就判长按，网格卡片在滑动时很容易被按住误收藏；
+    // 系统默认 500ms 就判长按，网格在滑动时很容易被按住误收藏；
     // 这里把长按阈值拉到 800ms，并在真正触发时给一次震动反馈。
     val longPress: (() -> Unit)? = onLongClick?.let { callback ->
         {
@@ -656,28 +648,39 @@ fun ToolCard(
             override val longPressTimeoutMillis: Long = 800L
         },
     ) {
-        PrismPressSurface(
-            shape = shape,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 96.dp)
-                .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor),
-            fill = fill,
-            pressScale = 0.96f,
+        // 纯图标网格单元：无卡片底色、无阴影、无边框，与 vivo 工具箱首页快捷网格一致。
+        PrismPressable(
+            shape = squircle(PrismCorners.md),
+            modifier = modifier.fillMaxWidth(),
             delay = false,
+            pressScale = 0.94f,
             onClick = onClick,
             onLongClick = longPress,
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                 Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    ToolIconTile(tool = tool, size = 48.dp)
-                    Spacer(Modifier.height(7.dp))
+                    Box {
+                        ToolIconTile(tool = tool, size = 48.dp)
+                        // 收藏：图标右上角折一个角，跟图标同色
+                        if (favorite) {
+                            val foldColor = remember(tool.title) { ToolTint.of(tool.title).second }
+                            Canvas(Modifier.align(Alignment.TopEnd).size(15.dp)) {
+                                val edge = this.size.minDimension
+                                val fold = Path().apply {
+                                    moveTo(0f, 0f)
+                                    lineTo(edge, 0f)
+                                    lineTo(edge, edge)
+                                    close()
+                                }
+                                drawPath(fold, foldColor)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = tool.title,
                         style = PrismType.Footnote,
@@ -686,19 +689,6 @@ fun ToolCard(
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                     )
-                }
-                // 收藏：卡片右上角折一个角，跟图标同色
-                if (favorite) {
-                    Canvas(Modifier.align(Alignment.TopEnd).size(18.dp)) {
-                        val edge = this.size.minDimension
-                        val fold = Path().apply {
-                            moveTo(0f, 0f)
-                            lineTo(edge, 0f)
-                            lineTo(edge, edge)
-                            close()
-                        }
-                        drawPath(fold, foldColor)
-                    }
                 }
             }
         }

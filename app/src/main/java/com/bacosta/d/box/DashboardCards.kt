@@ -35,8 +35,10 @@ import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismPressable
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
 import kotlinx.coroutines.launch
 
 /**
@@ -213,36 +215,38 @@ fun FavoritesCard(
         }
         return
     }
-    // 每个工具一张独立卡片，四列一行
+    // 纯图标网格，四列一行，不带卡片底板
     val rows = tools.chunked(4)
     Column(Modifier.fillMaxWidth()) {
         rows.forEachIndexed { rowIndex, rowTools ->
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 rowTools.forEach { tool ->
-                    PrismCard(
+                    PrismPressable(
+                        shape = squircle(PrismCorners.md),
                         modifier = Modifier.weight(1f),
-                        padding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
-                        radius = PrismCorners.md,
+                        delay = false,
+                        pressScale = 0.94f,
                         onClick = { onOpenTool(tool) },
                     ) {
                         Column(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             ToolIconTile(tool = tool, size = 42.dp)
-                            Spacer(Modifier.height(7.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = tool.title,
                                 style = PrismType.Footnote,
                                 color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         }
                     }
@@ -250,7 +254,7 @@ fun FavoritesCard(
                 // 不足四列时补等宽空位，保持网格对齐
                 repeat(4 - rowTools.size) { Spacer(Modifier.weight(1f)) }
             }
-            if (rowIndex != rows.lastIndex) Spacer(Modifier.height(6.dp))
+            if (rowIndex != rows.lastIndex) Spacer(Modifier.height(4.dp))
         }
     }
 }
