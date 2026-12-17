@@ -51,6 +51,26 @@ private val sources = listOf(
         note = "影视资源工具的 136 条资源数据与可用性检测结果（CC BY 4.0）",
     ),
     Source(
+        display = "liufuyou/read",
+        url = "https://github.com/liufuyou/read",
+        note = "资源索引「阅读书源」分类的数据来源（CC BY-SA 4.0），书源版权归各作者",
+    ),
+    Source(
+        display = "Lin-arm/GKD_subscription",
+        url = "https://github.com/Lin-arm/GKD_subscription",
+        note = "资源索引「GKD订阅」分类的订阅地址与说明；规则版权归作者",
+    ),
+    Source(
+        display = "skxingyu/lx_music-",
+        url = "https://github.com/skxingyu/lx_music-",
+        note = "资源索引「洛雪音源」分类的本地音源包与在线音源地址；音源版权归各作者",
+    ),
+    Source(
+        display = "AIPMAndy/FreeToken",
+        url = "https://github.com/AIPMAndy/FreeToken",
+        note = "资源索引「Free Token」分类的免费 AI API 台账与指南（MIT）",
+    ),
+    Source(
         display = "gh_mirrors/read3/read",
         url = "https://gitcode.com/gh_mirrors/read3/read",
         note = "小说工具的书源格式与真实示例来源（阅读书源索引仓库）",
