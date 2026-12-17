@@ -46,6 +46,11 @@ private val sources = listOf(
         note = "分享保存的落盘流程参考：分享入口、文件名解析、同名策略与相册通知（MIT）",
     ),
     Source(
+        display = "GTDaven/MyPassword",
+        url = "https://github.com/GTDaven/MyPassword",
+        note = "密码管理的图案解锁、条目模型与 .mp 导入导出格式参考（Apache-2.0），落盘改为 AES-GCM 加密",
+    ),
+    Source(
         display = "laoma528/awesome-zhuiju-free",
         url = "https://github.com/laoma528/awesome-zhuiju-free",
         note = "影视资源工具的 136 条资源数据与可用性检测结果（CC BY 4.0）",

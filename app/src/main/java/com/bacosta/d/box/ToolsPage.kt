@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RssFeed
@@ -150,6 +151,7 @@ fun ToolsPage(
     onOpenShareSave: () -> Unit,
     onOpenZhuiju: () -> Unit,
     onOpenResourceIndex: () -> Unit,
+    onOpenPassword: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -158,7 +160,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -376,6 +378,13 @@ fun ToolsPage(
                 category = "美化",
                 icon = Icons.Rounded.Animation,
                 onClick = onOpenBootAnim,
+            ),
+            ToolItem(
+                title = "密码管理",
+                subtitle = "图案解锁，AES 加密保存账号密码",
+                category = "其他",
+                icon = Icons.Rounded.Lock,
+                onClick = onOpenPassword,
             ),
         )
     }

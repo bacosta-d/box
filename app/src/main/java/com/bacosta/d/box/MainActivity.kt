@@ -188,6 +188,7 @@ sealed interface Route {
     data object ShareSave : Route
     data object Zhuiju : Route
     data object ResourceIndex : Route
+    data object Password : Route
 }
 
 @Composable
@@ -401,6 +402,7 @@ fun BoxApp() {
                                 onOpenShareSave = { route = Route.ShareSave },
                                 onOpenZhuiju = { route = Route.Zhuiju },
                                 onOpenResourceIndex = { route = Route.ResourceIndex },
+                                onOpenPassword = { route = Route.Password },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -593,6 +595,10 @@ fun BoxApp() {
                 Route.TempMail -> {
                     BackHandler { route = Route.Tabs }
                     TempMailPage(onBack = { route = Route.Tabs })
+                }
+                Route.Password -> {
+                    BackHandler { route = Route.Tabs }
+                    PasswordPage(onBack = { route = Route.Tabs })
                 }
                 Route.Music -> {
                     BackHandler { route = Route.Tabs }
