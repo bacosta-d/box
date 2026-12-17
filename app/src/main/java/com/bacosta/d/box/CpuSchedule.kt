@@ -156,6 +156,39 @@ internal object CpuSchedule {
     }
 
     /**
+     * 把预设写入内核并保存为当前配置（状态卡片的分段按钮使用）。
+     * 返回成功写入的调度域数量；全部写入后若开了「重启后保持」同步更新开机脚本。
+     */
+    fun applyPresetToKernel(context: Context, list: List<Cluster>, p: Preset): Int {
+        if (list.isEmpty()) return 0
+        val next = applyPreset(list, p)
+        val lock = prefs(context).getBoolean(K_LOCK, false)
+        var ok = 0
+        for (c in next) if (applyCluster(c, c.gov, c.min, c.max, lock)) ok++
+        if (ok > 0) {
+            saveProfile(context, next)
+            if (prefs(context).getBoolean(K_BOOT, false)) installBootScript(context)
+        }
+        return ok
+    }
+
+    /** 已保存配置与哪个预设一致；对不上任何预设返回 -1（尚未配置或被手动改过）。 */
+    fun presetIndexOf(context: Context, list: List<Cluster>): Int {
+        val text = profileText(context)
+        if (text.isBlank() || list.isEmpty()) return -1
+        val saved = decode(text).associateBy { it.cpus.trim() }
+        presets.forEachIndexed { index, preset ->
+            val expected = applyPreset(list, preset)
+            val matches = expected.all { c ->
+                val old = saved[c.cpus.trim()] ?: return@all false
+                old.gov == c.gov && old.min == c.min && old.max == c.max
+            }
+            if (matches) return index
+        }
+        return -1
+    }
+
+    /**
      * 写入一簇：写 max → min → governor（先改上限再改下限，避免中间态 min > max 被内核拒绝），
      * lock 时最后 chmod 444 让 vendor 服务写不进去。
      */

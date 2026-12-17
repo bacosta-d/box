@@ -57,6 +57,7 @@ import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
 import kotlinx.coroutines.Dispatchers
@@ -134,6 +135,8 @@ fun DashboardPage(
     var cpuFreqs by remember { mutableStateOf<List<CpuCoreFreq>>(emptyList()) }
     var mem by remember { mutableStateOf<MemSnapshot?>(null) }
     var battery by remember { mutableStateOf<ChargePower.Reading?>(null) }
+    var cpuPreset by remember { mutableStateOf(-1) }
+    var cpuPresetBusy by remember { mutableStateOf(false) }
 
     val coreCount = remember { Runtime.getRuntime().availableProcessors() }
 
@@ -202,6 +205,44 @@ fun DashboardPage(
 
     LaunchedEffect(Unit) { refresh() }
 
+    // 状态卡片的分段按钮：进入面板、或从 CPU 调度页切回来时重新对齐当前预设。
+    LaunchedEffect(isCurrent) {
+        if (!isCurrent) return@LaunchedEffect
+        cpuPreset = withContext(Dispatchers.IO) {
+            runCatching {
+                CpuSchedule.presetIndexOf(context, CpuSchedule.clusters())
+            }.getOrDefault(-1)
+        }
+    }
+
+    fun applyCpuPreset(index: Int) {
+        if (cpuPresetBusy) return
+        if (snapshot?.rooted != true) {
+            toast(context, "改 CPU 调度需要 ROOT")
+            return
+        }
+        cpuPresetBusy = true
+        scope.launch {
+            val (msg, updated) = withContext(Dispatchers.IO) {
+                runCatching {
+                    val preset = CpuSchedule.presets.getOrNull(index)
+                        ?: return@runCatching ("预设不存在" to -1)
+                    val list = CpuSchedule.clusters()
+                    if (list.isEmpty()) return@runCatching ("未读到 CPU 调度节点" to -1)
+                    val ok = CpuSchedule.applyPresetToKernel(context, list, preset)
+                    if (ok == 0) {
+                        "应用失败：cpufreq 节点拒绝写入（需要 ROOT）" to -1
+                    } else {
+                        "已切换为「${preset.name}」" to CpuSchedule.presetIndexOf(context, list)
+                    }
+                }.getOrElse { ("出错：${it.message ?: it}" to -1) }
+            }
+            cpuPresetBusy = false
+            if (updated >= 0) cpuPreset = updated
+            toast(context, msg)
+        }
+    }
+
     val d = snapshot
 
     PrismScaffold(
@@ -256,6 +297,9 @@ fun DashboardPage(
                                 device = d,
                                 memory = mem,
                                 live = battery,
+                                cpuPreset = cpuPreset,
+                                cpuPresetBusy = cpuPresetBusy,
+                                onCpuPreset = ::applyCpuPreset,
                             )
                             DashboardWidget.CPU -> CpuCard(device = d, cores = cpuFreqs)
                             DashboardWidget.PARSE -> ParseCard(
@@ -382,6 +426,9 @@ private fun StatusCard(
     device: DeviceSnapshot?,
     memory: MemSnapshot?,
     live: ChargePower.Reading?,
+    cpuPreset: Int,
+    cpuPresetBusy: Boolean,
+    onCpuPreset: (Int) -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val rooted = device?.rooted == true
@@ -439,6 +486,22 @@ private fun StatusCard(
                     modifier = Modifier.weight(1f),
                 )
             }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = if (cpuPresetBusy) "CPU 调度 · 应用中…" else "CPU 调度",
+                style = PrismType.Caption2,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.height(6.dp))
+            PrismSegmentedControl(
+                options = listOf("省电", "均衡", "性能"),
+                // 尚未保存过 CPU 配置时按「均衡」显示，避免误示意当前是省电。
+                selected = if (cpuPreset in 0..2) cpuPreset else 1,
+                onSelect = { if (!cpuPresetBusy) onCpuPreset(it) },
+                modifier = Modifier.padding(horizontal = 6.dp),
+                height = 36.dp,
+            )
         }
     }
 }
