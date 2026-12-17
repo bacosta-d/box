@@ -84,7 +84,6 @@ class MainActivity : ComponentActivity() {
         )
         enableEdgeToEdge()
         setContent { BoxApp() }
-        handleToolShortcut(intent)
         // 引擎任务库初始化必须早于任何 enqueue：外部链接（VIEW/SEND）冷启动时
         // BoxApp 轮询会立刻把 pendingEditorUrl 交给下载中心建任务，
         // 漏掉这行会 lateinit appContext 崩溃（ADM 原版在 MainActivity 里 init）。
@@ -96,7 +95,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleToolShortcut(intent)
         setIntent(intent)
         handleDownloadIntent(intent)
         handleMusicIntent(intent)
@@ -115,13 +113,6 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleMusicIntent(intent: Intent?) {
         if (intent?.action == ACTION_OPEN_MUSIC) pendingOpenMusic = true
-    }
-
-    /** 桌面快捷方式：把工具标题交给 BoxApp 轮询消费。 */
-    private fun handleToolShortcut(intent: Intent?) {
-        if (intent?.action != ToolShortcuts.ACTION_OPEN_TOOL) return
-        val tool = intent.getStringExtra(ToolShortcuts.EXTRA_TOOL)
-        if (!tool.isNullOrBlank()) pendingToolShortcut = tool
     }
 
     /**
@@ -154,9 +145,6 @@ class MainActivity : ComponentActivity() {
 
         /** 媒体通知栏点回来的请求，由 BoxApp 消费后打开音乐/播客播放器页。 */
         var pendingOpenMusic: Boolean = false
-
-        /** 桌面快捷方式要求的工具标题，由 BoxApp 消费。 */
-        var pendingToolShortcut: String? = null
 
         /** 音乐与播客共用通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
         const val ACTION_OPEN_MUSIC = "com.bacosta.d.box.action.OPEN_MUSIC"
@@ -250,12 +238,6 @@ fun BoxApp() {
                         com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback -> Route.Podcast
                         else -> Route.Music
                     }
-                }
-                MainActivity.pendingToolShortcut?.let { tool ->
-                    MainActivity.pendingToolShortcut = null
-                    tab = 1
-                    mainScrollWanted.value = tool
-                    route = Route.Tabs
                 }
                 kotlinx.coroutines.delay(300)
             }

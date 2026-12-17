@@ -81,15 +81,10 @@ import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListGroup
-import io.github.prism.ui.PrismListRow
-import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
-import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismType
-import com.bacosta.d.box.widget.PanelWidgets
 
 data class ToolItem(
     val title: String,
@@ -160,7 +155,6 @@ fun ToolsPage(
     val context = LocalContext.current
     var category by remember { mutableIntStateOf(0) }
     var keyword by remember { mutableStateOf("") }
-    var actionTool by remember { mutableStateOf<ToolItem?>(null) }
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
@@ -477,76 +471,17 @@ fun ToolsPage(
             itemsIndexed(shown, key = { _, tool -> tool.title }) { _, tool ->
                 ToolCard(
                     favorite = tool.title in favorites,
-                    onLongClick = { actionTool = tool },
+                    onLongClick = {
+                        val added = prefs.toggleFavoriteTool(tool.title)
+                        favorites = prefs.favoriteTools
+                        toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
+                    },
                     tool = tool,
                     onClick = tool.onClick,
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    text = "长按工具卡片可收藏或创建桌面快捷方式",
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 14.dp),
-                )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
                 Spacer(Modifier.height(32.dp))
-            }
-        }
-    }
-
-    actionTool?.let { tool ->
-        PrismModalSheet(
-            onDismissRequest = { actionTool = null },
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                PrismSheetHeader(title = tool.title, subtitle = tool.subtitle)
-                PrismListGroup {
-                    PrismListRow(
-                        title = "打开工具",
-                        subtitle = "直接进入「${tool.title}」",
-                        showDivider = true,
-                        onClick = {
-                            actionTool = null
-                            tool.onClick()
-                        },
-                    )
-                    PrismListRow(
-                        title = if (tool.title in favorites) "取消收藏" else "收藏到面板",
-                        subtitle = if (tool.title in favorites) {
-                            "从面板的工具收藏卡中移除"
-                        } else {
-                            "在面板的工具收藏卡中显示"
-                        },
-                        showDivider = true,
-                        onClick = {
-                            val added = prefs.toggleFavoriteTool(tool.title)
-                            favorites = prefs.favoriteTools
-                            PanelWidgets.refreshAll(context)
-                            actionTool = null
-                            toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
-                        },
-                    )
-                    PrismListRow(
-                        title = "创建桌面快捷方式",
-                        subtitle = "添加到系统桌面；桌面不支持时会加入应用长按菜单",
-                        onClick = {
-                            actionTool = null
-                            when (ToolShortcuts.pin(context, tool.title)) {
-                                ToolShortcuts.PinResult.REQUESTED ->
-                                    toast(context, "请在系统弹窗中确认快捷方式")
-                                ToolShortcuts.PinResult.LEGACY ->
-                                    toast(context, "已发送快捷方式请求，请查看桌面；若未出现可改用系统小部件")
-                                ToolShortcuts.PinResult.DYNAMIC_ONLY ->
-                                    toast(context, "桌面不支持固定快捷方式，已加入应用长按菜单")
-                                ToolShortcuts.PinResult.FAILED ->
-                                    toast(context, "无法创建快捷方式")
-                            }
-                        },
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }

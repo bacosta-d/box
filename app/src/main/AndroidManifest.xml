@@ -31,8 +31,6 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <!-- 部分国产桌面仍只认旧的 INSTALL_SHORTCUT 广播；无权限时不强制 -->
-    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -123,74 +121,6 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
-
-        <!-- 面板卡片小部件：每张卡片一个入口，由系统小部件选择器添加。 -->
-        <receiver
-            android:name=".widget.StatusWidgetProvider"
-            android:exported="false"
-            android:label="面板 · 状态">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.CpuWidgetProvider"
-            android:exported="false"
-            android:label="面板 · 实时负载">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.ParseWidgetProvider"
-            android:exported="false"
-            android:label="面板 · 万能解析">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.FavoritesWidgetProvider"
-            android:exported="false"
-            android:label="面板 · 工具收藏">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info_favorites" />
-        </receiver>
-        <receiver
-            android:name=".widget.BingWidgetProvider"
-            android:exported="false"
-            android:label="面板 · 每日必应">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.MusicWidgetProvider"
-            android:exported="false"
-            android:label="面板 · 音乐">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
 
         <activity
             android:name=".MainActivity"
