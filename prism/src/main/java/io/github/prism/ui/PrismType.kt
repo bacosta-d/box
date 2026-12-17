@@ -14,17 +14,21 @@ import androidx.compose.ui.unit.sp
  *  - `lineHeight` is the leading the scale gives, not a multiple of the size;
  *  - a size below 20 takes the body font, 20 and up the display font;
  *  - never a bare `fontSize` or `fontWeight` at a call site, always one of these.
+ *
+ * 字重参考 vivo 工具箱：只用系统 sans-serif 的 Regular（400）与 Medium（500）
+ * 两级，正文 / 说明用 Regular，标题 / 数值 / 按钮等强调文字用 Medium；
+ * 不使用 Light / SemiBold / Bold，避免中文笔画过粗。
  */
 object PrismType {
-    val Display = style(40, 44, FontWeight.Bold)
-    val LargeTitle = style(34, 41, FontWeight.Bold)
-    val Title1 = style(28, 34, FontWeight.Bold)
-    val PageTitle = style(24, 30, FontWeight.SemiBold)
+    val Display = style(40, 44, FontWeight.Medium)
+    val LargeTitle = style(34, 41, FontWeight.Medium)
+    val Title1 = style(28, 34, FontWeight.Medium)
+    val PageTitle = style(24, 30, FontWeight.Medium)
     val Title2 = style(22, 28)
     val Title3 = style(20, 25)
-    val Headline = style(17, 22, FontWeight.SemiBold)
+    val Headline = style(17, 22, FontWeight.Medium)
     val Body = style(17, 22)
-    val BodyLight = style(17, 22, FontWeight.Light)
+    val BodyLight = style(17, 22, FontWeight.Normal)
     val Callout = style(16, 21)
     val Subheadline = style(15, 20)
     val Footnote = style(13, 18)
@@ -32,11 +36,11 @@ object PrismType {
     val Caption2 = style(11, 13)
 
     /** The emphasized weight a style takes where it marks something: titles, buttons, chips. */
-    val BodyEmphasized = Body.copy(fontWeight = FontWeight.SemiBold)
-    val SubheadlineEmphasized = Subheadline.copy(fontWeight = FontWeight.SemiBold)
-    val FootnoteEmphasized = Footnote.copy(fontWeight = FontWeight.SemiBold)
-    val Caption1Emphasized = Caption1.copy(fontWeight = FontWeight.SemiBold)
-    val Caption2Emphasized = Caption2.copy(fontWeight = FontWeight.SemiBold)
+    val BodyEmphasized = Body.copy(fontWeight = FontWeight.Medium)
+    val SubheadlineEmphasized = Subheadline.copy(fontWeight = FontWeight.Medium)
+    val FootnoteEmphasized = Footnote.copy(fontWeight = FontWeight.Medium)
+    val Caption1Emphasized = Caption1.copy(fontWeight = FontWeight.Medium)
+    val Caption2Emphasized = Caption2.copy(fontWeight = FontWeight.Medium)
 
     /** A style sized to the shape it marks, such as a letter inside an icon. */
     fun custom(size: Int, leading: Int, weight: FontWeight = FontWeight.Normal) =

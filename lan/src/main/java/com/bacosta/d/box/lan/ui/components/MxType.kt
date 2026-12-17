@@ -8,7 +8,7 @@ import io.github.prism.ui.PrismType
  *
  * | 角色 | 字阶 | 用途 |
  * |---|---|---|
- * | [Primary] | Headline 17/22 **w600** | 主要信息：会话名、文件名、设置项标题 |
+ * | [Primary] | Headline 17/22 **w500** | 主要信息：会话名、文件名、设置项标题 |
  * | [Body]    | Body 17/22 w400 | 正文：聊天气泡、说明段落 |
  * | [Secondary] | Footnote 13/18 w400 | 次要信息：会话预览、传输详情、行副标题 |
  * | [Meta]    | Caption2 11/13 w400 | 元信息：时间、状态词、计数 |
@@ -22,6 +22,6 @@ object MxType {
     val Secondary = PrismType.Footnote
     val Meta = PrismType.Caption2
 
-    /** 需要强调的次要信息（比如「待确认」这类状态词），只在字号不变的前提下加半粗。 */
-    val SecondaryEmphasized = PrismType.Footnote.copy(fontWeight = FontWeight.SemiBold)
+    /** 需要强调的次要信息（比如「待确认」这类状态词），只在字号不变的前提下用中等字重。 */
+    val SecondaryEmphasized = PrismType.Footnote.copy(fontWeight = FontWeight.Medium)
 }

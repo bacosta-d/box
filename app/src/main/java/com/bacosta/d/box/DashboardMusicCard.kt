@@ -209,7 +209,7 @@ fun DashboardMusicCard(
                         text = buildAnnotatedString {
                             withStyle(
                                 SpanStyle(
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
                                     color = colors.onSurface,
                                 ),
                             ) { append(title) }

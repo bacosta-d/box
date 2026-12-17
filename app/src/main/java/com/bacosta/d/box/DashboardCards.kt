@@ -243,9 +243,8 @@ fun FavoritesCard(
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.Caption1,
+                                style = PrismType.Caption1Emphasized,
                                 color = colors.onSurface,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
