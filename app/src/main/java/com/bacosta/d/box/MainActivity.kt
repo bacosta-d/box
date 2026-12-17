@@ -304,7 +304,6 @@ fun BoxApp() {
         // 四个 tab 用分页容器：左右滑动切页，Dock 的透镜跟着手指走；
         // 工具页之间用同一条推入 / 返回动效（prism 的 300ms 临界阻尼弹簧）。
         val pagerState = rememberPagerState(initialPage = tab) { TAB_COUNT }
-        val tabLens = pagerState.currentPage + pagerState.currentPageOffsetFraction
         // 点 Dock / 外部链接改 tab 时，让分页容器滑过去
         LaunchedEffect(tab) {
             if (pagerState.currentPage != tab) {
@@ -448,12 +447,11 @@ fun BoxApp() {
                             )
                         }
                         }
-                        PrismDock(
-                            items = dockItems,
+                        TabsDock(
+                            pagerState = pagerState,
                             selected = tab,
                             onSelect = { tab = it },
                             glass = glassDock,
-                            lensProgress = tabLens,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.navigationBars),
@@ -746,6 +744,29 @@ private fun SplashLayer() {
 
 /** Dock 的四个 tab：面板 / 工具箱 / 下载 / 设置。 */
 private const val TAB_COUNT = 4
+
+/**
+ * Dock 外壳：把分页偏移的读取收在独立作用域里。
+ * 动画切页时只有 Dock 自己随帧重组，不会带着整个分页树（面板 / 工具箱 / 下载 / 设置）逐帧重组。
+ */
+@Composable
+private fun TabsDock(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    glass: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val lensProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
+    PrismDock(
+        items = dockItems,
+        selected = selected,
+        onSelect = onSelect,
+        glass = glass,
+        lensProgress = lensProgress,
+        modifier = modifier,
+    )
+}
 
 /**
  * 路由层级：只用来决定推入方向。

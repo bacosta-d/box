@@ -52,6 +52,8 @@ import java.util.Locale
 
 private data class CpuUi(
     val clusters: List<CpuSchedule.Cluster>,
+    /** 当前保存的配置对应哪个预设；-1 表示自定义或尚未保存。 */
+    val presetIndex: Int,
     val uperf: CpuSchedule.UperfProfile?,
     val uperfWhy: String,
     val uperfAligned: Boolean,
@@ -71,8 +73,10 @@ private fun loadCpuUi(context: Context): CpuUi {
     val aligned = CpuSchedule.uperfAligned(profile, list)
     val conflict = CpuSchedule.uperfConflict()
     val prefs = CpuSchedule.prefs(context)
+    val presetIndex = CpuSchedule.presetIndexOf(context, list)
     return CpuUi(
         clusters = list,
+        presetIndex = presetIndex,
         uperf = profile,
         uperfWhy = why,
         uperfAligned = aligned,
@@ -204,6 +208,17 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                             color = colors.onSurface,
                         )
                         Spacer(Modifier.height(4.dp))
+                        val activePreset = CpuSchedule.presets.getOrNull(current.presetIndex)
+                        Text(
+                            text = "当前调度：" + when {
+                                activePreset != null -> activePreset.name
+                                CpuSchedule.hasProfile(context) -> "自定义"
+                                else -> "未保存配置"
+                            },
+                            style = PrismType.SubheadlineEmphasized,
+                            color = if (activePreset != null) colors.primary else colors.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (current.root) "ROOT 已授权 · 可写入" else "只读模式 · cpufreq 节点属于 root，Shizuku 也写不进去",
                             style = PrismType.Footnote,
@@ -244,9 +259,11 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                             for (row in pairs) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     for (p in row) {
+                                        val selected = p == CpuSchedule.presets.getOrNull(current.presetIndex)
                                         PrismCard(
                                             modifier = Modifier.weight(1f),
                                             padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            fill = if (selected) colors.primaryContainer else null,
                                             onClick = {
                                                 if (!current.root) {
                                                     toast(context, "改 CPU 调度需要 ROOT")
@@ -255,9 +272,17 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                                                 }
                                             },
                                         ) {
-                                            Text(p.name, style = PrismType.Headline, color = colors.onSurface)
+                                            Text(
+                                                p.name,
+                                                style = PrismType.Headline,
+                                                color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                                            )
                                             Spacer(Modifier.height(2.dp))
-                                            Text(p.desc, style = PrismType.Caption1, color = colors.onSurfaceVariant)
+                                            Text(
+                                                p.desc,
+                                                style = PrismType.Caption1,
+                                                color = if (selected) colors.onPrimaryContainer.copy(alpha = 0.78f) else colors.onSurfaceVariant,
+                                            )
                                         }
                                     }
                                     if (row.size == 1) Spacer(Modifier.weight(1f))
