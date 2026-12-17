@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +64,7 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSheetHeader
+import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
@@ -262,11 +262,7 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
             ) {
                 PrismCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = colors.primary,
-                            strokeWidth = 2.dp,
-                        )
+                        PrismSpinner(diameter = 22.dp, stroke = 2.dp)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(

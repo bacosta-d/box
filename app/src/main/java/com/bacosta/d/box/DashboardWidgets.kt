@@ -1,11 +1,6 @@
 package com.bacosta.d.box
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,9 +28,14 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +46,7 @@ import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismPressSurface
+import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
 
@@ -125,9 +126,10 @@ enum class DashboardWidget(
 }
 
 /**
- * 编辑模式下的卡片外壳：轻微摆动 + 右上角移除角标（照 FlClash 仪表盘的做法）。
+ * 编辑模式下的卡片外壳：进入编辑时做一次 180ms 的轻微收放（ease-out，
+ * 不从 scale(0) 出现），然后保持静止，右上角排列上移 / 下移 / 移除角标。
  *
- * 摆动只作用在本卡片的 `graphicsLayer`（旋转），不触发重新布局。
+ * 不再做持续摆动：编辑态是低频操作，持续动画只会分散注意力、增加耗电。
  */
 @Composable
 fun EditableCard(
@@ -145,27 +147,29 @@ fun EditableCard(
         return
     }
     val colors = LocalPrismColors.current
-    val transition = rememberInfiniteTransition(label = "sway")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
+    // 进入编辑态时卡片从 0.98 回正到 1，只做一次；用主题化的强 ease-out。
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val editScale by animateFloatAsState(
+        targetValue = if (entered) 1f else 0.98f,
+        animationSpec = androidx.compose.animation.core.tween(
+            durationMillis = 180,
+            easing = PrismEasing.Out,
         ),
-        label = "swayPhase",
+        label = "editScale",
     )
-    // 每张卡片的相位错开，摆起来才像一排晃动的卡片而不是整体旋转
-    val seed = widget.ordinal * 37f
-    val angle = 0.6f * kotlin.math.sin(Math.toRadians((phase + seed).toDouble())).toFloat()
 
     // 角标压在卡片**内部**的右上角：卡片自带 16dp 外边距，再往里收一点就不会盖住标题，
     // 也不会像之前那样伸到卡片外面、和 Dock 叠在一起。
     // 右上角一排：上移 / 下移 / 移除（排序用小箭头，移除用红色 ✕）
     Box {
-        // 摆动角在绘制阶段读：只重绘这一层，不重组卡片内容。
-        // 用 .rotate(angle) 会在组合阶段读 angle，摆动期间每帧重组整张卡片。
-        Box(Modifier.graphicsLayer { rotationZ = angle }) { content() }
+        Box(
+            Modifier.graphicsLayer {
+                scaleX = editScale
+                scaleY = editScale
+                transformOrigin = TransformOrigin.Center
+            },
+        ) { content() }
         Box(
             Modifier
                 .matchParentSize()
@@ -256,7 +260,6 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
             Spacer(Modifier.width(12.dp))
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 Icon(

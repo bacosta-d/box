@@ -58,6 +58,7 @@ import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
 import io.github.prism.ui.PrismMotion
+import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismType
@@ -307,7 +308,15 @@ fun BoxApp() {
         val tabLens = pagerState.currentPage + pagerState.currentPageOffsetFraction
         // 点 Dock / 外部链接改 tab 时，让分页容器滑过去
         LaunchedEffect(tab) {
-            if (pagerState.currentPage != tab) pagerState.animateScrollToPage(tab)
+            if (pagerState.currentPage != tab) {
+                pagerState.animateScrollToPage(
+                    tab,
+                    animationSpec = tween(
+                        durationMillis = PrismMotion.tabEnterMs,
+                        easing = PrismEasing.Out,
+                    ),
+                )
+            }
         }
         // 手指滑完一页后回写 tab，Dock 的选中态与代码里的 tab 保持一致
         LaunchedEffect(pagerState) {
@@ -705,7 +714,7 @@ fun BoxApp() {
             AnimatedVisibility(
                 visible = showSplash,
                 enter = EnterTransition.None,
-                exit = fadeOut(tween(durationMillis = 260)),
+                exit = fadeOut(tween(durationMillis = 220, easing = PrismEasing.Out)),
             ) {
                 SplashLayer()
             }

@@ -1,8 +1,12 @@
 package io.github.prism.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,13 +38,18 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -83,6 +92,7 @@ fun PrismCard(
         fill = fill ?: level.colorOf(colors),
         brush = brush,
         delay = false,
+        pressScale = 0.98f,
         onClick = onClick,
         onLongClick = onLongClick,
     ) {
@@ -311,39 +321,51 @@ fun PrismDropdownList(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
-        Column(
-            modifier
-                .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 320.dp))
-                .heightIn(max = 360.dp)
-                .shadow(8.dp, squircle(PrismCorners.md))
-                .clip(squircle(PrismCorners.md))
-                .background(colors.floating),
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        // Popover enters from its trigger edge, scale from 0.95 (not 0), 150ms ease-out.
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(150, easing = PrismEasing.Out)) + scaleIn(
+                animationSpec = tween(150, easing = PrismEasing.Out),
+                initialScale = 0.95f,
+                transformOrigin = TransformOrigin(0f, 0f),
+            ),
         ) {
-            LazyColumn {
-                itemsIndexed(options) { index, option ->
-                    val (value, label) = option
-                    PrismPressSurface(
-                        shape = RoundedCornerShape(0.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        delay = false,
-                        onClick = {
-                            onSelect(value)
-                            onDismissRequest()
-                        },
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier
+                    .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 320.dp))
+                    .heightIn(max = 360.dp)
+                    .shadow(8.dp, squircle(PrismCorners.md))
+                    .clip(squircle(PrismCorners.md))
+                    .background(colors.floating),
+            ) {
+                LazyColumn {
+                    itemsIndexed(options) { index, option ->
+                        val (value, label) = option
+                        PrismPressSurface(
+                            shape = RoundedCornerShape(0.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            delay = false,
+                            onClick = {
+                                onSelect(value)
+                                onDismissRequest()
+                            },
                         ) {
-                            Text(
-                                text = label,
-                                style = PrismType.Body,
-                                color = if (value == selected) colors.primary else colors.onSurface,
-                                maxLines = 1,
-                            )
+                            Row(
+                                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = PrismType.Body,
+                                    color = if (value == selected) colors.primary else colors.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
                         }
+                        if (index != options.lastIndex) PrismHairline(Modifier.padding(horizontal = 12.dp))
                     }
-                    if (index != options.lastIndex) PrismHairline(Modifier.padding(horizontal = 12.dp))
                 }
             }
         }

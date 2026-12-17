@@ -47,7 +47,10 @@ fun PrismMeter(
     val colors = LocalPrismColors.current
     val value by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = if (animate) 220 else 0),
+        animationSpec = tween(
+            durationMillis = if (animate) 240 else 0,
+            easing = PrismEasing.Out,
+        ),
         label = "prismMeter",
     )
     Box(
@@ -76,7 +79,7 @@ fun PrismMeter(
 }
 
 /**
- * 行内加载指示：`primary` 的 270° 圆弧，900 ms 一圈。
+ * 行内加载指示：`primary` 的 270° 圆弧，650 ms 一圈（快一点的转圈让加载主观上更快）。
  *
  * Material 的 `CircularProgressIndicator` 带自己的主色与节奏，和 prism 的页面
  * 摆在一起会跳色；这个版本只取主题的 `primary`。
@@ -93,7 +96,7 @@ fun PrismSpinner(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
+            animation = tween(durationMillis = 650, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "prismSpinnerTurns",

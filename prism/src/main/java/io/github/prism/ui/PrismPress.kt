@@ -1,7 +1,6 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -30,15 +29,16 @@ import kotlinx.coroutines.flow.collectLatest
  * `prism_ui/lib/press_surface.dart`: a press is a state layer, not a ripple.
  *
  * - ink at 10% of `onSurface` over whatever the surface is;
- * - it waits 150 ms before showing, so a scroll never flashes 10% over every row it
+ * - it waits 60 ms before showing, so a scroll never flashes 10% over every row it
  *   starts on;
- * - release fades over 250 ms, with no bounce.
+ * - release fades over 160 ms, with no bounce.
  *
  * Desktop hover is a faint 4% ([hoverAlpha]), not wired here.
  */
-private const val pressRevealDelayMs = 150L
-private const val pressInMs = 60
-private const val pressOutMs = 250
+// 行内按压要跟手：延迟压到 60ms、淡入 100ms，松手 160ms 收回。
+private const val pressRevealDelayMs = 60L
+private const val pressInMs = 100
+private const val pressOutMs = 160
 
 /** How faint a hover sits: 4% of `onSurface`. */
 const val hoverAlpha = 0.04f
@@ -89,9 +89,13 @@ fun PrismPressable(
         label = "pressInk",
     )
     // 按下的轻微收缩：只给离散的按钮 / 卡片用，行列表保持铺满（否则滑动时整列在抖）。
+    // 按压反馈走 100ms ease-out（松手 160ms），不用带弹性的弹簧。
     val scale by animateFloatAsState(
         targetValue = if (pressed && pressScale != 1f) pressScale else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 900f),
+        animationSpec = tween(
+            durationMillis = if (pressed) 100 else 160,
+            easing = PrismEasing.Out,
+        ),
         label = "pressScale",
     )
     Box(

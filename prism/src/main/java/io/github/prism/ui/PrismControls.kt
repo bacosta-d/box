@@ -1,11 +1,10 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.animateColor
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -191,13 +190,10 @@ fun PrismSegmentedControl(
         } else {
             maxWidth / options.size
         }
-        // 透镜位移：和 Dock 一样用弹簧在两段之间滑动。
+        // 透镜位移：200ms 抽屉曲线，不拖泥带水。
         val lensOffset by animateDpAsState(
             targetValue = itemWidth * selected,
-            animationSpec = spring(
-                dampingRatio = 0.8f,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
+            animationSpec = tween(durationMillis = 200, easing = PrismEasing.Drawer),
             label = "segmentLensOffset",
         )
         // 透镜块：画在文字层下面，跟随位移滑动。
@@ -251,11 +247,14 @@ fun PrismSwitch(
     // 保证两者同步推进（分开写两条 animateXxxAsState 时两条动画各自计时，
     // 颜色可能已经变完而滑块还在路上）。
     val transition = updateTransition(targetState = checked, label = "switch")
-    val track by transition.animateColor(label = "switchTrack") { checked ->
+    val track by transition.animateColor(
+        transitionSpec = { tween(durationMillis = 160, easing = PrismEasing.Out) },
+        label = "switchTrack",
+    ) { checked ->
         if (checked) colors.primary else colors.onSurface.copy(alpha = 0.16f)
     }
     val offset by transition.animateDp(
-        { spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium) },
+        { tween(durationMillis = 160, easing = PrismEasing.Out) },
         label = "switchKnob",
     ) { checked ->
         if (checked) 20.dp else 0.dp
@@ -294,7 +293,10 @@ fun PrismCheckbox(
     val fill by transition.animateColor(label = "checkFill") { checked ->
         if (checked) colors.primary else Color.Transparent
     }
-    val sweep by transition.animateFloat(label = "checkSweep") { checked ->
+    val sweep by transition.animateFloat(
+        transitionSpec = { tween(durationMillis = 160, easing = PrismEasing.Out) },
+        label = "checkSweep",
+    ) { checked ->
         if (checked) 1f else 0f
     }
     PrismPressSurface(

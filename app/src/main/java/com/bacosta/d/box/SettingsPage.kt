@@ -71,6 +71,7 @@ import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismSheetHeader
+import io.github.prism.ui.PrismToggleRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -184,30 +185,25 @@ fun SettingsPage(
                             )
                         },
                     )
-                    PrismListRow(
+                    PrismToggleRow(
                         title = "纯黑背景",
                         leading = { BoxLeadingGlyph(Icons.Rounded.DarkMode) },
+                        checked = pureBlack,
+                        onCheckedChange = onPureBlack,
                         showDivider = true,
-                        trailing = {
-                            PrismSwitch(checked = pureBlack, onCheckedChange = onPureBlack)
-                        },
                     )
-                    PrismListRow(
+                    PrismToggleRow(
                         title = "玻璃 Dock",
                         leading = { BoxLeadingGlyph(Icons.Rounded.Layers) },
-                        trailing = {
-                            PrismSwitch(checked = glassDock, onCheckedChange = onGlassDock)
-                        },
+                        checked = glassDock,
+                        onCheckedChange = onGlassDock,
+                        showDivider = true,
                     )
-                    PrismListRow(
+                    PrismToggleRow(
                         title = "显示面板卡片名称",
                         leading = { BoxLeadingGlyph(Icons.AutoMirrored.Rounded.Article) },
-                        trailing = {
-                            PrismSwitch(
-                                checked = showDashboardCardNames,
-                                onCheckedChange = onShowDashboardCardNames,
-                            )
-                        },
+                        checked = showDashboardCardNames,
+                        onCheckedChange = onShowDashboardCardNames,
                     )
                 }
             }

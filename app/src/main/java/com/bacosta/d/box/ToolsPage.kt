@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -79,16 +77,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
+import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismChip
+import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
 
 data class ToolItem(
     val title: String,
@@ -460,8 +460,8 @@ fun ToolsPage(
             // 左右留白交给网格本身：如果按「第几列」给每张卡加 padding，
             // 首尾两列的卡片会比中间两列窄一截，同一行的色块宽度就不一致了。
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
+                start = ListInset.margin(),
+                end = ListInset.margin(),
                 top = padding.calculateTopPadding(),
                 bottom = 108.dp,
             ),
@@ -533,7 +533,7 @@ fun ToolCard(
 ) {
     val colors = LocalPrismColors.current
     val accent = remember(tool.title, colors.dark) { toolAccent(tool.title, colors.dark) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = squircle(PrismCorners.md)
     // 卡片取「页面上一层」的填充（浅色下是近白），不然在灰底上只剩一颗悬空的图标。
     val fill = LocalPrismSurface.current.next.colorOf(colors)
     val shadowColor = Color.Black.copy(alpha = if (colors.dark) 0.34f else 0.07f)
@@ -576,13 +576,11 @@ fun ToolCard(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = tool.title,
-                        style = PrismType.Caption1,
+                        style = PrismType.Caption1Emphasized,
                         color = colors.onSurface,
-                        fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        lineHeight = 15.sp,
                     )
                 }
                 // 收藏：卡片右上角折一个角，跟图标同色

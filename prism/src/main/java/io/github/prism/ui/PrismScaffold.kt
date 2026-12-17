@@ -184,6 +184,7 @@ fun PrismBarButton(
         shape = CircleShape,
         modifier = modifier.size(PrismMetrics.barButton),
         delay = false,
+        pressScale = 0.96f,
         onClick = onClick,
     ) {
         CompositionLocalProvider(LocalPrismColors provides colors) {

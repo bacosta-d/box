@@ -1,12 +1,5 @@
 package com.bacosta.d.box
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,11 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -58,6 +49,7 @@ import io.github.prism.ui.PrismMetrics
 import io.github.prism.ui.PrismDropdownList
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismSectionHeader
+import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
 
 /**
@@ -114,17 +106,6 @@ fun BoxEmptyState(
 @Composable
 fun BoxLoadingHint(text: String = "读取中…", modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
-    // 无限循环的旋转：indeterminate 时一直转，到位后由调用方移除本组件
-    val transition = rememberInfiniteTransition(label = "loading")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "loading-angle",
-    )
     Box(
         modifier
             .fillMaxWidth()
@@ -132,16 +113,8 @@ fun BoxLoadingHint(text: String = "读取中…", modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(
-                modifier = Modifier
-                    .size(22.dp)
-                    // 旋转角在绘制阶段读：只转这一个指示器，不重组整棵树。
-                    // 用 .rotate(angle) 会在组合阶段读 angle，动画期间每帧重跑一次组合。
-                    .graphicsLayer { rotationZ = angle },
-                color = colors.onSurfaceVariant,
-                strokeWidth = 2.dp,
-                strokeCap = StrokeCap.Round,
-            )
+            // 统一走 prism 的加载弧：650ms 一圈，只用主题 primary 与圆头描边。
+            PrismSpinner(diameter = 22.dp, stroke = 2.dp)
             Spacer(Modifier.height(10.dp))
             Text(text = text, style = PrismType.Footnote, color = colors.onSurfaceVariant)
         }
