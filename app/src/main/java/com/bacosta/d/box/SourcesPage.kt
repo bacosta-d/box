@@ -71,6 +71,16 @@ private val sources = listOf(
         note = "资源索引「洛雪音源」分类的本地音源包与在线音源地址；音源版权归各作者",
     ),
     Source(
+        display = "zhiyuan1i/adblock_list",
+        url = "https://github.com/zhiyuan1i/adblock_list",
+        note = "资源索引「adblock规则」分类的中文区广告与隐私规则（GPL-3.0）",
+    ),
+    Source(
+        display = "217heidai/adblockfilters",
+        url = "https://github.com/217heidai/adblockfilters",
+        note = "资源索引「adblock规则」分类的 AdGuard / DNS / hosts 合并规则（GPL-3.0）",
+    ),
+    Source(
         display = "gh_mirrors/read3/read",
         url = "https://gitcode.com/gh_mirrors/read3/read",
         note = "小说工具的书源格式与真实示例来源（阅读书源索引仓库）",

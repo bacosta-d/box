@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Tune
@@ -420,6 +421,8 @@ private fun ResourceIndexDetail(
                             "复制任一地址，到 GKD 订阅界面的右下角 + 号粘贴导入。"
                         entry.category == IndexCategory.LX_SOURCES && entry.download ->
                             "复制地址到浏览器下载；解压后把 .js 文件导入 LX Music 的本地音源。"
+                        entry.category == IndexCategory.ADBLOCK ->
+                            "复制地址后到 AdGuard 等广告拦截器的订阅/规则导入处添加。"
                         else -> "复制地址后到对应应用里导入。"
                     },
                 )
@@ -497,12 +500,14 @@ private fun indexIcon(category: IndexCategory): ImageVector = when (category) {
     IndexCategory.READ_SOURCES -> Icons.Rounded.Book
     IndexCategory.GKD_SUBSCRIPTION -> Icons.Rounded.Tune
     IndexCategory.LX_SOURCES -> Icons.Rounded.LibraryMusic
+    IndexCategory.ADBLOCK -> Icons.Rounded.Block
 }
 
 private fun copyLabel(entry: IndexEntry): String = when {
     entry.category == IndexCategory.GKD_SUBSCRIPTION && entry.copyPrimary -> "复制订阅地址"
     entry.category == IndexCategory.LX_SOURCES && entry.copyPrimary -> "复制音源地址"
     entry.category == IndexCategory.LX_SOURCES && entry.download -> "复制下载地址"
+    entry.category == IndexCategory.ADBLOCK -> "复制规则地址"
     else -> "复制地址"
 }
 
