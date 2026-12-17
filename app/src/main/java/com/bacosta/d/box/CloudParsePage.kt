@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
@@ -411,6 +413,7 @@ private fun CloudLoginTab(
     prefs: BoxPrefs,
     onLogin: (LoginEntry) -> Unit,
 ) {
+    val colors = LocalPrismColors.current
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 40.dp),
@@ -429,7 +432,17 @@ private fun CloudLoginTab(
                         showDivider = index != CloudPlatform.entries.lastIndex,
                         trailing = {
                             if (entry != null) {
-                                BoxInlineAction(if (logged) "重新登录" else "登录") { onLogin(entry) }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (logged) {
+                                        Text(
+                                            text = "已登录",
+                                            style = PrismType.Caption2,
+                                            color = colors.success,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    BoxInlineAction(if (logged) "重新登录" else "登录") { onLogin(entry) }
+                                }
                             } else {
                                 Text(
                                     text = "无需登录",

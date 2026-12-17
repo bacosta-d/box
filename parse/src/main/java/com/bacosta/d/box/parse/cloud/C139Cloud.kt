@@ -47,6 +47,9 @@ object C139Constants {
     /** 读 WebView 登录态用的 Cookie 域。 */
     const val COOKIE_URL = "https://mail.10086.cn"
 
+    /** 备用 Cookie 域：网页版直接下发的 authorization / ud_id 在这里。 */
+    const val COOKIE_URL_BACKUP = "https://yun.139.com"
+
     const val SHARE_BASE = "https://share-kd-njs.yun.139.com"
 
     const val SHARE_LIST_URL = "$SHARE_BASE/yun-share/richlifeApp/devapp/IOutLink/getOutLinkInfoV6"
@@ -107,7 +110,37 @@ object C139Constants {
             }.getOrNull()
             if (!account.isNullOrBlank()) return account
         }
+        // 3) Login_UserNumber：手机号 / 账号（139 邮箱 SSO 会种这个字段）
+        cookie.split(";").forEach { kv ->
+            val kv2 = kv.trim()
+            if (kv2.startsWith("Login_UserNumber=")) {
+                val v = kv2.substringAfter('=')
+                if (v.isNotBlank()) return v
+            }
+        }
         return null
+    }
+
+    /**
+     * 登录态是否有效：authorization 存在，或快速登录双字段 Os_SSo_Sid + RMKEY 齐全。
+     *
+     * 139 手机版登录后可能只下发快速登录 Cookie，此时也应视为已登录。
+     */
+    fun isValidCookie(cookie: String?): Boolean {
+        if (cookie.isNullOrBlank()) return false
+        if (cookie.split(";").any { kv ->
+                val v = kv.trim()
+                v.startsWith("authorization=") && v.length > "authorization=".length
+            }
+        ) {
+            return true
+        }
+        return listOf("Os_SSo_Sid", "RMKEY").all { key ->
+            cookie.split(";").any { kv ->
+                val v = kv.trim()
+                v.startsWith("$key=") && v.length > key.length + 1
+            }
+        }
     }
 }
 
@@ -223,9 +256,10 @@ class C139Cloud {
         )
     }
 
-    /** 校验登录态：能解出账号就算有效。 */
+    /** 校验登录态：有效 Cookie 即算登录成功，账号解不出时用占位昵称。 */
     suspend fun fetchNickname(cookie: String): String? = withContext(Dispatchers.IO) {
-        C139Constants.extractAccountFull(cookie)?.takeIf { it.isNotBlank() }
+        if (!C139Constants.isValidCookie(cookie)) return@withContext null
+        C139Constants.extractAccountFull(cookie)?.takeIf { it.isNotBlank() } ?: "139 账号"
     }
 
     // ---------- 内部 ----------

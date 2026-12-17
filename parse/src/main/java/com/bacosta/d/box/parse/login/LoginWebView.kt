@@ -47,8 +47,17 @@ data class LoginTarget(
      *   覆盖成桌面宽度后页面会切到**桌面双栏登录页**，用户可以双指放大、左右拖动。
      */
     val viewportWidth: Int? = null,
-    /** 登录页 WebView 用的 UA；默认桌面 Chrome。 */
-    val userAgent: String = DESKTOP_UA,
+    /**
+     * 用手机版页面自己的 viewport（`width=device-width`）并允许双指缩放。
+     *
+     * 139 的移动版登录页是给手机浏览器写的，套 1280 的桌面 viewport 会排版异常；
+     * 保留页面自己的 viewport，只把缩放上限放宽。
+     */
+    val mobileViewport: Boolean = false,
+    /** 登录页 WebView 用的 UA；null = 用 WebView 默认 UA（手机版页面）。 */
+    val userAgent: String? = DESKTOP_UA,
+    /** 除 [cookieUrl] 外还要一起读的 Cookie 域（例如 139 的 yun.139.com 备份域）。 */
+    val extraCookieUrls: List<String> = emptyList(),
 ) {
     companion object {
         /** 桌面 Chrome UA：小红书 / B 站的桌面登录页在手机 WebView 里才是可用那一版。 */
@@ -104,11 +113,12 @@ fun createLoginWebView(
     // 允许第三方 Cookie：登录页里嵌的 reCAPTCHA / SSO 都是第三方 iframe
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-    val ua = engineChromeMajor(context)?.let { target.userAgent.withEngineChromeVersion(it) }
-        ?: target.userAgent
-    settings.userAgentString = ua
-    // 客户端提示必须跟着这条 UA 一起改
-    settings.alignClientHintsWith(ua)
+    target.userAgent?.let { template ->
+        val ua = engineChromeMajor(context)?.let { template.withEngineChromeVersion(it) } ?: template
+        settings.userAgentString = ua
+        // 客户端提示必须跟着这条 UA 一起改
+        settings.alignClientHintsWith(ua)
+    }
     settings.suppressRequestedWithHeader()
 
     webViewClient = object : WebViewClient() {
@@ -118,10 +128,15 @@ fun createLoginWebView(
 
         override fun onPageFinished(view: WebView?, url: String?) {
             onPageFinished(url)
-            // 小红书这类「窄屏会把登录表单裁掉」的平台：把 viewport 覆盖成桌面宽度，
-            // 让整页（含确认按钮）都渲染出来，再交给用户双指缩放 / 左右拖动
-            target.viewportWidth?.let { width ->
-                view?.evaluateJavascript(desktopViewportScript(width), null)
+            when {
+                // 139 移动版：保留设备宽度，只放宽缩放；桌面宽度反而会把页面排坏。
+                target.mobileViewport -> view?.evaluateJavascript(mobileViewportScript(), null)
+                // 小红书这类「窄屏会把登录表单裁掉」的平台：把 viewport 覆盖成桌面宽度，
+                // 让整页（含确认按钮）都渲染出来，再交给用户双指缩放 / 左右拖动。
+                target.viewportWidth != null -> view?.evaluateJavascript(
+                    desktopViewportScript(target.viewportWidth),
+                    null,
+                )
             }
         }
 
@@ -148,6 +163,33 @@ fun createLoginWebView(
     }
     webChromeClient = WebChromeClient()
     loadUrl(target.loginUrl)
+}
+
+/**
+ * 读一个平台的登录 Cookie；配置了多个域时按 Cookie 名合并（主域优先）。
+ *
+ * 139 的登录态分散在 mail.10086.cn（Os_SSo_Sid / RMKEY）和 yun.139.com
+ * （authorization / ud_id）两个域，只读其中一个会漏掉登录凭证。
+ */
+fun readLoginCookie(target: LoginTarget): String {
+    val manager = CookieManager.getInstance()
+    val urls = listOf(target.cookieUrl) + target.extraCookieUrls
+    if (urls.size == 1) return manager.getCookie(target.cookieUrl).orEmpty()
+    val seen = HashSet<String>()
+    val out = StringBuilder()
+    for (url in urls) {
+        val raw = manager.getCookie(url).orEmpty()
+        for (part in raw.split(";")) {
+            val kv = part.trim()
+            val eq = kv.indexOf('=')
+            if (eq <= 0) continue
+            val name = kv.substring(0, eq)
+            if (!seen.add(name)) continue
+            if (out.isNotEmpty()) out.append("; ")
+            out.append(kv)
+        }
+    }
+    return out.toString()
 }
 
 /**
@@ -225,6 +267,14 @@ fun WebSettings.suppressRequestedWithHeader() {
  */
 internal fun desktopViewportScript(width: Int): String =
     "(function(){var c='width=$width,minimum-scale=0.2,maximum-scale=5.0,user-scalable=yes';" +
+        "var m=document.querySelector('meta[name=\"viewport\"]');" +
+        "if(m){m.setAttribute('content',c);}else{var n=document.createElement('meta');" +
+        "n.name='viewport';n.content=c;document.head.appendChild(n);}" +
+        "window.dispatchEvent(new Event('resize'));})()"
+
+/** 手机版页面：设备宽度布局 + 允许双指放大，不改页面自身的桌面/移动变体。 */
+internal fun mobileViewportScript(): String =
+    "(function(){var c='width=device-width,initial-scale=1.0,maximum-scale=5.0,user-scalable=yes';" +
         "var m=document.querySelector('meta[name=\"viewport\"]');" +
         "if(m){m.setAttribute('content',c);}else{var n=document.createElement('meta');" +
         "n.name='viewport';n.content=c;document.head.appendChild(n);}" +

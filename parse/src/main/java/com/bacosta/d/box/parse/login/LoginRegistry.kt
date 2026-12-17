@@ -110,8 +110,11 @@ object LoginRegistry {
                 displayName = CloudPlatform.C139.displayName,
                 loginUrl = C139Constants.LOGIN_URL,
                 cookieUrl = C139Constants.COOKIE_URL,
-                // 139 的登录页是桌面版才有完整入口
-                viewportWidth = 1280,
+                // 139 手机版页面在 WebView 里渲染稳定；PC 版 SPA 会因环境检测白屏。
+                // 登录态分散在 mail.10086.cn 与 yun.139.com 两个域，两个都要读。
+                userAgent = null,
+                mobileViewport = true,
+                extraCookieUrls = listOf(C139Constants.COOKIE_URL_BACKUP),
             ),
             validator = { cookie -> c139.fetchNickname(cookie) },
         ),

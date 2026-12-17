@@ -1,6 +1,5 @@
 package com.bacosta.d.box
 
-import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import com.bacosta.d.box.parse.login.CredentialSource
 import com.bacosta.d.box.parse.login.LoginEntry
 import com.bacosta.d.box.parse.login.LoginRegistry
 import com.bacosta.d.box.parse.login.createLoginWebView
+import com.bacosta.d.box.parse.login.readLoginCookie
 import com.bacosta.d.box.parse.login.readLocalStorageJs
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
@@ -101,8 +101,7 @@ fun ParseLoginScreen(
                     baselineCaptured = true
                     scope.launch {
                         delay(2_500L)
-                        guestCookie = CookieManager.getInstance()
-                            .getCookie(entry.target.cookieUrl).orEmpty()
+                        guestCookie = readLoginCookie(entry.target)
                     }
                 }
             },
@@ -125,8 +124,7 @@ fun ParseLoginScreen(
      * 所以这两个平台走 JS 读；其它平台读 CookieManager。
      */
     suspend fun sampleCredential(): String = when (entry.credentialIn) {
-        CredentialSource.COOKIE ->
-            CookieManager.getInstance().getCookie(entry.target.cookieUrl).orEmpty()
+        CredentialSource.COOKIE -> readLoginCookie(entry.target)
 
         CredentialSource.LOCAL_STORAGE -> {
             val script = when (entry.id) {
