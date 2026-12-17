@@ -202,10 +202,17 @@ object Roles {
         out.lineSequence().forEach { raw ->
             val line = raw.trim()
             if (line.startsWith("##")) {
-                current = line.removePrefix("##")
-                map[current!!] = null
-            } else if (line.isNotEmpty() && current != null && map[current] == null) {
-                map[current!!] = line.substringBefore(' ')
+                val role = line.removePrefix("##")
+                current = role
+                map[role] = null
+            } else if (line.isNotEmpty()) {
+                val role = current ?: return@forEach
+                if (map[role] != null) return@forEach
+                // `cmd role` 对不支持的角色会打印 Error/Unknown；别把错误行当成包名。
+                val pkg = line.substringBefore(' ')
+                if (pkg.matches(Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+"""))) {
+                    map[role] = pkg
+                }
             }
         }
         return map
@@ -220,5 +227,14 @@ object Roles {
         Root.exec("cmd role set-bypassing-role-qualification false")
         if (holders(listOf(role))[role] == pkg) return "ok-bypass"
         throw IllegalStateException("系统没有接受这个角色：该角色在本机不存在，或应用没有声明对应能力")
+    }
+
+    /** 移除当前持有者；先 remove，失败再尝试清空该角色。 */
+    fun clear(role: String, pkg: String): String {
+        Root.exec("cmd role remove-role-holder $role $pkg")
+        if (holders(listOf(role))[role] == null) return "ok"
+        Root.exec("cmd role clear-role-holders $role")
+        if (holders(listOf(role))[role] == null) return "ok-clear"
+        throw IllegalStateException("系统没有移除这个角色；该角色可能由系统固定持有")
     }
 }

@@ -13,13 +13,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,15 +29,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
+import io.github.prism.ui.PrismSegmentedControl
+import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismValueRow
-import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,24 +54,33 @@ private data class Picker(
     val onClear: (() -> Unit)? = null,
 )
 
-private const val ROLE_HOME = "android.app.role.HOME"
-private const val ROLE_BROWSER = "android.app.role.BROWSER"
+/** 打开方式按用途分组；默认应用页只放系统角色，两页用顶部分段切换。 */
+private val RULE_GROUPS = listOf(
+    "安装与文件" to listOf("install", "download", "pick", "open_doc", "open_tree", "create_doc"),
+    "媒体文件" to listOf("image", "video", "audio", "pdf", "archive", "text"),
+    "链接与应用" to listOf("web", "mail", "map", "create_note", "camera"),
+    "分享菜单" to listOf("share_text", "share_image", "share_file"),
+)
 
 @Composable
 fun DefaultAppsPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val pm = context.packageManager
-    val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
     val apkPath = remember { context.applicationInfo.sourceDir }
     val bridge = remember { RootBridge(apkPath) }
+    val listState = rememberLazyListState()
 
+    var mode by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var rootOk by remember { mutableStateOf(false) }
     var rootError by remember { mutableStateOf<String?>(null) }
     var records by remember { mutableStateOf<List<PrefRecord>>(emptyList()) }
     var roleMap by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
+    var supportedRoles by remember { mutableStateOf<Set<String>?>(null) }
     var picker by remember { mutableStateOf<Picker?>(null) }
+
+    val roles = remember(supportedRoles) { rolesFor(supportedRoles) }
 
     fun reload() {
         scope.launch {
@@ -81,7 +93,9 @@ fun DefaultAppsPage(onBack: () -> Unit) {
                     }
                     if (rootOk) {
                         records = bridge.records()
-                        roleMap = Roles.holders(listOf(ROLE_HOME, ROLE_BROWSER))
+                        val supported = runCatching { Roles.supported() }.getOrDefault(emptySet())
+                        supportedRoles = supported
+                        roleMap = Roles.holders(rolesFor(supported).map { it.role })
                     }
                 }.onFailure { rootError = it.message ?: it.toString() }
             }
@@ -90,16 +104,30 @@ fun DefaultAppsPage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(mode) { listState.scrollToItem(0) }
 
-    fun setRole(role: String, pkg: String) {
+    fun setRole(role: Catalog.RoleCategory, pkg: String) {
         scope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { Roles.set(role, pkg) }
+                runCatching { Roles.set(role.role, pkg) }
                     .onSuccess {
-                        roleMap = Roles.holders(listOf(ROLE_HOME, ROLE_BROWSER))
-                        toast(context, "已设置为 ${Apps.labelOf(pm, pkg)}")
+                        roleMap = Roles.holders(roles.map { it.role })
+                        toast(context, "已把「${role.title}」设为 ${Apps.labelOf(pm, pkg)}")
                     }
                     .onFailure { toast(context, "设置失败：" + (it.message ?: it)) }
+            }
+        }
+    }
+
+    fun clearRole(role: Catalog.RoleCategory, pkg: String) {
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { Roles.clear(role.role, pkg) }
+                    .onSuccess {
+                        roleMap = Roles.holders(roles.map { it.role })
+                        toast(context, "已清除「${role.title}」的默认应用")
+                    }
+                    .onFailure { toast(context, "清除失败：" + (it.message ?: it)) }
             }
         }
     }
@@ -134,7 +162,7 @@ fun DefaultAppsPage(onBack: () -> Unit) {
         title = "默认应用",
         subtitle = when {
             loading -> "读取中…"
-            rootOk -> "${records.size} 条记录"
+            rootOk -> "${roles.size} 个角色 · ${Catalog.rules.size} 种打开方式"
             else -> rootError ?: "需要 root 授权"
         },
         leading = { BoxBackGlyph() },
@@ -144,91 +172,111 @@ fun DefaultAppsPage(onBack: () -> Unit) {
         },
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize(),
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 40.dp),
         ) {
             item {
-                PrismSectionHeader("系统默认", first = true)
-                PrismListGroup {
-                    val homeHolder = roleMap[ROLE_HOME]
-                    PrismValueRow(
-                        title = "默认桌面",
-                        value = homeHolder?.let { Apps.labelOf(pm, it) } ?: "未设置",
-                        showDivider = true,
-                        enabled = rootOk,
-                        onClick = {
-                            val items = Apps.candidates(
-                                pm, Catalog.A_MAIN, null, null,
-                                listOf(Catalog.HOME, Catalog.DEFAULT),
-                            ).map { PickItem(it.id.substringBefore('/'), it.label, it.sub) }
-                                .distinctBy { it.id }
-                            picker = Picker(
-                                title = "默认桌面",
-                                note = "只列出声明了主屏幕的应用；切换后按 Home 键即回到它。",
-                                items = items,
-                                currentId = homeHolder,
-                                allLoader = { Apps.installedApps(pm) },
-                                onSelect = { id -> setRole(ROLE_HOME, id.substringBefore('/')) },
-                            )
-                        },
-                    )
-                    val browserHolder = roleMap[ROLE_BROWSER]
-                    PrismValueRow(
-                        title = "默认浏览器",
-                        value = browserHolder?.let { Apps.labelOf(pm, it) } ?: "未设置",
-                        enabled = rootOk,
-                        onClick = {
-                            val items = Apps.candidates(
-                                pm, Catalog.A_VIEW, null, "https://example.com",
-                                listOf(Catalog.DEFAULT),
-                            ).map { PickItem(it.id.substringBefore('/'), it.label, it.sub) }
-                                .distinctBy { it.id }
-                            picker = Picker(
-                                title = "默认浏览器",
-                                note = "只列出能打开网页链接的应用；设置后系统会把 BROWSER 角色交给它。",
-                                items = items,
-                                currentId = browserHolder,
-                                allLoader = { Apps.installedApps(pm) },
-                                onSelect = { id -> setRole(ROLE_BROWSER, id.substringBefore('/')) },
-                            )
-                        },
+                PrismSegmentedControl(
+                    options = listOf("默认应用", "打开方式"),
+                    selected = mode,
+                    onSelect = { mode = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+
+            if (!loading && !rootOk) {
+                item {
+                    BoxErrorGroup(
+                        title = "需要 root 授权",
+                        message = rootError ?: "默认应用与打开方式都要通过 root 写入系统记录。",
+                        hint = "授权后点右上角刷新",
                     )
                 }
             }
 
-            item {
-                PrismSectionHeader("打开方式")
-                PrismListGroup {
-                    Catalog.rules.forEachIndexed { index, rule ->
-                        val rec = Catalog.currentFor(records, rule)
-                        val label = rec?.let { Apps.labelOfComponent(pm, it.component) } ?: "每次询问"
-                        PrismValueRow(
-                            title = rule.title,
-                            value = label,
-                            showDivider = index != Catalog.rules.lastIndex,
-                            enabled = rootOk,
-                            onClick = {
-                                val items = Apps.candidates(
-                                    pm, rule.action, rule.type, rule.data, rule.categories,
-                                )
-                                picker = Picker(
-                                    title = rule.title,
-                                    note = if (items.isEmpty()) {
-                                        "没有应用声明能处理这类请求，可以直接从全部应用里强制指定。"
-                                    } else {
-                                        "只有声明支持这类请求的应用才会出现在列表里。"
+            if (mode == 0) {
+                item {
+                    PrismSectionHeader("系统角色", first = true)
+                    if (roles.isEmpty()) {
+                        BoxGroupNote("本机没有可管理的系统角色")
+                    } else {
+                        PrismListGroup {
+                            roles.forEachIndexed { index, role ->
+                                val holder = roleMap[role.role]
+                                PrismValueRow(
+                                    title = role.title,
+                                    subtitle = role.desc,
+                                    value = holder?.let { Apps.labelOf(pm, it) } ?: "未设置",
+                                    showDivider = index != roles.lastIndex,
+                                    enabled = rootOk,
+                                    onClick = {
+                                        val items = roleCandidates(pm, role)
+                                        picker = Picker(
+                                            title = role.title,
+                                            note = role.desc + "。角色是否可用由系统决定，设置失败会给出原因。",
+                                            items = items,
+                                            currentId = holder,
+                                            allLoader = { Apps.installedApps(pm) },
+                                            onSelect = { pkg -> setRole(role, pkg) },
+                                            onClear = holder?.let { pkg ->
+                                                { clearRole(role, pkg) }
+                                            },
+                                        )
                                     },
-                                    items = items,
-                                    currentId = rec?.component,
-                                    allLoader = { Apps.installedApps(pm) },
-                                    onSelect = { comp -> applyRule(rule, comp) },
-                                    onClear = rec?.let { r ->
-                                        { clearRecord(r) }
-                                    },
                                 )
-                            },
-                        )
+                            }
+                        }
                     }
+                    PrismListFooter(
+                        "桌面、浏览器、电话、短信等由系统角色接管；列表只展示本机存在的角色。",
+                    )
+                }
+            } else {
+                RULE_GROUPS.forEachIndexed { groupIndex, (title, keys) ->
+                    val group = Catalog.rules.filter { it.key in keys }
+                    if (group.isEmpty()) return@forEachIndexed
+                    item {
+                        PrismSectionHeader(title, first = groupIndex == 0)
+                        PrismListGroup {
+                            group.forEachIndexed { index, rule ->
+                                val rec = Catalog.currentFor(records, rule)
+                                PrismValueRow(
+                                    title = rule.title,
+                                    subtitle = rule.desc,
+                                    value = rec?.let { Apps.labelOfComponent(pm, it.component) }
+                                        ?: "每次询问",
+                                    showDivider = index != group.lastIndex,
+                                    enabled = rootOk,
+                                    onClick = {
+                                        val items = Apps.candidates(
+                                            pm, rule.action, rule.type, rule.data, rule.categories,
+                                        )
+                                        picker = Picker(
+                                            title = rule.title,
+                                            note = if (items.isEmpty()) {
+                                                "没有应用声明能处理这类请求，可以直接从全部应用里强制指定。"
+                                            } else {
+                                                "只有声明支持这类请求的应用才会出现在列表里。"
+                                            },
+                                            items = items,
+                                            currentId = rec?.component,
+                                            allLoader = { Apps.installedApps(pm) },
+                                            onSelect = { comp -> applyRule(rule, comp) },
+                                            onClear = rec?.let { r ->
+                                                { clearRecord(r) }
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    PrismListFooter(
+                        "「每次询问」表示没有首选应用；设置后会写入系统的首选 Activity 记录。",
+                    )
                 }
             }
 
@@ -243,6 +291,23 @@ fun DefaultAppsPage(onBack: () -> Unit) {
             onDismiss = { picker = null },
         )
     }
+}
+
+private fun rolesFor(supported: Set<String>?): List<Catalog.RoleCategory> {
+    if (supported == null || supported.isEmpty()) return Catalog.roles
+    return Catalog.roles.filter { it.alwaysShow || it.role in supported }
+}
+
+private fun roleCandidates(
+    pm: android.content.pm.PackageManager,
+    role: Catalog.RoleCategory,
+): List<PickItem> {
+    val fromAction = role.action?.let { action ->
+        Apps.candidates(pm, action, role.type, role.data, role.categories)
+            .map { PickItem(it.id.substringBefore('/'), it.label, it.sub) }
+            .distinctBy { it.id }
+    }.orEmpty()
+    return if (fromAction.isEmpty()) Apps.installedApps(pm) else fromAction
 }
 
 @Composable

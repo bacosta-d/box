@@ -2,15 +2,6 @@ package com.bacosta.d.box
 
 object Catalog {
 
-    /**
-     * 当前只开放「默认安装器」和「默认下载器」两项。
-     * 其它项目（桌面 / 输入法 / 系统角色 / 各种打开方式 / 分享）的代码都保留在下面，
-     * 需要时把对应 key 加进 ENABLED_RULES、或把 ENABLED_ROLES 打开即可。
-     */
-    private val ENABLED_RULES = setOf("install", "download")
-
-    private val ENABLED_ROLES = emptySet<String>()
-
     const val SHOW_LAUNCHER_AND_IME = false
 
     const val DEFAULT = "android.intent.category.DEFAULT"
@@ -54,11 +45,22 @@ object Catalog {
         val type: String? = null,
         val data: String? = null,
         val categories: List<String> = listOf(DEFAULT),
+        /** 系统角色探测不在列表里时仍显示（桌面是首选 Activity，部分机型不算 role）。 */
+        val alwaysShow: Boolean = false,
     )
 
     const val LAUNCHER_KEY = "launcher"
 
     private val allRoles: List<RoleCategory> = listOf(
+        RoleCategory(
+            key = "home",
+            role = "android.app.role.HOME",
+            title = "桌面",
+            desc = "按 Home 键回到的主屏幕",
+            action = A_MAIN,
+            categories = listOf(HOME, DEFAULT),
+            alwaysShow = true,
+        ),
         RoleCategory(
             key = "browser",
             role = "android.app.role.BROWSER",
@@ -272,9 +274,9 @@ object Catalog {
         ),
     )
 
-    val roles: List<RoleCategory> = allRoles.filter { it.key in ENABLED_ROLES }
+    val roles: List<RoleCategory> = allRoles
 
-    val rules: List<RuleCategory> = allRules.filter { it.key in ENABLED_RULES }
+    val rules: List<RuleCategory> = allRules
 
     /** 系统会把通配类型存成 "image" / "*" 这种形式，这里做归一化比较 */
     private fun typeMatches(want: String, got: String): Boolean {
