@@ -2,16 +2,21 @@ package com.bacosta.d.box
 
 import android.content.Context
 import android.os.StatFs
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -28,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +49,7 @@ import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
+import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -179,6 +186,8 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
         chosenFiles.sumOf { it.bytes }
     val chosenItems = chosenCats.sumOf { it.items }
     val chosenCount = chosenCats.size + chosenOrphans.size + chosenFiles.size
+    // 有选中项时底部悬浮一条清理按钮；没扫描、扫描中、清理中都不占地方
+    val showBar = current?.error == null && !scanning && chosenCount > 0
 
     fun startClean() {
         if (chosenCount == 0) {
@@ -214,11 +223,14 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
             }
         },
     ) { padding ->
+        val pageColor = PrismSurface.Page.colorOf(colors)
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 4.dp,
-                bottom = 40.dp,
+                // 悬浮条下面留出按钮与渐隐条的高度，滚到底也压不到最后一行
+                bottom = if (showBar) 132.dp else 40.dp,
             ),
         ) {
             if (!started) {
@@ -349,29 +361,49 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                     }
                 }
 
-                if (chosenCount > 0) {
-                    item {
-                        PrismButton(
-                            text = buildString {
-                                append("清理选中 $chosenCount 项")
-                                if (chosenBytes > 0) append(" · ${BoxFormat.bytes(chosenBytes)}")
-                                if (chosenBytes == 0L && chosenItems > 0) append("（$chosenItems 个文件/目录）")
-                            },
-                            enabled = !cleaning,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
-                            onClick = { confirm = true },
-                        )
-                    }
-                }
-
                 item {
                     PrismListFooter(
                         "只分析内部存储（/storage/emulated/0）与几个系统日志目录。系统缓存清掉后，" +
                             "应用首次启动会稍慢；空文件夹删除不进回收站；应用缓存与聊天记录是两回事。",
                     )
                     Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
+
+            // 清理按钮悬浮在底部：勾完分类不用翻回列表末尾找按钮，滚动内容被渐隐条压住。
+            if (showBar) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(pageColor.copy(alpha = 0f), pageColor),
+                            ),
+                        ),
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(pageColor)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp),
+                ) {
+                    PrismButton(
+                        text = buildString {
+                            append("清理选中 $chosenCount 项")
+                            if (chosenBytes > 0) append(" · ${BoxFormat.bytes(chosenBytes)}")
+                            if (chosenBytes == 0L && chosenItems > 0) {
+                                append("（$chosenItems 个文件/目录）")
+                            }
+                        },
+                        enabled = !cleaning,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { confirm = true },
+                    )
                 }
             }
         }
