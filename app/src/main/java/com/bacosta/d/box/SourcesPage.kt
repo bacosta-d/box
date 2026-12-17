@@ -48,7 +48,7 @@ private val sources = listOf(
     Source(
         display = "GTDaven/MyPassword",
         url = "https://github.com/GTDaven/MyPassword",
-        note = "密码管理的图案解锁、条目模型与 .mp 导入导出格式参考（Apache-2.0），落盘改为 AES-GCM 加密",
+        note = "密码管理的条目模型与交互参考（Apache-2.0），解锁改为系统验证，落盘改为 AES-GCM 加密",
     ),
     Source(
         display = "laoma528/awesome-zhuiju-free",

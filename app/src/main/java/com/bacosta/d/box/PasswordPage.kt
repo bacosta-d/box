@@ -1,22 +1,23 @@
 package com.bacosta.d.box
 
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,8 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,20 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.password.PasswordCrypto
 import com.bacosta.d.box.password.PasswordEntry
@@ -91,131 +85,170 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.crypto.SecretKey
-import kotlin.math.abs
 
 /**
- * 密码管理：交互与数据格式参考 GTDaven/MyPassword（Apache-2.0）。
+ * 密码管理：交互与条目模型参考 GTDaven/MyPassword（Apache-2.0）。
  *
- * 保留原版的九宫格图案解锁、密码条目（标题 / 用户名 / 密码 / 备注 / 置顶）
- * 与 .mp 导入导出；落盘改为图案派生密钥的 AES-256-GCM 加密，图案本身不存库。
- * 页面退出即丢弃内存中的密钥，下次进来重新画图案。
+ * 打开页面先调用系统锁屏验证（指纹 / 面容 / PIN / 图案 / 密码），验证通过后
+ * 再用 Android Keystore 里的主密钥解密本地密码库；数据库字段用 AES-256-GCM
+ * 加密，只保存在本机。备份格式改为通用的 CSV。
  */
 @Composable
 fun PasswordPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var configured by remember { mutableStateOf(PasswordCrypto.isConfigured(context)) }
     var unlockedKey by remember { mutableStateOf<SecretKey?>(null) }
     val activeKey = unlockedKey
     if (activeKey == null) {
-        key(configured) {
-            PasswordLockScreen(
-                configured = configured,
-                onBack = onBack,
-                onUnlocked = { key ->
-                    configured = true
-                    unlockedKey = key
-                },
-                onReset = {
-                    configured = false
-                    unlockedKey = null
-                },
-            )
-        }
+        PasswordLockScreen(
+            onBack = onBack,
+            onUnlocked = { unlockedKey = it },
+        )
     } else {
         PasswordVaultScreen(
             key = activeKey,
             onBack = onBack,
             onLock = { unlockedKey = null },
-            onReset = {
-                unlockedKey = null
-                configured = false
-            },
+            onReset = { unlockedKey = null },
         )
     }
 }
 
 @Composable
 private fun PasswordLockScreen(
-    configured: Boolean,
     onBack: () -> Unit,
     onUnlocked: (SecretKey) -> Unit,
-    onReset: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
-    val scope = rememberCoroutineScope()
+    val activity = remember(context) { context.findFragmentActivity() }
+    val latestOnUnlocked by rememberUpdatedState(onUnlocked)
     var busy by remember { mutableStateOf(false) }
-    var firstPattern by remember { mutableStateOf<String?>(null) }
-    var resetToken by remember { mutableIntStateOf(0) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var confirmReset by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var authenticated by remember { mutableStateOf(false) }
+    var useKeyguard by remember { mutableStateOf(false) }
+    var fallbackPending by remember { mutableStateOf(false) }
 
-    fun handlePattern(cells: List<Int>) {
-        if (busy) return
-        val code = PasswordCrypto.patternCode(cells)
-        if (!configured) {
-            val first = firstPattern
-            if (first == null) {
-                firstPattern = code
-                failed = false
-                message = "请再画一次相同的图案"
-                resetToken++
-            } else if (first == code) {
-                busy = true
-                message = null
-                scope.launch {
-                    val result = runCatching {
-                        withContext(Dispatchers.IO) { PasswordCrypto.createAuth(context, cells) }
-                    }
-                    busy = false
-                    result.onSuccess { key -> onUnlocked(key) }
-                        .onFailure {
-                            firstPattern = null
-                            failed = true
-                            message = "创建失败，请重试"
-                            resetToken++
-                        }
-                }
-            } else {
-                firstPattern = null
-                failed = true
-                message = "两次图案不一致，请重新设置"
-                resetToken++
-            }
+    val keyguardLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            error = null
+            authenticated = true
         } else {
-            busy = true
-            message = null
-            scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { PasswordCrypto.unlock(context, cells) }.getOrNull()
-                }
-                busy = false
-                if (result != null) {
-                    onUnlocked(result)
-                } else {
-                    failed = true
-                    message = "图案不正确，请重试"
-                    resetToken++
-                }
-            }
+            error = "已取消系统解锁"
         }
     }
 
-    val title = when {
-        !configured && firstPattern == null -> "设置解锁图案"
-        !configured -> "再画一次"
-        else -> "绘制图案解锁"
+    LaunchedEffect(authenticated) {
+        if (!authenticated) return@LaunchedEffect
+        authenticated = false
+        busy = true
+        val result = runCatching {
+            withContext(Dispatchers.IO) { PasswordCrypto.ensureKey(context) }
+        }
+        busy = false
+        result.onSuccess { key -> latestOnUnlocked(key) }
+            .onFailure { error = "初始化密钥失败：${it.message ?: "未知错误"}" }
     }
-    val subtitle = if (configured) {
-        "画对图案才能解密密码库"
-    } else {
-        "图案会派生 AES-256 密钥，用来加密库里的所有密码"
+
+    @Suppress("DEPRECATION")
+    fun launchKeyguard() {
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (keyguard == null || !keyguard.isDeviceSecure) {
+            error = "请先在系统设置里设置锁屏密码、图案或指纹"
+            return
+        }
+        val intent = keyguard.createConfirmDeviceCredentialIntent(
+            "解锁密码库",
+            "验证系统锁屏以查看保存的密码",
+        )
+        if (intent == null) {
+            error = "当前系统不支持锁屏验证"
+        } else {
+            error = null
+            runCatching { keyguardLauncher.launch(intent) }
+                .onFailure { error = "无法打开系统解锁：${it.message ?: "未知错误"}" }
+        }
+    }
+
+    val canUseBiometric = remember(context) {
+        BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    val prompt = remember(activity) {
+        val host = activity
+        if (host == null) {
+            null
+        } else {
+            BiometricPrompt(
+                host,
+                ContextCompat.getMainExecutor(context),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        error = null
+                        authenticated = true
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        val canceled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                            errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                            errorCode == BiometricPrompt.ERROR_CANCELED
+                        error = if (canceled) "已取消系统解锁" else errString.toString()
+                        if (!canceled) {
+                            useKeyguard = true
+                            fallbackPending = true
+                        }
+                    }
+
+                    override fun onAuthenticationFailed() {
+                        // 单次识别失败时系统对话框仍会留在屏幕上等待重试。
+                    }
+                },
+            )
+        }
+    }
+
+    val promptInfo = remember {
+        BiometricPrompt.PromptInfo.Builder()
+            .setTitle("解锁密码库")
+            .setSubtitle("使用系统锁屏验证身份")
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+            .build()
+    }
+
+    LaunchedEffect(fallbackPending) {
+        if (fallbackPending) {
+            fallbackPending = false
+            launchKeyguard()
+        }
+    }
+
+    fun requestSystemUnlock() {
+        if (busy) return
+        error = null
+        if (useKeyguard || !canUseBiometric || prompt == null) {
+            launchKeyguard()
+        } else {
+            runCatching { prompt.authenticate(promptInfo) }
+                .onFailure {
+                    useKeyguard = true
+                    launchKeyguard()
+                }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        requestSystemUnlock()
     }
 
     PrismScaffold(
         title = "密码管理",
-        subtitle = "图案解锁",
+        subtitle = "系统解锁",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
@@ -226,7 +259,7 @@ private fun PasswordLockScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(28.dp))
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -243,245 +276,60 @@ private fun PasswordLockScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = title,
+                text = "验证系统锁屏",
                 style = PrismType.Title3,
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = subtitle,
+                text = "验证通过后打开密码库；数据由 Android Keystore 密钥加密，只保存在本机。",
                 style = PrismType.Footnote,
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp),
             )
-            Spacer(Modifier.height(16.dp))
-            PatternLock(
+            Spacer(Modifier.height(32.dp))
+            PrismButton(
+                text = if (busy) "解锁中…" else "系统解锁",
                 enabled = !busy,
-                resetToken = resetToken,
-                onPattern = ::handlePattern,
-                onTooShort = {
-                    failed = true
-                    message = "至少连接 4 个点"
-                    resetToken++
-                },
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = when {
-                    busy -> "验证中…"
-                    message != null -> message.orEmpty()
-                    else -> "至少连接 4 个点"
-                },
-                style = PrismType.Footnote,
-                color = if (failed) colors.error else colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                onClick = { requestSystemUnlock() },
                 modifier = Modifier
-                    .heightIn(min = 24.dp)
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 48.dp)
+                    .fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
-            if (configured) {
-                BoxInlineAction("忘记图案？重置密码库") { confirmReset = true }
-                Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
+            BoxInlineAction("改用锁屏密码验证") { launchKeyguard() }
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "图案不会上传也无法找回；重置会清空图案和全部密码。",
-                    style = PrismType.Caption1,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                )
-            } else {
-                Text(
-                    text = "密码只保存在本机，图案和密钥不会上传。忘记图案无法找回，只能清空密码库。",
-                    style = PrismType.Caption1,
-                    color = colors.onSurfaceVariant,
+                    text = error.orEmpty(),
+                    style = PrismType.Footnote,
+                    color = colors.error,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )
             }
+            Spacer(Modifier.height(28.dp))
+            Text(
+                text = "系统验证由 Android 提供，密码库内容不会上传。",
+                style = PrismType.Caption1,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
             Spacer(Modifier.height(24.dp))
         }
     }
-
-    if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("重置密码库？") },
-            text = { Text("将删除解锁图案和全部密码，且无法恢复。") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmReset = false
-                        if (busy) return@TextButton
-                        busy = true
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    PasswordStore(context).use { it.wipe() }
-                                    PasswordCrypto.resetAuth(context)
-                                }
-                            }
-                            busy = false
-                            onReset()
-                        }
-                    },
-                ) { Text("清空全部", color = colors.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) { Text("取消") }
-            },
-        )
-    }
 }
 
-@Composable
-private fun PatternLock(
-    enabled: Boolean,
-    resetToken: Int,
-    onPattern: (List<Int>) -> Unit,
-    onTooShort: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalPrismColors.current
-    var selected by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var pointer by remember { mutableStateOf<Offset?>(null) }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val currentEnabled by rememberUpdatedState(enabled)
-    val currentOnPattern by rememberUpdatedState(onPattern)
-    val currentOnTooShort by rememberUpdatedState(onTooShort)
-
-    LaunchedEffect(resetToken) {
-        selected = emptyList()
-        pointer = null
+private fun Context.findFragmentActivity(): FragmentActivity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is FragmentActivity) return current
+        current = current.baseContext
     }
-
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .onSizeChanged { size = it }
-            .semantics { contentDescription = "九宫格解锁图案" }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    if (!currentEnabled) {
-                        down.consume()
-                        return@awaitEachGesture
-                    }
-                    selected = emptyList()
-                    pointer = null
-                    val firstHit = hitCell(down.position, size)
-                    if (firstHit >= 0) {
-                        selected = listOf(firstHit)
-                        pointer = down.position
-                    }
-                    down.consume()
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            change.consume()
-                            break
-                        }
-                        pointer = change.position
-                        val hit = hitCell(change.position, size)
-                        if (hit >= 0 && hit !in selected) {
-                            val next = selected.toMutableList()
-                            val last = next.lastOrNull()
-                            if (last != null) {
-                                val mid = middleCell(last, hit)
-                                if (mid != null && mid !in next) next.add(mid)
-                            }
-                            if (hit !in next) next.add(hit)
-                            selected = next
-                        }
-                        change.consume()
-                    }
-                    val result = selected
-                    pointer = null
-                    if (result.isNotEmpty()) {
-                        if (result.size >= 4) currentOnPattern(result) else currentOnTooShort()
-                    }
-                }
-            },
-    ) {
-        val width = this.size.width
-        val step = width / 3f
-        val dots = (0..8).map { index ->
-            Offset((index % 3 + 0.5f) * step, (index / 3 + 0.5f) * step)
-        }
-        val stroke = 4.dp.toPx()
-        for (i in 0 until selected.size - 1) {
-            drawLine(
-                color = colors.primary,
-                start = dots[selected[i]],
-                end = dots[selected[i + 1]],
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        val last = selected.lastOrNull()
-        val current = pointer
-        if (last != null && current != null) {
-            drawLine(
-                color = colors.primary.copy(alpha = 0.55f),
-                start = dots[last],
-                end = current,
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        for (index in 0..8) {
-            if (index in selected) {
-                drawCircle(
-                    color = colors.primary.copy(alpha = 0.16f),
-                    radius = width * 0.075f,
-                    center = dots[index],
-                )
-                drawCircle(
-                    color = colors.primary,
-                    radius = width * 0.03f,
-                    center = dots[index],
-                )
-            } else {
-                drawCircle(
-                    color = colors.onSurfaceVariant.copy(alpha = 0.35f),
-                    radius = width * 0.03f,
-                    center = dots[index],
-                )
-            }
-        }
-    }
-}
-
-private fun hitCell(position: Offset, size: IntSize): Int {
-    if (size.width <= 0 || size.height <= 0) return -1
-    val step = size.width / 3f
-    val radius = size.width * 0.13f
-    for (index in 0..8) {
-        val cx = (index % 3 + 0.5f) * step
-        val cy = (index / 3 + 0.5f) * step
-        val dx = position.x - cx
-        val dy = position.y - cy
-        if (dx * dx + dy * dy <= radius * radius) return index
-    }
-    return -1
-}
-
-/** 滑过中间点时补上被跨过的点（和 Android 图案锁的习惯一致）。 */
-private fun middleCell(from: Int, to: Int): Int? {
-    val fr = from / 3
-    val fc = from % 3
-    val tr = to / 3
-    val tc = to % 3
-    val dr = fr - tr
-    val dc = fc - tc
-    if (dr % 2 != 0 || dc % 2 != 0) return null
-    if (abs(dr) != 2 && abs(dc) != 2) return null
-    return ((fr + tr) / 2) * 3 + ((fc + tc) / 2)
+    return null
 }
 
 @Composable
@@ -536,8 +384,8 @@ private fun PasswordVaultScreen(
                     val dir = BoxPaths.ensureDir(BoxPaths.sub(context, "password"))
                         ?: error("无法创建输出目录")
                     val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-                    val file = File(dir, "mypassword-$stamp.mp")
-                    val exported = store.export(key)
+                    val file = File(dir, "passwords-$stamp.csv")
+                    val exported = store.exportCsv(key)
                     file.writeText(exported.text, Charsets.UTF_8)
                     file to exported.count
                 }
@@ -556,7 +404,7 @@ private fun PasswordVaultScreen(
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     store.wipe()
-                    PasswordCrypto.resetAuth(context)
+                    PasswordCrypto.deleteKey()
                 }
             }
             working = false
@@ -577,7 +425,7 @@ private fun PasswordVaultScreen(
                             ?.bufferedReader(Charsets.UTF_8)
                             ?.use { it.readText() }
                             ?: error("读不到所选文件")
-                        store.importText(key, text)
+                        store.importCsv(key, text)
                     }
                 }
                 working = false
@@ -681,7 +529,7 @@ private fun PasswordVaultScreen(
                 entries.isEmpty() -> item(key = "empty") {
                     BoxEmptyState(
                         title = "还没有密码",
-                        message = "点右上角 + 添加第一条，或从菜单导入 MyPassword 的 .mp 备份",
+                        message = "点右上角 + 添加第一条，或从菜单导入 CSV 备份",
                         action = {
                             PrismButton(
                                 text = "添加密码",
@@ -736,7 +584,7 @@ private fun PasswordVaultScreen(
                         }
                     }
                     item(key = "footer") {
-                        PrismListFooter("本地 AES-256-GCM 加密 · 密钥由图案派生，不上传")
+                        PrismListFooter("本地 AES-256-GCM 加密 · 密钥保存在 Android Keystore")
                     }
                 }
             }
@@ -857,10 +705,10 @@ private fun PasswordVaultScreen(
     if (exportConfirm) {
         AlertDialog(
             onDismissRequest = { exportConfirm = false },
-            title = { Text("导出明文备份？") },
+            title = { Text("导出明文 CSV？") },
             text = {
                 Text(
-                    "MyPassword 的 .mp 格式是每行一条的明文 JSON，拿到文件的人可以直接看到所有密码。\n\n" +
+                    "CSV 是明文文件，拿到文件的人可以直接看到所有密码。\n\n" +
                         "保存到：${BoxPaths.sub(context, "password")}",
                 )
             },
@@ -884,7 +732,7 @@ private fun PasswordVaultScreen(
             title = { Text("重置密码库？") },
             text = {
                 Text(
-                    "将删除解锁图案和全部 ${entries.size} 条密码，无法恢复。建议先导出备份。",
+                    "将删除解锁密钥和全部 ${entries.size} 条密码，无法恢复。建议先导出备份。",
                 )
             },
             confirmButton = {
@@ -917,30 +765,30 @@ private fun PasswordMenuSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp),
         ) {
-            PrismSheetHeader(title = "密码库", subtitle = "$count 条记录 · 本地加密存储")
+            PrismSheetHeader(title = "密码库", subtitle = "$count 条记录 · 系统解锁保护")
             PrismListGroup {
                 PrismListRow(
-                    title = "导出备份 (.mp)",
-                    subtitle = "按 MyPassword 格式导出到输出目录的 password/（明文）",
+                    title = "导出 CSV",
+                    subtitle = "导出到输出目录的 password/（明文，导出前会提醒）",
                     enabled = count > 0,
                     showDivider = true,
                     onClick = if (count > 0) onExport else null,
                 )
                 PrismListRow(
-                    title = "导入备份 (.mp)",
-                    subtitle = "支持 MyPassword 导出的、每行一条 JSON 的文件",
+                    title = "导入 CSV",
+                    subtitle = "支持本工具导出的文件及常见表头（标题 / 用户名 / 密码 / 备注）",
                     showDivider = true,
                     onClick = onImport,
                 )
                 PrismListRow(
                     title = "锁定",
-                    subtitle = "清掉内存里的密钥，回到图案解锁",
+                    subtitle = "清掉内存里的密钥，回到系统解锁",
                     showDivider = true,
                     onClick = onLock,
                 )
                 PrismListRow(
                     title = "重置密码库",
-                    subtitle = "删除图案和全部密码，不可恢复",
+                    subtitle = "删除密钥和全部密码，不可恢复",
                     onClick = onReset,
                 )
             }
@@ -1070,7 +918,7 @@ private fun PasswordEditorSheet(
         ) {
             PrismSheetHeader(
                 title = if (entry == null) "添加密码" else "编辑密码",
-                subtitle = "用图案派生的密钥加密保存",
+                subtitle = "使用 Android Keystore 密钥加密保存",
             )
             Column(Modifier.padding(horizontal = 20.dp)) {
                 FieldLabel("标题（必填）")

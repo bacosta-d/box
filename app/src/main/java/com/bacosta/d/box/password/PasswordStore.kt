@@ -5,16 +5,14 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import org.json.JSONObject
 import java.io.Closeable
 import java.security.SecureRandom
 import java.util.Collections
 import javax.crypto.SecretKey
 
 /**
- * 一条密码记录。字段形状与 GTDaven/MyPassword 的 Password 模型一致
- * （标题 / 用户名 / 密码 / 备注 / 创建时间 / 置顶），导出时也沿用它的
- * `.mp` 单行 JSON 字段名，方便两边互相导入。
+ * 一条密码记录：标题 / 用户名 / 密码 / 备注 / 创建时间 / 置顶
+ * （字段模型参考 GTDaven/MyPassword 的 Password）。
  */
 data class PasswordEntry(
     val id: Long = 0,
@@ -88,68 +86,32 @@ class PasswordStore(context: Context) : Closeable {
         helper.writableDatabase.delete("password", "id = ?", arrayOf(id.toString()))
     }
 
-    /**
-     * 按 MyPassword 的 `.mp` 格式导出：每行一条 JSON，字段为
-     * id / createDate / title / userName / password / note / isTop。
-     * 注意这份文件是明文，界面层会在导出前再提醒一次。
-     */
-    fun export(key: SecretKey): PasswordExport {
+    /** 导出为 CSV（标题 / 用户名 / 密码 / 备注 / 置顶 / 创建时间）。 */
+    fun exportCsv(key: SecretKey): PasswordExport {
         val entries = list(key)
-        val text = entries.joinToString("\n") { entry ->
-            JSONObject().apply {
-                put("id", entry.id)
-                put("createDate", entry.createDate)
-                put("title", entry.title)
-                put("userName", entry.userName)
-                put("password", entry.password)
-                put("note", entry.note)
-                put("isTop", entry.isTop)
-            }.toString()
-        }
-        return PasswordExport(entries.size, text)
+        return PasswordExport(entries.size, PasswordCsv.encode(entries))
     }
 
     /**
-     * 导入 `.mp` 文件内容（每行一条 JSON）。标题、用户名、密码都相同的记录
-     * 视为重复并跳过，避免同一份备份导入两次；无法解析的行计入 invalid。
+     * 导入 CSV。标题、用户名、密码都相同的记录视为重复并跳过，避免同一份
+     * 备份导入两次；无法识别的行计入 invalid。
      */
-    fun importText(key: SecretKey, text: String): PasswordImportResult {
+    fun importCsv(key: SecretKey, text: String): PasswordImportResult {
+        val parsed = PasswordCsv.parse(text)
         val existing = list(key)
             .map { Triple(it.title.trim(), it.userName.trim(), it.password) }
             .toMutableSet()
         var imported = 0
         var duplicates = 0
-        var invalid = 0
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
-            for (raw in text.lines()) {
-                val line = raw.trim()
-                if (line.isEmpty()) continue
-                val json = runCatching { JSONObject(line) }.getOrNull()
-                if (json == null) {
-                    invalid++
-                    continue
-                }
-                val title = stringOf(json, "title").ifBlank { "未命名" }
-                val userName = stringOf(json, "userName")
-                val password = stringOf(json, "password")
-                val note = stringOf(json, "note")
-                val identity = Triple(title.trim(), userName.trim(), password)
+            for (entry in parsed.entries) {
+                val identity = Triple(entry.title.trim(), entry.userName.trim(), entry.password)
                 if (!existing.add(identity)) {
                     duplicates++
                     continue
                 }
-                val createDate = json.optLong("createDate", 0L).takeIf { it > 0L }
-                    ?: System.currentTimeMillis()
-                val entry = PasswordEntry(
-                    createDate = createDate,
-                    title = title,
-                    userName = userName,
-                    password = password,
-                    note = note,
-                    isTop = json.optBoolean("isTop", false),
-                )
                 db.insertOrThrow("password", null, valuesOf(key, entry))
                 imported++
             }
@@ -157,10 +119,10 @@ class PasswordStore(context: Context) : Closeable {
         } finally {
             db.endTransaction()
         }
-        return PasswordImportResult(imported, duplicates, invalid)
+        return PasswordImportResult(imported, duplicates, parsed.invalid)
     }
 
-    /** 清空全部记录并删除数据库文件，用于忘记图案后的重置。 */
+    /** 清空全部记录并删除数据库文件，用于重置密码库。 */
     fun wipe() {
         helper.close()
         appContext.deleteDatabase(DB_NAME)
@@ -190,9 +152,6 @@ class PasswordStore(context: Context) : Closeable {
             note = PasswordCrypto.decrypt(key, cursor.getString(cursor.getColumnIndexOrThrow("note")).orEmpty()),
             isTop = cursor.getInt(cursor.getColumnIndexOrThrow("is_top")) == 1,
         )
-
-    private fun stringOf(json: JSONObject, name: String): String =
-        if (!json.has(name) || json.isNull(name)) "" else json.optString(name, "")
 
     companion object {
         private const val DB_NAME = "box_passwords.db"

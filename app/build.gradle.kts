@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 49
-        versionName = "1.9.3"
+        versionCode = 50
+        versionName = "1.9.4"
     }
 
     signingConfigs {
@@ -90,4 +90,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     // collectAsStateWithLifecycle：页面不可见时自动停止收集
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    // 密码管理：调用系统生物识别 / 锁屏凭据解锁
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 }
