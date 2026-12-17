@@ -438,6 +438,16 @@ private fun StatusCard(
         radius = PrismCorners.md,
     ) {
         Column(Modifier.fillMaxWidth()) {
+            // 分段按钮放到卡片顶部，不显示文字标题。
+            PrismSegmentedControl(
+                options = listOf("省电", "均衡", "性能"),
+                // 尚未保存过 CPU 配置时按「均衡」显示，避免误示意当前是省电。
+                selected = if (cpuPreset in 0..2) cpuPreset else 1,
+                onSelect = { if (!cpuPresetBusy) onCpuPreset(it) },
+                modifier = Modifier.padding(horizontal = 6.dp),
+                height = 36.dp,
+            )
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.height(IntrinsicSize.Min)) {
                 StatusCell(
                     label = "Root 状态",
@@ -486,22 +496,6 @@ private fun StatusCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = if (cpuPresetBusy) "CPU 调度 · 应用中…" else "CPU 调度",
-                style = PrismType.Caption2,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Spacer(Modifier.height(6.dp))
-            PrismSegmentedControl(
-                options = listOf("省电", "均衡", "性能"),
-                // 尚未保存过 CPU 配置时按「均衡」显示，避免误示意当前是省电。
-                selected = if (cpuPreset in 0..2) cpuPreset else 1,
-                onSelect = { if (!cpuPresetBusy) onCpuPreset(it) },
-                modifier = Modifier.padding(horizontal = 6.dp),
-                height = 36.dp,
-            )
         }
     }
 }
