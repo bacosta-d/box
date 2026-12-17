@@ -20,7 +20,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 系统异常日志：dropbox、tombstone、logcat 崩溃缓冲区，只读
   - 终端：持久 root shell，命令历史、`adb shell …` 自动去前缀
   - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复，冻结/解冻（`pm suspend`）、导出安装包（base 与 split 进输出目录）、签名指纹与危险权限
-  - 存储分析：只针对内部存储 `/storage/emulated/0`，列 20 MB 以上的大文件、已卸载应用的残留目录（`Android/data|obb`，`Android/media` 单独标「谨慎」）与缩略图/回收站缓存，勾选后批量删除（带确认）；页内「应用缓存」入口按应用统计 cache / code_cache / 外部 cache，单个或批量清理，微信、QQ 只清缓存，`MicroMsg`、`Tencent` 等聊天记录与图片目录一律不碰
+  - 存储分析：按**分类**扫描再一次性清理（分类模型来自 vivo 工具箱的存储清理）——应用缓存、临时文件、缩略图与回收站、系统日志、空文件与空文件夹五类，每类固定扫描口径与删除命令，卡片顶部显示「可清理」，分类逐项勾选、默认全选有内容的项；系统日志只删 log / anr / tombstone / dropbox 里的文件，空文件与空文件夹只在 Download、Documents、Pictures、DCIM、Movies 里动且最多 4 层，缩略图/临时目录整体清空但保留目录本身。另有「已卸载应用残留」（`Android/data|obb`，`Android/media` 单独标「谨慎」）与 20 MB 以上大文件两个逐条确认的列表，清理前弹确认列出清哪些类、能腾多少、哪一类有风险。扫描只读（`du` / `find` / `pm list`），删除走 root 且路径必须落在内部存储或写死的系统日志目录；页内「应用缓存」入口按应用统计 cache / code_cache / 外部 cache，单个或批量清理，微信、QQ 只清缓存，`MicroMsg`、`Tencent` 等聊天记录与图片目录一律不碰
   - 网络诊断：本机接口/网关/DNS、UDP 直连的 DNS 查询（A/AAAA/CNAME）、局域网 1–254 扫描并读 ARP 表、TCP 端口探测
   - 剪贴板与文本：读剪贴板并保留最近 50 条历史；可开启「后台采集」，由 root 把 READ_CLIPBOARD appop 设为 allow 后由前台服务跨应用记录，关闭时复位；JSON 美化/压缩、Base64、URL 编解码
   - 分享保存：在任意应用点「分享」选「保存到工具箱」，点保存即落盘到 box 统一输出路径；支持多文件、任意类型、链接内容下载与纯文本存成 `.txt`；同名文件可自动改名、覆盖或跳过，保存后按设置通知相册（落盘流程参考 Phone Saver，MIT）

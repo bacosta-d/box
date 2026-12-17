@@ -192,7 +192,7 @@ fun ToolsPage(
             ),
             ToolItem(
                 title = "存储分析",
-                subtitle = "大文件、失效目录与应用缓存清理",
+                subtitle = "分类清理、空目录、大文件与应用缓存",
                 category = "系统",
                 icon = Icons.Rounded.Storage,
                 onClick = onOpenStorage,
