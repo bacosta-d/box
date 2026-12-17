@@ -46,8 +46,6 @@ import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Hardware
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Speed
@@ -130,8 +128,6 @@ fun ToolsPage(
     onOpenSpeed: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenNetworkDiag: () -> Unit,
-    onOpenProps: () -> Unit,
-    onOpenHardware: () -> Unit,
     onOpenClipText: () -> Unit,
     onOpenActivityProcess: () -> Unit,
     onOpenFlash: () -> Unit,
@@ -162,7 +158,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenProps, onOpenHardware, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -198,20 +194,6 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.Storage,
                 onClick = onOpenStorage,
-            ),
-            ToolItem(
-                title = "系统属性",
-                subtitle = "build.prop / getprop，resetprop 写入",
-                category = "系统",
-                icon = Icons.Rounded.Tune,
-                onClick = onOpenProps,
-            ),
-            ToolItem(
-                title = "硬件自检",
-                subtitle = "屏幕纯色、触摸画板与传感器实时值",
-                category = "系统",
-                icon = Icons.Rounded.Hardware,
-                onClick = onOpenHardware,
             ),
             ToolItem(
                 title = "Activity 和进程",

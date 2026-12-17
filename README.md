@@ -22,8 +22,6 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 应用管理：卸载（当前用户）、禁用/启用、清除数据、恢复，冻结/解冻（`pm suspend`）、导出安装包（base 与 split 进输出目录）、签名指纹与危险权限
   - 存储分析：只针对内部存储 `/storage/emulated/0`，列 20 MB 以上的大文件、已卸载应用的残留目录（`Android/data|obb`，`Android/media` 单独标「谨慎」）与缩略图/回收站缓存，勾选后批量删除（带确认）；页内「应用缓存」入口按应用统计 cache / code_cache / 外部 cache，单个或批量清理，微信、QQ 只清缓存，`MicroMsg`、`Tencent` 等聊天记录与图片目录一律不碰
   - 网络诊断：本机接口/网关/DNS、UDP 直连的 DNS 查询（A/AAAA/CNAME）、局域网 1–254 扫描并读 ARP 表、TCP 端口探测
-  - 系统属性：`getprop` 全量列表 + 搜索，写入优先 `resetprop`（Magisk），没有就退回 `setprop`
-  - 硬件自检：屏幕纯色、触摸画板、传感器实时值
   - 剪贴板与文本：读剪贴板并保留最近 50 条历史；可开启「后台采集」，由 root 把 READ_CLIPBOARD appop 设为 allow 后由前台服务跨应用记录，关闭时复位；JSON 美化/压缩、Base64、URL 编解码
   - 分享保存：在任意应用点「分享」选「保存到工具箱」，点保存即落盘到 box 统一输出路径；支持多文件、任意类型、链接内容下载与纯文本存成 `.txt`；同名文件可自动改名、覆盖或跳过，保存后按设置通知相册（落盘流程参考 Phone Saver，MIT）
   - 快捷方式：列出没有桌面入口的 exported Activity 并直接打开
