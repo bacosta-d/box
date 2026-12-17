@@ -576,7 +576,7 @@ fun ToolCard(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = tool.title,
-                        style = PrismType.Caption1Emphasized,
+                        style = PrismType.FootnoteEmphasized,
                         color = colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

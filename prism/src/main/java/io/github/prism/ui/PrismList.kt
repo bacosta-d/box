@@ -63,7 +63,7 @@ fun PrismSectionHeader(
             // 行标题已经是 headline 17/22 w600，两者不能同级。
             Text(
                 text = title,
-                style = titleStyle ?: PrismType.FootnoteEmphasized,
+                style = titleStyle ?: PrismType.SectionTitle,
                 color = colors.onSurfaceVariant,
             )
             if (caption != null) {

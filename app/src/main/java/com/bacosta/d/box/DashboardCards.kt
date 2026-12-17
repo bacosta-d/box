@@ -243,7 +243,7 @@ fun FavoritesCard(
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.Caption1Emphasized,
+                                style = PrismType.FootnoteEmphasized,
                                 color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

@@ -67,8 +67,8 @@ object PrismMetrics {
     val dockHeight = 62.dp
     val dockEdgeMargin = 21.dp
     val dockIcon = 28.dp
-    const val dockLabelSize = 10f
-    const val dockLabelLeading = 13f
+    const val dockLabelSize = 11f
+    const val dockLabelLeading = 14f
     const val dockLensAlpha = 0.08f
 
     /** A search field: 44 in a bar, 48 docked to the bottom of a page. */
