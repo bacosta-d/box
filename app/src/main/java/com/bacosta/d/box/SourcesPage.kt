@@ -61,6 +61,11 @@ private val sources = listOf(
         note = "资源索引「GKD订阅」分类的订阅地址与说明；规则版权归作者",
     ),
     Source(
+        display = "Adpro-Team/GKD_THS_List",
+        url = "https://github.com/Adpro-Team/GKD_THS_List",
+        note = "资源索引「GKD订阅」分类的第三方订阅列表来源（CC BY-NC-SA 4.0）",
+    ),
+    Source(
         display = "skxingyu/lx_music-",
         url = "https://github.com/skxingyu/lx_music-",
         note = "资源索引「洛雪音源」分类的本地音源包与在线音源地址；音源版权归各作者",

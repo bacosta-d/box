@@ -65,6 +65,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [laoma528/awesome-zhuiju-free](https://github.com/laoma528/awesome-zhuiju-free) | 影视资源工具的资源数据与可用性检测结果（CC BY 4.0），应用内保留原始风险标记与来源署名 |
 | [liufuyou/read](https://github.com/liufuyou/read) | 资源索引「阅读」分类的数据来源（CC BY-SA 4.0），书源版权归各作者 |
 | [Lin-arm/GKD_subscription](https://github.com/Lin-arm/GKD_subscription) | 资源索引「GKD订阅」分类的订阅地址与说明，规则版权归作者 |
+| [Adpro-Team/GKD_THS_List](https://github.com/Adpro-Team/GKD_THS_List) | 资源索引「GKD订阅」分类的第三方订阅列表来源（CC BY-NC-SA 4.0） |
 | [skxingyu/lx_music-](https://github.com/skxingyu/lx_music-) | 资源索引「洛雪音源」分类的本地音源包与在线音源地址，音源版权归各作者 |
 | [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
 | [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |

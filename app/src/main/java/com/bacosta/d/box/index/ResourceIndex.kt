@@ -3,8 +3,8 @@ package com.bacosta.d.box.index
 /**
  * 网络资源索引的静态条目。
  *
- * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription 和 skxingyu/lx_music-
- * 的公开页面；只收录入口、订阅地址与说明，不内置规则/音源。
+ * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription、Adpro-Team/GKD_THS_List
+ * 和 skxingyu/lx_music- 的公开页面；只收录入口、订阅地址与说明，不内置规则/音源。
  * 这些资源可能执行 JS 或请求第三方接口，使用前请只选择可信来源。
  */
 
@@ -93,7 +93,6 @@ object ResourceIndex {
             title = "Lin-arm GKD 第三方订阅 · v666",
             summary = "社区续更的 GKD 规则订阅：11 类、1025 个应用、2581 条规则；默认只开启「开屏广告」，其它按需开启。",
             url = "https://gkd-subscription-667.pages.dev/gkd.json5",
-            pageUrl = "https://gkd.li/",
             mirrorUrls = listOf(
                 "https://gkd-subscription-667.pages.dev/gkd.json5",
                 "https://raw.githubusercontent.com/Lin-arm/GKD_subscription/main/dist/gkd.json5",
@@ -108,28 +107,15 @@ object ResourceIndex {
             warning = "国内平台请勿传播；规则开得越多越耗电，也可能拖慢触发。订阅每日 02:30 后更新。",
         ),
         IndexEntry(
-            id = "gkd-repo",
+            id = "gkd-ths-list",
             category = IndexCategory.GKD_SUBSCRIPTION,
-            title = "GKD_subscription 规则仓库",
-            summary = "规则的源文件、Issue 反馈与更新记录；想自己改规则或查适配情况从这里进。",
-            url = "https://github.com/Lin-arm/GKD_subscription",
-            badge = "来源",
-        ),
-        IndexEntry(
-            id = "gkd-releases",
-            category = IndexCategory.GKD_SUBSCRIPTION,
-            title = "GKD 订阅更新日志",
-            summary = "查看最近新增、修复了哪些应用规则；订阅界面的更新版本也在这里。",
-            url = "https://github.com/Lin-arm/GKD_subscription/releases",
-            badge = "更新",
-        ),
-        IndexEntry(
-            id = "gkd-site",
-            category = IndexCategory.GKD_SUBSCRIPTION,
-            title = "GKD 官网 · 使用教程",
-            summary = "安装、无障碍权限、订阅导入、常见问题与 API 文档的官方入口。",
-            url = "https://gkd.li/",
-            badge = "教程",
+            title = "GKD 第三方订阅列表 · Adpro-Team",
+            summary = "汇总 Adpro、AIsouler、奥怪、甘霖、梦念逍遥、九千院、Mrlc 等 GKD 第三方订阅，标注国内源、订阅标识与维护状态。",
+            url = "https://github.com/Adpro-Team/GKD_THS_List",
+            pageUrl = "https://github.com/Adpro-Team/GKD_THS_List/blob/main/importUrlsList.md",
+            count = "7 个订阅",
+            badge = "列表",
+            warning = "订阅标识相同的只能选一个导入；规则由各作者维护，列表遵循 CC BY-NC-SA 4.0。",
         ),
         IndexEntry(
             id = "lx-pack-0912",

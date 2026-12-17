@@ -444,11 +444,13 @@ private fun ResourceIndexDetail(
                         onClick = onImport,
                     )
                 } else if (entry.copyPrimary) {
-                    PrismTonalButton(
-                        text = openLabel(entry),
-                        modifier = Modifier.weight(1f),
-                        onClick = { openIndexUrl(context, entry.openUrl) },
-                    )
+                    if (entry.pageUrl != null) {
+                        PrismTonalButton(
+                            text = openLabel(entry),
+                            modifier = Modifier.weight(1f),
+                            onClick = { openIndexUrl(context, entry.openUrl) },
+                        )
+                    }
                     PrismButton(
                         text = copyLabel(entry),
                         modifier = Modifier.weight(1f),
