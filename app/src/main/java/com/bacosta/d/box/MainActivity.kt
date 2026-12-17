@@ -189,6 +189,9 @@ sealed interface Route {
     data object Zhuiju : Route
     data object ResourceIndex : Route
     data object Password : Route
+    data object AppBackup : Route
+    data object Hosts : Route
+    data object CpuSchedule : Route
 }
 
 @Composable
@@ -403,6 +406,9 @@ fun BoxApp() {
                                 onOpenZhuiju = { route = Route.Zhuiju },
                                 onOpenResourceIndex = { route = Route.ResourceIndex },
                                 onOpenPassword = { route = Route.Password },
+                                onOpenAppBackup = { route = Route.AppBackup },
+                                onOpenHosts = { route = Route.Hosts },
+                                onOpenCpuSchedule = { route = Route.CpuSchedule },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -498,6 +504,21 @@ fun BoxApp() {
                 Route.AppCaches -> {
                     BackHandler { route = Route.Storage }
                     AppCachePage(onBack = { route = Route.Storage })
+                }
+
+                Route.AppBackup -> {
+                    BackHandler { route = Route.Tabs }
+                    AppBackupPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Hosts -> {
+                    BackHandler { route = Route.Tabs }
+                    HostsPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.CpuSchedule -> {
+                    BackHandler { route = Route.Tabs }
+                    CpuSchedulePage(onBack = { route = Route.Tabs })
                 }
 
                 Route.ClipText -> {

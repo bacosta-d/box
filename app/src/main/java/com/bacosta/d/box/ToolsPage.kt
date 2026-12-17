@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AppShortcut
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Inventory
@@ -54,6 +56,7 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Movie
@@ -152,6 +155,9 @@ fun ToolsPage(
     onOpenZhuiju: () -> Unit,
     onOpenResourceIndex: () -> Unit,
     onOpenPassword: () -> Unit,
+    onOpenAppBackup: () -> Unit,
+    onOpenHosts: () -> Unit,
+    onOpenCpuSchedule: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -160,7 +166,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -196,6 +202,27 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.Storage,
                 onClick = onOpenStorage,
+            ),
+            ToolItem(
+                title = "应用备份",
+                subtitle = "打包 /data/data、恢复与 SELinux 修正",
+                category = "系统",
+                icon = Icons.Rounded.Backup,
+                onClick = onOpenAppBackup,
+            ),
+            ToolItem(
+                title = "hosts 去广告",
+                subtitle = "在线规则订阅、备份还原与 systemless 模块",
+                category = "系统",
+                icon = Icons.Rounded.Block,
+                onClick = onOpenHosts,
+            ),
+            ToolItem(
+                title = "CPU 调度",
+                subtitle = "调速器、频率、GPU 与四档预设",
+                category = "系统",
+                icon = Icons.Rounded.Tune,
+                onClick = onOpenCpuSchedule,
             ),
             ToolItem(
                 title = "Activity 和进程",
