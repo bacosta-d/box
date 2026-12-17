@@ -37,10 +37,6 @@ import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
-import io.github.prism.ui.PrismColors
-import io.github.prism.ui.PrismPalettes
-import io.github.prism.ui.PrismSeeds
-import io.github.prism.ui.hct.Hct
 import kotlinx.coroutines.launch
 
 /**
@@ -230,7 +226,7 @@ fun FavoritesCard(
                 rowTools.forEach { tool ->
                     PrismCard(
                         modifier = Modifier.weight(1f),
-                        padding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+                        padding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                         radius = PrismCorners.md,
                         onClick = { onOpenTool(tool) },
                     ) {
@@ -239,11 +235,11 @@ fun FavoritesCard(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            ToolIcon(tool = tool)
-                            Spacer(Modifier.height(6.dp))
+                            ToolIconTile(tool = tool, size = 42.dp)
+                            Spacer(Modifier.height(7.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.FootnoteEmphasized,
+                                style = PrismType.Footnote,
                                 color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -255,75 +251,6 @@ fun FavoritesCard(
                 repeat(4 - rowTools.size) { Spacer(Modifier.weight(1f)) }
             }
             if (rowIndex != rows.lastIndex) Spacer(Modifier.height(6.dp))
-        }
-    }
-}
-
-/**
- * 工具箱 / 面板收藏卡里的工具图标：只画原色图标，不带背景色块。
- *
- * 颜色不按分类、也不按工具名称算，而是从「设置 → 主题色」那 30 枚原色里随机派发：
- * 每次启动重新洗牌，同一次运行内每个工具的颜色保持稳定（滚动、切页、排序都不会变）。
- */
-@Composable
-fun ToolIcon(
-    tool: ToolItem,
-    size: androidx.compose.ui.unit.Dp = 24.dp,
-    tint: Color? = null,
-) {
-    val dark = LocalPrismColors.current.dark
-    val fallback = remember(tool.title, dark) { ToolAccent.of(tool.title, dark).second }
-    Icon(
-        tool.icon,
-        contentDescription = null,
-        tint = tint ?: fallback,
-        modifier = Modifier.size(size),
-    )
-}
-
-/** 工具当前的强调色（收藏折角等地方要用）。 */
-fun toolAccent(title: String, dark: Boolean): Color = ToolAccent.of(title, dark).second
-
-private object ToolAccent {
-    /** 主题色设置里的 30 枚：8 枚预设 + 22 枚自定义（18 个色相 + 灰 / 黑 / 白 / 淡蓝）。 */
-    private val pool: List<Color> by lazy {
-        PrismPalettes.all.map { it.seed } + PrismSeeds.swatches()
-    }
-
-    /** 每次启动洗一次牌：进程内固定，重启后换一组。 */
-    private val order: List<Color> = pool.shuffled()
-    private val seeds = LinkedHashMap<String, Color>()
-    private var next = 0
-
-    @Synchronized
-    fun of(title: String, dark: Boolean): Pair<Color, Color> {
-        // 颜色只跟「第一次出现」有关，与工具名无关；工具名只是记住分到了哪枚
-        val seed = seeds.getOrPut(title) {
-            order[next++ % order.size]
-        }
-        return chip(seed, dark)
-    }
-
-    /** 图标用原色，底色用同色相的淡彩；暗色主题下反过来压暗底色、提亮图标。 */
-    private fun chip(seed: Color, dark: Boolean): Pair<Color, Color> {
-        val hct = Hct.fromInt(seed.toArgb())
-        return if (dark) {
-            val fill = Color(Hct.from(hct.hue, hct.chroma, 30.0).toInt())
-            val ink = if (hct.tone <= 20.0) {
-                Color(Hct.from(hct.hue, hct.chroma, 78.0).toInt())
-            } else {
-                seed
-            }
-            fill to ink
-        } else {
-            val fill = Color(Hct.from(hct.hue, hct.chroma, 92.0).toInt())
-            // 白、浅黄这类原色落在淡底上看不清，压一档再画图标
-            val ink = if (hct.tone >= 82.0) {
-                Color(Hct.from(hct.hue, hct.chroma, 55.0).toInt())
-            } else {
-                seed
-            }
-            fill to ink
         }
     }
 }

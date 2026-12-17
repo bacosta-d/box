@@ -11,10 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +66,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +84,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
@@ -97,6 +104,103 @@ data class ToolItem(
     val icon: ImageVector,
     val onClick: () -> Unit,
 )
+
+/**
+ * vivo 工具箱式工具图标：圆角方块 + 左上到右下的渐变色底 + 白色图形。
+ * 渐变取 vivo 工具箱首页/工具页的色对，按工具名固定分配，不随主题或启动变化。
+ */
+private object ToolTint {
+    private val blueIndigo = Color(0xFF4A6CFF) to Color(0xFF7B8CFF)
+    private val cyanBlue = Color(0xFF22D3EE) to Color(0xFF3B82F6)
+    private val purpleMagenta = Color(0xFF9B5CFF) to Color(0xFFD946EF)
+    private val greenTeal = Color(0xFF2ED08A) to Color(0xFF10B981)
+    private val orangeAmber = Color(0xFFFFB020) to Color(0xFFF97316)
+    private val redPink = Color(0xFFFF5C6C) to Color(0xFFEC4899)
+    private val cyanIndigo = Color(0xFF06B6D4) to Color(0xFF6366F1)
+    private val violetIndigo = Color(0xFF8B5CF6) to Color(0xFF4A6CFF)
+    private val purpleIndigo = Color(0xFFA78BFA) to Color(0xFF6366F1)
+    private val greenCyan = Color(0xFF2ED08A) to Color(0xFF0EA5E9)
+    private val skyCyan = Color(0xFF38BDF8) to Color(0xFF22D3EE)
+    private val purpleCyan = Color(0xFFA855F7) to Color(0xFF22D3EE)
+    private val pinkPurple = Color(0xFFF472B6) to Color(0xFFA78BFA)
+    private val amberRed = Color(0xFFF59E0B) to Color(0xFFEF4444)
+    private val emerald = Color(0xFF10B981) to Color(0xFF059669)
+
+    private val fallback = listOf(
+        blueIndigo, cyanBlue, purpleMagenta, greenTeal, orangeAmber, redPink,
+        cyanIndigo, violetIndigo, purpleIndigo, greenCyan, skyCyan, purpleCyan,
+        pinkPurple, amberRed, emerald,
+    )
+
+    fun of(title: String): Pair<Color, Color> = when (title) {
+        "默认应用" -> blueIndigo
+        "系统异常日志" -> redPink
+        "终端" -> redPink
+        "应用管理" -> purpleMagenta
+        "存储分析" -> greenTeal
+        "应用备份" -> purpleIndigo
+        "hosts 去广告" -> emerald
+        "CPU 调度" -> orangeAmber
+        "Activity 和进程" -> cyanIndigo
+        "分区刷写" -> amberRed
+        "文本选中选项" -> purpleMagenta
+        "幽灵模式" -> violetIndigo
+        "临时邮箱" -> cyanBlue
+        "音乐" -> skyCyan
+        "播客" -> purpleCyan
+        "电台" -> pinkPurple
+        "影视资源" -> pinkPurple
+        "rss订阅" -> amberRed
+        "小说" -> greenCyan
+        "GitHub 解析" -> violetIndigo
+        "资源索引" -> greenCyan
+        "云盘解析" -> cyanBlue
+        "视频解析" -> purpleMagenta
+        "Cloudflare 测速" -> cyanBlue
+        "网络诊断" -> cyanIndigo
+        "应用商店" -> orangeAmber
+        "小米主题" -> pinkPurple
+        "局域网会话" -> cyanIndigo
+        "剪贴板与文本" -> blueIndigo
+        "分享保存" -> greenCyan
+        "玻璃 Dock" -> violetIndigo
+        "氢壁纸" -> greenTeal
+        "壁纸图库" -> pinkPurple
+        "开机动画" -> amberRed
+        "密码管理" -> redPink
+        else -> fallback[(title.hashCode() and 0x7fffffff) % fallback.size]
+    }
+}
+
+/** 工具图标底板：48 dp 渐变圆角方块 + 白色中心图形，对应 vivo 工具箱的 iconTile。 */
+@Composable
+fun ToolIconTile(
+    tool: ToolItem,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+) {
+    val (start, end) = remember(tool.title) { ToolTint.of(tool.title) }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(squircle(size * 0.32f))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(start, end),
+                    start = Offset.Zero,
+                    end = Offset.Infinite,
+                ),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = tool.icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.44f),
+        )
+    }
+}
 
 private val categories = listOf("全部", "系统", "网络", "美化", "娱乐", "其他")
 
@@ -532,7 +636,7 @@ fun ToolCard(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    val accent = remember(tool.title, colors.dark) { toolAccent(tool.title, colors.dark) }
+    val foldColor = remember(tool.title) { ToolTint.of(tool.title).second }
     val shape = squircle(PrismCorners.md)
     // 卡片取「页面上一层」的填充（浅色下是近白），不然在灰底上只剩一颗悬空的图标。
     val fill = LocalPrismSurface.current.next.colorOf(colors)
@@ -556,7 +660,7 @@ fun ToolCard(
             shape = shape,
             modifier = modifier
                 .fillMaxWidth()
-                .height(92.dp)
+                .heightIn(min = 96.dp)
                 .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor),
             fill = fill,
             pressScale = 0.96f,
@@ -564,19 +668,19 @@ fun ToolCard(
             onClick = onClick,
             onLongClick = longPress,
         ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 4.dp, vertical = 9.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    ToolIcon(tool = tool, size = 26.dp, tint = accent)
-                    Spacer(Modifier.height(6.dp))
+                    ToolIconTile(tool = tool, size = 48.dp)
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         text = tool.title,
-                        style = PrismType.FootnoteEmphasized,
+                        style = PrismType.Footnote,
                         color = colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -593,7 +697,7 @@ fun ToolCard(
                             lineTo(edge, edge)
                             close()
                         }
-                        drawPath(fold, accent)
+                        drawPath(fold, foldColor)
                     }
                 }
             }
