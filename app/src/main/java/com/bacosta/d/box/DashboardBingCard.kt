@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -262,15 +259,6 @@ fun BingCard(active: Boolean, onOpenGallery: () -> Unit) {
     }
 
     DashboardCard(
-        title = "每日必应",
-        icon = {
-            Icon(
-                Icons.Rounded.Image,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        },
         modifier = Modifier.padding(horizontal = 16.dp),
         fullBleed = true,
     ) {

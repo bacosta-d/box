@@ -99,11 +99,6 @@ class BoxPrefs(context: Context) {
         get() = sp.getString("default_dns", "").orEmpty()
         set(value) = sp.edit().putString("default_dns", value.trim()).apply()
 
-    /** 面板页是否显示卡片名称（标题行）；默认隐藏。 */
-    var showDashboardCardNames: Boolean
-        get() = sp.getBoolean("show_dashboard_card_names", false)
-        set(value) = sp.edit().putBoolean("show_dashboard_card_names", value).apply()
-
     /** 上次成功检查更新的时间（毫秒时间戳），0 = 从没检查过。 */
     var lastUpdateCheckMs: Long
         get() = sp.getLong("last_update_check_ms", 0L)

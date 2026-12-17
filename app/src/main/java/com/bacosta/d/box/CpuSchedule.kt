@@ -12,7 +12,7 @@ import java.util.Locale
  * CPU 调度的纯逻辑：读拓扑、套预设、写节点并回读、出厂快照、Uperf 机型库、
  * 开机脚本与守护回写。界面在 [CpuSchedulePage]，这里不依赖 Compose。
  *
- * 移植自 vivo 工具箱的 CPU 调度（Cpu / Gpu / Uperf），节点路径与预设口径保持一致；
+ * 移植自 vivo 工具箱的 CPU 调度（Cpu / Uperf），节点路径与预设口径保持一致；
  * 守护服务与开机重放复用同一套 [enforce] / [replay]。
  */
 internal object CpuSchedule {
@@ -56,19 +56,6 @@ internal object CpuSchedule {
         Preset("性能", "schedutil 满频，响应优先", "performance", 0.4f, 1f),
         Preset("满血", "锁定最高频，跑分/游戏", "performance", 1f, 1f),
     )
-
-    data class GpuInfo(
-        val dir: String,
-        val cur: Long,
-        val min: Long,
-        val max: Long,
-        val gov: String,
-        val availGov: String,
-        val freqs: LongArray,
-    ) {
-        val valid: Boolean get() = dir.isNotEmpty()
-        fun range(): String = if (min <= 0 || max <= 0) "未暴露" else "${mhz(min)} – ${mhz(max)} MHz"
-    }
 
     data class UperfCluster(val nr: Int, val sweet: Float, val plain: Float, val free: Float, val typical: Float)
 
@@ -259,54 +246,6 @@ internal object CpuSchedule {
             }
         }
         return "尚未保存配置"
-    }
-
-    // ---------------------------------------------------------------- GPU
-
-    private val GPU_DIRS = listOf(
-        "/sys/class/kgsl/kgsl-3d0/devfreq",
-        "/sys/class/devfreq/gpufreq",
-        "/sys/class/devfreq/5000000.mali",
-        "/sys/class/devfreq/13000000.mali",
-        "/sys/class/devfreq/mali",
-        "/sys/kernel/gpu",
-    )
-
-    fun readGpu(): GpuInfo {
-        for (dir in GPU_DIRS) {
-            val cur = readText("$dir/cur_freq")
-            val max = readText("$dir/max_freq")
-            if (cur.isNotEmpty() || max.isNotEmpty()) {
-                return GpuInfo(
-                    dir = dir,
-                    cur = num(cur),
-                    min = num(readText("$dir/min_freq")),
-                    max = num(max),
-                    gov = readText("$dir/governor"),
-                    availGov = readText("$dir/available_governors"),
-                    freqs = parseFreqs(readText("$dir/available_frequencies")),
-                )
-            }
-        }
-        return GpuInfo("", 0, 0, 0, "", "", LongArray(0))
-    }
-
-    fun setGpuMax(khz: Long): String? {
-        val info = readGpu()
-        if (!info.valid) return "没有找到 GPU 频率节点。"
-        val path = "${info.dir}/max_freq"
-        Root.exec("echo $khz > ${BoxShell.quote(path)} 2>/dev/null", 10_000)
-        val back = readText(path)
-        return if (num(back) == khz) null else "写入后回读是 ${back.ifEmpty { "空" }}，节点拒绝了这次写入。"
-    }
-
-    fun setGpuGovernor(gov: String): String? {
-        val info = readGpu()
-        if (!info.valid) return "没有找到 GPU 节点。"
-        val path = "${info.dir}/governor"
-        Root.exec("echo ${BoxShell.quote(gov)} > ${BoxShell.quote(path)} 2>/dev/null", 10_000)
-        val back = readText(path)
-        return if (back.trim() == gov) null else "写入后回读是 ${back.ifEmpty { "空" }}，调速器未能切换。"
     }
 
     private fun readText(path: String): String {

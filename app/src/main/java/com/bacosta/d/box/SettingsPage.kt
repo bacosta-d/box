@@ -96,8 +96,6 @@ fun SettingsPage(
     onPureBlack: (Boolean) -> Unit,
     glassDock: Boolean,
     onGlassDock: (Boolean) -> Unit,
-    showDashboardCardNames: Boolean,
-    onShowDashboardCardNames: (Boolean) -> Unit,
     onOpenSources: () -> Unit,
     onOpenDownloadCenter: (String) -> Unit,
     outputDir: String,
@@ -198,12 +196,6 @@ fun SettingsPage(
                         checked = glassDock,
                         onCheckedChange = onGlassDock,
                         showDivider = true,
-                    )
-                    PrismToggleRow(
-                        title = "显示面板卡片名称",
-                        leading = { BoxLeadingGlyph(Icons.AutoMirrored.Rounded.Article) },
-                        checked = showDashboardCardNames,
-                        onCheckedChange = onShowDashboardCardNames,
                     )
                 }
             }

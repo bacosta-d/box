@@ -123,13 +123,12 @@ private fun backupApp(pkg: String, context: Context): String {
         "已备份 ${BoxFormat.bytes(size)}"
     } else {
         val code = Regex("TAR=(\\d+)").find(out)?.groupValues?.get(1) ?: "?"
-        "备份失败（tar 退出码 $code），可能是空间不足、SELinux 拦截或包名不存在"
+        "备份失败（tar 退出码 $code），可能是空间不足或包名不存在"
     }
 }
 
 /**
- * 恢复：`tar -xzf <归档> -C /data/data/`，再按当前包的 uid 改属主、
- * `restorecon -R` 修 SELinux 上下文（不改上下文，应用可能因 avc denied 直接闪退）。
+ * 恢复：`tar -xzf <归档> -C /data/data/`，再按当前包的 uid 改属主。
  * 成功返回 null。
  */
 private fun restoreApp(archivePath: String, pkg: String): String? {
@@ -140,7 +139,6 @@ private fun restoreApp(archivePath: String, pkg: String): String? {
         append("u=\$(stat -c %u /data/data/").append(BoxShell.quote(pkg)).append(" 2>/dev/null); ")
         append("if [ -n \"\$u\" ]; then chown -R \$u:\$u /data/data/").append(BoxShell.quote(pkg))
             .append("; fi; ")
-        append("restorecon -R /data/data/").append(BoxShell.quote(pkg)).append(" 2>/dev/null; ")
         append("echo DONE")
     }
     val out = Root.exec(cmd, 600_000)
@@ -199,8 +197,8 @@ private sealed interface BackupAction {
 }
 
 /**
- * 应用备份：把 `/data/data/<包名>` 打包成 tar.gz 存到输出目录，恢复时修正属主与
- * SELinux 上下文；另有只读导出 boot 分区作备份。
+ * 应用备份：把 `/data/data/<包名>` 打包成 tar.gz 存到输出目录，恢复时修正属主；
+ * 另有只读导出 boot 分区作备份。
  *
  * 功能移植自 vivo 工具箱的「应用数据备份」，界面按 box 的 prism 风格重写。
  */
@@ -216,7 +214,6 @@ fun AppBackupPage(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
-    var manual by remember { mutableStateOf(false) }
     var action by remember { mutableStateOf<BackupAction?>(null) }
     var restoring by remember { mutableStateOf<BackupArchive?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -245,7 +242,7 @@ fun AppBackupPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "应用备份",
-        subtitle = busy ?: "/data/data 打包 · 恢复与 SELinux 修正",
+        subtitle = busy ?: "/data/data 打包 · 恢复",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { reload++ } },
@@ -274,11 +271,6 @@ fun AppBackupPage(onBack: () -> Unit) {
                             text = "从应用列表选",
                             modifier = Modifier.weight(1f),
                             onClick = { picker = true },
-                        )
-                        PrismTonalButton(
-                            text = "手动输入",
-                            modifier = Modifier.weight(1f),
-                            onClick = { manual = true },
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -335,7 +327,7 @@ fun AppBackupPage(onBack: () -> Unit) {
             item {
                 PrismListFooter(
                     "备份会先强制停止应用再打包，只含内部数据（/data/data），不含图片等外部目录。" +
-                        "恢复会覆盖当前数据并修正属主与 SELinux 上下文；跨 Android 大版本恢复可能不兼容，" +
+                        "恢复会覆盖当前数据并修正属主；跨 Android 大版本恢复可能不兼容，" +
                         "仍闪退时去系统设置里清除该应用数据。",
                 )
                 Spacer(Modifier.height(16.dp))
@@ -351,16 +343,6 @@ fun AppBackupPage(onBack: () -> Unit) {
                 pkg = it.pkg
                 picker = false
             },
-        )
-    }
-
-    if (manual) {
-        PkgInputSheet(
-            title = "输入包名",
-            subtitle = "例如 com.example.app",
-            initial = pkg,
-            onDismiss = { manual = false },
-            onConfirm = { pkg = it; manual = false },
         )
     }
 
@@ -444,37 +426,6 @@ private fun AppPickerSheet(
     }
 }
 
-/** 输入包名的小 sheet；包名只允许字母、数字、下划线和点。 */
-@Composable
-private fun PkgInputSheet(
-    title: String,
-    subtitle: String,
-    initial: String,
-    confirmText: String = "确定",
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var input by remember { mutableStateOf(initial) }
-    PrismModalSheet(onDismissRequest = onDismiss) {
-        PrismSheetHeader(title = title, subtitle = subtitle)
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            PrismSearchField(
-                value = input,
-                onValueChange = { input = it },
-                placeholder = "com.example.app",
-            )
-            Spacer(Modifier.height(12.dp))
-            PrismButton(
-                text = confirmText,
-                enabled = PKG_RE.matches(input.trim()),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onConfirm(input.trim()) },
-            )
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
 @Composable
 private fun RestoreSheet(
     archive: BackupArchive,
@@ -499,7 +450,7 @@ private fun RestoreSheet(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "会覆盖该应用当前数据并强制停止它；完成后自动修正属主与 SELinux 上下文。" +
+                "会覆盖该应用当前数据并强制停止它；完成后自动修正属主。" +
                     "跨 Android 大版本恢复可能不兼容，仍闪退时去系统设置里清除该应用数据。",
                 style = PrismType.Footnote,
                 color = LocalPrismColors.current.onSurfaceVariant,

@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -139,15 +137,6 @@ fun ParseCard(
     }
 
     DashboardCard(
-        title = "万能解析",
-        icon = {
-            Icon(
-                Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        },
         modifier = Modifier.padding(horizontal = 16.dp),
         fullBleed = true,
     ) {
@@ -215,15 +204,6 @@ fun FavoritesCard(
     val colors = LocalPrismColors.current
     if (tools.isEmpty()) {
         DashboardCard(
-            title = "工具收藏",
-            icon = {
-                Icon(
-                    Icons.Rounded.Star,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            },
             modifier = Modifier.padding(horizontal = 16.dp),
             padding = PaddingValues(16.dp),
         ) {

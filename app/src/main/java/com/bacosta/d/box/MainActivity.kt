@@ -259,7 +259,6 @@ fun BoxApp() {
     var customSeed by remember { mutableIntStateOf(prefs.customSeed) }
     var pureBlack by remember { mutableStateOf(prefs.pureBlack) }
     var glassDock by remember { mutableStateOf(prefs.glassDock) }
-    var showDashboardCardNames by remember { mutableStateOf(prefs.showDashboardCardNames) }
 
     val systemDark = isSystemInDarkThemeCompat()
     val dark = when (themeMode) {
@@ -374,7 +373,6 @@ fun BoxApp() {
                                     if (title == null) tab = 1 else mainScrollWanted.value = title
                                 },
                                 tools = ToolsRegistry.tools,
-                                showCardNames = showDashboardCardNames,
                                 onOpenMusic = { route = Route.Music },
                                 onOpenPodcast = { route = Route.Podcast },
                                 onOpenRadio = { route = Route.Radio },
@@ -439,11 +437,6 @@ fun BoxApp() {
                                 onPureBlack = { pureBlack = it; prefs.pureBlack = it },
                                 glassDock = glassDock,
                                 onGlassDock = { glassDock = it; prefs.glassDock = it },
-                                showDashboardCardNames = showDashboardCardNames,
-                                onShowDashboardCardNames = {
-                                    showDashboardCardNames = it
-                                    prefs.showDashboardCardNames = it
-                                },
                                 onOpenSources = { route = Route.Sources },
                                 onOpenDownloadCenter = { openUpdateDownload(it) },
                                 outputDir = outputDir,

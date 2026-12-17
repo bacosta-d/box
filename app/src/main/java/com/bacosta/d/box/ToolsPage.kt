@@ -205,7 +205,7 @@ fun ToolsPage(
             ),
             ToolItem(
                 title = "应用备份",
-                subtitle = "打包 /data/data、恢复与 SELinux 修正",
+                subtitle = "打包 /data/data、恢复与导出 boot",
                 category = "系统",
                 icon = Icons.Rounded.Backup,
                 onClick = onOpenAppBackup,
@@ -219,7 +219,7 @@ fun ToolsPage(
             ),
             ToolItem(
                 title = "CPU 调度",
-                subtitle = "调速器、频率、GPU 与四档预设",
+                subtitle = "调速器、频率与四档预设",
                 category = "系统",
                 icon = Icons.Rounded.Tune,
                 onClick = onOpenCpuSchedule,

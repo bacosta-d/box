@@ -52,7 +52,6 @@ import java.util.Locale
 
 private data class CpuUi(
     val clusters: List<CpuSchedule.Cluster>,
-    val gpu: CpuSchedule.GpuInfo,
     val uperf: CpuSchedule.UperfProfile?,
     val uperfWhy: String,
     val uperfAligned: Boolean,
@@ -67,7 +66,6 @@ private data class CpuUi(
 private fun loadCpuUi(context: Context): CpuUi {
     val list = CpuSchedule.clusters()
     CpuSchedule.snapshotFactoryIfMissing(context, list)
-    val gpu = CpuSchedule.readGpu()
     val profile = CpuSchedule.detectUperf(context)
     val why = CpuSchedule.uperfWhy(context)
     val aligned = CpuSchedule.uperfAligned(profile, list)
@@ -75,7 +73,6 @@ private fun loadCpuUi(context: Context): CpuUi {
     val prefs = CpuSchedule.prefs(context)
     return CpuUi(
         clusters = list,
-        gpu = gpu,
         uperf = profile,
         uperfWhy = why,
         uperfAligned = aligned,
@@ -98,7 +95,7 @@ private sealed interface CpuAction {
 }
 
 /**
- * CPU 调度：调速器、频率上下限、四档预设、Uperf 机型库参考、GPU 频率、
+ * CPU 调度：调速器、频率上下限、四档预设、Uperf 机型库参考、
  * 开机自动应用与后台守护。
  *
  * 移植自 vivo 工具箱的 CPU 调度页面（CpuActivity / Cpu / Gpu / Uperf），
@@ -118,8 +115,6 @@ fun CpuSchedulePage(onBack: () -> Unit) {
     var clusterMenu by remember { mutableStateOf<CpuSchedule.Cluster?>(null) }
     var pickGovernor by remember { mutableStateOf<CpuSchedule.Cluster?>(null) }
     var pickFreq by remember { mutableStateOf<Pair<CpuSchedule.Cluster, Boolean>?>(null) }
-    var pickGpu by remember { mutableStateOf(false) }
-    var pickGpuGov by remember { mutableStateOf(false) }
     var scriptSheet by remember { mutableStateOf(false) }
     var liveMhz by remember { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
 
@@ -417,39 +412,6 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                     }
                 }
 
-                item { PrismSectionHeader("GPU") }
-                item {
-                    PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        val gpu = current.gpu
-                        if (!gpu.valid) {
-                            Text(
-                                "这台设备没有暴露 GPU 频率节点（kgsl / devfreq 都没找到）",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
-                            )
-                        } else {
-                            Text("GPU · ${gpu.gov.ifEmpty { "调速器未知" }}", style = PrismType.Headline, color = colors.onSurface)
-                            Text(gpu.dir.removePrefix("/sys/class/"), style = PrismType.Caption1, color = colors.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
-                            KeyValue("当前频率", "${CpuSchedule.mhz(gpu.cur)} MHz")
-                            KeyValue("频率范围", gpu.range())
-                            Spacer(Modifier.height(8.dp))
-                            PrismButtonRow {
-                                PrismTonalButton(
-                                    text = "调整最高频率",
-                                    enabled = current.root && gpu.freqs.isNotEmpty() && !busy,
-                                    onClick = { pickGpu = true },
-                                )
-                                PrismTonalButton(
-                                    text = "切换调速器",
-                                    enabled = current.root && gpu.availGov.isNotBlank() && !busy,
-                                    onClick = { pickGpuGov = true },
-                                )
-                            }
-                        }
-                    }
-                }
-
                 item { PrismSectionHeader("重启后保持") }
                 item {
                     PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -676,51 +638,6 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                                 } else {
                                     "写入失败（节点拒绝或没有 ROOT）"
                                 }
-                            }
-                        },
-                    )
-                }
-            }
-        }
-    }
-
-    if (pickGpu) {
-        val gpu = current?.gpu
-        PrismModalSheet(onDismissRequest = { pickGpu = false }) {
-            PrismSheetHeader(title = "GPU 最高频率")
-            LazyColumn(Modifier.fillMaxWidth()) {
-                val freqs = gpu?.freqs?.reversed().orEmpty()
-                items(freqs.size) { i ->
-                    val f = freqs[i]
-                    PrismListRow(
-                        title = "${CpuSchedule.mhz(f)} MHz" + if (f == gpu?.max) "（当前）" else "",
-                        onClick = {
-                            pickGpu = false
-                            runBg("已设置") {
-                                CpuSchedule.setGpuMax(f)?.let { return@runBg it }
-                                "已设为 ${CpuSchedule.mhz(f)} MHz"
-                            }
-                        },
-                    )
-                }
-            }
-        }
-    }
-
-    if (pickGpuGov) {
-        val govs = current?.gpu?.availGov?.trim()?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }.orEmpty()
-        PrismModalSheet(onDismissRequest = { pickGpuGov = false }) {
-            PrismSheetHeader(title = "GPU 调速器")
-            LazyColumn(Modifier.fillMaxWidth()) {
-                items(govs.size) { i ->
-                    val g = govs[i]
-                    PrismListRow(
-                        title = g + if (g == current?.gpu?.gov) "（当前）" else "",
-                        onClick = {
-                            pickGpuGov = false
-                            runBg("已切换为 $g") {
-                                CpuSchedule.setGpuGovernor(g)?.let { return@runBg it }
-                                "已切换为 $g"
                             }
                         },
                     )

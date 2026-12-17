@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DashboardCustomize
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -85,8 +83,6 @@ fun DashboardPage(
     onOpenWallpaperGallery: () -> Unit = {},
     /** 工具箱里的全部工具，收藏卡按这一份渲染。 */
     tools: List<ToolItem> = emptyList(),
-    /** 是否显示卡片名称（设置里的开关，默认 false）。 */
-    showCardNames: Boolean = false,
     /** 音乐卡片：点击进入音乐工具。 */
     onOpenMusic: () -> Unit = {},
     /** 播客卡片：播客在播时点击进入播客工具。 */
@@ -255,7 +251,6 @@ fun DashboardPage(
                         onMoveUp = { moveWidget(index, -1) },
                         onMoveDown = { moveWidget(index, 1) },
                     ) {
-                        CompositionLocalProvider(LocalShowCardNames provides showCardNames) {
                         when (widget) {
                             DashboardWidget.STATUS -> StatusCard(
                                 device = d,
@@ -281,7 +276,6 @@ fun DashboardPage(
                                 onOpenPodcast = onOpenPodcast,
                                 onOpenRadio = onOpenRadio,
                             )
-                        }
                         }
                     }
                 }
@@ -496,8 +490,6 @@ private fun StatusRule(modifier: Modifier = Modifier) {
 private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
     val colors = LocalPrismColors.current
     DashboardCard(
-        title = "实时负载",
-        icon = { Glyph(Icons.AutoMirrored.Rounded.TrendingUp, colors.onSurfaceVariant) },
         modifier = Modifier.padding(horizontal = 16.dp),
         padding = PaddingValues(12.dp),
     ) {
