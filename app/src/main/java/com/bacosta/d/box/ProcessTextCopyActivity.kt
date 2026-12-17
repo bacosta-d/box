@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
+
 
 /**
  * 文本选中菜单里的「复制」选项（由本应用提供，默认禁用，可在「文本选中选项」里启用）。
@@ -30,7 +30,7 @@ class ProcessTextCopyActivity : Activity() {
             cm.setPrimaryClip(ClipData.newPlainText("复制", text))
             // Android 13+ 系统自己会弹「已复制」气泡，低版本才需要 Toast。
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(this, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+                toast(this, "已复制到剪贴板")
             }
         }
 

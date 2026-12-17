@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -188,7 +189,7 @@ fun MetricLine(label: String, value: String, modifier: Modifier = Modifier) {
 fun copyText(context: Context, text: String, label: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(context, "已复制$label", Toast.LENGTH_SHORT).show()
+    toast(context, "已复制$label")
 }
 
 fun toast(context: Context, text: String) {
@@ -202,29 +203,62 @@ fun toast(context: Context, text: String) {
     }
 }
 
-/** 无背景 toast：一段文字浮在悬浮底栏上方，颜色与普通正文一致。 */
+/**
+ * 悬浮 toast：圆角胶囊底色 + 正文，位置在悬浮 Dock 上方 10dp。
+ *
+ * 底部偏移 = 导航栏高度 + Dock 下边距(21dp) + Dock 高度(62dp) + 10dp；
+ * 系统 toast 在底部重力下的 y 偏移是相对底部的向上位移。
+ */
 private fun showToast(context: Context, text: String) {
     val density = context.resources.displayMetrics.density
+    val navBar = runCatching {
+        val res = context.resources
+        val id = res.getIdentifier("navigation_bar_height", "dimen", "android")
+        if (id > 0) res.getDimensionPixelSize(id) else 0
+    }.getOrDefault(0)
+    val bg = GradientDrawable().apply {
+        setColor(themeFloatingColor(context))
+        cornerRadius = 20f * density
+        setStroke((1f * density).toInt().coerceAtLeast(1), themeStrokeColor(context))
+    }
     val view = TextView(context).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
         setTextColor(themeOnSurfaceColor(context))
-        // 去系统默认底色
-        background = null
+        background = bg
+        elevation = 6f * density
         typeface = Typeface.DEFAULT
-        setPadding(0, 0, 0, 0)
+        val padH = (14f * density).toInt()
+        val padV = (8f * density).toInt()
+        setPadding(padH, padV, padH, padV)
+        maxLines = 3
     }
+    val offset = (navBar + (21 + 62 + 10) * density).toInt()
     Toast(context).apply {
         this.view = view
         duration = Toast.LENGTH_SHORT
-        // 抬到悬浮底栏（底部约 108dp）之上
-        setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, (124 * density).toInt())
+        setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, offset)
         show()
     }
 }
 
+/** 按当前主题取浮层底色（与 prism 的 floating 表面一致），供非 Compose 场景使用。 */
+private fun themeFloatingColor(context: Context): Int {
+    val colors = themeColors(context)
+    return (if (colors.dark) colors.surfaceContainerHigh else colors.surfaceBright).toArgb()
+}
+
+/** 按当前主题取描边色（onSurface 14%），供非 Compose 场景使用。 */
+private fun themeStrokeColor(context: Context): Int =
+    themeColors(context).onSurface.copy(alpha = 0.14f).toArgb()
+
 /** 按当前设置算出主题的正文色（onSurface），供非 Compose 场景使用。 */
 private fun themeOnSurfaceColor(context: Context): Int {
+    return themeColors(context).onSurface.toArgb()
+}
+
+/** 按当前设置算出主题配色，供非 Compose 场景使用。 */
+private fun themeColors(context: Context): io.github.prism.ui.PrismColors {
     val prefs = BoxPrefs(context)
     val systemDark = (context.resources.configuration.uiMode and
         Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -236,10 +270,9 @@ private fun themeOnSurfaceColor(context: Context): Int {
     val palette = PrismPalettes.all[prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)]
     val style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)]
     val seed = prefs.customSeed.takeIf { it != 0 }?.let { androidx.compose.ui.graphics.Color(it) }
-    val colors = if (seed != null) {
+    return if (seed != null) {
         PrismSeedColors.of(seed, dark, style, prefs.pureBlack)
     } else {
         PrismSeedColors.of(palette.seed, dark, style, prefs.pureBlack)
     }
-    return colors.onSurface.toArgb()
 }

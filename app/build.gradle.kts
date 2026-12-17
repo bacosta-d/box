@@ -18,8 +18,8 @@ android {
         applicationId = "com.bacosta.d.box"
         minSdk = 26
         targetSdk = 37
-        versionCode = 60
-        versionName = "1.9.14"
+        versionCode = 61
+        versionName = "1.9.15"
     }
 
     signingConfigs {
