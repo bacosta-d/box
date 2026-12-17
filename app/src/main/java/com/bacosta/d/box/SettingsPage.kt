@@ -24,12 +24,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Ballot
 import androidx.compose.material.icons.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Handyman
@@ -262,15 +261,15 @@ fun SettingsPage(
                         onClick = { checkUpdate() },
                     )
                     PrismListRow(
-                        title = "GitHub 仓库",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Code) },
+                        title = "官方主页",
+                        leading = { BoxLeadingGlyph(Icons.Rounded.Public) },
                         showDivider = true,
                         onClick = {
                             runCatching {
                                 context.startActivity(
                                     Intent(
                                         Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/bacosta-d/box"),
+                                        Uri.parse("https://bacosta-d.github.io/box/"),
                                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                 )
                             }
@@ -279,14 +278,7 @@ fun SettingsPage(
                     PrismListRow(
                         title = "代码来源",
                         leading = { BoxLeadingGlyph(Icons.Rounded.Article) },
-                        showDivider = true,
                         onClick = onOpenSources,
-                    )
-                    PrismListRow(
-                        title = "包名",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Android) },
-                        onClick = { copyText(context, "com.bacosta.d.box", "包名") },
-                        trailing = { BoxTrailingValue("com.bacosta.d.box") },
                     )
                 }
                 Spacer(Modifier.height(40.dp))
