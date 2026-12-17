@@ -220,25 +220,6 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
                         onClick = onOpenNovel,
                     )
                 }
-                PrismSectionHeader("数据来源")
-                PrismListGroup {
-                    ResourceIndex.sources.forEachIndexed { index, (name, url) ->
-                        PrismListRow(
-                            title = name,
-                            subtitle = "资源索引来源",
-                            leading = { BoxLeadingGlyph(Icons.Rounded.FolderOpen) },
-                            trailing = {
-                                BoxCopyButton(url, "链接")
-                            },
-                            showDivider = index != ResourceIndex.sources.lastIndex,
-                            onClick = { openIndexUrl(context, url) },
-                        )
-                    }
-                }
-                PrismListFooter(
-                    "各资源版权归原作者；书源、GKD 规则和洛雪音源可能执行脚本或请求第三方接口，" +
-                        "免费额度与可用性也会变化。索引不内置内容，只提供入口与复制。",
-                )
                 Spacer(Modifier.height(36.dp))
             }
         }

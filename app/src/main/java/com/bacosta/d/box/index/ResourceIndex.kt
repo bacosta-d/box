@@ -43,14 +43,6 @@ data class IndexEntry(
 }
 
 object ResourceIndex {
-    const val SOURCE_URL = "https://github.com/liufuyou/read"
-    val sources = listOf(
-        "liufuyou/read" to SOURCE_URL,
-        "Lin-arm/GKD_subscription" to "https://github.com/Lin-arm/GKD_subscription",
-        "skxingyu/lx_music-" to "https://github.com/skxingyu/lx_music-",
-        "AIPMAndy/FreeToken" to "https://github.com/AIPMAndy/FreeToken",
-    )
-
     val entries: List<IndexEntry> = listOf(
         IndexEntry(
             id = "yck-novel",
