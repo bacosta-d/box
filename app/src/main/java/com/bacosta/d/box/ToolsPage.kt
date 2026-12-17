@@ -536,6 +536,8 @@ fun ToolsPage(
                             when (ToolShortcuts.pin(context, tool.title)) {
                                 ToolShortcuts.PinResult.REQUESTED ->
                                     toast(context, "请在系统弹窗中确认快捷方式")
+                                ToolShortcuts.PinResult.LEGACY ->
+                                    toast(context, "已发送快捷方式请求，请查看桌面；若未出现可改用系统小部件")
                                 ToolShortcuts.PinResult.DYNAMIC_ONLY ->
                                     toast(context, "桌面不支持固定快捷方式，已加入应用长按菜单")
                                 ToolShortcuts.PinResult.FAILED ->
