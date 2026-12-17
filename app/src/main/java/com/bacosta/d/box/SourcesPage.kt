@@ -66,11 +66,6 @@ private val sources = listOf(
         note = "资源索引「洛雪音源」分类的本地音源包与在线音源地址；音源版权归各作者",
     ),
     Source(
-        display = "AIPMAndy/FreeToken",
-        url = "https://github.com/AIPMAndy/FreeToken",
-        note = "资源索引「Free Token」分类的免费 AI API 台账与指南（MIT）",
-    ),
-    Source(
         display = "gh_mirrors/read3/read",
         url = "https://gitcode.com/gh_mirrors/read3/read",
         note = "小说工具的书源格式与真实示例来源（阅读书源索引仓库）",

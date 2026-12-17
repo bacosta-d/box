@@ -3,8 +3,8 @@ package com.bacosta.d.box.index
 /**
  * 网络资源索引的静态条目。
  *
- * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription、skxingyu/lx_music-
- * 和 AIPMAndy/FreeToken 的公开页面；只收录入口、订阅地址与说明，不内置规则/音源/密钥。
+ * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription 和 skxingyu/lx_music-
+ * 的公开页面；只收录入口、订阅地址与说明，不内置规则/音源。
  * 这些资源可能执行 JS 或请求第三方接口，使用前请只选择可信来源。
  */
 
@@ -12,7 +12,6 @@ enum class IndexCategory(val key: String, val label: String) {
     READ_SOURCES("read_sources", "阅读"),
     GKD_SUBSCRIPTION("gkd_subscription", "GKD订阅"),
     LX_SOURCES("lx_sources", "洛雪音源"),
-    FREE_TOKEN("free_token", "Free Token"),
 }
 
 data class IndexEntry(
@@ -217,90 +216,6 @@ object ResourceIndex {
             title = "洛雪音源仓库 · skxingyu",
             summary = "本分类的本地音源包与说明来源；仓库里还有旧版包和更多音源。",
             url = "https://github.com/skxingyu/lx_music-",
-            badge = "来源",
-        ),
-        IndexEntry(
-            id = "freetoken-site",
-            category = IndexCategory.FREE_TOKEN,
-            title = "FreeToken 在线资源库",
-            summary = "可搜索的免费 AI API 额度库，覆盖 Gemini、OpenRouter、Groq、Cloudflare、硅基流动等；按官方来源和核验日期整理。",
-            url = "https://aipmandy.github.io/FreeToken/",
-            count = "25 项 API",
-            badge = "导航",
-            warning = "免费网页聊天不等于免费 API；额度会因地区、实名、支付方式和活动变化，以官方页面为准。",
-        ),
-        IndexEntry(
-            id = "freetoken-table",
-            category = IndexCategory.FREE_TOKEN,
-            title = "免费 AI API 资源总表",
-            summary = "README 主表：每个平台列出当前公开政策、官方来源和审核状态，适合逐项核对。",
-            url = "https://github.com/AIPMAndy/FreeToken",
-            pageUrl = "https://aipmandy.github.io/FreeToken/",
-            badge = "总表",
-        ),
-        IndexEntry(
-            id = "freetoken-providers",
-            category = IndexCategory.FREE_TOKEN,
-            title = "官方 API 台账 JSON",
-            summary = "结构化的 providers.json，含额度、限制、领取步骤、官方入口、核验日期与到期时间。",
-            url = "https://aipmandy.github.io/FreeToken/data/providers.json",
-            count = "25 项",
-            badge = "数据",
-        ),
-        IndexEntry(
-            id = "freetoken-benefits",
-            category = IndexCategory.FREE_TOKEN,
-            title = "AI 免费额度与会员福利",
-            summary = "会员附赠、限时活动、资格专享和待核权益分开标注，覆盖 ChatGPT、Google AI、豆包、GitHub 等。",
-            url = "https://aipmandy.github.io/FreeToken/guides/ai-benefits.html",
-            badge = "指南",
-        ),
-        IndexEntry(
-            id = "freetoken-video",
-            category = IndexCategory.FREE_TOKEN,
-            title = "AI 视频生成免费额度",
-            summary = "免费视频 API、网页 Credits、每月成片和申请制赠金；按平台与地区分开整理。",
-            url = "https://aipmandy.github.io/FreeToken/guides/video-generation-free.html",
-            badge = "指南",
-        ),
-        IndexEntry(
-            id = "freetoken-openrouter",
-            category = IndexCategory.FREE_TOKEN,
-            title = "OpenRouter 免费 API 指南",
-            summary = "OpenRouter :free 模型的申请、限额与调用注意；适合拿统一接口试多个模型。",
-            url = "https://aipmandy.github.io/FreeToken/guides/openrouter-free-api.html",
-            badge = "指南",
-        ),
-        IndexEntry(
-            id = "freetoken-qwen",
-            category = IndexCategory.FREE_TOKEN,
-            title = "Qwen 免费 API 指南",
-            summary = "阿里云百炼 / Qwen 新人额度、地域、有效期与免费额度用完即停的设置。",
-            url = "https://aipmandy.github.io/FreeToken/guides/qwen-free-api.html",
-            badge = "指南",
-        ),
-        IndexEntry(
-            id = "freetoken-huggingface",
-            category = IndexCategory.FREE_TOKEN,
-            title = "Hugging Face 定价说明",
-            summary = "Inference Providers 的免费与 PRO 额度变化，避免把订阅赠额当成永久免费。",
-            url = "https://aipmandy.github.io/FreeToken/guides/huggingface-pricing.html",
-            badge = "指南",
-        ),
-        IndexEntry(
-            id = "freetoken-catalog",
-            category = IndexCategory.FREE_TOKEN,
-            title = "扩展目录 · 开源项目与云服务",
-            summary = "免费 API 开源项目、云服务与数据 API 的候选清单，并明确区分官方免费层与第三方代理。",
-            url = "https://github.com/AIPMAndy/FreeToken/blob/main/CATALOG.md",
-            badge = "目录",
-        ),
-        IndexEntry(
-            id = "freetoken-repo",
-            category = IndexCategory.FREE_TOKEN,
-            title = "FreeToken 仓库 · AIPMAndy",
-            summary = "本分类的数据来源与更新记录；MIT 许可，README、AUDIT 与结构化数据都在这里。",
-            url = "https://github.com/AIPMAndy/FreeToken",
             badge = "来源",
         ),
         IndexEntry(
