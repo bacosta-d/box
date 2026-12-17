@@ -53,7 +53,7 @@ private val sources = listOf(
     Source(
         display = "liufuyou/read",
         url = "https://github.com/liufuyou/read",
-        note = "资源索引「阅读书源」分类的数据来源（CC BY-SA 4.0），书源版权归各作者",
+        note = "资源索引「阅读」分类的数据来源（CC BY-SA 4.0），书源版权归各作者",
     ),
     Source(
         display = "Lin-arm/GKD_subscription",

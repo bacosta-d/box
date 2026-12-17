@@ -34,7 +34,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 壁纸图库：手机壁纸 / 电脑壁纸 / 头像 / 每日 Bing 在线浏览（分类 + 缩略图网格），详情页下载原图（`…/wallpaper-gallery`）或直接设为壁纸；顶部另有「从相册设为壁纸」入口。数据落本地缓存（分类 6 小时、条目 12 小时），再次打开直接用缓存、不重新拉取，右上角可手动刷新；另有「小米壁纸」来源（小米主题商店 WALLPAPER 专区，按分类取 1080×1920 竖图，「换一批」翻页）；以及「厂商壁纸」来源（开源仓库 kelecn/Built-in-wallpaper 收的 19 个品牌原厂壁纸，缩略图借 wsrv.nl 缩放）
   - 开机动画：视频 / GIF / 图片序列 → `bootanimation.zip`（帧全部 STORE，导出到设置的输出路径 `…/bootanim`）；另有「写入模块」页，可选任意本地 `bootanimation.zip`，校验结构后打包成 Magisk / KernelSU 模块，或直接写进 `/data/adb/modules/<id>`
   - GitHub 解析：解析 release 资产并生成镜像下载地址
-  - 资源索引：网络分类下的外部资源导航，首批分「阅读书源 / GKD订阅 / 洛雪音源 / Free Token」，另有书源站点、净化规则与工具入口；支持搜索、分类计数、复制导入/订阅/音源地址，阅读书源可直接导入小说书源
+  - 资源索引：网络分类下的外部资源导航，分「阅读 / GKD订阅 / 洛雪音源 / Free Token」四类；阅读类同时收书源、书源站点、净化规则与导入工具，支持搜索、分类计数、复制导入/订阅/音源地址，书源可直接导入小说
   - 云盘解析：粘贴分享链接取直链并下载，支持夸克、UC、蓝奏云、蓝奏优享、光鸭云盘、123 云盘、115 网盘、139 和彩云、百度网盘、迅雷网盘；分「解析 / 登录」两页，蓝奏云等完全匿名可用，其余平台取直链需登录
   - 视频解析：粘贴分享链接取直链并下载，支持抖音、快手、微博、AcFun、哔哩哔哩、小红书；分「解析 / 登录」两页，小红书与 B 站高清需登录
   - Cloudflare 测速：延迟、下行与上行的实测带宽
@@ -63,7 +63,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | 小说工具的规则语法参考：Jsoup / JSONPath / XPath 书源解析 |
 | [ScreamingHawk/phone-saver](https://github.com/ScreamingHawk/phone-saver) | 分享保存（MIT）：分享入口、文件名解析、同名文件策略与保存后通知相册的流程参考 |
 | [laoma528/awesome-zhuiju-free](https://github.com/laoma528/awesome-zhuiju-free) | 影视资源工具的资源数据与可用性检测结果（CC BY 4.0），应用内保留原始风险标记与来源署名 |
-| [liufuyou/read](https://github.com/liufuyou/read) | 资源索引「阅读书源」分类的数据来源（CC BY-SA 4.0），书源版权归各作者 |
+| [liufuyou/read](https://github.com/liufuyou/read) | 资源索引「阅读」分类的数据来源（CC BY-SA 4.0），书源版权归各作者 |
 | [Lin-arm/GKD_subscription](https://github.com/Lin-arm/GKD_subscription) | 资源索引「GKD订阅」分类的订阅地址与说明，规则版权归作者 |
 | [skxingyu/lx_music-](https://github.com/skxingyu/lx_music-) | 资源索引「洛雪音源」分类的本地音源包与在线音源地址，音源版权归各作者 |
 | [AIPMAndy/FreeToken](https://github.com/AIPMAndy/FreeToken) | 资源索引「Free Token」分类的免费 AI API 台账与指南（MIT） |

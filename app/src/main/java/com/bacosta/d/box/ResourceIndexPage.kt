@@ -22,10 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -499,9 +497,6 @@ private fun indexIcon(category: IndexCategory): ImageVector = when (category) {
     IndexCategory.GKD_SUBSCRIPTION -> Icons.Rounded.Tune
     IndexCategory.LX_SOURCES -> Icons.Rounded.LibraryMusic
     IndexCategory.FREE_TOKEN -> Icons.Rounded.Key
-    IndexCategory.SOURCE_SITES -> Icons.Rounded.FolderOpen
-    IndexCategory.CLEAN_RULES -> Icons.Rounded.Tune
-    IndexCategory.TOOLS -> Icons.Rounded.Settings
 }
 
 private fun copyLabel(entry: IndexEntry): String = when {

@@ -9,13 +9,10 @@ package com.bacosta.d.box.index
  */
 
 enum class IndexCategory(val key: String, val label: String) {
-    READ_SOURCES("read_sources", "阅读书源"),
+    READ_SOURCES("read_sources", "阅读"),
     GKD_SUBSCRIPTION("gkd_subscription", "GKD订阅"),
     LX_SOURCES("lx_sources", "洛雪音源"),
     FREE_TOKEN("free_token", "Free Token"),
-    SOURCE_SITES("source_sites", "书源站点"),
-    CLEAN_RULES("clean_rules", "净化规则"),
-    TOOLS("tools", "相关工具"),
 }
 
 data class IndexEntry(
@@ -308,7 +305,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "xiu2-site",
-            category = IndexCategory.SOURCE_SITES,
+            category = IndexCategory.READ_SOURCES,
             title = "XIU2/Yuedu 分享页",
             summary = "作者整理的轻量书源页，提供二维码、本地下载和多个网络导入地址。",
             url = "https://yuedu.xiu2.xyz",
@@ -316,7 +313,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "yiove-site",
-            category = IndexCategory.SOURCE_SITES,
+            category = IndexCategory.READ_SOURCES,
             title = "Yiove 书源仓库",
             summary = "可自己挑书源的站点；星辰整理合集收录较全，里面约八成是小说。",
             url = "https://shuyuan.yiove.com/",
@@ -324,7 +321,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "yck-site",
-            category = IndexCategory.SOURCE_SITES,
+            category = IndexCategory.READ_SOURCES,
             title = "YckCeo 源仓库",
             summary = "书源、漫画源与 TVBox 接口都有，站方称收录 5000+ 书源；域名常换，收藏发布页更稳。",
             url = "https://www.yck2026.fun/",
@@ -333,7 +330,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "dahuilang-backup",
-            category = IndexCategory.SOURCE_SITES,
+            category = IndexCategory.READ_SOURCES,
             title = "大灰狼书源备份仓",
             summary = "原仓库被 GitHub 屏蔽后的备份，含书源、净化规则与安装包；这里只作为来源索引。",
             url = "https://github.com/shidahuilang/shuyuan-bak",
@@ -342,7 +339,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "dahuilang-clean",
-            category = IndexCategory.CLEAN_RULES,
+            category = IndexCategory.READ_SOURCES,
             title = "大灰狼净化规则 · 26 条",
             summary = "30 KB 的净化规则包，导入很快；和书源不是同一种 JSON，不能直接导入小说工具。",
             url = "https://raw.githubusercontent.com/shidahuilang/shuyuan-bak/main/jinghua.json",
@@ -353,7 +350,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "import-page",
-            category = IndexCategory.TOOLS,
+            category = IndexCategory.READ_SOURCES,
             title = "阅读书源一键导入页",
             summary = "liufuyou/read 的 GitHub Pages 导入页；用浏览器打开后，点按钮唤起阅读客户端。",
             url = "https://liufuyou.github.io/read/import/",
@@ -362,7 +359,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "tts",
-            category = IndexCategory.TOOLS,
+            category = IndexCategory.READ_SOURCES,
             title = "TTS 语音转发",
             summary = "第三方的微软朗读转发服务，和书源无关，但常和阅读一起使用。",
             url = "https://tts.228088.xyz",
@@ -370,7 +367,7 @@ object ResourceIndex {
         ),
         IndexEntry(
             id = "index-repo",
-            category = IndexCategory.TOOLS,
+            category = IndexCategory.READ_SOURCES,
             title = "索引仓库 · liufuyou/read",
             summary = "本工具第一批数据的来源仓库，包含完整 README、导入页生成脚本与书源清单。",
             url = "https://github.com/liufuyou/read",
