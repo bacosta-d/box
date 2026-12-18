@@ -181,6 +181,11 @@ private val sources = listOf(
         note = "临时邮箱工具的来源：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植（MIT）",
     ),
     Source(
+        display = "酷安@昆仑山下的儿子娃娃",
+        url = "https://www.coolapk.com/u/28019551",
+        note = "hosts 去广告与 CPU 调度工具的来源，点击打开该酷安主页",
+    ),
+    Source(
         display = "酷安@鼻炎重症患者",
         url = "https://www.coolapk.com/u/1242221",
         note = "小米主题工具的接口来源，点击打开该酷安主页",

@@ -90,6 +90,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [radio-browser.info](https://www.radio-browser.info/) | 电台工具的公开目录：固定国内（CN）标签 / 名称检索与在线流地址 |
 | 酷安 [@鼻炎重症患者](https://www.coolapk.com/u/1242221) | 小米主题工具的接口来源 |
 | 酷安 [@for_hk流星](https://www.coolapk.com/u/555883) | 氢壁纸的合成思路与贴图（原版氢气应用作者） |
+| 酷安 [@昆仑山下的儿子娃娃](https://www.coolapk.com/u/28019551) | hosts 去广告与 CPU 调度的来源 |
 | [vivo 工具箱 3.5.1.0](file:///sdcard/Download/DSH-Go/vivotool-3.5.1.0/反编译分析.md) | 存储分析分类模型（移植）、应用备份、hosts 去广告、CPU 调度的功能口径与节点命令来源 |
 | [Uperf Game Turbo 机型库](https://github.com/QiuChenly/uperf) | CPU 调度的 SoC 频点参考数据（Apache-2.0，`assets/uperf_socs.json` 与平台映射原样来自 vivo 工具箱内嵌副本） |
 
