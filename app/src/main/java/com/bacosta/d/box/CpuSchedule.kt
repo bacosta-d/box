@@ -48,12 +48,25 @@ internal object CpuSchedule {
             else "${mhz(min)} – ${mhz(max)} MHz"
     }
 
-    data class Preset(val name: String, val desc: String, val gov: String, val minRatio: Float, val maxRatio: Float)
+    data class Preset(
+        val name: String,
+        val desc: String,
+        val gov: String,
+        val minRatio: Float,
+        val maxRatio: Float,
+        /** 大核 / 超大核的频率下限比例（小核用 minRatio）；按簇由小到大线性插值。 */
+        val bigMinRatio: Float = minRatio,
+        /** 大核 / 超大核的频率上限比例（小核用 maxRatio）；按簇由小到大线性插值。 */
+        val bigMaxRatio: Float = maxRatio,
+    )
 
     val presets = listOf(
-        Preset("省电", "频率压到 45%，续航优先", "powersave", 0f, 0.45f),
-        Preset("均衡", "系统默认调度，日常最稳", "", 0f, 1f),
-        Preset("性能", "schedutil 满频，响应优先", "performance", 0.4f, 1f),
+        // 省电：不再用 powersave 把全核锁死；改用动态调速器，
+        // 小核上限 45%、大核上限 60%，给日常交互留出爆发空间。
+        Preset("省电", "小核 45% / 大核 60%，动态调速，续航优先", "", 0.15f, 0.45f, bigMinRatio = 0.15f, bigMaxRatio = 0.60f),
+        // 均衡：保留厂商原生动态调速器（小米 walt 等），大小核设保底频率避免升降频迟滞。
+        Preset("均衡", "原生调速器，小核 20% / 大核 25% 保底，日常流畅", "", 0.20f, 1f, bigMinRatio = 0.25f, bigMaxRatio = 1f),
+        Preset("性能", "performance 调速器，全核高频响应优先", "performance", 0.4f, 1f, bigMinRatio = 0.5f, bigMaxRatio = 1f),
         Preset("满血", "锁定最高频，跑分/游戏", "performance", 1f, 1f),
     )
 
@@ -130,11 +143,18 @@ internal object CpuSchedule {
             .sorted().toLongArray()
 
     fun pickGov(c: Cluster, prefer: String): String {
-        if (prefer.isNotEmpty() && c.availGov.contains(prefer)) return prefer
-        for (g in listOf("schedutil", "interactive", "ondemand")) {
-            if (c.availGov.contains(g)) return g
+        val govs = c.availGov.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (prefer.isNotEmpty() && govs.contains(prefer)) return prefer
+        // 均衡 / 省电（prefer 为空）：先沿用厂商原生动态调速器（如小米 walt），
+        // 只有当前是 powersave / performance 时才换成动态调速器，避免丢失原生 boost。
+        val current = c.gov.trim()
+        if (prefer.isEmpty() && govs.contains(current) && current != "powersave" && current != "performance") {
+            return current
         }
-        return c.gov
+        for (g in listOf("walt", "schedutil", "interactive", "ondemand", "conservative")) {
+            if (govs.contains(g)) return g
+        }
+        return current.ifEmpty { c.gov }
     }
 
     private fun pickFreq(freqs: LongArray, target: Long, fallback: Long): Long {
@@ -144,15 +164,28 @@ internal object CpuSchedule {
         return best
     }
 
-    /** 按预设比例换算出每簇的新 governor 与频率上下限（频点取可用表里不超过目标的最大值）。 */
-    fun applyPreset(list: List<Cluster>, p: Preset): List<Cluster> = list.map { c ->
-        val gov = pickGov(c, p.gov)
-        val lo = c.freqList.firstOrNull() ?: c.min
-        val hi = c.freqList.lastOrNull() ?: c.max
-        var mn = pickFreq(c.freqList, ((hi - lo) * p.minRatio).toLong() + lo, lo)
-        var mx = pickFreq(c.freqList, ((hi - lo) * p.maxRatio).toLong() + lo, hi)
-        if (mn > mx) mn = mx
-        c.copy(gov = gov, min = mn, max = mx)
+    /**
+     * 按预设比例换算出每簇的新 governor 与频率上下限（频点取可用表里不超过目标的最大值）。
+     * 多核分级：按簇核心号从小到大把 minRatio / maxRatio 向 bigMinRatio / bigMaxRatio 线性插值，
+     * 小核限得更低省电，大核 / 超大核保留更高上限和保底频率保证界面流畅。
+     */
+    fun applyPreset(list: List<Cluster>, p: Preset): List<Cluster> {
+        val ordered = list.sortedBy { firstCpu(it) }
+        val tiers = ordered.withIndex().associate { (index, c) ->
+            c.cpus.trim() to if (ordered.size <= 1) 0f else index.toFloat() / (ordered.size - 1)
+        }
+        return list.map { c ->
+            val t = tiers[c.cpus.trim()] ?: 0f
+            val minRatio = p.minRatio + (p.bigMinRatio - p.minRatio) * t
+            val maxRatio = p.maxRatio + (p.bigMaxRatio - p.maxRatio) * t
+            val gov = pickGov(c, p.gov)
+            val lo = c.freqList.firstOrNull() ?: c.min
+            val hi = c.freqList.lastOrNull() ?: c.max
+            var mn = pickFreq(c.freqList, ((hi - lo) * minRatio).toLong() + lo, lo)
+            var mx = pickFreq(c.freqList, ((hi - lo) * maxRatio).toLong() + lo, hi)
+            if (mn > mx) mn = mx
+            c.copy(gov = gov, min = mn, max = mx)
+        }
     }
 
     /**
