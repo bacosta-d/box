@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -45,12 +46,10 @@ fun PrismMeter(
     colour: Color? = null,
 ) {
     val colors = LocalPrismColors.current
+    // 进度值走页面弹簧一档（mochi Page：420ms 临界阻尼）；animate=false 直接到位。
     val value by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(
-            durationMillis = if (animate) 240 else 0,
-            easing = PrismEasing.Out,
-        ),
+        animationSpec = if (animate) PrismMotionTokens.Page else snap<Float>(),
         label = "prismMeter",
     )
     Box(

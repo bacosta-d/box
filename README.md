@@ -12,7 +12,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 
 ## 功能
 
-底栏四页：**本机 / 工具箱 / 下载 / 设置**，可左右滑动切页（Dock 透镜跟随手指），工具页进出是 300ms 推入动效。
+底栏四页：**本机 / 工具箱 / 下载 / 设置**，可左右滑动切页（Dock 透镜跟手滑动、松手果冻落点），工具页进出是 400ms 推入动效。
 
 - **本机**：设备型号 / 厂商系统版本（HyperOS 等）/ 活跃槽 `_a` `_b` / 内存存储 / 性能电源 / 运行环境；标题栏电源按钮是高级重启菜单（关机、软重启、bootloader、recovery、download、EDL）
 - **工具箱**（系统 / 网络 / 美化 / 其他分类，行内搜索框）
@@ -72,6 +72,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [zhiyuan1i/adblock_list](https://github.com/zhiyuan1i/adblock_list) | 资源索引「adblock规则」分类的中文区广告与隐私规则（GPL-3.0） |
 | [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) | 资源索引「adblock规则」分类的 AdGuard / DNS / hosts 合并规则（GPL-3.0） |
 | [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
+| [feice11/mochi-compose](https://github.com/feice11/mochi-compose) | 动效参数来源（Apache-2.0）：Motion Tokens 分档弹簧、Dock 透镜跟手 / 果冻落点与页面推入取值按它重构 |
 | [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |
 | [bacosta-d/adm-prism](https://github.com/bacosta-d/adm-prism) | 内建下载器引擎（ADM-COUI），分片下载、断点续传、进度与通知的移植来源 |
 | [bacosta-d/Mosend](https://github.com/bacosta-d/Mosend) | 局域网会话的协议层与内容布局 |

@@ -1,9 +1,6 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
@@ -113,8 +110,10 @@ class PrismDockItem(
  * float level (so a shadow is allowed — it floats) with a lens of `onSurface` at 8%
  * sliding under the selected item on a spring.
  *
- * The original springs the lens with a 400 ms / bounce .15 simulation and lets a
- * horizontal drag pick an item; the drag is not carried over.
+ * The lens runs the mochi TabBarState choreography (see [DockLensState]): while the
+ * pager is dragged ([dragging]) a tight spring keeps it on the finger's progress; on
+ * release the last drag velocity hands off to the jelly spring that overshoots a
+ * touch on arrival. With [lensProgress] null it just springs between items.
  */
 @Composable
 fun PrismDock(
@@ -131,6 +130,8 @@ fun PrismDock(
      * 不传则只按 [selected] 弹。
      */
     lensProgress: Float? = null,
+    /** 手指是否正拖在分页上：true 时透镜用紧弹簧贴住 [lensProgress]，松手接速度。 */
+    dragging: Boolean = false,
 ) {
     val colors = LocalPrismColors.current
     val fill = when {
@@ -176,14 +177,18 @@ fun PrismDock(
             ),
     ) {
         val itemWidth: Dp = maxWidth / items.size
-        val lensOffset by animateDpAsState(
-            targetValue = itemWidth * (lensProgress ?: selected.toFloat()),
-            animationSpec = spring(
-                dampingRatio = 0.8f,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-            label = "dockLensOffset",
+        // 透镜的跟手弹簧（mochi TabBarState 的编排）：拖动时紧弹簧贴住原始进度，
+        // 松手带末速度进果冻弹簧落点；减弱动态效果时直接到位。
+        val reduceMotion = prismReduceMotion()
+        val lens = remember { DockLensState(selected.toFloat()) }
+        lens.feed(
+            raw = lensProgress ?: selected.toFloat(),
+            target = selected.toFloat(),
+            tracking = dragging && lensProgress != null,
+            reduceMotion = reduceMotion,
         )
+        LaunchedEffect(lens) { lens.run() }
+        val lensOffset = itemWidth * lens.pos
         Box(
             Modifier
                 .offset(x = lensOffset)

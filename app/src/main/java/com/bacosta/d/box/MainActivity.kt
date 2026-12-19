@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -64,6 +65,7 @@ import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTheme
 import io.github.prism.ui.isSystemInDarkThemeCompat
+import io.github.prism.ui.prismReduceMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import com.bacosta.d.box.novel.NovelReadPlayer
@@ -301,18 +303,29 @@ fun BoxApp() {
             }
         }
 
-        // 四个 tab 用分页容器：左右滑动切页，Dock 的透镜跟着手指走；
-        // 工具页之间用同一条推入 / 返回动效（prism 的 300ms 临界阻尼弹簧）。
+        // 四个 tab 用分页容器：左右滑动切页，Dock 的透镜跟着手指走（mochi 式
+        // 跟手紧弹簧 + 松手果冻落点，见 PrismDock）；工具页之间用同一条
+        // 推入 / 返回动效（mochi IosCover：400ms 临界阻尼弹簧）。
         val pagerState = rememberPagerState(initialPage = tab) { TAB_COUNT }
+        // 手指是否正拖在分页上：Dock 的透镜据此切换跟手 / 果冻两档弹簧
+        var dockDragging by remember { mutableStateOf(false) }
+        LaunchedEffect(pagerState) {
+            pagerState.interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is DragInteraction.Start -> dockDragging = true
+                    is DragInteraction.Stop, is DragInteraction.Cancel -> dockDragging = false
+                }
+            }
+        }
+        // 减弱动态效果（系统动画缩放为 0）时页面推入直接到位
+        val reduceMotion = prismReduceMotion()
         // 点 Dock / 外部链接改 tab 时，让分页容器滑过去
         LaunchedEffect(tab) {
             if (pagerState.currentPage != tab) {
                 pagerState.animateScrollToPage(
                     tab,
-                    animationSpec = tween(
-                        durationMillis = PrismMotion.tabEnterMs,
-                        easing = PrismEasing.Out,
-                    ),
+                    // 页面弹簧一档（mochi Page：420ms 临界阻尼）
+                    animationSpec = PrismMotion.tabScroll,
                 )
             }
         }
@@ -346,7 +359,10 @@ fun BoxApp() {
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     with(PrismMotion) {
-                        prismPagePush(forward = depthOf(targetState) >= depthOf(initialState))
+                        prismPagePush(
+                            forward = depthOf(targetState) >= depthOf(initialState),
+                            reduceMotion = reduceMotion,
+                        )
                     }
                 },
                 label = "route",
@@ -452,6 +468,7 @@ fun BoxApp() {
                             selected = tab,
                             onSelect = { tab = it },
                             glass = glassDock,
+                            dragging = dockDragging,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.navigationBars),
@@ -755,6 +772,7 @@ private fun TabsDock(
     selected: Int,
     onSelect: (Int) -> Unit,
     glass: Boolean,
+    dragging: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val lensProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
@@ -763,6 +781,7 @@ private fun TabsDock(
         selected = selected,
         onSelect = onSelect,
         glass = glass,
+        dragging = dragging,
         lensProgress = lensProgress,
         modifier = modifier,
     )

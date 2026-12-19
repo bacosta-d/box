@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
@@ -190,10 +191,10 @@ fun PrismSegmentedControl(
         } else {
             maxWidth / options.size
         }
-        // 透镜位移：200ms 抽屉曲线，不拖泥带水。
+        // 透镜位移：与 Dock 落点同档的果冻弹簧（420ms / 0.72），到位带一点过冲。
         val lensOffset by animateDpAsState(
             targetValue = itemWidth * selected,
-            animationSpec = tween(durationMillis = 200, easing = PrismEasing.Drawer),
+            animationSpec = prismSpring<Dp>(420, 0.28),
             label = "segmentLensOffset",
         )
         // 透镜块：画在文字层下面，跟随位移滑动。
@@ -248,13 +249,15 @@ fun PrismSwitch(
     // 颜色可能已经变完而滑块还在路上）。
     val transition = updateTransition(targetState = checked, label = "switch")
     val track by transition.animateColor(
-        transitionSpec = { tween(durationMillis = 160, easing = PrismEasing.Out) },
+        // 轨道色是透明度类变化：150ms 淡入淡出，不跟弹簧（mochi Fade）。
+        transitionSpec = { tween(durationMillis = 150, easing = FastOutSlowInEasing) },
         label = "switchTrack",
     ) { checked ->
         if (checked) colors.primary else colors.onSurface.copy(alpha = 0.16f)
     }
     val offset by transition.animateDp(
-        { tween(durationMillis = 160, easing = PrismEasing.Out) },
+        // 滑块是位移：Control 档弹簧（340ms / 0.86）。
+        { prismSpring<Dp>(durationMillis = 340, bounce = 0.14) },
         label = "switchKnob",
     ) { checked ->
         if (checked) 20.dp else 0.dp
@@ -294,7 +297,8 @@ fun PrismCheckbox(
         if (checked) colors.primary else Color.Transparent
     }
     val sweep by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 160, easing = PrismEasing.Out) },
+        // 对勾扫掠是落定类变化：Settle 档（280ms 临界阻尼），与填充色同源同步。
+        transitionSpec = { PrismMotionTokens.Settle },
         label = "checkSweep",
     ) { checked ->
         if (checked) 1f else 0f

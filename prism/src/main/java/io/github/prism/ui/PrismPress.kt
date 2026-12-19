@@ -1,7 +1,7 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -31,14 +31,12 @@ import kotlinx.coroutines.flow.collectLatest
  * - ink at 10% of `onSurface` over whatever the surface is;
  * - it waits 60 ms before showing, so a scroll never flashes 10% over every row it
  *   starts on;
- * - release fades over 160 ms, with no bounce.
+ * - release fades over 120 ms (mochi FadeOut), with no bounce.
  *
  * Desktop hover is a faint 4% ([hoverAlpha]), not wired here.
  */
-// 行内按压要跟手：延迟压到 60ms、淡入 100ms，松手 160ms 收回。
+// 行内按压要跟手：延迟压到 60ms、淡入 150ms，松手 120ms 收回。
 private const val pressRevealDelayMs = 60L
-private const val pressInMs = 100
-private const val pressOutMs = 160
 
 /** How faint a hover sits: 4% of `onSurface`. */
 const val hoverAlpha = 0.04f
@@ -83,19 +81,23 @@ fun PrismPressable(
             }
         }
     }
+    // 墨层不跟弹簧：淡入 150ms / 淡出 120ms（mochi 的 Fade / FadeOut），旧内容先让开。
     val alpha by animateFloatAsState(
         targetValue = if (shown) inkAlpha else 0f,
-        animationSpec = tween(durationMillis = if (shown) pressInMs else pressOutMs),
+        animationSpec = if (shown) PrismMotionTokens.Fade else PrismMotionTokens.FadeOut,
         label = "pressInk",
     )
     // 按下的轻微收缩：只给离散的按钮 / 卡片用，行列表保持铺满（否则滑动时整列在抖）。
-    // 按压反馈走 100ms ease-out（松手 160ms），不用带弹性的弹簧。
+    // 按下用 PressDown（220ms / 0.62，稳稳压下去），松手用 PressRelease（380ms / 0.62，
+    // 带一点回弹回到原样）；减弱动态效果时直接到位。
+    val reduceMotion = prismReduceMotion()
     val scale by animateFloatAsState(
         targetValue = if (pressed && pressScale != 1f) pressScale else 1f,
-        animationSpec = tween(
-            durationMillis = if (pressed) 100 else 160,
-            easing = PrismEasing.Out,
-        ),
+        animationSpec = when {
+            reduceMotion -> snap<Float>()
+            pressed -> PrismMotionTokens.PressDown
+            else -> PrismMotionTokens.PressRelease
+        },
         label = "pressScale",
     )
     Box(
