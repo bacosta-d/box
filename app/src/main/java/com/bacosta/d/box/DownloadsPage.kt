@@ -286,7 +286,7 @@ fun DownloadsPage(
                     item(key = "finished-list") {
                         Column(
                             modifier = Modifier.padding(horizontal = ListInset.margin()),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             finishedItems.forEach { item -> FinishedTaskCard(item) }
                         }
@@ -409,8 +409,7 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
     }
 
     PrismCard(
-        // 已完成是纯信息行：上下收紧到 1dp，卡间 3dp，一屏能多看到几条记录。
-        padding = PaddingValues(horizontal = 16.dp, vertical = 1.dp),
+        padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         onClick = {
             when (item.status) {
                 DownloadStatus.Finished -> {
@@ -448,14 +447,14 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
             ) {
                 when (item.status) {
                     DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
-                        Icons.Rounded.PlayArrow, "继续", compact = true,
+                        Icons.Rounded.PlayArrow, "继续",
                     ) { act(DownloadStore::resumeDownload) }
                     DownloadStatus.Finished -> RowIcon(
-                        Icons.Rounded.Replay, "重新下载", compact = true,
+                        Icons.Rounded.Replay, "重新下载",
                     ) { act(DownloadStore::restart) }
                     else -> {}
                 }
-                RowIcon(Icons.Rounded.Delete, "删除", compact = true) {
+                RowIcon(Icons.Rounded.Delete, "删除") {
                     DownloadStore.remove(setOf(item.id), withFile = false)
                 }
             }
@@ -467,20 +466,17 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
 private fun RowIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     desc: String,
-    /** 已完成卡片用 28dp 的紧凑按钮，行高不再被 44dp 的按钮撑开。 */
-    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    PrismBarButton(
-        onClick = onClick,
-        modifier = if (compact) Modifier.size(28.dp) else Modifier,
-    ) {
+    PrismBarButton(onClick = onClick) {
         Icon(
             icon,
             contentDescription = desc,
             tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(if (compact) 18.dp else 22.dp),
+            modifier = Modifier
+                .width(22.dp)
+                .height(22.dp),
         )
     }
 }
