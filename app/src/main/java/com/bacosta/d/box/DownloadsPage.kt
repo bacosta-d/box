@@ -448,14 +448,14 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
             ) {
                 when (item.status) {
                     DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
-                        Icons.Rounded.PlayArrow, "继续",
+                        Icons.Rounded.PlayArrow, "继续", compact = true,
                     ) { act(DownloadStore::resumeDownload) }
                     DownloadStatus.Finished -> RowIcon(
-                        Icons.Rounded.Replay, "重新下载",
+                        Icons.Rounded.Replay, "重新下载", compact = true,
                     ) { act(DownloadStore::restart) }
                     else -> {}
                 }
-                RowIcon(Icons.Rounded.Delete, "删除") {
+                RowIcon(Icons.Rounded.Delete, "删除", compact = true) {
                     DownloadStore.remove(setOf(item.id), withFile = false)
                 }
             }
@@ -467,17 +467,20 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
 private fun RowIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     desc: String,
+    /** 已完成卡片用 28dp 的紧凑按钮，行高不再被 44dp 的按钮撑开。 */
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    PrismBarButton(onClick = onClick) {
+    PrismBarButton(
+        onClick = onClick,
+        modifier = if (compact) Modifier.size(28.dp) else Modifier,
+    ) {
         Icon(
             icon,
             contentDescription = desc,
             tint = colors.onSurfaceVariant,
-            modifier = Modifier
-                .width(22.dp)
-                .height(22.dp),
+            modifier = Modifier.size(if (compact) 18.dp else 22.dp),
         )
     }
 }
