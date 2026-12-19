@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.bacosta.d.box.dl.DownloadEditor
 import com.bacosta.d.box.dl.DownloadStatus
 import com.bacosta.d.box.dl.DownloadStore
@@ -286,7 +287,8 @@ fun DownloadsPage(
                     item(key = "finished-list") {
                         Column(
                             modifier = Modifier.padding(horizontal = ListInset.margin()),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            // 用户指定 3px（物理像素，不是 3dp）：按屏幕密度换算。
+                            verticalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { 3.toDp() }),
                         ) {
                             finishedItems.forEach { item -> FinishedTaskCard(item) }
                         }
