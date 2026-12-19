@@ -59,6 +59,7 @@ import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
 import io.github.prism.ui.PrismMotion
+import io.github.prism.ui.PrismMotionTokens
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismPalettes
@@ -319,20 +320,42 @@ fun BoxApp() {
         }
         // 减弱动态效果（系统动画缩放为 0）时页面推入直接到位
         val reduceMotion = prismReduceMotion()
-        // 点 Dock / 外部链接改 tab 时，让分页容器滑过去
+        // 程序化切页期间暂停 settledPage 回写：Pager 跨 >=3 页时会先 snapToItem
+        // 瞬移到中间页（面板→设置先到下载），回写会把 tab 抢改成那一页并取消
+        // 后续动画，表现就是点一次没反应、要点两次。mochi 用 TabBarLink 把页面
+        // 与栏的时钟绑在一起，这里用同样的思路：程序化期间栏只认目标，不认中途页。
+        var switchingTab by remember { mutableIntStateOf(0) }
         LaunchedEffect(tab) {
-            if (pagerState.currentPage != tab) {
-                pagerState.animateScrollToPage(
-                    tab,
-                    // 页面弹簧一档（mochi Page：420ms 临界阻尼）
-                    animationSpec = PrismMotion.tabScroll,
-                )
+            val target = tab
+            if (pagerState.currentPage == target && !pagerState.isScrollInProgress) {
+                return@LaunchedEffect
+            }
+            switchingTab++
+            try {
+                // 逐页推进避开 Pager 的预跳瞬移（>=3 页会直接 snap 到中间页）：
+                // 中间段用 QuickSettle 短档，最后一段用 Page 弹簧（420ms 临界阻尼）。
+                // 每步之间重新读 currentPage，被打断也能从当前位置续跑到目标。
+                repeat(TAB_COUNT * 2) {
+                    val from = pagerState.currentPage
+                    if (from == target) return@repeat
+                    val next = from + if (target > from) 1 else -1
+                    pagerState.animateScrollToPage(
+                        next,
+                        animationSpec = if (next == target) {
+                            PrismMotion.tabScroll
+                        } else {
+                            PrismMotionTokens.QuickSettle
+                        },
+                    )
+                }
+            } finally {
+                switchingTab--
             }
         }
-        // 手指滑完一页后回写 tab，Dock 的选中态与代码里的 tab 保持一致
+        // 手指滑完一页后回写 tab；程序化切页期间不回写，避免中途页抢走选中态
         LaunchedEffect(pagerState) {
             snapshotFlow { pagerState.settledPage }.collectLatest { settled ->
-                if (tab != settled) tab = settled
+                if (switchingTab == 0 && tab != settled) tab = settled
             }
         }
 

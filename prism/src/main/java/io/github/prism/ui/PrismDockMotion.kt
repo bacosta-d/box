@@ -78,20 +78,22 @@ internal class DockLensState(initial: Float) {
         while (true) {
             wake.receive()
             var last = withFrameNanos { it }
-            while (advance(last)) {
-                last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val dt = ((now - last) / 1e9f).coerceIn(0f, 1f / 30f)
+                last = now
+                if (!advance(dt)) break
             }
         }
     }
 
     /** 推进一帧；返回 false 表示已落定，外层回到等待。 */
-    private suspend fun advance(lastNanos: Long): Boolean = withFrameNanos { now ->
-        val dt = ((now - lastNanos) / 1e9f).coerceIn(0f, 1f / 30f)
+    private fun advance(dt: Float): Boolean {
         if (reduce) {
             pos = target
             springPos = target
             springVel = 0f
-            return@withFrameNanos false
+            return false
         }
         val atRest: Boolean
         if (tracking) {
@@ -102,7 +104,7 @@ internal class DockLensState(initial: Float) {
             atRest = abs(springPos - target) < RestEpsilon && abs(springVel) < RestVelocity
         }
         pos = springPos
-        !atRest
+        return !atRest
     }
 
     /** 半隐式欧拉积分，480 Hz 子步长，掉帧的大 dt 也稳定。 */
