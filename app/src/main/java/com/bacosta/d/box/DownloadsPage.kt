@@ -286,7 +286,7 @@ fun DownloadsPage(
                     item(key = "finished-list") {
                         Column(
                             modifier = Modifier.padding(horizontal = ListInset.margin()),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             finishedItems.forEach { item -> FinishedTaskCard(item) }
                         }
@@ -409,8 +409,8 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
     }
 
     PrismCard(
-        // 已完成是纯信息行：上下收紧到 4dp，一屏能多看到几条记录。
-        padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        // 已完成是纯信息行：上下收紧到 1dp，卡间 3dp，一屏能多看到几条记录。
+        padding = PaddingValues(horizontal = 16.dp, vertical = 1.dp),
         onClick = {
             when (item.status) {
                 DownloadStatus.Finished -> {
