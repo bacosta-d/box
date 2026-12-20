@@ -54,6 +54,21 @@ object MusicPlayer {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /**
+     * 通知栏「回到播放器」的一次性标记。
+     *
+     * 音乐工具默认落在发现页，但从媒体通知点回来时语义是「回到播放器」。
+     * MainActivity 消费 pendingOpenMusic 时置位，MusicPage 进页读取并清除；
+     * 用一次性标记而不是常驻状态，避免普通进入音乐工具也被带到播放器。
+     */
+    private var openPlayerRequested = false
+    fun requestOpenPlayer() { openPlayerRequested = true }
+    fun consumeOpenPlayerRequest(): Boolean {
+        val requested = openPlayerRequested
+        openPlayerRequested = false
+        return requested
+    }
+
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 

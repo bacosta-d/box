@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Search
@@ -103,7 +104,7 @@ import kotlinx.coroutines.withContext
  * 上游是一个纯前端单页站（搜索、播放、歌词、歌单、收藏、导出导入），
  * 这里把同一套功能搬进 box：
  *
- * - 默认页就是**播放器**（封面 + 歌词 + 传输控制），搜索 / 收藏 / 歌单是二级页；
+ * - 默认页就是**发现页**（榜单 + 搜索），播放器 / 收藏 / 歌单是二级页；
  * - 搜索 / 详情走 [MusicApi]（四个平台并发 + 交错合并）；
  * - 播放走 ExoPlayer + MediaSession（后台可播、通知栏可控）；
  * - 下载交给 box 自己的下载器（`SystemDownload`），落到公共下载目录；
@@ -123,7 +124,7 @@ fun MusicPage(onBack: () -> Unit) {
     // 播放页要的是「已解析」的那一份：只有它带直链与歌词
     val currentTrack by MusicPlayer.track.collectAsStateWithLifecycle()
 
-    var view by remember { mutableStateOf(MusicView.PLAYER) }
+    var view by remember { mutableStateOf(MusicView.DISCOVER) }
 
     // 播放页整屏莫奈渐变：封面主色 → 渐变 Brush + 白字配色。
     val playerCover = currentTrack?.cover
@@ -144,9 +145,10 @@ fun MusicPage(onBack: () -> Unit) {
     val playerBackground = playerBrush.takeIf { view == MusicView.PLAYER }
     val topBarColors = if (playerBackground != null) playerColors else colors
 
-    // 从通知栏点回来时，MusicPage 可能是重建的（App 被回收后），
-    // 也可能还停在搜索 / 歌单二级页；通知栏的语义是「回到播放器」，所以进页就复位。
-    LaunchedEffect(Unit) { view = MusicView.PLAYER }
+    // 默认落在发现页；仅当从通知栏点回来时（MainActivity 置的一次性标记）切到播放器。
+    LaunchedEffect(Unit) {
+        if (MusicPlayer.consumeOpenPlayerRequest()) view = MusicView.PLAYER
+    }
 
     // 搜索状态
     var keyword by remember { mutableStateOf("") }
@@ -333,9 +335,9 @@ fun MusicPage(onBack: () -> Unit) {
         }
     }
 
-    // 播放器是根页：二级页的返回键先回播放器
+    // 发现页是根页：二级页（播放器 / 搜索 / 歌单）的返回键先回发现页
     BackHandler {
-        if (view == MusicView.PLAYER) onBack() else view = MusicView.PLAYER
+        if (view == MusicView.DISCOVER) onBack() else view = MusicView.DISCOVER
     }
 
     val title = when (view) {
@@ -356,11 +358,21 @@ fun MusicPage(onBack: () -> Unit) {
         title = title,
         subtitle = subtitle,
         leading = { BoxBackGlyph() },
-        leadingOnClick = { if (view == MusicView.PLAYER) onBack() else view = MusicView.PLAYER },
+        leadingOnClick = { if (view == MusicView.DISCOVER) onBack() else view = MusicView.DISCOVER },
         background = playerBackground,
         transparentBar = playerBackground != null,
         barColors = if (playerBackground != null) playerColors else null,
         actions = {
+            if (view != MusicView.PLAYER) {
+                PrismBarButton(onClick = { view = MusicView.PLAYER }) {
+                    Icon(
+                        Icons.Rounded.MusicNote,
+                        contentDescription = "播放器",
+                        tint = topBarColors.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
             if (view != MusicView.DISCOVER) {
                 PrismBarButton(onClick = { view = MusicView.DISCOVER }) {
                     Icon(

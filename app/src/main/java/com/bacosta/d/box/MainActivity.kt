@@ -253,7 +253,12 @@ fun BoxApp() {
                     route = when {
                         com.bacosta.d.box.radio.RadioPlayer.ownsPlayback -> Route.Radio
                         com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback -> Route.Podcast
-                        else -> Route.Music
+                        else -> {
+                            // 音乐工具默认落在发现页；通知栏点回来的语义是「回到播放器」，
+                            // 这里置一次性标记，让 MusicPage 进页直接切到播放器。
+                            com.bacosta.d.box.music.MusicPlayer.requestOpenPlayer()
+                            Route.Music
+                        }
                     }
                 }
                 kotlinx.coroutines.delay(300)
