@@ -573,24 +573,32 @@ fun ToolsPage(
     }
 
     PrismScaffold(title = "工具箱", subtitle = "${tools.size} 个工具") { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = ListInset.margin(),
-                end = ListInset.margin(),
-                top = padding.calculateTopPadding() + 6.dp,
-                bottom = 108.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding()),
         ) {
-            item(key = "search") {
-                PrismSearchField(
-                    value = keyword,
-                    onValueChange = { keyword = it },
-                    placeholder = "搜工具名或功能",
-                )
-            }
+            // 搜索框与标题栏一起悬浮，不随列表滚动
+            PrismSearchField(
+                value = keyword,
+                onValueChange = { keyword = it },
+                placeholder = "搜工具名或功能",
+                modifier = Modifier
+                    .padding(horizontal = ListInset.margin(), vertical = 6.dp),
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = ListInset.margin(),
+                    end = ListInset.margin(),
+                    top = 6.dp,
+                    bottom = 108.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             if (groups.isEmpty()) {
                 item(key = "empty") {
                     Text(
@@ -635,6 +643,7 @@ fun ToolsPage(
                 }
             }
             item(key = "bottom-space") { Spacer(Modifier.height(20.dp)) }
+            }
         }
     }
 }
