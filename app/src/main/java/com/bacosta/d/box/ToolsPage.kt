@@ -600,7 +600,12 @@ fun ToolsPage(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(end = ListInset.margin(), bottom = 108.dp)
+                        // 左右边距与上方搜索栏、其它页面卡片一致
+                        .padding(
+                            start = ListInset.margin(),
+                            end = ListInset.margin(),
+                            bottom = 108.dp,
+                        )
                         .clip(squircle(PrismCorners.lg))
                         .background(LocalPrismSurface.current.next.colorOf(colors)),
                 ) {
