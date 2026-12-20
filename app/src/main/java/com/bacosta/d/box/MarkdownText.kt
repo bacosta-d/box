@@ -1,12 +1,27 @@
 package com.bacosta.d.box
 
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -17,8 +32,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bacosta.d.box.notes.NoteImages
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
 
 /**
  * 共用的轻量 markdown 渲染（不引第三方依赖，离线可编译）。
@@ -81,6 +98,14 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                     i++
                 }
 
+                IMAGE_LINE.matches(trimmed) -> {
+                    val match = IMAGE_LINE.matchEntire(trimmed)!!
+                    val alt = match.groupValues[1]
+                    val src = match.groupValues[2]
+                    MarkdownImage(src = src, alt = alt)
+                    i++
+                }
+
                 trimmed.startsWith("# ") || trimmed.startsWith("## ") || trimmed.startsWith("### ") -> {
                     val level = trimmed.takeWhile { it == '#' }.length
                     val text = trimmed.removePrefix("#".repeat(level)).trim()
@@ -92,6 +117,73 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                     )
                     i++
+                }
+
+                trimmed == "$$" && !inCode -> {
+                    // 块级公式：$$ ... $$ 之间按等宽 + 主色居中展示
+                    val end = (i + 1 until lines.size).firstOrNull { lines[it].trim() == "$$" } ?: lines.size
+                    val expr = lines.subList(i + 1, end).joinToString("\n").trim()
+                    if (expr.isNotEmpty()) {
+                        Text(
+                            text = expr,
+                            style = PrismType.Body.copy(fontFamily = FontFamily.Monospace),
+                            color = colors.primary,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        )
+                    }
+                    i = if (end < lines.size) end + 1 else lines.size
+                }
+
+                TASK_LINE.matchEntire(trimmed) != null -> {
+                    val match = TASK_LINE.matchEntire(trimmed)!!
+                    val checked = match.groupValues[1].equals("x", ignoreCase = true)
+                    val body = match.groupValues[2]
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = colors.primary)) {
+                                append(if (checked) "☑ " else "☐ ")
+                            }
+                            append(annotateInline(body, colors.primary))
+                        },
+                        style = PrismType.Subheadline,
+                        color = if (checked) colors.onSurfaceVariant else colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                    i++
+                }
+
+                TABLE_ROW.matches(trimmed) -> {
+                    // 收集连续的表格行（含分隔行 | --- |），渲染成多行对齐文本
+                    val rows = mutableListOf<String>()
+                    var j = i
+                    while (j < lines.size && TABLE_ROW.matches(lines[j].trim())) {
+                        rows += lines[j].trim()
+                        j++
+                    }
+                    val cells = rows
+                        .filterNot { TABLE_SEP.matches(it) }
+                        .map { row ->
+                            row.removePrefix("|").removeSuffix("|")
+                                .split("|").map { it.trim() }
+                        }
+                    if (cells.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            cells.forEachIndexed { r, cols ->
+                                val line = cols.joinToString("  |  ")
+                                Text(
+                                    text = annotateInline(line, colors.primary),
+                                    style = if (r == 0) PrismType.FootnoteEmphasized
+                                    else PrismType.Footnote,
+                                    color = colors.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(colors.onSurface.copy(alpha = if (r == 0) 0.06f else 0.02f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    i = j
                 }
 
                 trimmed == "-" || trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
@@ -140,6 +232,8 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                     while (j < lines.size) {
                         val next = lines[j].trim()
                         if (next.isEmpty() || next.startsWith("#") || next.startsWith("```") ||
+                            IMAGE_LINE.matches(next) || next == "$$" ||
+                            TASK_LINE.matchEntire(next) != null || TABLE_ROW.matches(next) ||
                             next == "-" || next.startsWith("- ") || next.startsWith("* ") ||
                             next.startsWith("> ") || next == ">" || next == "---" ||
                             ORDERED.matchEntire(next) != null
@@ -169,7 +263,54 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** 解码缓存：同一张本地图片在预览里反复出现时不重复读盘解码。 */
+private val imageCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
+}
+
+/** markdown 图片块 `![alt](路径)`：本地图片直接渲染，远程地址给一行占位提示。 */
+@Composable
+private fun MarkdownImage(src: String, alt: String) {
+    val colors = LocalPrismColors.current
+    val path = src.trim()
+    val local = path.startsWith("/") || path.startsWith("file://")
+    var bitmap by remember(path) { mutableStateOf<Bitmap?>(imageCache.get(path)) }
+    LaunchedEffect(path) {
+        if (bitmap == null && local) {
+            val decoded = NoteImages.decode(path)
+            if (decoded != null) imageCache.put(path, decoded)
+            bitmap = decoded
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = alt.ifBlank { null },
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+                .clip(squircle(10.dp)),
+        )
+    } else {
+        Text(
+            text = if (local) "图片加载失败：${alt.ifBlank { path }}" else "图片：${alt.ifBlank { path }}",
+            style = PrismType.Footnote,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+                .background(colors.onSurface.copy(alpha = 0.05f))
+                .padding(10.dp),
+        )
+    }
+}
+
 private val ORDERED = Regex("""^\d+\.\s+.*$""")
+private val IMAGE_LINE = Regex("""^!\[([^\]]*)]\(([^)]+)\)$""")
+private val TASK_LINE = Regex("""^[-*]\s+\[([ xX])]\s+(.*)$""")
+private val TABLE_ROW = Regex("""^\|.*\|$""")
+private val TABLE_SEP = Regex("""^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$""")
 
 /** 行内标记：粗体 / 斜体 / 行内代码 / 链接。按出现位置切段，无标记的整段原样输出。 */
 private fun annotateInline(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
@@ -195,6 +336,9 @@ private fun annotateInline(text: String, linkColor: Color): AnnotatedString = bu
                     append(label)
                 }
             }
+            token.startsWith("$") -> withStyle(
+                SpanStyle(color = linkColor, fontFamily = FontFamily.Monospace),
+            ) { append(token.removeSurrounding("$")) }
             else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                 append(token.removeSurrounding("*"))
             }
@@ -203,22 +347,28 @@ private fun annotateInline(text: String, linkColor: Color): AnnotatedString = bu
     }
 }
 
-private val INLINE = Regex("""`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\([^)]+\)""")
+private val INLINE = Regex("""`[^`]+`|\*\*[^*]+\*\*|\$[^$\n]+\$|\*[^*\n]+\*|\[[^\]]+\]\([^)]+\)""")
 
 /** 去掉所有行内 / 块级 markdown 标记，得到纯文字（列表卡片摘要用）。 */
 fun markdownPlainText(markdown: String): String = markdown
     .replace(Regex("```[\\s\\S]*?```"), " ")
+    .replace(Regex("!\\[([^\\]]*)]\\([^)]+\\)")) { m -> m.groupValues[1].ifBlank { "图片" } }
     .replace(INLINE) { m ->
         val token = m.value
         when {
             token.startsWith("`") -> token.removeSurrounding("`")
             token.startsWith("**") -> token.removeSurrounding("**")
             token.startsWith("[") -> token.substringBefore("]").removePrefix("[")
+            token.startsWith("$") -> token.removeSurrounding("$")
             else -> token.removeSurrounding("*")
         }
     }
     .replace(Regex("^\\s{0,3}#{1,6}\\s+", RegexOption.MULTILINE), "")
     .replace(Regex("^\\s{0,3}>\\s?", RegexOption.MULTILINE), "")
+    .replace(Regex("^\\s*[-*]\\s+\\[[ xX]]\\s+", RegexOption.MULTILINE), "")
     .replace(Regex("^\\s*[-*]\\s+", RegexOption.MULTILINE), "")
     .replace(Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE), "")
+    .replace(Regex("^\\s*\\|?\\s*:?-{2,}:?.*$", RegexOption.MULTILINE), "")
+    .replace("|", " ")
     .replace("──────────", "")
+    .replace("$$", "")

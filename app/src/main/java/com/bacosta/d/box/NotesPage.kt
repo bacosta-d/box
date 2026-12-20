@@ -1,6 +1,8 @@
 package com.bacosta.d.box
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
@@ -39,9 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.notes.Note
+import com.bacosta.d.box.notes.NoteImages
 import com.bacosta.d.box.notes.NotesStore
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
@@ -315,9 +321,44 @@ private fun NoteEditorScreen(
 ) {
     val colors = LocalPrismColors.current
     var preview by remember(note.id) { mutableStateOf(false) }
+    // 正文用 TextFieldValue 跟踪光标/选区，格式工具栏才能按选区插入标记。
+    // 只在切换笔记时初始化一次，避免每次输入后被 note.content 覆盖而丢光标。
+    var contentValue by remember(note.id) {
+        mutableStateOf(TextFieldValue(note.content, TextRange(note.content.length)))
+    }
 
     fun edit(title: String = note.title, content: String = note.content) {
         onChange(note.copy(title = title, content = content, updatedAt = System.currentTimeMillis()))
+    }
+
+    fun applyFormat(action: MarkdownAction) {
+        if (preview) preview = false
+        val next = MarkdownEdit.apply(contentValue, action)
+        contentValue = next
+        edit(content = next.text)
+    }
+
+    // 插入图片：复制进 App 私有目录，在光标处写入 ![alt](本地路径)
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = NoteImages.import(context, uri)
+        if (path == null) {
+            toast(context, "读取图片失败")
+            return@rememberLauncherForActivityResult
+        }
+        if (preview) preview = false
+        val insertion = "![图片]($path)"
+        val next = MarkdownEdit.replaceSelection(contentValue, insertion)
+        contentValue = next
+        edit(content = next.text)
+    }
+
+    fun insertImage() {
+        runCatching { imagePicker.launch("image/*") }
+            .onFailure { toast(context, "没有可用的图片选择器") }
     }
 
     PrismScaffold(
@@ -370,6 +411,24 @@ private fun NoteEditorScreen(
                     MarkdownText(note.content)
                 }
             } else {
+                // 格式工具栏（粗体/斜体/标题/链接/代码/更多块级格式 + 插入图片）
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MarkdownToolbar(
+                        onAction = ::applyFormat,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PrismBarButton(onClick = { insertImage() }) {
+                        Icon(
+                            Icons.Rounded.AddPhotoAlternate,
+                            contentDescription = "插入图片",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
                 // 标题
                 Box(
                     Modifier
@@ -412,8 +471,11 @@ private fun NoteEditorScreen(
                         )
                     }
                     BasicTextField(
-                        value = note.content,
-                        onValueChange = { edit(content = it) },
+                        value = contentValue,
+                        onValueChange = {
+                            contentValue = it
+                            edit(content = it.text)
+                        },
                         textStyle = PrismType.Body.copy(color = colors.onSurface),
                         cursorBrush = SolidColor(colors.primary),
                         modifier = Modifier.fillMaxWidth(),
