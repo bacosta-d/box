@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.AppShortcut
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.rounded.Layers
@@ -168,6 +169,7 @@ private object ToolTint {
         "壁纸图库" -> pinkPurple
         "开机动画" -> amberRed
         "密码管理" -> redPink
+        "Markdown 笔记" -> greenCyan
         else -> fallback[(title.hashCode() and 0x7fffffff) % fallback.size]
     }
 }
@@ -264,6 +266,7 @@ fun ToolsPage(
     onOpenAppBackup: () -> Unit,
     onOpenHosts: () -> Unit,
     onOpenCpuSchedule: () -> Unit,
+    onOpenNotes: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -271,7 +274,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -524,6 +527,13 @@ fun ToolsPage(
                 category = "其他",
                 icon = Icons.Rounded.Lock,
                 onClick = onOpenPassword,
+            ),
+            ToolItem(
+                title = "Markdown 笔记",
+                subtitle = "两列卡片笔记，markdown 编辑与预览",
+                category = "其他",
+                icon = Icons.Rounded.Description,
+                onClick = onOpenNotes,
             ),
         )
     }

@@ -1,0 +1,224 @@
+package com.bacosta.d.box
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismType
+
+/**
+ * 共用的轻量 markdown 渲染（不引第三方依赖，离线可编译）。
+ *
+ * 更新弹窗的 GitHub Release body 和笔记工具正文都走这一份，不再各写一套。
+ * 支持：# / ## / ### 标题、无序/有序列表、引用、代码块与行内代码、
+ * 粗体 `**x**`、斜体 `*x*`、链接 `[text](url)`、分隔线、空行分段。
+ *
+ * 行内富样式按标记切段，段内没有标记就整段 plain append——保证「没有标记的
+ * 文字原样输出」，不重蹈早期版本把无标记行渲染成空串的覆辙。
+ */
+@Composable
+fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
+    val colors = LocalPrismColors.current
+    val lines = markdown.lineSequence().map { it.trimEnd() }.toList()
+    var i = 0
+    var inCode = false
+    val codeSb = StringBuilder()
+
+    Column(modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        while (i < lines.size) {
+            val line = lines[i]
+
+            // 代码块：``` 之间原样等宽输出
+            if (line.trim().startsWith("```")) {
+                if (!inCode) {
+                    inCode = true
+                    codeSb.setLength(0)
+                } else {
+                    inCode = false
+                    Text(
+                        text = codeSb.toString().trimEnd(),
+                        style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
+                        color = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    )
+                }
+                i++
+                continue
+            }
+            if (inCode) {
+                codeSb.append(line).append('\n')
+                i++
+                continue
+            }
+
+            val trimmed = line.trim()
+            when {
+                trimmed.isEmpty() -> {
+                    i++ // 空行分段：靠下面的 Text 间距体现，跳过
+                }
+
+                trimmed == "---" || trimmed == "***" -> {
+                    Text(
+                        text = "──────────",
+                        style = PrismType.Footnote,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    )
+                    i++
+                }
+
+                trimmed.startsWith("# ") || trimmed.startsWith("## ") || trimmed.startsWith("### ") -> {
+                    val level = trimmed.takeWhile { it == '#' }.length
+                    val text = trimmed.removePrefix("#".repeat(level)).trim()
+                    val size = when (level) { 1 -> 22.sp; 2 -> 19.sp; else -> 17.sp }
+                    Text(
+                        text = annotateInline(text, colors.primary),
+                        style = PrismType.BodyEmphasized.copy(fontSize = size),
+                        color = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                    )
+                    i++
+                }
+
+                trimmed == "-" || trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                    val body = trimmed.removePrefix("- ").removePrefix("* ").removePrefix("-")
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = colors.primary)) { append("• ") }
+                            append(annotateInline(body, colors.primary))
+                        },
+                        style = PrismType.Subheadline,
+                        color = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                    i++
+                }
+
+                ORDERED.matchEntire(trimmed) != null -> {
+                    val body = trimmed.substringAfter(". ")
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = colors.primary)) { append(trimmed.substringBefore(". ") + ". ") }
+                            append(annotateInline(body, colors.primary))
+                        },
+                        style = PrismType.Subheadline,
+                        color = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                    i++
+                }
+
+                trimmed.startsWith("> ") || trimmed == ">" -> {
+                    val body = trimmed.removePrefix("> ").removePrefix(">")
+                    Text(
+                        text = annotateInline(body, colors.primary),
+                        style = PrismType.Subheadline.copy(fontStyle = FontStyle.Italic),
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                    i++
+                }
+
+                else -> {
+                    // 连续普通行合并成一段，遇空行或结构行停止
+                    val sb = StringBuilder(line.trim())
+                    var j = i + 1
+                    while (j < lines.size) {
+                        val next = lines[j].trim()
+                        if (next.isEmpty() || next.startsWith("#") || next.startsWith("```") ||
+                            next == "-" || next.startsWith("- ") || next.startsWith("* ") ||
+                            next.startsWith("> ") || next == ">" || next == "---" ||
+                            ORDERED.matchEntire(next) != null
+                        ) break
+                        sb.append(' ').append(next)
+                        j++
+                    }
+                    Text(
+                        text = annotateInline(sb.toString(), colors.primary),
+                        style = PrismType.Subheadline,
+                        color = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    )
+                    i = j
+                }
+            }
+        }
+        // 代码块没闭合时也把已收集的内容显示出来
+        if (inCode && codeSb.isNotEmpty()) {
+            Text(
+                text = codeSb.toString().trimEnd(),
+                style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
+                color = colors.onSurface,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            )
+        }
+    }
+}
+
+private val ORDERED = Regex("""^\d+\.\s+.*$""")
+
+/** 行内标记：粗体 / 斜体 / 行内代码 / 链接。按出现位置切段，无标记的整段原样输出。 */
+private fun annotateInline(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    while (cursor < text.length) {
+        val match = INLINE.find(text, cursor)
+        if (match == null) {
+            append(text.substring(cursor))
+            break
+        }
+        if (match.range.first > cursor) append(text.substring(cursor, match.range.first))
+        val token = match.value
+        when {
+            token.startsWith("`") -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
+                append(token.removeSurrounding("`"))
+            }
+            token.startsWith("**") -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                append(token.removeSurrounding("**"))
+            }
+            token.startsWith("[") -> {
+                val label = token.substringBefore("]").removePrefix("[")
+                withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) {
+                    append(label)
+                }
+            }
+            else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                append(token.removeSurrounding("*"))
+            }
+        }
+        cursor = match.range.last + 1
+    }
+}
+
+private val INLINE = Regex("""`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\([^)]+\)""")
+
+/** 去掉所有行内 / 块级 markdown 标记，得到纯文字（列表卡片摘要用）。 */
+fun markdownPlainText(markdown: String): String = markdown
+    .replace(Regex("```[\\s\\S]*?```"), " ")
+    .replace(INLINE) { m ->
+        val token = m.value
+        when {
+            token.startsWith("`") -> token.removeSurrounding("`")
+            token.startsWith("**") -> token.removeSurrounding("**")
+            token.startsWith("[") -> token.substringBefore("]").removePrefix("[")
+            else -> token.removeSurrounding("*")
+        }
+    }
+    .replace(Regex("^\\s{0,3}#{1,6}\\s+", RegexOption.MULTILINE), "")
+    .replace(Regex("^\\s{0,3}>\\s?", RegexOption.MULTILINE), "")
+    .replace(Regex("^\\s*[-*]\\s+", RegexOption.MULTILINE), "")
+    .replace(Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE), "")
+    .replace("──────────", "")

@@ -205,6 +205,7 @@ sealed interface Route {
     data object AppBackup : Route
     data object Hosts : Route
     data object CpuSchedule : Route
+    data object Notes : Route
 }
 
 @Composable
@@ -454,6 +455,7 @@ fun BoxApp() {
                                 onOpenAppBackup = { route = Route.AppBackup },
                                 onOpenHosts = { route = Route.Hosts },
                                 onOpenCpuSchedule = { route = Route.CpuSchedule },
+                                onOpenNotes = { route = Route.Notes },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -559,6 +561,11 @@ fun BoxApp() {
                 Route.CpuSchedule -> {
                     BackHandler { route = Route.Tabs }
                     CpuSchedulePage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Notes -> {
+                    BackHandler { route = Route.Tabs }
+                    NotesPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.ClipText -> {

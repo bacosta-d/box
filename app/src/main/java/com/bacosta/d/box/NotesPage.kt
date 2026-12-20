@@ -1,0 +1,429 @@
+package com.bacosta.d.box
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.notes.Note
+import com.bacosta.d.box.notes.NotesStore
+import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismAlert
+import io.github.prism.ui.PrismBarButton
+import io.github.prism.ui.PrismButton
+import io.github.prism.ui.PrismCard
+import io.github.prism.ui.PrismListGroup
+import io.github.prism.ui.PrismListRow
+import io.github.prism.ui.PrismModalSheet
+import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSearchField
+import io.github.prism.ui.PrismSegmentedControl
+import io.github.prism.ui.PrismSheetHeader
+import io.github.prism.ui.PrismType
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Markdown 笔记工具。
+ *
+ * 落地页是笔记列表：两列卡片，点卡片进编辑器，右上角 + 新建。
+ * 正文存原始 markdown，编辑页可在「编辑 / 预览」间切换（预览用共用的 [MarkdownText]）。
+ * 输入即自动保存；长按卡片可置顶 / 删除。
+ */
+@Composable
+fun NotesPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { NotesStore(context) }
+
+    var notes by remember { mutableStateOf(store.list()) }
+    var keyword by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<Note?>(null) }
+    var editingNew by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<Note?>(null) }
+
+    fun reload() { notes = store.list() }
+
+    fun closeEditor() {
+        val cur = editing
+        if (cur != null && editingNew && cur.title.isBlank() && cur.content.isBlank()) {
+            store.delete(cur.id) // 新建后什么都没写，不留空笔记
+        }
+        editing = null
+        editingNew = false
+        reload()
+    }
+
+    fun updateEditing(next: Note) {
+        editing = next
+        notes = store.save(next)
+    }
+
+    BackHandler {
+        if (editing != null) closeEditor() else onBack()
+    }
+
+    val current = editing
+    if (current != null) {
+        NoteEditorScreen(
+            note = current,
+            onChange = ::updateEditing,
+            onBack = ::closeEditor,
+            onDelete = { pendingDelete = current },
+        )
+    } else {
+        NotesListScreen(
+            notes = notes,
+            keyword = keyword,
+            onKeyword = { keyword = it },
+            onOpen = { note ->
+                editing = note
+                editingNew = false
+            },
+            onNew = {
+                editing = Note()
+                editingNew = true
+            },
+            onPin = { note ->
+                notes = store.togglePin(note.id)
+            },
+            onDelete = { pendingDelete = it },
+            onBack = onBack,
+        )
+    }
+
+    val target = pendingDelete
+    if (target != null) {
+        PrismAlert(
+            title = "删除这条笔记？",
+            message = "「${target.title.ifBlank { "无标题" }}」删除后无法恢复。",
+            onDismiss = { pendingDelete = null },
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                store.delete(target.id)
+                pendingDelete = null
+                if (editing?.id == target.id) editing = null
+                reload()
+                toast(context, "已删除")
+            },
+        )
+    }
+}
+
+// ---------------------------------------------------------------- 列表页（落地页）
+
+@Composable
+private fun NotesListScreen(
+    notes: List<Note>,
+    keyword: String,
+    onKeyword: (String) -> Unit,
+    onOpen: (Note) -> Unit,
+    onNew: () -> Unit,
+    onPin: (Note) -> Unit,
+    onDelete: (Note) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    val query = keyword.trim()
+    val filtered = remember(notes, query) {
+        if (query.isEmpty()) notes
+        else notes.filter {
+            it.title.contains(query, ignoreCase = true) || it.content.contains(query, ignoreCase = true)
+        }
+    }
+    var menuNote by remember { mutableStateOf<Note?>(null) }
+
+    PrismScaffold(
+        title = "笔记",
+        subtitle = "${notes.size} 篇 · Markdown",
+        leading = { BoxBackGlyph() },
+        leadingOnClick = onBack,
+        actions = {
+            PrismBarButton(onClick = onNew) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = "新建笔记",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding(),
+                bottom = 40.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                PrismSearchField(
+                    value = keyword,
+                    onValueChange = onKeyword,
+                    placeholder = "搜索标题或正文",
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+            }
+
+            when {
+                notes.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    BoxEmptyState(
+                        title = "还没有笔记",
+                        message = "点右上角 + 新建第一条 Markdown 笔记",
+                        action = { PrismButton(text = "新建笔记", onClick = onNew) },
+                    )
+                }
+
+                filtered.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    BoxEmptyState(title = "没有匹配项", message = "换个关键词试试")
+                }
+
+                else -> items(filtered, key = { it.id }) { note ->
+                    NoteCard(
+                        note = note,
+                        onClick = { onOpen(note) },
+                        onLongClick = { menuNote = note },
+                    )
+                }
+            }
+        }
+    }
+
+    val menu = menuNote
+    if (menu != null) {
+        PrismModalSheet(onDismissRequest = { menuNote = null }) {
+            PrismSheetHeader(
+                title = menu.title.ifBlank { "无标题" },
+                subtitle = "更新于 ${formatNoteTime(menu.updatedAt)}",
+            )
+            PrismListGroup {
+                PrismListRow(
+                    title = if (menu.pinned) "取消置顶" else "置顶",
+                    onClick = {
+                        onPin(menu)
+                        menuNote = null
+                    },
+                )
+                PrismListRow(
+                    title = "删除",
+                    onClick = {
+                        menuNote = null
+                        onDelete(menu)
+                    },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** 列表里的一张笔记卡片：标题 + 正文摘要 + 更新时间，置顶的带图钉。 */
+@Composable
+private fun NoteCard(note: Note, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val colors = LocalPrismColors.current
+    PrismCard(
+        modifier = Modifier.fillMaxWidth(),
+        padding = PaddingValues(14.dp),
+        onClick = onClick,
+        onLongClick = onLongClick,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = note.title.ifBlank { "无标题" },
+                style = PrismType.Headline,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (note.pinned) {
+                Icon(
+                    Icons.Rounded.PushPin,
+                    contentDescription = "已置顶",
+                    tint = colors.primary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = note.preview,
+            style = PrismType.Footnote,
+            color = colors.onSurfaceVariant,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = formatNoteTime(note.updatedAt),
+            style = PrismType.Caption2,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+// ---------------------------------------------------------------- 编辑页
+
+@Composable
+private fun NoteEditorScreen(
+    note: Note,
+    onChange: (Note) -> Unit,
+    onBack: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    var preview by remember(note.id) { mutableStateOf(false) }
+
+    fun edit(title: String = note.title, content: String = note.content) {
+        onChange(note.copy(title = title, content = content, updatedAt = System.currentTimeMillis()))
+    }
+
+    PrismScaffold(
+        title = "编辑笔记",
+        subtitle = "自动保存 · Markdown",
+        leading = { BoxBackGlyph() },
+        leadingOnClick = onBack,
+        actions = {
+            PrismBarButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = "删除笔记",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            PrismSegmentedControl(
+                options = listOf("编辑", "预览"),
+                selected = if (preview) 1 else 0,
+                onSelect = { preview = it == 1 },
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+
+            if (preview) {
+                if (note.title.isNotBlank()) {
+                    Text(
+                        text = note.title,
+                        style = PrismType.Title2,
+                        color = colors.onSurface,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                if (note.content.isBlank()) {
+                    Text(
+                        text = "还没有内容，切回「编辑」写点什么。",
+                        style = PrismType.Footnote,
+                        color = colors.onSurfaceVariant,
+                    )
+                } else {
+                    MarkdownText(note.content)
+                }
+            } else {
+                // 标题
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.onSurface.copy(alpha = 0.04f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    if (note.title.isEmpty()) {
+                        Text(
+                            text = "标题",
+                            style = PrismType.Title3,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                    }
+                    BasicTextField(
+                        value = note.title,
+                        onValueChange = { edit(title = it) },
+                        textStyle = PrismType.Title3.copy(color = colors.onSurface),
+                        cursorBrush = SolidColor(colors.primary),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                // 正文（markdown 原文）
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 280.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.onSurface.copy(alpha = 0.04f))
+                        .padding(14.dp),
+                ) {
+                    if (note.content.isEmpty()) {
+                        Text(
+                            text = "正文，支持 # 标题、- 列表、**粗体**、`代码`、```代码块``` …",
+                            style = PrismType.Body,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                    }
+                    BasicTextField(
+                        value = note.content,
+                        onValueChange = { edit(content = it) },
+                        textStyle = PrismType.Body.copy(color = colors.onSurface),
+                        cursorBrush = SolidColor(colors.primary),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+private fun formatNoteTime(ms: Long): String =
+    SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ms))

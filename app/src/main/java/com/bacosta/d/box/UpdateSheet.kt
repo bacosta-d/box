@@ -70,7 +70,7 @@ fun UpdateSheet(
         ) {
             val notes = update.notes.trim()
             if (notes.isNotEmpty()) {
-                ReleaseNotes(notes)
+                MarkdownText(notes)
             } else {
                 Text(
                     text = "本次更新暂无详细说明",
