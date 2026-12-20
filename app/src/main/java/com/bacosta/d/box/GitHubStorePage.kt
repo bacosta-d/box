@@ -1,7 +1,11 @@
 package com.bacosta.d.box
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,12 +35,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -57,8 +65,14 @@ import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxHttp
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * GitHub 商店（代码货架）：推荐 / 星榜 / 搜索 + 项目详情与多版本下载。
@@ -310,7 +324,7 @@ private fun ChipLine(label: String, content: @Composable () -> Unit) {
     }
 }
 
-/** 列表里的一张仓库卡片：序号 + 路径 + 简介 + 星标。 */
+/** 列表里的一张仓库卡片：项目图标 + 路径 + 简介 + 星标。 */
 @Composable
 private fun RepoRow(
     index: Int,
@@ -332,7 +346,7 @@ private fun RepoRow(
                 append(repo.pushedAt)
             }
         }.ifBlank { repo.full },
-        leading = { IndexBadge(index) },
+        leading = { RepoIcon(repo.avatarUrl) },
         trailing = {
             if (repo.stars >= 0) {
                 Text(
@@ -347,23 +361,72 @@ private fun RepoRow(
     )
 }
 
-/** 行首排序数字，取代原来的仓库首字母。 */
+/** 行首项目图标：GitHub 头像；拉不到时用中性代码图标占位，不回退到首字母。 */
 @Composable
-private fun IndexBadge(index: Int) {
+private fun RepoIcon(url: String) {
     val colors = LocalPrismColors.current
+    val bitmap by produceState<Bitmap?>(null, url) {
+        value = if (url.isBlank()) null else withContext(Dispatchers.IO) { loadRepoIcon(url) }
+    }
     Box(
         Modifier
             .size(40.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(colors.primary.copy(alpha = 0.12f)),
+            .background(colors.onSurface.copy(alpha = 0.08f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = index.toString(),
-            style = PrismType.SubheadlineEmphasized,
-            color = colors.primary,
-        )
+        val image = bitmap
+        if (image != null) {
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(40.dp),
+            )
+        } else {
+            Icon(
+                Icons.Rounded.Code,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
+}
+
+/** 头像下载客户端：共享连接池，超时比接口短。 */
+private val repoIconClient: OkHttpClient by lazy {
+    BoxHttp.withTimeouts(connectMs = 10_000, readMs = 15_000)
+}
+
+/** 头像内存缓存，按字节计容量 8 MiB，滚动时避免反复下载。 */
+private object RepoIconCache {
+    private const val MAX_BYTES = 8 * 1024 * 1024
+    private val cache = object : LruCache<String, Bitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
+    }
+    fun get(url: String): Bitmap? = cache.get(url)
+    fun put(url: String, bitmap: Bitmap) { cache.put(url, bitmap) }
+}
+
+private fun loadRepoIcon(url: String): Bitmap? {
+    RepoIconCache.get(url)?.let { return it }
+    val bytes = runCatching {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", BoxAgents.CHROME_MOBILE)
+            .build()
+        repoIconClient.newCall(request).execute().use { response ->
+            if (response.isSuccessful) response.body?.bytes() else null
+        }
+    }.getOrNull() ?: return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / sample > 96 || bounds.outHeight / sample > 96) sample *= 2
+    return BitmapFactory.decodeByteArray(
+        bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
+    )?.also { RepoIconCache.put(url, it) }
 }
 
 private fun compactStars(stars: Long): String = when {
@@ -564,6 +627,7 @@ private fun GitHubStoreDetailScreen(
                                 title = d.author,
                                 subtitle = if (translated && translatedDesc != null) translatedDesc!!
                                 else d.desc.ifBlank { "暂无简介" },
+                                leading = { RepoIcon(d.avatar) },
                                 trailing = {
                                     if (translating) {
                                         Text("翻译中…", style = PrismType.Footnote, color = LocalPrismColors.current.onSurfaceVariant)

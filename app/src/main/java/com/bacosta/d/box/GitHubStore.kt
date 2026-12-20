@@ -37,6 +37,8 @@ object GitHubStore {
     ) {
         val owner: String get() = full.substringBefore('/')
         val name: String get() = full.substringAfter('/')
+        /** 搜索结果带头像就用它；推荐池只有路径时按 owner 取 GitHub 头像。 */
+        val avatarUrl: String get() = avatar.ifBlank { "https://github.com/$owner.png?size=76" }
     }
 
     /** 项目详情：仓库信息 + README 正文。 */
