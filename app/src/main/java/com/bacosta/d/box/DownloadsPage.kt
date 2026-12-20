@@ -54,6 +54,7 @@ import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
+import io.github.prism.ui.PrismMetrics
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismSectionHeader
@@ -427,8 +428,11 @@ private fun FinishedTaskCard(item: com.bacosta.d.box.dl.DownloadItem) {
         else -> formatSize(item.sizeBytes.takeIf { it > 0 } ?: item.downloadedBytes)
     }
 
+    // 与顶部万能解析框同高（44dp）：解析框是 fullBleed 卡片里的 PrismSearchField，
+    // 卡片自身无上下内边距，所以已完成卡片也去掉上下内边距并锁定同高。
     PrismCard(
-        padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.height(PrismMetrics.searchField),
+        padding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
         onClick = {
             when (item.status) {
                 DownloadStatus.Finished -> {
