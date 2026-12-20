@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +63,7 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismSheetHeader
+import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,6 +86,23 @@ fun NotesPage(onBack: () -> Unit) {
     var editing by remember { mutableStateOf<Note?>(null) }
     var editingNew by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
+    var hasAccess by remember { mutableStateOf(NoteImages.hasPublicAccess(context)) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // 用户去系统设置开完「所有文件访问」回来后，重新检查并触发迁移
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val now = NoteImages.hasPublicAccess(context)
+                if (now != hasAccess) {
+                    hasAccess = now
+                    store.reload()
+                    notes = store.list()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun reload() { notes = store.list() }
 
@@ -101,6 +121,34 @@ fun NotesPage(onBack: () -> Unit) {
         notes = store.save(next)
     }
 
+    fun requestAccess() {
+        val activity = findActivity(context)
+        if (activity == null) {
+            toast(context, "请到系统设置给 box 开启「所有文件访问权限」")
+            return
+        }
+        runCatching {
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                android.net.Uri.parse("package:${activity.packageName}"),
+            )
+            activity.startActivity(intent)
+        }.onFailure {
+            runCatching {
+                activity.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+                )
+            }.onFailure { toast(context, "打不开系统权限页") }
+        }
+    }
+
+    fun refreshFromDisk() {
+        store.reload()
+        val added = store.importExternal()
+        notes = store.list()
+        toast(context, if (added > 0) "已从目录导入 $added 篇" else "已刷新（没有新的 .md 文件）")
+    }
+
     BackHandler {
         if (editing != null) closeEditor() else onBack()
     }
@@ -112,6 +160,8 @@ fun NotesPage(onBack: () -> Unit) {
             onChange = ::updateEditing,
             onBack = ::closeEditor,
             onDelete = { pendingDelete = current },
+            storageHint = if (hasAccess) NoteImages.publicNotesPath(context) else null,
+            onRequestAccess = { requestAccess() },
         )
     } else {
         NotesListScreen(
@@ -131,6 +181,9 @@ fun NotesPage(onBack: () -> Unit) {
             },
             onDelete = { pendingDelete = it },
             onBack = onBack,
+            hasAccess = hasAccess,
+            onRequestAccess = { requestAccess() },
+            onRefresh = { refreshFromDisk() },
         )
     }
 
@@ -165,8 +218,12 @@ private fun NotesListScreen(
     onPin: (Note) -> Unit,
     onDelete: (Note) -> Unit,
     onBack: () -> Unit,
+    hasAccess: Boolean,
+    onRequestAccess: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
+    val context = LocalContext.current
     val query = keyword.trim()
     val filtered = remember(notes, query) {
         if (query.isEmpty()) notes
@@ -182,6 +239,14 @@ private fun NotesListScreen(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            PrismBarButton(onClick = onRefresh) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = "从目录刷新/导入",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             PrismBarButton(onClick = onNew) {
                 Icon(
                     Icons.Rounded.Add,
@@ -211,6 +276,30 @@ private fun NotesListScreen(
                     placeholder = "搜索标题或正文",
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
+            }
+            // 保存位置提示：没权限时提示在私有目录并可一键去开权限
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                if (hasAccess) {
+                    Text(
+                        text = "保存到 ${NoteImages.publicNotesPath(context)}",
+                        style = PrismType.Caption2,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "无所有文件访问权限，暂存私有目录",
+                            style = PrismType.Caption2,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PrismTonalButton(text = "开启", onClick = onRequestAccess)
+                    }
+                }
             }
 
             when {
@@ -318,6 +407,8 @@ private fun NoteEditorScreen(
     onChange: (Note) -> Unit,
     onBack: () -> Unit,
     onDelete: () -> Unit,
+    storageHint: String?,
+    onRequestAccess: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     var preview by remember(note.id) { mutableStateOf(false) }
@@ -363,7 +454,7 @@ private fun NoteEditorScreen(
 
     PrismScaffold(
         title = "编辑笔记",
-        subtitle = "自动保存 · Markdown",
+        subtitle = storageHint?.let { "自动保存 · $it" } ?: "自动保存 · Markdown",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
@@ -489,3 +580,13 @@ private fun NoteEditorScreen(
 
 private fun formatNoteTime(ms: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+
+/** 从 Compose 的 Context 里找出宿主 Activity（请求权限用）。 */
+private fun findActivity(context: Context): android.app.Activity? {
+    var current: Context? = context
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return null
+}

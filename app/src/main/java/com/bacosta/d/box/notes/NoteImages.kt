@@ -1,25 +1,68 @@
 package com.bacosta.d.box.notes
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import com.bacosta.d.box.core.BoxPaths
 import java.io.File
 import java.util.UUID
 
 /**
- * 笔记里插入的图片：复制到 App 私有目录 `files/note-images/` 保存，
- * markdown 中用绝对路径引用，避免系统选择器给的临时 URI 过期后图片失效。
+ * 笔记的存储目录与图片处理。
+ *
+ * 笔记以 `.md` 文件保存到公共目录 `/sdcard/Download/box/notes/`（跟随设置里的输出根目录），
+ * 图片保存到 `notes/images/`，markdown 里用相对路径 `images/xxx.jpg` 引用，方便整目录拷走。
+ * 没有「所有文件访问权限」时退回 App 私有目录 `files/notes/`，保证功能不断；
+ * 之前版本留在私有 `files/note-images/` 的绝对路径图片仍然兼容。
  */
 object NoteImages {
-    private const val DIR = "note-images"
     private const val MAX_SIDE = 1024
     private const val MAX_BYTES = 4 * 1024 * 1024
 
-    private fun dir(context: Context): File =
-        File(context.applicationContext.filesDir, DIR).apply { mkdirs() }
+    /** 是否已具备写入公共笔记目录的权限（Android 11+ 需要所有文件访问）。 */
+    fun hasPublicAccess(context: Context): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Environment.isExternalStorageManager()
+            } else {
+                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
-    /** 把系统选择器返回的图片复制进私有目录，返回可在 markdown 中引用的绝对路径。 */
+    /** 公共目录的规范路径（用于界面提示）。 */
+    fun publicNotesPath(context: Context): String = BoxPaths.sub(context, "notes")
+
+    /** 当前生效的笔记根目录：有权限用公共目录，否则退回私有目录。 */
+    fun baseDir(context: Context): File {
+        if (hasPublicAccess(context)) {
+            val pub = runCatching {
+                BoxPaths.ensureDir(BoxPaths.sub(context, "notes"))
+            }.getOrNull()
+            if (pub != null) return pub
+        }
+        return File(context.applicationContext.filesDir, "notes").apply { mkdirs() }
+    }
+
+    fun imagesDir(context: Context): File {
+        val dir = File(baseDir(context), "images")
+        return if (dir.isDirectory) dir else runCatching { dir.mkdirs() }.let { dir }
+    }
+
+    /**
+     * 把系统选择器返回的图片复制进笔记目录，返回可在 markdown 中引用的路径。
+     *
+     * 在笔记目录内时返回相对路径 `images/<uuid>.<ext>`；退回私有目录时也保持同样布局，
+     * 这样预览与以后迁移都能按同一个规则解析。
+     */
     fun import(context: Context, uri: Uri): String? {
         val bytes = runCatching {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -32,26 +75,35 @@ object NoteImages {
             bytes.size > 8 && bytes[0] == 0x52.toByte() && bytes[1] == 0x49.toByte() -> "webp"
             else -> "img"
         }
-        val file = File(dir(context), UUID.randomUUID().toString() + "." + ext)
+        val name = UUID.randomUUID().toString() + "." + ext
+        val file = File(imagesDir(context), name)
         return runCatching {
             file.writeBytes(bytes)
-            file.absolutePath
+            "images/$name"
         }.getOrNull()
     }
 
-    /** 把 markdown 里的图片地址解析成文件；不支持的远程地址返回 null。 */
-    fun pathToFile(path: String): File? {
+    /** 把 markdown 里的图片地址解析成文件：支持绝对路径、file:// 与相对笔记目录的路径。 */
+    fun resolve(context: Context, path: String): File? {
         val p = path.trim().removeSurrounding("<", ">")
-        return when {
+        if (p.isEmpty() || p.startsWith("http://", true) || p.startsWith("https://", true)) return null
+        val direct = when {
             p.startsWith("file://") -> Uri.parse(p).path?.let { File(it) }
             p.startsWith("/") -> File(p)
             else -> null
         }
+        if (direct != null) return direct
+        // 相对路径：优先笔记目录，其次私有目录（无权限时的回退位置）
+        val candidates = listOf(
+            File(baseDir(context), p),
+            File(context.applicationContext.filesDir, "notes/$p"),
+        )
+        return candidates.firstOrNull { it.isFile } ?: candidates.first()
     }
 
     /** 按最长边采样解码本地图片，避免大图撑爆内存。 */
-    fun decode(path: String): Bitmap? {
-        val file = pathToFile(path) ?: return null
+    fun decode(context: Context, path: String): Bitmap? {
+        val file = resolve(context, path) ?: return null
         if (!file.isFile) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)

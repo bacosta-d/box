@@ -268,17 +268,21 @@ private val imageCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
     override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
 }
 
-/** markdown 图片块 `![alt](路径)`：本地图片直接渲染，远程地址给一行占位提示。 */
+/** markdown 图片块 `![alt](路径)`：本地图片（绝对路径或 notes 目录下的相对路径）直接渲染。 */
 @Composable
 private fun MarkdownImage(src: String, alt: String) {
     val colors = LocalPrismColors.current
     val path = src.trim()
-    val local = path.startsWith("/") || path.startsWith("file://")
-    var bitmap by remember(path) { mutableStateOf<Bitmap?>(imageCache.get(path)) }
-    LaunchedEffect(path) {
+    val local = !path.startsWith("http://", true) && !path.startsWith("https://", true)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolvedKey = remember(path, context) {
+        runCatching { NoteImages.resolve(context, path)?.absolutePath }.getOrNull() ?: path
+    }
+    var bitmap by remember(path, resolvedKey) { mutableStateOf<Bitmap?>(imageCache.get(resolvedKey)) }
+    LaunchedEffect(path, resolvedKey) {
         if (bitmap == null && local) {
-            val decoded = NoteImages.decode(path)
-            if (decoded != null) imageCache.put(path, decoded)
+            val decoded = NoteImages.decode(context, path)
+            if (decoded != null) imageCache.put(resolvedKey, decoded)
             bitmap = decoded
         }
     }
