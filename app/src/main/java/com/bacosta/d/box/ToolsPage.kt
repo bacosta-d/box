@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -594,26 +595,40 @@ fun ToolsPage(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                // 左侧分类栏：只放图标，窄栏、可滚动
+                // 左侧分类栏：图标按钮，选中项右缘与网格卡片同色相接
+                val cardColor = LocalPrismSurface.current.next.colorOf(colors)
                 Column(
                     Modifier
                         .width(52.dp)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                        .padding(vertical = 0.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     categories.forEachIndexed { index, name ->
                         val selected = category == index
                         PrismPressSurface(
-                            shape = squircle(PrismCorners.md),
-                            modifier = Modifier.size(40.dp),
-                            fill = if (selected) colors.primary.copy(alpha = 0.12f) else null,
+                            // 右侧直角，与网格卡片左缘连成一体
+                            shape = if (selected) {
+                                RoundedCornerShape(
+                                    topStart = PrismCorners.md,
+                                    topEnd = 0.dp,
+                                    bottomStart = PrismCorners.md,
+                                    bottomEnd = 0.dp,
+                                )
+                            } else {
+                                squircle(PrismCorners.md)
+                            },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            fill = if (selected) cardColor else null,
                             delay = false,
                             onClick = { category = index },
                         ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.fillMaxSize().padding(start = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Icon(
                                     imageVector = categoryIcons.getOrElse(index) { Icons.Rounded.Apps },
                                     contentDescription = name,
@@ -631,8 +646,16 @@ fun ToolsPage(
                         .weight(1f)
                         .fillMaxHeight()
                         .padding(end = ListInset.margin(), bottom = 108.dp)
-                        .clip(squircle(PrismCorners.lg))
-                        .background(LocalPrismSurface.current.next.colorOf(colors)),
+                        // 左侧直角，与选中的分类按钮连通
+                        .clip(
+                            RoundedCornerShape(
+                                topStart = 0.dp,
+                                topEnd = PrismCorners.lg,
+                                bottomStart = 0.dp,
+                                bottomEnd = PrismCorners.lg,
+                            ),
+                        )
+                        .background(cardColor),
                 ) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
