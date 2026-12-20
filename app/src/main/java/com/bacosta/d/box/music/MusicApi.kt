@@ -64,6 +64,51 @@ object MusicApi {
         "OGG 320", "MP3 320", "AAC 192", "OGG 192", "MP3 128", "AAC 96", "AAC 48",
     )
 
+    // ---------------------------------------------------------------- 榜单（发现页）
+
+    /** 发现页「榜单」tab 的网易云官方榜：歌单号 → 名称。 */
+    val charts = listOf(
+        "3778678" to "热歌榜",
+        "3779629" to "新歌榜",
+        "19723756" to "飙升榜",
+        "2884035" to "原创榜",
+        "2250011882" to "抖音排行榜",
+    )
+
+    /**
+     * 拉取一个网易云官方榜，转成统一的 [MusicTrack]。
+     *
+     * 榜单详情自带封面（album.picUrl）、歌手、专辑与时长，不用再走 song/detail 补封面；
+     * 直链和歌词仍由 [ensureDetails] 在播放时按 songId 解析（neteaseDetails 只用 songId）。
+     */
+    suspend fun topChart(chartId: String, limit: Int = 200): List<MusicTrack> =
+        withContext(Dispatchers.IO) {
+            val songs = getJson("https://music.163.com/api/playlist/detail?id=$chartId")
+                ?.optJSONObject("result")?.optJSONArray("tracks") ?: return@withContext emptyList()
+            (0 until minOf(songs.length(), limit)).mapNotNull { i ->
+                val song = songs.optJSONObject(i) ?: return@mapNotNull null
+                val id = song.optLong("id", 0L)
+                if (id == 0L) return@mapNotNull null
+                val artists = song.optJSONArray("artists")
+                val artist = (0 until (artists?.length() ?: 0))
+                    .mapNotNull { k -> artists?.optJSONObject(k)?.optString("name") }
+                    .filter { it.isNotBlank() }
+                    .joinToString(" / ")
+                val album = song.optJSONObject("album")
+                MusicTrack(
+                    uid = "netease-$id",
+                    source = MusicSource.NETEASE,
+                    songId = id.toString(),
+                    title = song.optString("name"),
+                    artist = artist,
+                    album = album?.optString("name").orEmpty(),
+                    cover = album?.optString("picUrl")?.takeIf { p -> p.isNotBlank() },
+                    durationSec = song.optLong("duration", 0L) / 1000L,
+                    index = i + 1,
+                )
+            }
+        }
+
     // ---------------------------------------------------------------- 搜索
 
     /**
