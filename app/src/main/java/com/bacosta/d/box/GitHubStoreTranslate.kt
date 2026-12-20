@@ -2,105 +2,205 @@ package com.bacosta.d.box
 
 import com.bacosta.d.box.core.BoxHttp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers as CoroutineDispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.IOException
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * GitHub 商店的翻译通道：OpenAI 兼容的 chat/completions。
+ * GitHub 商店的自动翻译：简介与 README 自动翻成简体中文，无需密钥。
  *
- * 默认 DeepSeek，可切 GitHub Models 或自定义兼容端点；key 只存本机 BoxPrefs，
- * 不写日志、不上传第三方。简介直接翻，README 保留 Markdown 结构并限制长度以控成本。
+ * 走 yujn 的免费翻译接口（有道翻译，返回纯文本「翻译前 / 翻译后」三段）。
+ * 该接口只适合单行短句，会截断长文本，所以这里把长句按标点切短再逐段翻；
+ * README 跳过代码块、URL 与已是中文的行，逐行翻译，结果按文本缓存。
  */
 object GitHubStoreTranslate {
 
-    enum class Provider(
-        val id: String,
-        val label: String,
-        val endpoint: String,
-        val model: String,
-    ) {
-        DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
-        GITHUB("github", "GitHub Models", "https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini"),
-        CUSTOM("custom", "自定义", "", "");
+    private const val API = "https://api.yujn.cn/api/fanyi.php?msg="
+    private const val MAX_CHUNK = 90
+    private const val MAX_README_LINES = 160
+    private const val MAX_README_CHARS = 12_000
 
-        companion object {
-            fun fromId(id: String?): Provider = entries.firstOrNull { it.id == id } ?: DEEPSEEK
-        }
+    private val client = BoxHttp.withTimeouts(connectMs = 15_000, readMs = 25_000, writeMs = 15_000)
+    private val cache = ConcurrentHashMap<String, String>()
+
+    /** 一段文本是否已经主要是中文：是就不翻，避免中文被翻成英文。 */
+    fun isMostlyChinese(text: String): Boolean {
+        val letters = text.count { it.isLetter() }
+        if (letters == 0) return false
+        val cjk = text.count { isCjk(it.code) }
+        return cjk > 0 && cjk * 10 >= letters * 3
     }
 
-    data class Config(
-        val provider: Provider,
-        val key: String,
-        val endpoint: String = "",
-        val model: String = "",
-    ) {
-        val effectiveEndpoint: String
-            get() = if (provider == Provider.CUSTOM) endpoint.trim() else provider.endpoint
-        val effectiveModel: String
-            get() = if (provider == Provider.CUSTOM) model.trim().ifBlank { "gpt-4o-mini" } else provider.model
-        val ready: Boolean
-            get() = key.trim().length > 8 && effectiveEndpoint.isNotBlank()
-    }
+    private fun isCjk(code: Int): Boolean =
+        code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF || code in 0xF900..0xFAFF
 
-    private val client = BoxHttp.withTimeouts(connectMs = 15_000, readMs = 120_000, writeMs = 30_000)
-
-    /** README 最多翻前 12000 字符，按 2400 字符分段，避免单请求过长。 */
-    private const val MAX_CHUNK = 2400
-    private const val MAX_README = 12_000
-
-    suspend fun translate(text: String, config: Config, markdown: Boolean = false): String =
-        withContext(Dispatchers.IO) {
-            if (!config.ready || text.isBlank()) return@withContext ""
-            val source = if (markdown && text.length > MAX_README) text.take(MAX_README) else text
-            val out = StringBuilder()
-            for (chunk in source.chunked(MAX_CHUNK)) {
-                val part = request(chunk, config, markdown)
-                if (part.isBlank()) throw IOException("翻译接口返回空内容，请检查密钥与额度")
-                if (out.isNotEmpty()) out.append('\n')
-                out.append(part)
+    /** 简介：整段翻译，长句按标点切短。 */
+    suspend fun translateText(text: String): String = withContext(Dispatchers.IO) {
+        if (text.isBlank() || isMostlyChinese(text)) return@withContext text
+        val out = StringBuilder()
+        for (chunk in splitChunks(text.trim())) {
+            val part = translateChunk(chunk)
+            if (out.isNotEmpty() && !isCjk(out.last().code) && out.last() !in "。！？；：，,.!?;:") {
+                out.append(' ')
             }
-            out.toString()
+            out.append(part)
         }
+        out.toString().trim().ifBlank { text }
+    }
 
-    private fun request(chunk: String, config: Config, markdown: Boolean): String {
-        val instruction = if (markdown) {
-            "把下面的 Markdown 翻译成简体中文。保留 #、```、**、-、[]() 等标记，代码块里的代码不要翻译，只翻译自然语言文字。只输出译文，不要解释。"
-        } else {
-            "把下面的文字翻译成简体中文。只输出译文，不要解释。"
+    /**
+     * README：逐行翻译，跳过代码块 / 空行 / 表格 / 纯符号行 / 已是中文的行；
+     * 标题、列表、引用的前缀保留，行内代码与链接地址用占位符保护。
+     * [onLine] 每译好一行回调一次（原文行号 -> 译文），方便界面增量替换。
+     */
+    suspend fun translateReadme(
+        readme: String,
+        onLine: (Int, String) -> Unit = { _, _ -> },
+    ): List<String> = withContext(Dispatchers.IO) {
+        val lines = readme.lines()
+        val out = lines.toMutableList()
+        val semaphore = Semaphore(4)
+        val jobs = mutableListOf<Pair<Int, String>>()
+        var code = false
+        var chars = 0
+        var count = 0
+        for ((index, raw) in lines.withIndex()) {
+            val trimmed = raw.trim()
+            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                code = !code
+                continue
+            }
+            if (code || trimmed.isEmpty()) continue
+            if (trimmed.startsWith("|") || trimmed.startsWith("<!--") || trimmed.startsWith("<")) continue
+            if (trimmed.length > MAX_README_CHARS) continue
+            if (isMostlyChinese(trimmed)) continue
+            if (trimmed.none { it.isLetter() }) continue
+            if (count >= MAX_README_LINES || chars >= MAX_README_CHARS) break
+            chars += trimmed.length
+            count += 1
+            jobs += index to trimmed
         }
-        val payload = JSONObject()
-            .put("model", config.effectiveModel)
-            .put(
-                "messages",
-                JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", instruction))
-                    .put(JSONObject().put("role", "user").put("content", chunk)),
-            )
-            .put("temperature", 0.2)
-            .toString()
+        coroutineScope {
+            jobs.map { (index, line) ->
+                async {
+                    val translated = semaphore.withPermit {
+                        runCatching { translateLine(line) }.getOrNull()
+                    }
+                    if (!translated.isNullOrBlank()) {
+                        out[index] = translated
+                        withContext(CoroutineDispatchers.Main) { onLine(index, translated) }
+                    }
+                }
+            }.awaitAll()
+        }
+        out
+    }
+
+    /** 单行翻译：保留标题 / 列表 / 引用前缀，保护行内代码与链接地址。 */
+    suspend fun translateLine(line: String): String {
+        val raw = line.trim()
+        if (raw.isEmpty() || isMostlyChinese(raw)) return line
+        // 前缀：标题、列表、引用、有序列表
+        val prefix = when {
+            raw.startsWith("#") -> raw.takeWhile { it == '#' } + " "
+            raw.startsWith("- ") || raw.startsWith("* ") || raw.startsWith("+ ") -> raw.take(2)
+            raw.startsWith("> ") -> "> "
+            Regex("^\\d+\\.\\s").containsMatchIn(raw) -> raw.substringBefore(' ') + " "
+            else -> ""
+        }
+        val body = raw.removePrefix(prefix)
+        // 保护行内代码与 URL；链接保留 label 可翻，只把地址换成占位符
+        val protected = mutableListOf<String>()
+        var text = body
+        text = Regex("`[^`]+`").replace(text) { m ->
+            protected += m.value
+            "__P${protected.size - 1}__"
+        }
+        text = Regex("(!?\\[[^]]*])\\(([^)]*)\\)").replace(text) { m ->
+            protected += m.groupValues[2]
+            "${m.groupValues[1]}(__P${protected.size - 1}__)"
+        }
+        text = Regex("https?://[^\\s)）]+").replace(text) { m ->
+            protected += m.value
+            "__P${protected.size - 1}__"
+        }
+        if (text.isBlank() || text.none { it.isLetter() }) return line
+        val translated = translateText(text)
+        var restored = translated
+        for ((i, value) in protected.withIndex()) {
+            restored = restored
+                .replace("__P${i}__", value)
+                .replace("__P${i}__", value)
+        }
+        // 接口偶尔把占位符翻坏（如加空格），兜底清理
+        restored = Regex("__\\s*P(\\d+)\\s*__").replace(restored) { m ->
+            protected.getOrNull(m.groupValues[1].toIntOrNull() ?: -1) ?: m.value
+        }
+        return prefix + restored.trim().ifBlank { body }
+    }
+
+    /** 按句号 / 问号 / 感叹号 / 换行切短，拼到不超过 [MAX_CHUNK] 字符。 */
+    private fun splitChunks(text: String): List<String> {
+        if (text.length <= MAX_CHUNK) return listOf(text)
+        val sentences = Regex("(?<=[.!?。！？])\\s+").split(text).filter { it.isNotBlank() }
+        val out = mutableListOf<String>()
+        val current = StringBuilder()
+        for (s in sentences) {
+            if (s.length > MAX_CHUNK) {
+                if (current.isNotEmpty()) {
+                    out += current.toString()
+                    current.setLength(0)
+                }
+                // 超长句子按逗号 / 空格硬切
+                var rest = s
+                while (rest.length > MAX_CHUNK) {
+                    val cut = rest.lastIndexOfAny(charArrayOf(',', '，', ';', '；', ' '), MAX_CHUNK)
+                        .takeIf { it > 20 } ?: MAX_CHUNK
+                    out += rest.substring(0, cut + 1).trim()
+                    rest = rest.substring(cut + 1).trim()
+                }
+                if (rest.isNotEmpty()) current.append(rest)
+            } else if (current.length + s.length + 1 > MAX_CHUNK) {
+                out += current.toString()
+                current.setLength(0)
+                current.append(s)
+            } else {
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(s)
+            }
+        }
+        if (current.isNotEmpty()) out += current.toString()
+        return out.filter { it.isNotBlank() }
+    }
+
+    private fun translateChunk(chunk: String): String {
+        if (chunk.isBlank()) return ""
+        cache[chunk]?.let { return it }
+        val url = API + URLEncoder.encode(chunk, "UTF-8")
         val request = Request.Builder()
-            .url(config.effectiveEndpoint)
-            .header("Authorization", "Bearer ${config.key.trim()}")
-            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36")
             .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val message = runCatching { JSONObject(body).optString("message") }
-                    .getOrNull().orEmpty()
-                throw IOException("翻译失败（HTTP ${response.code}）${message.take(120)}")
+        return try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+                val result = body
+                    .substringAfterLast("翻译后：")
+                    .trim()
+                    .ifBlank { chunk }
+                cache[chunk] = result
+                result
             }
-            val content = JSONObject(body).optJSONArray("choices")
-                ?.optJSONObject(0)
-                ?.optJSONObject("message")
-                ?.optString("content")
-                .orEmpty()
-            return content.trim()
+        } catch (_: Exception) {
+            chunk
         }
     }
 }

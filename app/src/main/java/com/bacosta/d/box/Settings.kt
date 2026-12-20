@@ -122,27 +122,6 @@ class BoxPrefs(context: Context) {
         get() = sp.getString("app_store_source", AppSource.TENCENT.id) ?: AppSource.TENCENT.id
         set(value) = sp.edit().putString("app_store_source", value).apply()
 
-    /** GitHub 商店翻译：服务商（GitHubStoreTranslate.Provider.id）。 */
-    var translateProvider: String
-        get() = sp.getString("translate_provider", GitHubStoreTranslate.Provider.DEEPSEEK.id)
-            ?: GitHubStoreTranslate.Provider.DEEPSEEK.id
-        set(value) = sp.edit().putString("translate_provider", value).apply()
-
-    /** GitHub 商店翻译：API key，只存本机。 */
-    var translateKey: String
-        get() = sp.getString("translate_key", "") ?: ""
-        set(value) = sp.edit().putString("translate_key", value).apply()
-
-    /** GitHub 商店翻译：自定义 OpenAI 兼容端点。 */
-    var translateEndpoint: String
-        get() = sp.getString("translate_endpoint", "") ?: ""
-        set(value) = sp.edit().putString("translate_endpoint", value).apply()
-
-    /** GitHub 商店翻译：自定义模型名。 */
-    var translateModel: String
-        get() = sp.getString("translate_model", "") ?: ""
-        set(value) = sp.edit().putString("translate_model", value).apply()
-
     /** 下载器：单任务下载线程数（1–16）。 */
     var downloadThreads: Int
         get() = sp.getInt("download_threads", 8).coerceIn(1, 16)

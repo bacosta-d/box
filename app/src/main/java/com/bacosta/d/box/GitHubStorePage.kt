@@ -51,23 +51,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
-import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
-import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
-import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxHttp
-import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,8 +92,6 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
 
     var recommended by remember { mutableStateOf(GitHubStore.recommendedPage(0)) }
     var recommendPage by remember { mutableIntStateOf(1) }
-
-    var showTranslateSettings by remember { mutableStateOf(false) }
 
     /** 点开的项目：非空时整个页面切到详情。 */
     var detailFull by remember { mutableStateOf<String?>(null) }
@@ -145,16 +139,6 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         subtitle = "开源项目浏览与下载",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = {
-            PrismBarButton(onClick = { showTranslateSettings = true }) {
-                Icon(
-                    Icons.Rounded.Translate,
-                    contentDescription = "翻译设置",
-                    tint = LocalPrismColors.current.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -269,9 +253,6 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         }
     }
 
-    if (showTranslateSettings) {
-        TranslateSettingsSheet(onDismiss = { showTranslateSettings = false })
-    }
 }
 
 /** 一行筛选条件：星标 / 语言 / 排序，横向滚动，选中态用强调色胶囊。 */
@@ -434,76 +415,7 @@ private fun compactStars(stars: Long): String = when {
     else -> stars.toString()
 }
 
-/** 翻译设置：服务商、API key 与自定义端点，只写本机 BoxPrefs。 */
-@Composable
-private fun TranslateSettingsSheet(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val colors = LocalPrismColors.current
-    val prefs = remember { BoxPrefs(context) }
-    var providerId by remember { mutableStateOf(prefs.translateProvider) }
-    var key by remember { mutableStateOf(prefs.translateKey) }
-    var endpoint by remember { mutableStateOf(prefs.translateEndpoint) }
-    var model by remember { mutableStateOf(prefs.translateModel) }
-
-    PrismModalSheet(
-        onDismissRequest = onDismiss,
-        skipPartiallyExpanded = true,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp)) {
-            Text(text = "翻译设置", style = PrismType.PageTitle, color = colors.onSurface)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "翻译简介与 README 需要自备密钥；按服务商规则计费，密钥只存本机。",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            PrismSectionHeader("服务商", first = true)
-            PrismListGroup {
-                GitHubStoreTranslate.Provider.entries.forEachIndexed { index, item ->
-                    PrismListRow(
-                        title = item.label,
-                        subtitle = if (item.id == "custom") "OpenAI 兼容的 chat/completions" else item.endpoint,
-                        showDivider = index != GitHubStoreTranslate.Provider.entries.lastIndex,
-                        trailing = {
-                            if (providerId == item.id) {
-                                Text("✓", style = PrismType.BodyEmphasized, color = colors.primary)
-                            }
-                        },
-                        onClick = { providerId = item.id },
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            PrismSearchField(value = key, onValueChange = { key = it }, placeholder = "API key / Token")
-            Spacer(Modifier.height(8.dp))
-            if (providerId == GitHubStoreTranslate.Provider.CUSTOM.id) {
-                PrismSearchField(value = endpoint, onValueChange = { endpoint = it }, placeholder = "https://…/chat/completions")
-                Spacer(Modifier.height(8.dp))
-                PrismSearchField(value = model, onValueChange = { model = it }, placeholder = "模型名，如 gpt-4o-mini")
-                Spacer(Modifier.height(12.dp))
-            }
-            Row(Modifier.fillMaxWidth()) {
-                PrismTonalButton(text = "取消", onClick = onDismiss)
-                Spacer(Modifier.size(10.dp))
-                PrismButton(
-                    text = "保存",
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        prefs.translateProvider = providerId
-                        prefs.translateKey = key.trim()
-                        prefs.translateEndpoint = endpoint.trim()
-                        prefs.translateModel = model.trim()
-                        onDismiss()
-                    },
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-/** 项目详情：仓库信息 + 最新版本下载 + README（可翻译）。 */
+/** 项目详情：仓库信息 + 最新版本下载 + README（自动翻译成中文）。 */
 @Composable
 private fun GitHubStoreDetailScreen(
     full: String,
@@ -511,8 +423,6 @@ private fun GitHubStoreDetailScreen(
     onOpenDownloads: () -> Unit,
 ) {
     val context = LocalContext.current
-    val prefs = remember { BoxPrefs(context) }
-    val scope = rememberCoroutineScope()
 
     var detail by remember { mutableStateOf<GitHubStore.Detail?>(null) }
     var release by remember { mutableStateOf<GitHub.Release?>(null) }
@@ -520,25 +430,20 @@ private fun GitHubStoreDetailScreen(
     var loading by remember { mutableStateOf(true) }
     var readmeOpen by remember { mutableStateOf(true) }
 
-    var translated by remember { mutableStateOf(false) }
+    // 自动翻译状态：简介先翻并替换；README 逐行翻，增量刷新。
     var translating by remember { mutableStateOf(false) }
     var translatedDesc by remember { mutableStateOf<String?>(null) }
-    var translatedReadme by remember { mutableStateOf<String?>(null) }
-    var translateError by remember { mutableStateOf<String?>(null) }
-
-    fun config() = GitHubStoreTranslate.Config(
-        provider = GitHubStoreTranslate.Provider.fromId(prefs.translateProvider),
-        key = prefs.translateKey,
-        endpoint = prefs.translateEndpoint,
-        model = prefs.translateModel,
-    )
+    var showOriginal by remember { mutableStateOf(false) }
+    var readmeLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    var readmeTranslating by remember { mutableStateOf(false) }
 
     LaunchedEffect(full) {
         loading = true
         error = null
-        translated = false
         translatedDesc = null
-        translatedReadme = null
+        showOriginal = false
+        readmeLines = emptyList()
+        readmeTranslating = false
         val d = runCatching { GitHubStore.detail(full) }
         detail = d.getOrNull()
         error = d.exceptionOrNull()?.message ?: detail?.error
@@ -546,36 +451,25 @@ private fun GitHubStoreDetailScreen(
             .getOrElse { emptyList() }
             .firstOrNull()
         loading = false
-    }
-
-    fun toggleTranslate() {
-        if (translated) {
-            translated = false
-            return
-        }
-        val cfg = config()
-        if (!cfg.ready) {
-            toast(context, "请先点右上角翻译设置填 API key")
-            return
-        }
-        val d = detail ?: return
-        scope.launch {
+        val loaded = detail
+        if (loaded != null && loaded.error == null) {
             translating = true
-            translateError = null
-            val descJob = async {
-                if (d.desc.isBlank()) null
-                else runCatching { GitHubStoreTranslate.translate(d.desc, cfg) }.getOrNull()
+            if (loaded.desc.isNotBlank()) {
+                val result = runCatching { GitHubStoreTranslate.translateText(loaded.desc) }.getOrNull()
+                if (!result.isNullOrBlank()) translatedDesc = result
             }
-            val readmeJob = async {
-                if (d.readme.isBlank()) null
-                else runCatching { GitHubStoreTranslate.translate(d.readme, cfg, markdown = true) }.getOrNull()
-            }
-            translatedDesc = descJob.await()
-            translatedReadme = readmeJob.await()
-            translated = true
             translating = false
-            if (translatedDesc == null && translatedReadme == null) {
-                translateError = "翻译失败，请检查密钥与额度"
+            if (loaded.readme.isNotBlank()) {
+                readmeTranslating = true
+                val base = loaded.readme.lines()
+                readmeLines = base
+                val result = runCatching {
+                    GitHubStoreTranslate.translateReadme(loaded.readme) { index, text ->
+                        readmeLines = readmeLines.toMutableList().also { it[index] = text }
+                    }
+                }.getOrNull()
+                if (result != null) readmeLines = result
+                readmeTranslating = false
             }
         }
     }
@@ -595,14 +489,21 @@ private fun GitHubStoreDetailScreen(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            PrismBarButton(onClick = { toggleTranslate() }) {
-                Icon(
-                    Icons.Rounded.Translate,
-                    contentDescription = if (translated) "显示原文" else "翻译",
-                    tint = if (translated) LocalPrismColors.current.primary
-                    else LocalPrismColors.current.onSurface,
-                    modifier = Modifier.size(20.dp),
+            val d0 = detail
+            val hasForeign = d0 != null && (
+                (d0.desc.isNotBlank() && !GitHubStoreTranslate.isMostlyChinese(d0.desc)) ||
+                    (d0.readme.isNotBlank() && !GitHubStoreTranslate.isMostlyChinese(d0.readme))
                 )
+            if (hasForeign) {
+                PrismBarButton(onClick = { showOriginal = !showOriginal }) {
+                    Icon(
+                        Icons.Rounded.Translate,
+                        contentDescription = if (showOriginal) "看译文" else "看原文",
+                        tint = if (showOriginal) LocalPrismColors.current.onSurface
+                        else LocalPrismColors.current.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -625,14 +526,14 @@ private fun GitHubStoreDetailScreen(
                         PrismListGroup {
                             PrismListRow(
                                 title = d.author,
-                                subtitle = if (translated && translatedDesc != null) translatedDesc!!
+                                subtitle = if (!showOriginal && translatedDesc != null) translatedDesc!!
                                 else d.desc.ifBlank { "暂无简介" },
                                 leading = { RepoIcon(d.avatar) },
                                 trailing = {
-                                    if (translating) {
+                                    if (translating && !showOriginal) {
                                         Text("翻译中…", style = PrismType.Footnote, color = LocalPrismColors.current.onSurfaceVariant)
-                                    } else if (translated) {
-                                        Text("已翻译", style = PrismType.Footnote, color = LocalPrismColors.current.primary)
+                                    } else if (!showOriginal && translatedDesc != null) {
+                                        Text("中文", style = PrismType.Footnote, color = LocalPrismColors.current.primary)
                                     }
                                 },
                                 showDivider = true,
@@ -723,13 +624,20 @@ private fun GitHubStoreDetailScreen(
                 }
 
                 val sourceReadme = detail?.readme.orEmpty()
-                val readme = if (translated && translatedReadme != null) translatedReadme!! else sourceReadme
-                if (readme.isNotBlank()) {
+                val readme = if (!showOriginal && readmeLines.isNotEmpty()) {
+                    readmeLines.joinToString("\n")
+                } else {
+                    sourceReadme
+                }
+                if (sourceReadme.isNotBlank()) {
                     item {
                         PrismSectionHeader(
                             title = "README",
                             caption = buildString {
-                                if (translated && translatedReadme != null) append("已翻译 · ")
+                                if (readmeTranslating && !showOriginal) append("翻译中 · ")
+                                else if (!showOriginal && readmeLines.isNotEmpty() &&
+                                    !GitHubStoreTranslate.isMostlyChinese(sourceReadme)
+                                ) append("中文 · ")
                                 append(if (readmeOpen) "收起" else "展开")
                             },
                         )
@@ -753,9 +661,6 @@ private fun GitHubStoreDetailScreen(
                                     )
                                 }
                             }
-                        }
-                        if (translateError != null) {
-                            PrismListFooter(translateError ?: "")
                         }
                     }
                 }
