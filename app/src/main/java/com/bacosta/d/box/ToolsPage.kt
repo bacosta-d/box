@@ -597,7 +597,7 @@ fun ToolsPage(
                     top = 6.dp,
                     bottom = 108.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
             if (groups.isEmpty()) {
                 item(key = "empty") {
