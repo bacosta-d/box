@@ -595,108 +595,90 @@ fun ToolsPage(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                // 左侧分类栏：图标按钮，选中项右缘与网格卡片同色相接
-                val cardColor = LocalPrismSurface.current.next.colorOf(colors)
-                Column(
-                    Modifier
-                        .width(52.dp)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 0.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    categories.forEachIndexed { index, name ->
-                        val selected = category == index
-                        PrismPressSurface(
-                            // 右侧直角，与网格卡片左缘连成一体
-                            shape = if (selected) {
-                                RoundedCornerShape(
-                                    topStart = PrismCorners.md,
-                                    topEnd = 0.dp,
-                                    bottomStart = PrismCorners.md,
-                                    bottomEnd = 0.dp,
-                                )
-                            } else {
-                                squircle(PrismCorners.md)
-                            },
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
-                            fill = if (selected) cardColor else null,
-                            delay = false,
-                            onClick = { category = index },
-                        ) {
-                            Box(
-                                Modifier.fillMaxSize().padding(start = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = categoryIcons.getOrElse(index) { Icons.Rounded.Apps },
-                                    contentDescription = name,
-                                    tint = if (selected) colors.primary else colors.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(24.dp))
-                }
-
+                // 分类栏与网格同处一张卡片；选中项用主色浅底区分
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .padding(end = ListInset.margin(), bottom = 108.dp)
-                        // 左侧直角，与选中的分类按钮连通
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 0.dp,
-                                topEnd = PrismCorners.lg,
-                                bottomStart = 0.dp,
-                                bottomEnd = PrismCorners.lg,
-                            ),
-                        )
-                        .background(cardColor),
+                        .clip(squircle(PrismCorners.lg))
+                        .background(LocalPrismSurface.current.next.colorOf(colors)),
                 ) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 12.dp,
-                            end = 12.dp,
-                            top = 8.dp,
-                            bottom = 8.dp,
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                    if (shown.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text(
-                                text = if (keyword0.isEmpty()) "这个分类还没有工具" else "没有匹配“$keyword0”的工具",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 24.dp),
-                            )
+                    Row(Modifier.fillMaxSize()) {
+                        Column(
+                            Modifier
+                                .width(52.dp)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            categories.forEachIndexed { index, name ->
+                                val selected = category == index
+                                PrismPressSurface(
+                                    shape = squircle(PrismCorners.md),
+                                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                                    fill = if (selected) colors.primary.copy(alpha = 0.12f) else null,
+                                    delay = false,
+                                    onClick = { category = index },
+                                ) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = categoryIcons.getOrElse(index) { Icons.Rounded.Apps },
+                                            contentDescription = name,
+                                            tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
                         }
-                    }
-                    // 工具标题唯一且稳定，做 key：重组时 Compose 能对号入座，
-                    // 不会因为列表顺序变化而把每个卡片的局部状态串位。
-                    itemsIndexed(shown, key = { _, tool -> tool.title }) { _, tool ->
-                        ToolCard(
-                            favorite = tool.title in favorites,
-                            onLongClick = {
-                                val added = prefs.toggleFavoriteTool(tool.title)
-                                favorites = prefs.favoriteTools
-                                toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
-                            },
-                            tool = tool,
-                            onClick = tool.onClick,
-                        )
-                    }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Spacer(Modifier.height(32.dp))
-                    }
+
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            state = listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentPadding = PaddingValues(
+                                start = 6.dp,
+                                end = 12.dp,
+                                top = 8.dp,
+                                bottom = 8.dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (shown.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Text(
+                                        text = if (keyword0.isEmpty()) "这个分类还没有工具" else "没有匹配“$keyword0”的工具",
+                                        style = PrismType.Footnote,
+                                        color = colors.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 24.dp),
+                                    )
+                                }
+                            }
+                            // 工具标题唯一且稳定，做 key：重组时 Compose 能对号入座，
+                            // 不会因为列表顺序变化而把每个卡片的局部状态串位。
+                            itemsIndexed(shown, key = { _, tool -> tool.title }) { _, tool ->
+                                ToolCard(
+                                    favorite = tool.title in favorites,
+                                    onLongClick = {
+                                        val added = prefs.toggleFavoriteTool(tool.title)
+                                        favorites = prefs.favoriteTools
+                                        toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
+                                    },
+                                    tool = tool,
+                                    onClick = tool.onClick,
+                                )
+                            }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Spacer(Modifier.height(32.dp))
+                            }
+                        }
                     }
                 }
             }
