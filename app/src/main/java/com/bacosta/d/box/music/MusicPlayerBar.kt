@@ -16,6 +16,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,9 +166,10 @@ fun MusicPlayerScreen(
         // 进度条与底部控件固定在页面下方，不参与滑动。
         // 与上方歌手信息留出更宽的间距，避免歌手名贴着进度条。
         Spacer(Modifier.height(16.dp))
-        PrismMeter(
-            fraction = state.progress,
-            height = 4.dp,
+        SeekableProgressBar(
+            state = state,
+            enabled = !empty && state.durationMs > 0L,
+            onSeek = onSeek,
             modifier = Modifier.padding(horizontal = 22.dp),
         )
         Spacer(Modifier.height(10.dp))
@@ -398,6 +410,108 @@ fun MusicSearchHeader(
             }
             Spacer(Modifier.weight(1f))
             if (searching) PrismSpinner(diameter = 18.dp)
+        }
+    }
+}
+
+/**
+ * 可拖动的播放进度条。
+ *
+ * - 拖动中只更新本地预览，不反复 seek（避免卡顿与抢播放器），松手才真正 [onSeek]；
+ * - 单击轨道任意位置直接跳到该位置；
+ * - 轨道加高触摸区（28dp）方便手指点按，视觉上仍是 4dp 细条；
+ * - 下方显示「已播 / 总时长」，拖动时左边显示预览位置。
+ */
+@Composable
+private fun SeekableProgressBar(
+    state: MusicPlayer.State,
+    enabled: Boolean,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPrismColors.current
+    val duration = state.durationMs.coerceAtLeast(0L)
+    // 拖动中的预览位置（毫秒）；null 表示没在拖，跟随播放进度
+    var dragging by remember { mutableStateOf<Long?>(null) }
+    var trackWidth by remember { mutableIntStateOf(0) }
+
+    val shownMs = (dragging ?: state.positionMs).coerceIn(0L, duration.coerceAtLeast(0L))
+    val fraction = if (duration > 0L) (shownMs.toFloat() / duration).coerceIn(0f, 1f) else state.progress
+
+    fun positionFor(x: Float): Long {
+        if (trackWidth <= 0 || duration <= 0L) return 0L
+        val f = (x / trackWidth).coerceIn(0f, 1f)
+        return (f * duration).toLong()
+    }
+
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .pointerInput(enabled, trackWidth, duration) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        dragging = positionFor(down.position.x)
+                        var lastX = down.position.x
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (change.position.x != lastX) {
+                                    dragging = positionFor(change.position.x)
+                                }
+                                val target = dragging
+                                dragging = null
+                                if (target != null) onSeek(target)
+                                change.consume()
+                                break
+                            }
+                            lastX = change.position.x
+                            dragging = positionFor(lastX)
+                            change.consume()
+                        }
+                    }
+                }
+                .onGloballyPositioned { trackWidth = it.size.width },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            // 视觉轨道（加高触摸区内的细条）
+            PrismMeter(
+                fraction = fraction,
+                height = 4.dp,
+                animate = dragging == null,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // 拖动中显示一个小圆点，跟手指位置走
+            if (dragging != null && trackWidth > 0) {
+                val x = (fraction * trackWidth).coerceIn(0f, trackWidth.toFloat())
+                Box(
+                    Modifier
+                        .offset { IntOffset(x.roundToInt() - 6.dp.roundToPx(), -4.dp.roundToPx()) }
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = if (dragging != null) formatMs(shownMs) else formatMs(state.positionMs),
+                style = PrismType.Caption2,
+                color = if (dragging != null) colors.primary else colors.onSurfaceVariant,
+            )
+            Text(
+                text = formatMs(duration),
+                style = PrismType.Caption2,
+                color = colors.onSurfaceVariant,
+            )
         }
     }
 }
