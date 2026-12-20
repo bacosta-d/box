@@ -440,22 +440,34 @@ private object RepoIconCache {
 
 private fun loadRepoIcon(url: String): Bitmap? {
     RepoIconCache.get(url)?.let { return it }
-    val bytes = runCatching {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", BoxAgents.CHROME_MOBILE)
-            .build()
-        repoIconClient.newCall(request).execute().use { response ->
-            if (response.isSuccessful) response.body?.bytes() else null
-        }
-    }.getOrNull() ?: return null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    var sample = 1
-    while (bounds.outWidth / sample > 96 || bounds.outHeight / sample > 96) sample *= 2
-    return BitmapFactory.decodeByteArray(
-        bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
-    )?.also { RepoIconCache.put(url, it) }
+    val candidates = if (url.startsWith("https://github.com/") ||
+        url.startsWith("https://avatars.githubusercontent.com/")
+    ) {
+        listOf(url, "${GitHub.MIRROR}/$url")
+    } else {
+        listOf(url)
+    }
+    for (candidate in candidates) {
+        val bytes = runCatching {
+            val request = Request.Builder()
+                .url(candidate)
+                .header("User-Agent", BoxAgents.CHROME_MOBILE)
+                .build()
+            repoIconClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) response.body?.bytes() else null
+            }
+        }.getOrNull() ?: continue
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 96 || bounds.outHeight / sample > 96) sample *= 2
+        val bitmap = BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
+        ) ?: continue
+        RepoIconCache.put(url, bitmap)
+        return bitmap
+    }
+    return null
 }
 
 private fun compactStars(stars: Long): String = when {

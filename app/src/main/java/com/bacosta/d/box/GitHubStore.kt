@@ -37,8 +37,13 @@ object GitHubStore {
     ) {
         val owner: String get() = full.substringBefore('/')
         val name: String get() = full.substringAfter('/')
-        /** 搜索结果带头像就用它；推荐池只有路径时按 owner 取 GitHub 头像。 */
-        val avatarUrl: String get() = avatar.ifBlank { "https://github.com/$owner.png?size=76" }
+        /**
+         * 搜索结果带头像就用它；推荐池只有路径时按 owner 取头像。
+         * 用 avatars.githubusercontent.com 而不是 github.com/<owner>.png：
+         * 后者会 302 且走加速镜像会 404，前者直连与镜像都可用。
+         */
+        val avatarUrl: String
+            get() = avatar.ifBlank { "https://avatars.githubusercontent.com/$owner?s=76" }
     }
 
     /** 项目详情：仓库信息 + README 正文。 */
@@ -330,7 +335,15 @@ object GitHubStore {
     }
 
     private fun parseItems(body: String): List<Repo> {
-        val arr = runCatching { JSONArray(body) }.getOrNull() ?: return emptyList()
+        // 搜索 / 星榜接口返回 {"total_count":…,"items":[…]}，其余是 [...]; 两种都吃。
+        val arr = runCatching {
+            val trimmed = body.trimStart()
+            if (trimmed.startsWith("{")) {
+                JSONObject(body).optJSONArray("items")
+            } else {
+                JSONArray(body)
+            }
+        }.getOrNull() ?: return emptyList()
         val out = mutableListOf<Repo>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
