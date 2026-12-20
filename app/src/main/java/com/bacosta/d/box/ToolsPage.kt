@@ -87,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismPressable
@@ -625,21 +626,27 @@ fun ToolsPage(
                     Spacer(Modifier.height(24.dp))
                 }
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    state = listState,
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
-                    contentPadding = PaddingValues(
-                        start = 6.dp,
-                        end = ListInset.margin(),
-                        top = 8.dp,
-                        bottom = 108.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .fillMaxHeight()
+                        .padding(end = ListInset.margin(), bottom = 108.dp)
+                        .clip(squircle(PrismCorners.lg))
+                        .background(LocalPrismSurface.current.next.colorOf(colors)),
                 ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                     if (shown.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
@@ -666,6 +673,7 @@ fun ToolsPage(
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Spacer(Modifier.height(32.dp))
+                    }
                     }
                 }
             }
@@ -697,7 +705,7 @@ fun ToolCard(
             override val longPressTimeoutMillis: Long = 800L
         },
     ) {
-        // 纯图标网格单元：无卡片底色、无阴影、无边框，与 vivo 工具箱首页快捷网格一致。
+        // 网格单元本身无底色，底色由外层整块卡片提供。
         PrismPressable(
             shape = squircle(PrismCorners.md),
             modifier = modifier.fillMaxWidth(),
