@@ -126,6 +126,11 @@ private val sources = listOf(
         note = "GitHub 解析使用的加速镜像",
     ),
     Source(
+        display = "moshengdeni/ghstore",
+        url = "https://github.com/moshengdeni/ghstore",
+        note = "GitHub 商店（代码货架）的推荐池、搜索查询与详情解析来源（MIT）",
+    ),
+    Source(
         display = "bjbjshao/RedmiK80Ultra-wallpaper-dock",
         url = "https://github.com/bjbjshao/RedmiK80Ultra-wallpaper-dock",
         note = "玻璃 Dock 的壁纸取色与毛玻璃方案来源",

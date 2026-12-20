@@ -177,6 +177,7 @@ sealed interface Route {
     data object ClipText : Route
     data object NetworkDiag : Route
     data object Github : Route
+    data object GithubStore : Route
     data object Speed : Route
     data object ActivityProcess : Route
     data object Flash : Route
@@ -422,6 +423,7 @@ fun BoxApp() {
                                 onOpenClipText = { route = Route.ClipText },
                                 onOpenNetworkDiag = { route = Route.NetworkDiag },
                                 onOpenGithub = { route = Route.Github },
+                                onOpenGithubStore = { route = Route.GithubStore },
                                 onOpenSpeed = { route = Route.Speed },
                                 onOpenActivityProcess = { route = Route.ActivityProcess },
                                 onOpenFlash = { route = Route.Flash },
@@ -568,6 +570,14 @@ fun BoxApp() {
                 Route.Github -> {
                     BackHandler { route = Route.Tabs }
                     GitHubPage(onBack = { route = Route.Tabs }, onOpenDownloads = { route = Route.Downloads })
+                }
+
+                Route.GithubStore -> {
+                    BackHandler { route = Route.Tabs }
+                    GitHubStorePage(
+                        onBack = { route = Route.Tabs },
+                        onOpenDownloads = { route = Route.Downloads },
+                    )
                 }
 
                 Route.Speed -> {

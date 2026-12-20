@@ -31,7 +31,8 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 氢壁纸：主图 + 底图合成一张壁纸，状态栏阴影贴图与卡片投影、纯色/自定义底色、裁剪与缩放偏移，导出 PNG（`…/wallpaper`）
   - 壁纸图库：手机壁纸 / 电脑壁纸 / 头像 / 每日 Bing 在线浏览（分类 + 缩略图网格），详情页下载原图（`…/wallpaper-gallery`）或直接设为壁纸；顶部另有「从相册设为壁纸」入口。数据落本地缓存（分类 6 小时、条目 12 小时），再次打开直接用缓存、不重新拉取，右上角可手动刷新；另有「小米壁纸」来源（小米主题商店 WALLPAPER 专区，按分类取 1080×1920 竖图，「换一批」翻页）；以及「厂商壁纸」来源（开源仓库 kelecn/Built-in-wallpaper 收的 19 个品牌原厂壁纸，缩略图借 wsrv.nl 缩放）
   - 开机动画：视频 / GIF / 图片序列 → `bootanimation.zip`（帧全部 STORE，导出到设置的输出路径 `…/bootanim`）；另有「写入模块」页，可选任意本地 `bootanimation.zip`，校验结构后打包成 Magisk / KernelSU 模块，或直接写进 `/data/adb/modules/<id>`
-  - GitHub 解析：解析 release 资产并生成镜像下载地址
+   - GitHub 解析：解析 release 资产并生成镜像下载地址
+   - GitHub 商店：代码货架（推荐 / 星榜、关键词搜索与筛选、项目详情与 README、Release 多版本下载），数据与形态来自 moshengdeni/ghstore（MIT）
   - 资源索引：网络分类下的外部资源导航，分「阅读 / GKD订阅 / 洛雪音源 / adblock规则」四类；阅读类同时收书源、书源站点、净化规则与导入工具，支持搜索、分类计数、复制导入/订阅/音源/规则地址，书源可直接导入小说
   - 云盘解析：粘贴分享链接取直链并下载，支持夸克、UC、蓝奏云、蓝奏优享、光鸭云盘、123 云盘、115 网盘、139 和彩云、百度网盘、迅雷网盘；分「解析 / 登录」两页，蓝奏云等完全匿名可用，其余平台取直链需登录
   - 视频解析：粘贴分享链接取直链并下载，支持抖音、快手、微博、AcFun、哔哩哔哩、小红书；分「解析 / 登录」两页，小红书与 B 站高清需登录
@@ -85,6 +86,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [kelecn/Built-in-wallpaper](https://github.com/kelecn/Built-in-wallpaper) | 壁纸图库「厂商壁纸」来源：三星/华为/小米/OPPO/vivo 等 19 个品牌的原厂壁纸 |
 | [IT-NuanxinPro/wallpaper-gallery](https://github.com/IT-NuanxinPro/wallpaper-gallery) | 壁纸图库的数据接口与 `v1.` 数据编码（解码按 `codec.js` 移植），图片来自其图床仓库 `nuanXinProPic` |
 | [hunshcn/gh-proxy](https://github.com/hunshcn/gh-proxy) | GitHub 解析使用的加速镜像 |
+| [moshengdeni/ghstore](https://github.com/moshengdeni/ghstore) | GitHub 商店（代码货架）的推荐池、搜索查询与详情解析（MIT） |
 | [Foxlape/GhostMode](https://github.com/Foxlape/GhostMode) | 幽灵模式工具（Apache-2.0）：IMS 关闭、网络掩码快照与七套内置预设命令按该项目移植 |
 | [jjjyu1940/-app](https://github.com/jjjyu1940/-app) | 临时邮箱工具（MIT）：Mail.tm 临时邮箱的调用流程按该项目的 Web Client 移植 |
 | [GTDaven/MyPassword](https://github.com/GTDaven/MyPassword) | 密码管理工具（Apache-2.0）：条目模型与交互参考，解锁改为系统验证，落盘改为 AES-GCM 加密 |

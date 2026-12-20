@@ -150,6 +150,7 @@ private object ToolTint {
         "rss订阅" -> amberRed
         "小说" -> greenCyan
         "GitHub 解析" -> violetIndigo
+        "GitHub 商店" -> cyanIndigo
         "资源索引" -> greenCyan
         "云盘解析" -> cyanBlue
         "视频解析" -> purpleMagenta
@@ -230,6 +231,7 @@ fun ToolsPage(
     onOpenTerminal: () -> Unit,
     onOpenAppManager: () -> Unit,
     onOpenGithub: () -> Unit,
+    onOpenGithubStore: () -> Unit,
     onOpenSpeed: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenNetworkDiag: () -> Unit,
@@ -267,7 +269,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -408,6 +410,13 @@ fun ToolsPage(
                 category = "网络",
                 icon = Icons.Rounded.CloudDownload,
                 onClick = onOpenGithub,
+            ),
+            ToolItem(
+                title = "GitHub 商店",
+                subtitle = "推荐、星榜、搜索项目与多版本下载",
+                category = "网络",
+                icon = Icons.Rounded.Storefront,
+                onClick = onOpenGithubStore,
             ),
             ToolItem(
                 title = "资源索引",
