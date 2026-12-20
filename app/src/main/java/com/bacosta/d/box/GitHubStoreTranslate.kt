@@ -78,6 +78,8 @@ object GitHubStoreTranslate {
                 continue
             }
             if (code || trimmed.isEmpty()) continue
+            // 图片行 (Markdown / HTML) 原样保留，翻译会把语法改坏
+            if (trimmed.contains("![")) continue
             if (trimmed.startsWith("|") || trimmed.startsWith("<!--") || trimmed.startsWith("<")) continue
             if (trimmed.length > MAX_README_CHARS) continue
             if (isMostlyChinese(trimmed)) continue
@@ -106,7 +108,7 @@ object GitHubStoreTranslate {
     /** 单行翻译：保留标题 / 列表 / 引用前缀，保护行内代码与链接地址。 */
     suspend fun translateLine(line: String): String {
         val raw = line.trim()
-        if (raw.isEmpty() || isMostlyChinese(raw)) return line
+        if (raw.isEmpty() || raw.contains("![") || isMostlyChinese(raw)) return line
         // 前缀：标题、列表、引用、有序列表
         val prefix = when {
             raw.startsWith("#") -> raw.takeWhile { it == '#' } + " "

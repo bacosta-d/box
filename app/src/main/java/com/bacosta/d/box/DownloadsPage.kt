@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,15 +99,19 @@ fun DownloadsPage(
     var picked by remember { mutableStateOf<UniversalParse.Result?>(null) }
     var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var trail by remember { mutableStateOf<List<com.bacosta.d.box.parse.ShareFile>>(emptyList()) }
+    /** 网盘逐级返回：每进一层就压入当前结果，返回时弹栈恢复，不重新联网解析。 */
+    var resultStack by remember { mutableStateOf<List<UniversalParse.Result>>(emptyList()) }
     val prefs = remember { BoxPrefs(context) }
 
     /** 进入网盘分享里的子目录。 */
     fun openFolder(dir: com.bacosta.d.box.parse.ShareFile) {
-        val current = picked?.context as? UniversalParse.Result.Source.Cloud ?: return
+        val previous = picked ?: return
+        val current = previous.context as? UniversalParse.Result.Source.Cloud ?: return
         scope.launch {
             universalBusy = true
             runCatching { UniversalParse.listDir(current.share, dir) }
                 .onSuccess {
+                    resultStack = resultStack + previous
                     picked = it
                     selection = emptySet()
                     trail = trail + dir
@@ -116,11 +121,20 @@ fun DownloadsPage(
         }
     }
 
-    /** 回到分享根目录：用保存的原链接重新解析。 */
+    /** 回到上一层：有压栈结果就直接恢复；栈空时才用原链接重新解析回根目录。 */
     fun goUp() {
+        if (resultStack.isNotEmpty()) {
+            val previous = resultStack.last()
+            resultStack = resultStack.dropLast(1)
+            picked = previous
+            selection = emptySet()
+            trail = trail.dropLast(1)
+            return
+        }
         val text = UniversalDraft.text?.trim().orEmpty()
         if (text.isBlank()) return
         trail = emptyList()
+        resultStack = emptyList()
         scope.launch {
             universalBusy = true
             runCatching { UniversalParse.parse(context, text, prefs) }
@@ -129,6 +143,9 @@ fun DownloadsPage(
             universalBusy = false
         }
     }
+
+    // 网盘分享目录的逐级返回：系统返回键先退目录，退到根再退出下载中心。
+    BackHandler(enabled = trail.isNotEmpty()) { goUp() }
 
     /** 把勾选的条目加入下载队列。 */
     fun enqueuePicked() {
@@ -143,6 +160,7 @@ fun DownloadsPage(
                     picked = null
                     selection = emptySet()
                     trail = emptyList()
+                    resultStack = emptyList()
                 }
                 .onFailure { toast(context, it.universalMessage()) }
             universalBusy = false
@@ -194,6 +212,7 @@ fun DownloadsPage(
                             picked = result
                             selection = emptySet()
                             trail = emptyList()
+                            resultStack = emptyList()
                         },
                         showOpenButton = false,
                     )

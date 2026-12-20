@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,6 +65,7 @@ import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
+import io.github.prism.ui.squircle
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxHttp
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +106,35 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         recommended = recommended + page
         recommendPage += 1
     }
+
+    var rankItems by remember { mutableStateOf<List<GitHubStore.Repo>>(emptyList()) }
+    var rankPage by remember { mutableIntStateOf(1) }
+    var rankHasMore by remember { mutableStateOf(true) }
+    var rankLoading by remember { mutableStateOf(false) }
+    var rankError by remember { mutableStateOf<String?>(null) }
+
+    fun loadRank() {
+        if (rankLoading || !rankHasMore) return
+        rankLoading = true
+        scope.launch {
+            runCatching { GitHubStore.rankPage(rankPage) }
+                .onSuccess { list ->
+                    if (list.isEmpty()) {
+                        rankHasMore = false
+                    } else {
+                        rankItems = rankItems + list
+                        rankPage += 1
+                        if (list.size < 20) rankHasMore = false
+                    }
+                    rankError = null
+                }
+                .onFailure { rankError = it.message ?: "加载星榜失败" }
+            rankLoading = false
+        }
+    }
+
+    // 详情页的系统返回键先退回商店列表；列表再退才离开工具。
+    BackHandler(enabled = detailFull != null) { detailFull = null }
 
     fun runSearch() {
         val word = keyword.trim()
@@ -181,15 +214,30 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
 
                 1 -> {
                     item {
-                        PrismSectionHeader(title = "星榜", caption = "按推荐池记录的星标排序", first = true)
+                        PrismSectionHeader(
+                            title = "星榜",
+                            caption = "topic:android-app · 按星标降序",
+                            first = true,
+                        )
                     }
-                    itemsIndexed(GitHubStore.starRanking) { index, repo ->
+                    itemsIndexed(rankItems) { index, repo ->
                         RepoRow(
                             index = index + 1,
                             repo = repo,
-                            showDivider = index != GitHubStore.starRanking.lastIndex,
+                            showDivider = index != rankItems.lastIndex,
                             onClick = { detailFull = repo.full },
                         )
+                    }
+                    if (rankError != null) {
+                        item { BoxEmptyState(title = "星榜加载失败", message = rankError ?: "稍后再试") }
+                    }
+                    item {
+                        if (rankHasMore) {
+                            LaunchedEffect(rankPage) { loadRank() }
+                            BoxLoadingHint("加载更多星榜…", Modifier.fillMaxWidth())
+                        } else if (rankItems.isNotEmpty()) {
+                            PrismListFooter("已加载全部 ${rankItems.size} 个项目")
+                        }
                     }
                 }
 
@@ -352,7 +400,7 @@ private fun RepoIcon(url: String) {
     Box(
         Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(squircle(10.dp))
             .background(colors.onSurface.copy(alpha = 0.08f)),
         contentAlignment = Alignment.Center,
     ) {
@@ -650,7 +698,7 @@ private fun GitHubStoreDetailScreen(
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 if (readmeOpen) {
-                                    ReadmeContent(readme)
+                                    ReadmeContent(readme, d?.full ?: full, d?.branch.orEmpty())
                                 } else {
                                     Text(
                                         text = readme.lineSequence().first { it.isNotBlank() }.take(80),
@@ -669,12 +717,17 @@ private fun GitHubStoreDetailScreen(
     }
 }
 
-/** 极简 README 渲染：标题加粗、代码块等宽、列表加点，链接保留文字。 */
+private val README_IMAGE = Regex("!\\[([^]]*)]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)")
+private val README_HTML_IMG = Regex(
+    "(?i)<img[^>]+src=[\"']([^\"']+)[\"'][^>]*>",
+)
+
+/** 极简 README 渲染：标题加粗、代码块等宽、列表加点，Markdown / HTML 图片直接加载。 */
 @Composable
-private fun ReadmeContent(readme: String) {
+private fun ReadmeContent(readme: String, full: String, branch: String) {
     val colors = LocalPrismColors.current
     var code = false
-    readme.lineSequence().take(220).forEach { raw ->
+    readme.lineSequence().take(300).forEach { raw ->
         val line = raw.trimEnd()
         when {
             line.startsWith("```") -> code = !code
@@ -699,14 +752,159 @@ private fun ReadmeContent(readme: String) {
                 style = PrismType.Body,
                 color = colors.onSurface,
             )
-            else -> Text(
-                text = line
-                    .replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
+            else -> ReadmeRichLine(line, full, branch)
+        }
+    }
+}
+
+@Composable
+private fun ReadmeRichLine(line: String, full: String, branch: String) {
+    val colors = LocalPrismColors.current
+    val matches = (README_IMAGE.findAll(line) + README_HTML_IMG.findAll(line))
+        .sortedBy { it.range.first }
+        .toList()
+    if (matches.isEmpty()) {
+        Text(
+            text = line
+                .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
+                .replace("**", "").replace("`", ""),
+            style = PrismType.Body,
+            color = colors.onSurface,
+        )
+        return
+    }
+    var cursor = 0
+    matches.forEach { match ->
+        val before = line.substring(cursor, match.range.first)
+        if (before.isNotBlank()) {
+            Text(
+                text = before
                     .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
                     .replace("**", "").replace("`", ""),
                 style = PrismType.Body,
                 color = colors.onSurface,
             )
         }
+        val matched = match.value
+        val alt: String
+        val url: String
+        if (matched.startsWith("![")) {
+            alt = match.groupValues[1]
+            url = match.groupValues[2]
+        } else {
+            alt = Regex("(?i)alt=[\"']([^\"']*)[\"']").find(matched)?.groupValues?.get(1).orEmpty()
+            url = match.groupValues[1]
+        }
+        val resolved = resolveReadmeImage(url, full, branch)
+        if (resolved.isNotBlank()) {
+            ReadmeImage(resolved, alt)
+            Spacer(Modifier.height(6.dp))
+        }
+        cursor = match.range.last + 1
     }
+    val after = line.substring(cursor)
+    if (after.isNotBlank()) {
+        Text(
+            text = after
+                .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
+                .replace("**", "").replace("`", ""),
+            style = PrismType.Body,
+            color = colors.onSurface,
+        )
+    }
+}
+
+/** 相对图片路径按 raw.githubusercontent.com 拼；GitHub blob/raw 链接转成真正的 raw 链接。 */
+private fun resolveReadmeImage(url: String, full: String, branch: String): String {
+    val src = url.trim().replace("&amp;", "&")
+    if (src.isBlank() || src.startsWith("data:")) return ""
+    val base = "https://raw.githubusercontent.com/$full/${branch.ifBlank { "HEAD" }}/"
+    val normalized = when {
+        src.startsWith("https://", true) || src.startsWith("http://", true) -> src
+        src.startsWith("//") -> "https:$src"
+        else -> base + src.removePrefix("/").removePrefix("./")
+    }
+    return normalized
+        .replace("https://github.com/$full/raw/", "https://raw.githubusercontent.com/$full/")
+        .replace("https://github.com/$full/blob/", "https://raw.githubusercontent.com/$full/")
+        .replace(" ", "%20")
+}
+
+@Composable
+private fun ReadmeImage(url: String, alt: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(null, url) {
+        value = withContext(Dispatchers.IO) { loadReadmeImage(url) }
+    }
+    val image = bitmap
+    if (image == null) {
+        if (alt.isNotBlank()) {
+            Text(
+                text = alt,
+                style = PrismType.Footnote,
+                color = LocalPrismColors.current.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    Image(
+        bitmap = image.asImageBitmap(),
+        contentDescription = alt.ifBlank { "README 图片" },
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 320.dp)
+            .clip(squircle(8.dp))
+            .clickable {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+    )
+}
+
+private val readmeImageClient: OkHttpClient by lazy {
+    BoxHttp.withTimeouts(connectMs = 10_000, readMs = 25_000)
+}
+
+private object ReadmeImageCache {
+    private const val MAX_BYTES = 32 * 1024 * 1024
+    private val cache = object : LruCache<String, Bitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount)
+    }
+    fun get(url: String): Bitmap? = cache.get(url)
+    fun put(url: String, bitmap: Bitmap) { cache.put(url, bitmap) }
+}
+
+private fun loadReadmeImage(url: String): Bitmap? {
+    ReadmeImageCache.get(url)?.let { return it }
+    val candidates = if (url.startsWith("https://raw.githubusercontent.com/")) {
+        listOf(url, "${GitHub.MIRROR}/$url")
+    } else {
+        listOf(url)
+    }
+    for (candidate in candidates) {
+        val bytes = runCatching {
+            val request = Request.Builder()
+                .url(candidate)
+                .header("User-Agent", BoxAgents.CHROME_MOBILE)
+                .build()
+            readmeImageClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) response.body?.bytes() else null
+            }
+        }.getOrNull() ?: continue
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 1080 || bounds.outHeight / sample > 1080) sample *= 2
+        val bitmap = BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
+        ) ?: continue
+        ReadmeImageCache.put(url, bitmap)
+        return bitmap
+    }
+    return null
 }

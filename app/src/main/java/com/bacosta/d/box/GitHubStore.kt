@@ -56,6 +56,8 @@ object GitHubStore {
         val issues: Long = 0,
         val topics: List<String> = emptyList(),
         val readme: String = "",
+        /** 默认分支名：README 里的相对图片路径按它拼 raw 地址。 */
+        val branch: String = "",
         val error: String? = null,
     )
 
@@ -114,6 +116,16 @@ object GitHubStore {
         get() = POOL.filter { it.stars > 0 }
             .sortedByDescending { it.stars }
             .map { it.toRepo() }
+
+    /**
+     * 星榜分页：与 ghstore 一致，走 GitHub 搜索 `topic:android-app stars:>200`
+     * 按星标降序，每页 20 条；滚动到底部时取下一页，取完返回空列表。
+     */
+    suspend fun rankPage(page: Int, perPage: Int = 20): List<Repo> = withContext(Dispatchers.IO) {
+        val query = URLEncoder.encode("topic:android-app stars:>200", "UTF-8")
+        val path = "/search/repositories?q=$query&sort=stars&order=desc&per_page=$perPage&page=$page"
+        parseItems(api(path))
+    }
 
     /**
      * 推荐分页：滚动到底部时取下一页；一轮取完后重新打乱，从头再来，
@@ -243,6 +255,7 @@ object GitHubStore {
                 issues = json.optLong("open_issues_count"),
                 topics = topics,
                 readme = readme,
+                branch = json.optString("default_branch"),
             )
         }
     }

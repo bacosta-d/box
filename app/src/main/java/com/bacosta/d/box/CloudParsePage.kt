@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -175,6 +176,9 @@ fun CloudParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
             loading = false
         }
     }
+
+    // 目录逐级返回：系统返回键先退目录，登录页那层由登录页自己处理。
+    BackHandler(enabled = dirStack.size > 1 && loginEntry == null) { goUp() }
 
     fun download(file: ShareFile) {
         val current = share ?: return

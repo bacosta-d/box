@@ -3,6 +3,7 @@ package com.bacosta.d.box
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -96,6 +97,8 @@ import javax.crypto.SecretKey
 @Composable
 fun PasswordPage(onBack: () -> Unit) {
     var unlockedKey by remember { mutableStateOf<SecretKey?>(null) }
+    // 保险库层的系统返回先回到解锁页，再退出工具。
+    BackHandler(enabled = unlockedKey != null) { unlockedKey = null }
     val activeKey = unlockedKey
     if (activeKey == null) {
         PasswordLockScreen(
