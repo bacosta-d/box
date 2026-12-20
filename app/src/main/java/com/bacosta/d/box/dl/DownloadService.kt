@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -149,6 +151,13 @@ class DownloadService : Service() {
 
     private suspend fun download(id: Long) {
         var item = DownloadStore.find(id) ?: return
+        // 本地来源（content://、file://）：别的 app 的 DownloadManager 下不了
+        // content URI（Unknown URL），box 用 ContentResolver 直接读流落盘。
+        val uri = runCatching { Uri.parse(item.url) }.getOrNull()
+        if (uri?.scheme == "content" || uri?.scheme == "file") {
+            downloadLocal(id, item, uri)
+            return
+        }
         // 先探测：Content-Disposition 和重定向后的最终 URL 往往才是真名，
         // 而调用方给的 URL 可能是 `/export` 这类无扩展名路径。
         val probe = probe(item.url, item.headers)
@@ -327,6 +336,151 @@ class DownloadService : Service() {
             }
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /** 本地 content/file 的元信息：显示名与大小，供命名和进度用。 */
+    private data class LocalMeta(val name: String?, val size: Long, val mime: String?)
+
+    private fun localMeta(uri: Uri): LocalMeta {
+        if (uri.scheme == "file") {
+            val file = uri.path?.let(::File)?.takeIf { it.exists() }
+            return LocalMeta(file?.name, file?.length() ?: -1L, null)
+        }
+        var name: String? = null
+        var size = -1L
+        runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null, null, null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val ni = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (ni >= 0 && !cursor.isNull(ni)) name = cursor.getString(ni)
+                    val si = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (si >= 0 && !cursor.isNull(si)) size = cursor.getLong(si)
+                }
+            }
+        }
+        val mime = runCatching { contentResolver.getType(uri) }.getOrNull()
+        return LocalMeta(name, size, mime)
+    }
+
+    private fun openLocalInput(uri: Uri) =
+        if (uri.scheme == "file") {
+            val path = uri.path ?: throw IOException("文件路径为空")
+            File(path).inputStream()
+        } else {
+            contentResolver.openInputStream(uri)
+                ?: throw IOException("打不开 content 链接（可能没有读取权限）")
+        }
+
+    /**
+     * 单流复制：content:// 不支持 Range、没有断点续传，整段读完再落盘。
+     * 进度与完成态跟 HTTP 任务一致，仍走同一个「已完成」列表。
+     */
+    private suspend fun downloadLocal(id: Long, item: DownloadItem, uri: Uri) {
+        val meta = localMeta(uri)
+        // 自动推导的名字（无扩展名或等于 URL 末段）才用媒体库的显示名覆盖；
+        // 用户在编辑器里手动改过的名字要保留。
+        val autoNamed = item.name == fileNameFromUrl(item.url) ||
+            item.name.substringAfterLast('.', "").isBlank()
+        var name = sanitizeFileName(
+            if (autoNamed) meta.name?.takeIf { it.isNotBlank() } ?: item.name else item.name,
+        )
+        if (name.substringAfterLast('.', "").isBlank()) {
+            val ext = extensionFromMime(meta.mime) ?: extensionFromQuery(item.url)
+            if (!ext.isNullOrBlank()) name = "$name.$ext"
+        }
+
+        var requested = File(
+            item.path.ifBlank { File(DownloadStore.downloadDir(), name).absolutePath },
+        )
+        if (name != requested.name) requested = File(requested.parentFile, name)
+        if (name != item.name || requested.absolutePath != item.path) {
+            DownloadStore.update(id) { it.copy(name = name, path = requested.absolutePath) }
+        }
+
+        val sink = if (DownloadDirs.isPublicPath(this, requested.absolutePath)) {
+            MediaStoreSink.create(this, requested.parentFile?.absolutePath ?: "/", requested.name)
+        } else {
+            null
+        }
+        if (sink != null) sinks[id] = sink
+        val workDir = if (sink != null) {
+            DownloadStore.workDir()
+        } else {
+            requested.parentFile ?: DownloadStore.workDir()
+        }
+        workDir.mkdirs()
+        val dest = if (sink != null) File(workDir, requested.name) else requested
+        dest.parentFile?.mkdirs()
+        val part = File(dest.parentFile, "${dest.name}.part")
+        if (part.exists()) part.delete()
+
+        val total = meta.size.takeIf { it > 0 }
+        DownloadStore.update(id) {
+            it.copy(
+                sizeBytes = total ?: it.sizeBytes,
+                downloadedBytes = 0L,
+                status = DownloadStatus.Downloading,
+                speedBps = 0L,
+                slots = emptyList(),
+                message = null,
+            )
+        }
+        val written = AtomicLong(0)
+        val sampleAt = AtomicLong(System.currentTimeMillis())
+        val sampleBytes = AtomicLong(0)
+        openLocalInput(uri).use { input ->
+            BufferedInputStream(input).use { buffered ->
+                FileOutputStream(part).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = buffered.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        written.addAndGet(read.toLong())
+                        val now = System.currentTimeMillis()
+                        val last = sampleAt.get()
+                        if (now - last >= 400L) {
+                            val speed = (written.get() - sampleBytes.get()) * 1000L /
+                                (now - last).coerceAtLeast(1L)
+                            sampleAt.set(now)
+                            sampleBytes.set(written.get())
+                            DownloadStore.update(id, persist = false) {
+                                it.copy(downloadedBytes = written.get(), speedBps = speed)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (dest.exists()) dest.delete()
+        if (!part.renameTo(dest)) {
+            part.copyTo(dest, overwrite = true)
+            part.delete()
+        }
+        if (sink != null) {
+            sink.publish(dest)
+            sinks.remove(id)
+        }
+        val finalSize = if (sink != null) {
+            requested.takeIf { it.exists() }?.length() ?: dest.length()
+        } else {
+            dest.length()
+        }
+        DownloadStore.update(id) {
+            it.copy(
+                status = DownloadStatus.Finished,
+                sizeBytes = finalSize,
+                downloadedBytes = finalSize,
+                speedBps = 0L,
+                message = null,
+                slots = listOf(1f),
+            )
         }
     }
 

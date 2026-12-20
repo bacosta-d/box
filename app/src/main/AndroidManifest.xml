@@ -149,6 +149,19 @@
                 <data android:scheme="http" android:mimeType="*/*" />
                 <data android:scheme="https" android:mimeType="*/*" />
             </intent-filter>
+            <!-- content:// 本地链接：别的 app 的 DownloadManager 下不了，交给 box 用本地流复制 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:mimeType="*/*" />
+            </intent-filter>
             <!-- 出现在系统「下载器 / 下载管理」的默认应用候选里 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW_DOWNLOADS" />

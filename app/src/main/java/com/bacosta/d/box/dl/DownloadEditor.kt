@@ -135,7 +135,7 @@ fun DownloadEditor(
                     BoxField(
                         value = link,
                         onValueChange = { link = it },
-                        placeholder = "https://",
+                        placeholder = "https:// 或 content://",
                         imeAction = ImeAction.Next,
                     )
                     Spacer(Modifier.height(12.dp))

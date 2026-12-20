@@ -133,11 +133,21 @@ class MainActivity : FragmentActivity() {
         }
         val url = DownloadIntents.extractUrl(intent) ?: run {
             if (intent.action != Intent.ACTION_VIEW ||
-                (intent.data?.scheme != "http" && intent.data?.scheme != "https")
+                !DownloadIntents.isSupported(intent.data?.scheme?.plus("://") ?: "")
             ) {
                 toast(this, "没有找到链接")
             }
             return
+        }
+        // content:// 的读授权只在 intent 里给一次，转成字符串后服务拿不到；
+        // 这里拿住持久授权，才能在编辑面板确认后由下载服务复制本地文件。
+        intent.data?.takeIf { it.scheme == "content" }?.let { uri ->
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
         }
         pendingEditorUrl = url
     }
