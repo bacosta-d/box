@@ -99,7 +99,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [vivo 工具箱 3.5.1.0](file:///sdcard/Download/DSH-Go/vivotool-3.5.1.0/反编译分析.md) | 存储分析分类模型（移植）、应用备份、hosts 去广告、CPU 调度的功能口径与节点命令来源 |
 | [Uperf Game Turbo 机型库](https://github.com/QiuChenly/uperf) | CPU 调度的 SoC 频点参考数据（Apache-2.0，`assets/uperf_socs.json` 与平台映射原样来自 vivo 工具箱内嵌副本） |
 
-应用内「设置 → 代码来源」里有同一份清单，可直接点开或复制。
+应用内「设置 → 开源许可」里有同一份清单，可直接点开或复制。
 
 ## 构建
 

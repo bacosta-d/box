@@ -276,7 +276,7 @@ fun SettingsPage(
                         },
                     )
                     PrismListRow(
-                        title = "代码来源",
+                        title = "开源许可",
                         leading = { BoxLeadingGlyph(Icons.Rounded.Article) },
                         onClick = onOpenSources,
                     )

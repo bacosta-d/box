@@ -207,7 +207,7 @@ fun SourcesPage(onBack: () -> Unit) {
     val colors = LocalPrismColors.current
 
     PrismScaffold(
-        title = "代码来源",
+        title = "开源许可",
         subtitle = "${sources.size} 个仓库",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
