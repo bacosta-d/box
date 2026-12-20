@@ -91,6 +91,7 @@ import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismPressable
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
@@ -603,10 +604,12 @@ fun ToolsPage(
             // 收藏卡片排最上面
             favoriteGroup?.let { (name, items) ->
                 item(key = "group-favorite") {
+                    PrismSectionHeader(name, first = true)
                     ToolGroupCard(
                         name = name,
                         items = items,
                         favorites = favorites,
+                        accent = true,
                         onToggleFavorite = { tool ->
                             val added = prefs.toggleFavoriteTool(tool.title)
                             favorites = prefs.favoriteTools
@@ -617,7 +620,8 @@ fun ToolsPage(
             }
             groups.forEach { (name, items) ->
                 item(key = "group-$name") {
-                    // 每个分类一张卡片：标题 + 4 列工具网格
+                    // 标题在卡片外，与设置页一致；卡片内为 4 列工具网格
+                    PrismSectionHeader(name)
                     ToolGroupCard(
                         name = name,
                         items = items,
@@ -640,22 +644,18 @@ private fun ToolGroupCard(
     name: String,
     items: List<ToolItem>,
     favorites: Set<String>,
+    accent: Boolean = false,
     onToggleFavorite: (ToolItem) -> Unit,
 ) {
     val colors = LocalPrismColors.current
+    val bg = if (accent) colors.primary.copy(alpha = 0.14f) else LocalPrismSurface.current.next.colorOf(colors)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(squircle(PrismCorners.lg))
-            .background(LocalPrismSurface.current.next.colorOf(colors))
+            .background(bg)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        Text(
-            text = name,
-            style = PrismType.SubheadlineEmphasized,
-            color = colors.onSurface,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-        )
         items.chunked(4).forEach { rowTools ->
             Row(
                 Modifier.fillMaxWidth(),
