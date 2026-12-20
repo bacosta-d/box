@@ -22,7 +22,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Spacer
@@ -219,7 +218,7 @@ fun BoxApp() {
     // 本机页收藏卡点工具：记下要打开的工具标题，切到工具箱后由 ToolsPage 消费
     val mainScrollWanted = remember { mutableStateOf<String?>(null) }
     val dashboardScroll = remember { LazyListState() }
-    val toolsScroll = remember { LazyGridState() }
+    val toolsScroll = remember { LazyListState() }
     val downloadsScroll = remember { LazyListState() }
     val settingsScroll = remember { LazyListState() }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
