@@ -465,7 +465,7 @@ private fun TranslateSettingsSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** 项目详情：仓库信息 + Release 分页下载 + README（可翻译）。 */
+/** 项目详情：仓库信息 + 最新版本下载 + README（可翻译）。 */
 @Composable
 private fun GitHubStoreDetailScreen(
     full: String,
@@ -477,10 +477,7 @@ private fun GitHubStoreDetailScreen(
     val scope = rememberCoroutineScope()
 
     var detail by remember { mutableStateOf<GitHubStore.Detail?>(null) }
-    var releases by remember { mutableStateOf<List<GitHub.Release>>(emptyList()) }
-    var releasePage by remember { mutableIntStateOf(2) }
-    var releaseHasMore by remember { mutableStateOf(true) }
-    var releaseLoading by remember { mutableStateOf(false) }
+    var release by remember { mutableStateOf<GitHub.Release?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var readmeOpen by remember { mutableStateOf(true) }
@@ -498,20 +495,6 @@ private fun GitHubStoreDetailScreen(
         model = prefs.translateModel,
     )
 
-    suspend fun loadMoreReleases() {
-        if (releaseLoading || !releaseHasMore) return
-        releaseLoading = true
-        val page = runCatching { GitHubStore.releases(full, releasePage) }.getOrElse { emptyList() }
-        if (page.isEmpty()) {
-            releaseHasMore = false
-        } else {
-            releases = releases + page
-            releasePage += 1
-            if (page.size < 10) releaseHasMore = false
-        }
-        releaseLoading = false
-    }
-
     LaunchedEffect(full) {
         loading = true
         error = null
@@ -521,11 +504,9 @@ private fun GitHubStoreDetailScreen(
         val d = runCatching { GitHubStore.detail(full) }
         detail = d.getOrNull()
         error = d.exceptionOrNull()?.message ?: detail?.error
-        val first = runCatching { GitHubStore.releases(full, 1) }.getOrElse { emptyList() }
-        releases = first
-        releasePage = 2
-        releaseHasMore = first.size >= 10
-        releaseLoading = false
+        release = runCatching { GitHubStore.releases(full, 1, perPage = 1) }
+            .getOrElse { emptyList() }
+            .firstOrNull()
         loading = false
     }
 
@@ -659,11 +640,11 @@ private fun GitHubStoreDetailScreen(
                 item {
                     PrismSectionHeader(
                         title = "下载",
-                        caption = "${releases.size} 个版本",
+                        caption = release?.tag?.ifBlank { release?.name }.orEmpty().ifBlank { "最新版本" },
                         first = true,
                     )
                 }
-                if (releases.isEmpty()) {
+                if (release == null) {
                     item {
                         PrismListGroup {
                             PrismListRow(
@@ -674,49 +655,31 @@ private fun GitHubStoreDetailScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(releases) { ri, release ->
-                        Column {
-                            PrismSectionHeader(
-                                title = release.tag.ifBlank { release.name }.ifBlank { "版本 ${ri + 1}" },
-                                caption = buildString {
-                                    release.publishedAt?.take(10)?.let { append(it) }
-                                    if (release.prerelease) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append("预发布")
-                                    }
-                                }.ifBlank { null },
-                            )
-                            PrismListGroup {
-                                release.assets.forEachIndexed { ai, asset ->
-                                    PrismListRow(
-                                        title = asset.name,
-                                        subtitle = buildString {
-                                            append(if (asset.sizeBytes > 0) asset.sizeBytes.formatBytes() else "大小未知")
-                                            if (asset.source) append(" · 源码包")
-                                        },
-                                        showDivider = ai != release.assets.lastIndex,
-                                        onClick = {
-                                            SystemDownload.file(
-                                                context,
-                                                GitHub.mirrored(asset.url),
-                                                asset.name,
-                                                SystemDownload.Sub.GITHUB,
-                                            )
-                                            onOpenDownloads()
-                                        },
-                                        trailing = { BoxCopyButton(GitHub.mirrored(asset.url), "复制") },
-                                    )
-                                }
+                    item {
+                        PrismListGroup {
+                            val assets = release!!.assets
+                            assets.forEachIndexed { ai, asset ->
+                                PrismListRow(
+                                    title = asset.name,
+                                    subtitle = buildString {
+                                        append(if (asset.sizeBytes > 0) asset.sizeBytes.formatBytes() else "大小未知")
+                                        if (asset.source) append(" · 源码包")
+                                    },
+                                    showDivider = ai != assets.lastIndex,
+                                    onClick = {
+                                        SystemDownload.file(
+                                            context,
+                                            GitHub.mirrored(asset.url),
+                                            asset.name,
+                                            SystemDownload.Sub.GITHUB,
+                                        )
+                                        onOpenDownloads()
+                                    },
+                                    trailing = { BoxCopyButton(GitHub.mirrored(asset.url), "复制") },
+                                )
                             }
                         }
-                    }
-                }
-                item {
-                    if (releaseHasMore) {
-                        LaunchedEffect(releasePage) { loadMoreReleases() }
-                        BoxLoadingHint("加载更多版本…", Modifier.fillMaxWidth())
-                    } else if (releases.isNotEmpty()) {
-                        PrismListFooter("已加载全部 ${releases.size} 个版本")
+                        PrismListFooter("只显示最新版本 · 点一条开始下载（内置下载器，自动走加速镜像）")
                     }
                 }
 

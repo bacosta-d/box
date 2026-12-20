@@ -32,7 +32,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - 壁纸图库：手机壁纸 / 电脑壁纸 / 头像 / 每日 Bing 在线浏览（分类 + 缩略图网格），详情页下载原图（`…/wallpaper-gallery`）或直接设为壁纸；顶部另有「从相册设为壁纸」入口。数据落本地缓存（分类 6 小时、条目 12 小时），再次打开直接用缓存、不重新拉取，右上角可手动刷新；另有「小米壁纸」来源（小米主题商店 WALLPAPER 专区，按分类取 1080×1920 竖图，「换一批」翻页）；以及「厂商壁纸」来源（开源仓库 kelecn/Built-in-wallpaper 收的 19 个品牌原厂壁纸，缩略图借 wsrv.nl 缩放）
   - 开机动画：视频 / GIF / 图片序列 → `bootanimation.zip`（帧全部 STORE，导出到设置的输出路径 `…/bootanim`）；另有「写入模块」页，可选任意本地 `bootanimation.zip`，校验结构后打包成 Magisk / KernelSU 模块，或直接写进 `/data/adb/modules/<id>`
    - GitHub 解析：解析 release 资产并生成镜像下载地址
-   - GitHub 商店：代码货架（推荐 / 星榜、关键词搜索与筛选、项目详情与 README、Release 多版本下载，推荐与版本均上滑加载更多）；右上角翻译设置填 DeepSeek / GitHub Models / 自定义 OpenAI 兼容端点密钥后，可翻译简介与 README（保留 Markdown），密钥只存本机，数据与形态来自 moshengdeni/ghstore（MIT）
+   - GitHub 商店：代码货架（推荐 / 星榜、关键词搜索与筛选、项目详情与 README、只显示最新版本的 Release 资产，推荐上滑加载更多）；右上角翻译设置填 DeepSeek / GitHub Models / 自定义 OpenAI 兼容端点密钥后，可翻译简介与 README（保留 Markdown），密钥只存本机，数据与形态来自 moshengdeni/ghstore（MIT）
   - 资源索引：网络分类下的外部资源导航，分「阅读 / GKD订阅 / 洛雪音源 / adblock规则」四类；阅读类同时收书源、书源站点、净化规则与导入工具，支持搜索、分类计数、复制导入/订阅/音源/规则地址，书源可直接导入小说
   - 云盘解析：粘贴分享链接取直链并下载，支持夸克、UC、蓝奏云、蓝奏优享、光鸭云盘、123 云盘、115 网盘、139 和彩云、百度网盘、迅雷网盘；分「解析 / 登录」两页，蓝奏云等完全匿名可用，其余平台取直链需登录
   - 视频解析：粘贴分享链接取直链并下载，支持抖音、快手、微博、AcFun、哔哩哔哩、小红书；分「解析 / 登录」两页，小红书与 B 站高清需登录
