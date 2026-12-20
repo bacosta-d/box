@@ -543,6 +543,14 @@ fun ToolsPage(
             }
         }
     }
+    // 收藏卡片排最上面，只收当前搜索结果里已收藏的工具
+    val favoriteGroup = remember(shown, favorites) {
+        if (favorites.isEmpty()) null
+        else {
+            val items = shown.filter { it.title in favorites }
+            if (items.isEmpty()) null else "收藏" to items
+        }
+    }
     // 每个分类的卡片：收藏优先，其余保留原始顺序
     val groups = remember(shown, favorites) {
         toolCategories.mapNotNull { name ->
@@ -592,50 +600,81 @@ fun ToolsPage(
                     )
                 }
             }
+            // 收藏卡片排最上面
+            favoriteGroup?.let { (name, items) ->
+                item(key = "group-favorite") {
+                    ToolGroupCard(
+                        name = name,
+                        items = items,
+                        favorites = favorites,
+                        onToggleFavorite = { tool ->
+                            val added = prefs.toggleFavoriteTool(tool.title)
+                            favorites = prefs.favoriteTools
+                            toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
+                        },
+                    )
+                }
+            }
             groups.forEach { (name, items) ->
                 item(key = "group-$name") {
-                    // 每个分类一张卡片：标题 + 3 列工具网格
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(squircle(PrismCorners.lg))
-                            .background(LocalPrismSurface.current.next.colorOf(colors))
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            text = name,
-                            style = PrismType.SubheadlineEmphasized,
-                            color = colors.onSurface,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                        )
-                        items.chunked(3).forEach { rowTools ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                rowTools.forEach { tool ->
-                                    ToolCard(
-                                        favorite = tool.title in favorites,
-                                        onLongClick = {
-                                            val added = prefs.toggleFavoriteTool(tool.title)
-                                            favorites = prefs.favoriteTools
-                                            toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
-                                        },
-                                        tool = tool,
-                                        onClick = tool.onClick,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                // 补齐末行空位，避免最后一行卡片被拉宽
-                                repeat(3 - rowTools.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
+                    // 每个分类一张卡片：标题 + 4 列工具网格
+                    ToolGroupCard(
+                        name = name,
+                        items = items,
+                        favorites = favorites,
+                        onToggleFavorite = { tool ->
+                            val added = prefs.toggleFavoriteTool(tool.title)
+                            favorites = prefs.favoriteTools
+                            toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
+                        },
+                    )
                 }
             }
             item(key = "bottom-space") { Spacer(Modifier.height(20.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ToolGroupCard(
+    name: String,
+    items: List<ToolItem>,
+    favorites: Set<String>,
+    onToggleFavorite: (ToolItem) -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(squircle(PrismCorners.lg))
+            .background(LocalPrismSurface.current.next.colorOf(colors))
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = name,
+            style = PrismType.SubheadlineEmphasized,
+            color = colors.onSurface,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
+        items.chunked(4).forEach { rowTools ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowTools.forEach { tool ->
+                    ToolCard(
+                        favorite = tool.title in favorites,
+                        onLongClick = { onToggleFavorite(tool) },
+                        tool = tool,
+                        onClick = tool.onClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                // 补齐末行空位，避免最后一行卡片被拉宽
+                repeat(4 - rowTools.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
