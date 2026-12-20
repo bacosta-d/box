@@ -41,6 +41,27 @@ object GitHubStoreTranslate {
     private fun isCjk(code: Int): Boolean =
         code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF || code in 0xF900..0xFAFF
 
+    /**
+     * 把 README 的 HTML / Markdown 标记清成纯文本，供显示与翻译共用。
+     * 图片行由界面单独提取渲染，这里只处理文字，避免 `<b>`、`&lt;` 被当成正文。
+     */
+    fun plainText(raw: String): String {
+        var text = raw
+        text = Regex("(?i)<br\\s*/?>").replace(text, "\n")
+        text = Regex("(?s)<!--.*?-->").replace(text, "")
+        text = Regex("<[^>]*>").replace(text, "")
+        // README 里常有 &amp;lt; 这种双重转义，解两遍
+        repeat(2) {
+            text = text
+                .replace("&nbsp;", " ")
+                .replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&#39;", "'")
+                .replace("&amp;", "&")
+        }
+        text = Regex("\\[([^]]*)]\\([^)]*\\)").replace(text, "$1")
+        return text.replace("**", "").replace("`", "").trim()
+    }
+
     /** 简介：整段翻译，长句按标点切短。 */
     suspend fun translateText(text: String): String = withContext(Dispatchers.IO) {
         if (text.isBlank() || isMostlyChinese(text)) return@withContext text
@@ -78,16 +99,22 @@ object GitHubStoreTranslate {
                 continue
             }
             if (code || trimmed.isEmpty()) continue
-            // 图片行 (Markdown / HTML) 原样保留，翻译会把语法改坏
-            if (trimmed.contains("![")) continue
-            if (trimmed.startsWith("|") || trimmed.startsWith("<!--") || trimmed.startsWith("<")) continue
+            // 图片行原样保留，交给界面渲染；表格、注释也不翻
+            if (trimmed.contains("![") ||
+                trimmed.contains("<img", ignoreCase = true) ||
+                trimmed.contains("<picture", ignoreCase = true)
+            ) continue
+            if (trimmed.startsWith("|") || trimmed.startsWith("<!--")) continue
+            // HTML 行先清成纯文本再翻，避免标签和实体被翻成乱码
+            val source = if (trimmed.contains("<")) plainText(trimmed) else trimmed
+            if (source.isBlank() || source.none { it.isLetter() }) continue
             if (trimmed.length > MAX_README_CHARS) continue
             if (isMostlyChinese(trimmed)) continue
             if (trimmed.none { it.isLetter() }) continue
             if (count >= MAX_README_LINES || chars >= MAX_README_CHARS) break
             chars += trimmed.length
             count += 1
-            jobs += index to trimmed
+            jobs += index to source
         }
         coroutineScope {
             jobs.map { (index, line) ->

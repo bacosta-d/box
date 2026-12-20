@@ -738,32 +738,57 @@ private val README_HTML_IMG = Regex(
 @Composable
 private fun ReadmeContent(readme: String, full: String, branch: String) {
     val colors = LocalPrismColors.current
+    val htmlHeading = Regex("(?i)<h([1-6])[^>]*>(.*?)</h\\1>")
+    val htmlLi = Regex("(?i)<li[^>]*>(.*?)</li>")
     var code = false
     readme.lineSequence().take(300).forEach { raw ->
         val line = raw.trimEnd()
+        val trimmed = line.trim()
+        val htmlHeadingMatch = htmlHeading.find(trimmed)
+        val htmlLiMatch = htmlLi.find(trimmed)
         when {
-            line.startsWith("```") -> code = !code
-            line.isBlank() -> Spacer(Modifier.height(4.dp))
+            trimmed.startsWith("```") -> code = !code
+            trimmed.isBlank() -> Spacer(Modifier.height(4.dp))
             code -> Text(
                 text = line,
                 style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
                 color = colors.onSurfaceVariant,
             )
-            line.startsWith("#") -> Text(
-                text = line.trimStart('#').trim(),
+            htmlHeadingMatch != null -> {
+                val text = GitHubStoreTranslate.plainText(htmlHeadingMatch.groupValues[2])
+                if (text.isNotBlank()) {
+                    Text(
+                        text = text,
+                        style = PrismType.SubheadlineEmphasized,
+                        color = colors.onSurface,
+                    )
+                }
+            }
+            trimmed.startsWith("#") -> Text(
+                text = trimmed.trimStart('#').trim(),
                 style = PrismType.SubheadlineEmphasized,
                 color = colors.onSurface,
             )
-            line.startsWith(">") -> Text(
-                text = line.trimStart('>').trim(),
+            trimmed.startsWith(">") -> Text(
+                text = trimmed.trimStart('>').trim(),
                 style = PrismType.Footnote,
                 color = colors.onSurfaceVariant,
             )
-            line.startsWith("- ") || line.startsWith("* ") -> Text(
-                text = "• ${line.substring(2)}",
+            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> Text(
+                text = "• ${trimmed.substring(2)}",
                 style = PrismType.Body,
                 color = colors.onSurface,
             )
+            htmlLiMatch != null -> {
+                val text = GitHubStoreTranslate.plainText(htmlLiMatch.groupValues[1])
+                if (text.isNotBlank()) {
+                    Text(
+                        text = "• $text",
+                        style = PrismType.Body,
+                        color = colors.onSurface,
+                    )
+                }
+            }
             else -> ReadmeRichLine(line, full, branch)
         }
     }
@@ -776,26 +801,18 @@ private fun ReadmeRichLine(line: String, full: String, branch: String) {
         .sortedBy { it.range.first }
         .toList()
     if (matches.isEmpty()) {
-        Text(
-            text = line
-                .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
-                .replace("**", "").replace("`", ""),
-            style = PrismType.Body,
-            color = colors.onSurface,
-        )
+        val text = GitHubStoreTranslate.plainText(line)
+        if (text.isNotBlank()) {
+            Text(text = text, style = PrismType.Body, color = colors.onSurface)
+        }
         return
     }
     var cursor = 0
     matches.forEach { match ->
         val before = line.substring(cursor, match.range.first)
-        if (before.isNotBlank()) {
-            Text(
-                text = before
-                    .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
-                    .replace("**", "").replace("`", ""),
-                style = PrismType.Body,
-                color = colors.onSurface,
-            )
+        val beforeText = GitHubStoreTranslate.plainText(before)
+        if (beforeText.isNotBlank()) {
+            Text(text = beforeText, style = PrismType.Body, color = colors.onSurface)
         }
         val matched = match.value
         val alt: String
@@ -815,14 +832,9 @@ private fun ReadmeRichLine(line: String, full: String, branch: String) {
         cursor = match.range.last + 1
     }
     val after = line.substring(cursor)
-    if (after.isNotBlank()) {
-        Text(
-            text = after
-                .replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
-                .replace("**", "").replace("`", ""),
-            style = PrismType.Body,
-            color = colors.onSurface,
-        )
+    val afterText = GitHubStoreTranslate.plainText(after)
+    if (afterText.isNotBlank()) {
+        Text(text = afterText, style = PrismType.Body, color = colors.onSurface)
     }
 }
 
