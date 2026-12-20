@@ -103,9 +103,9 @@ object GitHubStore {
         Preset("termux/termux-x11", "Termux X11 显示支持", 0),
     )
 
-    /** 上一次「换一批」的批次，进程内保存即可：下次打开会避开它。 */
+    /** 推荐池的稳定顺序：打乱一次后按页取，换一批时重新打乱。 */
     @Volatile
-    private var lastBatch: Set<String> = emptySet()
+    private var poolOrder: List<Preset> = POOL.shuffled()
 
     /** 星榜：已知星标数的仓库按星标降序，数据来自推荐池自带的快照。 */
     val starRanking: List<Repo>
@@ -113,21 +113,16 @@ object GitHubStore {
             .sortedByDescending { it.stars }
             .map { it.toRepo() }
 
-    /** 换一批：随机 8 个，尽量避开上一批。 */
-    fun recommended(): List<Repo> {
-        val shuffled = POOL.shuffled()
-        val picked = linkedMapOf<String, Preset>()
-        for (p in shuffled) {
-            if (picked.size >= 8) break
-            if (lastBatch.contains(p.full)) continue
-            picked[p.full] = p
-        }
-        for (p in shuffled) {
-            if (picked.size >= 8) break
-            picked[p.full] = p
-        }
-        lastBatch = picked.keys.toSet()
-        return picked.values.map { it.toRepo() }
+    /** 换一批：重新打乱推荐池，界面回到第一页。 */
+    fun resetRecommended() {
+        poolOrder = POOL.shuffled()
+    }
+
+    /** 推荐分页：滚动到底部时取下一页，取完返回空列表。 */
+    fun recommendedPage(page: Int, pageSize: Int = 8): List<Repo> {
+        val from = page * pageSize
+        if (from < 0 || from >= poolOrder.size) return emptyList()
+        return poolOrder.drop(from).take(pageSize).map { it.toRepo() }
     }
 
     private fun Preset.toRepo() = Repo(
@@ -249,6 +244,67 @@ object GitHubStore {
             )
         }
     }
+
+    /**
+     * Release 分页：详情页滚动到底部时取下一页，取完返回空列表。
+     * 没有 release 的仓库补一个源码包，保证第一页也一定可下载。
+     */
+    suspend fun releases(full: String, page: Int, perPage: Int = 10): List<GitHub.Release> =
+        withContext(Dispatchers.IO) {
+            val body = api("/repos/$full/releases?per_page=$perPage&page=$page")
+            val arr = runCatching { JSONArray(body) }.getOrNull() ?: return@withContext emptyList()
+            val repoName = full.substringAfter('/')
+            if (page == 1 && arr.length() == 0) {
+                return@withContext listOf(
+                    GitHub.Release(
+                        tag = "源码",
+                        name = "源码",
+                        publishedAt = null,
+                        prerelease = false,
+                        assets = listOf(
+                            GitHub.Asset(
+                                name = "$repoName-source.zip",
+                                sizeBytes = 0L,
+                                url = "https://github.com/$full/archive/HEAD.zip",
+                                source = true,
+                            ),
+                        ),
+                    ),
+                )
+            }
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val tag = o.optString("tag_name").ifBlank { o.optString("name") }
+                val assets = mutableListOf<GitHub.Asset>()
+                o.optJSONArray("assets")?.let { list ->
+                    for (j in 0 until list.length()) {
+                        val a = list.optJSONObject(j) ?: continue
+                        val url = a.optString("browser_download_url")
+                        if (url.isBlank()) continue
+                        assets += GitHub.Asset(
+                            name = a.optString("name").ifBlank { fileNameFromUrl(url) },
+                            sizeBytes = a.optLong("size"),
+                            url = url,
+                        )
+                    }
+                }
+                if (tag.isNotBlank() && assets.isEmpty()) {
+                    assets += GitHub.Asset(
+                        name = "$repoName-$tag.zip",
+                        sizeBytes = 0L,
+                        url = "https://github.com/$full/archive/refs/tags/$tag.zip",
+                        source = true,
+                    )
+                }
+                GitHub.Release(
+                    tag = tag,
+                    name = o.optString("name"),
+                    publishedAt = o.optString("published_at").ifBlank { null },
+                    prerelease = o.optBoolean("prerelease"),
+                    assets = assets,
+                )
+            }
+        }
 
     private fun decodeReadme(body: String): String = try {
         val content = JSONObject(body).optString("content")
