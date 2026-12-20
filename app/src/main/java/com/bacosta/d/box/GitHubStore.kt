@@ -113,16 +113,16 @@ object GitHubStore {
             .sortedByDescending { it.stars }
             .map { it.toRepo() }
 
-    /** 换一批：重新打乱推荐池，界面回到第一页。 */
-    fun resetRecommended() {
-        poolOrder = POOL.shuffled()
-    }
-
-    /** 推荐分页：滚动到底部时取下一页，取完返回空列表。 */
+    /**
+     * 推荐分页：滚动到底部时取下一页；一轮取完后重新打乱，从头再来，
+     * 所以可以一直往下滑，不需要手动「换一批」。
+     */
     fun recommendedPage(page: Int, pageSize: Int = 8): List<Repo> {
-        val from = page * pageSize
-        if (from < 0 || from >= poolOrder.size) return emptyList()
-        return poolOrder.drop(from).take(pageSize).map { it.toRepo() }
+        if (pageSize <= 0 || poolOrder.isEmpty()) return emptyList()
+        val pages = (poolOrder.size + pageSize - 1) / pageSize
+        val target = Math.floorMod(page, pages)
+        if (target == 0 && page > 0) poolOrder = POOL.shuffled()
+        return poolOrder.drop(target * pageSize).take(pageSize).map { it.toRepo() }
     }
 
     private fun Preset.toRepo() = Repo(

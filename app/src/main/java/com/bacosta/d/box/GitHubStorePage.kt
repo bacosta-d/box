@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -83,29 +82,17 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
 
     var recommended by remember { mutableStateOf(GitHubStore.recommendedPage(0)) }
     var recommendPage by remember { mutableIntStateOf(1) }
-    var recommendHasMore by remember { mutableStateOf(true) }
 
     var showTranslateSettings by remember { mutableStateOf(false) }
 
     /** 点开的项目：非空时整个页面切到详情。 */
     var detailFull by remember { mutableStateOf<String?>(null) }
 
-    fun resetRecommended() {
-        GitHubStore.resetRecommended()
-        recommended = GitHubStore.recommendedPage(0)
-        recommendPage = 1
-        recommendHasMore = true
-    }
-
     fun loadMoreRecommended() {
-        if (!recommendHasMore) return
         val page = GitHubStore.recommendedPage(recommendPage)
-        if (page.isEmpty()) {
-            recommendHasMore = false
-        } else {
-            recommended = recommended + page
-            recommendPage += 1
-        }
+        if (page.isEmpty()) return
+        recommended = recommended + page
+        recommendPage += 1
     }
 
     fun runSearch() {
@@ -153,14 +140,6 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     modifier = Modifier.size(20.dp),
                 )
             }
-            PrismBarButton(onClick = { tab = 0; resetRecommended() }) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = "换一批",
-                    tint = LocalPrismColors.current.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         },
     ) { padding ->
         LazyColumn(
@@ -197,12 +176,8 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                         )
                     }
                     item {
-                        if (recommendHasMore) {
-                            LaunchedEffect(recommendPage) { loadMoreRecommended() }
-                            BoxLoadingHint("加载更多推荐…", Modifier.fillMaxWidth())
-                        } else {
-                            PrismListFooter("已到底 · 共 ${recommended.size} 个项目，可点右上角换一批")
-                        }
+                        LaunchedEffect(recommendPage) { loadMoreRecommended() }
+                        BoxLoadingHint("上滑加载更多推荐…", Modifier.fillMaxWidth())
                     }
                 }
 
