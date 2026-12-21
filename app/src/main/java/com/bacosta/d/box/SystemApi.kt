@@ -39,18 +39,18 @@ object Root {
 /** 调用 root 桥接（同进程 app_process） */
 class RootBridge(private val apkPath: String) {
 
-    fun call(req: JSONObject): JSONObject {
+    fun call(req: JSONObject, timeoutMs: Long = 30_000): JSONObject {
         val token = Base64.encodeToString(req.toString().toByteArray(), Base64.NO_WRAP)
         val cmd = "CLASSPATH='$apkPath' app_process /system/bin --nice-name=defapp_bridge " +
                 "com.bacosta.d.box.Bridge '$token'"
-        val out = Root.exec(cmd)
+        val out = Root.exec(cmd, timeoutMs)
         val line = out.lineSequence().map { it.trim() }.lastOrNull { it.startsWith("{") }
             ?: throw IllegalStateException("桥接没有返回（root 是否已授权？）：" + out.take(160))
         return JSONObject(line)
     }
 
-    fun ok(req: JSONObject): JSONObject {
-        val res = call(req)
+    fun ok(req: JSONObject, timeoutMs: Long = 30_000): JSONObject {
+        val res = call(req, timeoutMs)
         if (!res.optBoolean("ok")) throw IllegalStateException(res.optString("error", "未知错误"))
         return res
     }

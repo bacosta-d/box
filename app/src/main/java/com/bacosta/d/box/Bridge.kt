@@ -39,6 +39,7 @@ object Bridge {
             "list" -> JSONObject().put("ok", true).put("records", listRecords())
             "apply" -> apply(req)
             "clear" -> clear(req)
+            "sim-country" -> com.bacosta.d.box.sim.SimCountryBridge.run(req)
             else -> JSONObject().put("ok", false).put("error", "unknown op $op")
         }
     }

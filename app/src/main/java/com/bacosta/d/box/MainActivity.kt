@@ -206,6 +206,7 @@ sealed interface Route {
     data object Hosts : Route
     data object CpuSchedule : Route
     data object Notes : Route
+    data object SimCountry : Route
 }
 
 @Composable
@@ -456,6 +457,7 @@ fun BoxApp() {
                                 onOpenHosts = { route = Route.Hosts },
                                 onOpenCpuSchedule = { route = Route.CpuSchedule },
                                 onOpenNotes = { route = Route.Notes },
+                                onOpenSimCountry = { route = Route.SimCountry },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -566,6 +568,11 @@ fun BoxApp() {
                 Route.Notes -> {
                     BackHandler { route = Route.Tabs }
                     NotesPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.SimCountry -> {
+                    BackHandler { route = Route.Tabs }
+                    SimCountryPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.ClipText -> {
