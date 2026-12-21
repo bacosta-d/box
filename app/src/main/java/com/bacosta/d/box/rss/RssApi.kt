@@ -47,14 +47,49 @@ object RssApi {
         data class Error(val message: String) : FetchResult
     }
 
+    /** RSSHub 公共镜像：plink.anyfeeder.com 已长期返回旧缓存，刷新时按顺序回退到可用镜像。 */
+    private val RSSHUB_MIRRORS = listOf(
+        "https://rsshub.rssforever.com",
+        "https://hub.slarker.me",
+        "https://rsshub.ktachibana.party",
+        "https://rss.injahow.cn",
+    )
+
+    /** 喷嚏网自己提供了 RSS，比已下线的 RSSHub 路由更可靠。 */
+    private const val DAPENTI_DIRECT_FEED = "https://www.dapenti.com/blog/rss2.asp?name=xilei"
+
+    /** 原始地址与可回退地址；常见镜像失效时自动尝试其他来源，订阅 id 仍保持原地址。 */
+    private fun feedUrls(origin: String): List<String> {
+        val uri = runCatching { java.net.URI(origin) }.getOrNull() ?: return listOf(origin)
+        if (uri.host.orEmpty().lowercase() != "plink.anyfeeder.com") return listOf(origin)
+        val path = uri.rawPath.orEmpty().trimStart('/')
+        if (path == "dapenti/xilei") return listOf(DAPENTI_DIRECT_FEED, origin)
+        if (path.isEmpty()) return listOf(origin)
+        val query = uri.rawQuery?.takeIf { it.isNotBlank() }?.let { "?$it" }.orEmpty()
+        return RSSHUB_MIRRORS.map { base -> "$base/$path$query" } + origin
+    }
+
     /**
      * 拉取并解析 feed。新增订阅传空 eTag/lastModified 走全量；
      * 刷新时带上上次的校验头，服务端 304 返回 [FetchResult.NotModified]。
+     * 对已失效的 RSSHub 代理域名会回退到其他镜像，避免一直拿到旧缓存。
      */
     fun fetch(origin: String, eTag: String = "", lastModified: String = ""): FetchResult {
+        var lastError: FetchResult.Error? = null
+        for (url in feedUrls(origin)) {
+            when (val result = fetchOnce(url, eTag, lastModified)) {
+                is FetchResult.Success -> return result
+                FetchResult.NotModified -> return result
+                is FetchResult.Error -> if (lastError == null) lastError = result
+            }
+        }
+        return lastError ?: FetchResult.Error("没有可用的订阅地址")
+    }
+
+    private fun fetchOnce(url: String, eTag: String, lastModified: String): FetchResult {
         return try {
             val builder = Request.Builder()
-                .url(origin)
+                .url(url)
                 .header("User-Agent", BoxAgents.CHROME_DESKTOP)
                 .header(
                     "Accept",
