@@ -2,10 +2,17 @@ package com.bacosta.d.box.rss
 
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxHttp
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Request
+import okhttp3.Response
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import java.io.IOException
 import java.io.StringReader
+import java.util.concurrent.TimeUnit
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDateTime
@@ -47,7 +54,7 @@ object RssApi {
         data class Error(val message: String) : FetchResult
     }
 
-    /** RSSHub 公共镜像：plink.anyfeeder.com 已长期返回旧缓存，刷新时按顺序回退到可用镜像。 */
+    /** RSSHub 公共镜像：plink.anyfeeder.com 已长期返回旧缓存，刷新时并行请求可用镜像。 */
     private val RSSHUB_MIRRORS = listOf(
         "https://rsshub.rssforever.com",
         "https://hub.slarker.me",
@@ -58,94 +65,140 @@ object RssApi {
     /** 喷嚏网自己提供了 RSS，比已下线的 RSSHub 路由更可靠。 */
     private const val DAPENTI_DIRECT_FEED = "https://www.dapenti.com/blog/rss2.asp?name=xilei"
 
-    /** 原始地址与可回退地址；常见镜像失效时自动尝试其他来源，订阅 id 仍保持原地址。 */
-    private fun feedUrls(origin: String): List<String> {
-        val uri = runCatching { java.net.URI(origin) }.getOrNull() ?: return listOf(origin)
-        if (uri.host.orEmpty().lowercase() != "plink.anyfeeder.com") return listOf(origin)
+    /**
+     * 可并行尝试的回退地址（不包含原地址，避免旧缓存抢先返回）。
+     * 订阅 id 仍保持原地址，已读 / 收藏不受影响。
+     */
+    private fun fallbackFeedUrls(origin: String): List<String> {
+        val uri = runCatching { java.net.URI(origin) }.getOrNull() ?: return emptyList()
+        if (uri.host.orEmpty().lowercase() != "plink.anyfeeder.com") return emptyList()
         val path = uri.rawPath.orEmpty().trimStart('/')
-        if (path == "dapenti/xilei") return listOf(DAPENTI_DIRECT_FEED, origin)
-        if (path.isEmpty()) return listOf(origin)
+        if (path == "dapenti/xilei") return listOf(DAPENTI_DIRECT_FEED)
+        if (path.isEmpty()) return emptyList()
         val query = uri.rawQuery?.takeIf { it.isNotBlank() }?.let { "?$it" }.orEmpty()
-        return RSSHUB_MIRRORS.map { base -> "$base/$path$query" } + origin
+        return RSSHUB_MIRRORS.map { base -> "$base/$path$query" }
     }
 
     /**
      * 拉取并解析 feed。新增订阅传空 eTag/lastModified 走全量；
      * 刷新时带上上次的校验头，服务端 304 返回 [FetchResult.NotModified]。
-     * 对已失效的 RSSHub 代理域名会回退到其他镜像，避免一直拿到旧缓存。
+     * 对已失效的 RSSHub 代理域名会并行请求可用镜像，取最先返回的有效源，
+     * 避免逐个等待超时导致刷新很慢。
      */
-    fun fetch(origin: String, eTag: String = "", lastModified: String = ""): FetchResult {
-        var lastError: FetchResult.Error? = null
-        for (url in feedUrls(origin)) {
-            when (val result = fetchOnce(url, eTag, lastModified)) {
-                is FetchResult.Success -> return result
-                FetchResult.NotModified -> return result
-                is FetchResult.Error -> if (lastError == null) lastError = result
+    suspend fun fetch(origin: String, eTag: String = "", lastModified: String = ""): FetchResult {
+        val preferred = fallbackFeedUrls(origin)
+        if (preferred.isEmpty()) return fetchOnce(origin, eTag, lastModified)
+        val raced = raceOnce(preferred, eTag, lastModified)
+        if (raced != null) return raced
+        // 所有镜像都不可用时，最后再试原地址，至少保留原有缓存内容。
+        return fetchOnce(origin, eTag, lastModified)
+    }
+
+    private fun buildRequest(url: String, eTag: String, lastModified: String): Request {
+        val builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", BoxAgents.CHROME_DESKTOP)
+            .header(
+                "Accept",
+                "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+            )
+        if (eTag.isNotBlank()) builder.header("If-None-Match", eTag)
+        if (lastModified.isNotBlank()) builder.header("If-Modified-Since", lastModified)
+        return builder.build()
+    }
+
+    private fun parseResponse(response: Response): FetchResult {
+        if (response.code == 304) return FetchResult.NotModified
+        if (!response.isSuccessful) return FetchResult.Error("HTTP ${response.code}")
+        val xml = response.body?.string().orEmpty()
+        if (xml.isBlank()) return FetchResult.Error("订阅内容为空")
+
+        // 源站可能返回 HTML（403 拦截页、登录页）而不是 feed，先识别出来，
+        // 避免把它丢给 XmlPullParser 后抛看不懂的解析异常。
+        // 去掉 UTF-8 BOM 与根节点前的空白，XML 声明必须紧贴根节点。
+        val body = xml.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        val head = body.take(512).lowercase()
+        if (head.startsWith("<!doctype html") || head.startsWith("<html") ||
+            head.startsWith("<head") || head.contains("<title>403") ||
+            head.contains("<title>404")
+        ) {
+            return FetchResult.Error("源站返回了网页而非订阅内容（可能被限制访问）")
+        }
+        if (!head.startsWith("<?xml") && !head.startsWith("<rss") &&
+            !head.startsWith("<feed") && !head.startsWith("<!--") &&
+            !head.startsWith("<!doctype") && !head.startsWith("<rdf")
+        ) {
+            return FetchResult.Error("地址返回的不是有效的 RSS / Atom 内容")
+        }
+
+        val parsed = try {
+            parseFeed(body)
+        } catch (_: Exception) {
+            // 一些站点会在 XML 里留裸 & 或 &nbsp; 这类 HTML 实体，
+            // 严格 XML 解析器会直接拒绝；失败后清洗一遍再试。
+            try {
+                parseFeed(sanitizeXml(body))
+            } catch (_: Exception) {
+                return FetchResult.Error("订阅内容格式错误，无法解析")
             }
         }
-        return lastError ?: FetchResult.Error("没有可用的订阅地址")
+        if (parsed.articles.isEmpty() && parsed.title.isBlank()) {
+            return FetchResult.Error("订阅内容为空或格式不受支持")
+        }
+        return FetchResult.Success(
+            parsed.copy(
+                eTag = response.header("ETag") ?: "",
+                lastModified = response.header("Last-Modified") ?: "",
+            ),
+        )
     }
 
     private fun fetchOnce(url: String, eTag: String, lastModified: String): FetchResult {
         return try {
-            val builder = Request.Builder()
-                .url(url)
-                .header("User-Agent", BoxAgents.CHROME_DESKTOP)
-                .header(
-                    "Accept",
-                    "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
-                )
-            if (eTag.isNotBlank()) builder.header("If-None-Match", eTag)
-            if (lastModified.isNotBlank()) builder.header("If-Modified-Since", lastModified)
-            client.newCall(builder.build()).execute().use { response ->
-                if (response.code == 304) return FetchResult.NotModified
-                if (!response.isSuccessful) {
-                    return FetchResult.Error("HTTP ${response.code}")
-                }
-                val xml = response.body?.string().orEmpty()
-                if (xml.isBlank()) return FetchResult.Error("订阅内容为空")
-
-                // 源站可能返回 HTML（403 拦截页、登录页）而不是 feed，先识别出来，
-                // 避免把它丢给 XmlPullParser 后抛看不懂的解析异常。
-                // 去掉 UTF-8 BOM 与根节点前的空白，XML 声明必须紧贴根节点。
-                val body = xml.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
-                val head = body.take(512).lowercase()
-                if (head.startsWith("<!doctype html") || head.startsWith("<html") ||
-                    head.startsWith("<head") || head.contains("<title>403") ||
-                    head.contains("<title>404")
-                ) {
-                    return FetchResult.Error("源站返回了网页而非订阅内容（可能被限制访问）")
-                }
-                if (!head.startsWith("<?xml") && !head.startsWith("<rss") &&
-                    !head.startsWith("<feed") && !head.startsWith("<!--") &&
-                    !head.startsWith("<!doctype") && !head.startsWith("<rdf")
-                ) {
-                    return FetchResult.Error("地址返回的不是有效的 RSS / Atom 内容")
-                }
-
-                val parsed = try {
-                    parseFeed(body)
-                } catch (_: Exception) {
-                    // 一些站点会在 XML 里留裸 & 或 &nbsp; 这类 HTML 实体，
-                    // 严格 XML 解析器会直接拒绝；失败后清洗一遍再试。
-                    try {
-                        parseFeed(sanitizeXml(body))
-                    } catch (_: Exception) {
-                        return FetchResult.Error("订阅内容格式错误，无法解析")
-                    }
-                }
-                if (parsed.articles.isEmpty() && parsed.title.isBlank()) {
-                    return FetchResult.Error("订阅内容为空或格式不受支持")
-                }
-                FetchResult.Success(
-                    parsed.copy(
-                        eTag = response.header("ETag") ?: "",
-                        lastModified = response.header("Last-Modified") ?: "",
-                    ),
-                )
-            }
+            client.newCall(buildRequest(url, eTag, lastModified)).execute().use(::parseResponse)
         } catch (e: Exception) {
             FetchResult.Error(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** 并行请求多个候选源，先拿到有效订阅或 304 就取消其余请求；全部失败返回 null。 */
+    private suspend fun raceOnce(
+        urls: List<String>,
+        eTag: String,
+        lastModified: String,
+    ): FetchResult? = coroutineScope {
+        val results = Channel<FetchResult>(Channel.UNLIMITED)
+        val calls = urls.map { url ->
+            val call = client.newCall(buildRequest(url, eTag, lastModified))
+            call.timeout().timeout(10, TimeUnit.SECONDS)
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    results.trySend(FetchResult.Error(e.message ?: e.javaClass.simpleName))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val result = try {
+                        response.use(::parseResponse)
+                    } catch (e: Exception) {
+                        FetchResult.Error(e.message ?: e.javaClass.simpleName)
+                    }
+                    results.trySend(result)
+                }
+            })
+            call
+        }
+        try {
+            repeat(urls.size) {
+                when (val result = results.receive()) {
+                    is FetchResult.Success -> return@coroutineScope result
+                    FetchResult.NotModified -> return@coroutineScope result
+                    is FetchResult.Error -> Unit
+                }
+            }
+            null
+        } finally {
+            calls.forEach { it.cancel() }
+            results.close()
         }
     }
 

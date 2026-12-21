@@ -88,6 +88,9 @@ import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -181,8 +184,10 @@ fun RssPage(onBack: () -> Unit) {
         var failed = 0
         var firstError: String? = null
         try {
-            for (f in store.feeds()) {
-                val result = refreshFeed(f.origin, fresh)
+            val results = coroutineScope {
+                store.feeds().map { f -> async { refreshFeed(f.origin, fresh) } }.awaitAll()
+            }
+            for (result in results) {
                 if (result is RssApi.FetchResult.Error) {
                     failed++
                     if (firstError == null) firstError = result.message
