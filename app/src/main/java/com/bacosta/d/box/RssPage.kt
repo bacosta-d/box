@@ -44,9 +44,11 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -99,6 +101,7 @@ import java.util.Locale
  * 顶部可搜索、只看收藏、管理订阅源、添加订阅。点开一张卡片进入阅读页，
  * 展示正文纯文本并可跳浏览器打开原文；长按卡片收藏，未读标题更深、已读转淡。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RssPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -359,68 +362,75 @@ fun RssPage(onBack: () -> Unit) {
                 }
             },
         ) { padding ->
-            LazyColumn(
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    if (!refreshing && feeds.isNotEmpty()) {
+                        scope.launch { refreshAll(fresh = true) }
+                    }
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = padding.calculateTopPadding()),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (searchOpen) {
-                    item(key = "search") {
-                        PrismSearchField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = "搜索文章或来源",
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (searchOpen) {
+                        item(key = "search") {
+                            PrismSearchField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = "搜索文章或来源",
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                        }
                     }
-                }
-                when {
-                    feeds.isEmpty() -> item(key = "empty-feeds") {
-                        BoxEmptyState(
-                            title = "还没有订阅",
-                            message = "点右上角 + 添加一个 RSS / Atom 地址，开始阅读",
-                            action = { PrismButton(text = "添加订阅", onClick = { showAdd = true }) },
-                        )
-                    }
-                    shown.isEmpty() && refreshing -> item(key = "loading") {
-                        BoxLoadingHint("正在刷新订阅…")
-                    }
-                    shown.isEmpty() -> item(key = "empty-list") {
-                        BoxEmptyState(
-                            title = when {
-                                lowerQuery.isNotEmpty() -> "没有匹配的文章"
-                                savedOnly -> "还没有收藏"
-                                else -> "还没有文章"
-                            },
-                            message = when {
-                                lowerQuery.isNotEmpty() -> "换个关键词试试"
-                                savedOnly -> "长按文章卡片可以收藏"
-                                else -> "点右上角刷新，拉取最新文章"
-                            },
-                            action = if (lowerQuery.isEmpty() && !savedOnly) {
-                                { PrismButton(text = "刷新", onClick = { scope.launch { refreshAll(fresh = true) } }) }
-                            } else null,
-                        )
-                    }
-                    else -> itemsIndexed(
-                        shown,
-                        key = { _, fa -> "${fa.feed.origin}#${fa.article.uid}" },
-                    ) { _, fa ->
-                        val k = store.key(fa.feed.origin, fa.article.uid)
-                        ArticleCard(
-                            title = fa.article.title,
-                            source = fa.feed.title,
-                            timeText = formatDate(fa.article.timestamp, fa.article.pubDate),
-                            unread = !readKeys.contains(k),
-                            saved = savedKeys.contains(k),
-                            onClick = { openArticle(fa) },
-                            onLongClick = {
-                                val now = toggleSaved(fa)
-                                toast(context, if (now.contains(k)) "已收藏" else "已取消收藏")
-                            },
-                        )
+                    when {
+                        feeds.isEmpty() -> item(key = "empty-feeds") {
+                            BoxEmptyState(
+                                title = "还没有订阅",
+                                message = "点右上角 + 添加一个 RSS / Atom 地址，开始阅读",
+                                action = { PrismButton(text = "添加订阅", onClick = { showAdd = true }) },
+                            )
+                        }
+                        shown.isEmpty() && refreshing -> item(key = "loading") {
+                            BoxLoadingHint("正在刷新订阅…")
+                        }
+                        shown.isEmpty() -> item(key = "empty-list") {
+                            BoxEmptyState(
+                                title = when {
+                                    lowerQuery.isNotEmpty() -> "没有匹配的文章"
+                                    savedOnly -> "还没有收藏"
+                                    else -> "还没有文章"
+                                },
+                                message = when {
+                                    lowerQuery.isNotEmpty() -> "换个关键词试试"
+                                    savedOnly -> "长按文章卡片可以收藏"
+                                    else -> "下拉刷新，拉取最新文章"
+                                },
+                            )
+                        }
+                        else -> itemsIndexed(
+                            shown,
+                            key = { _, fa -> "${fa.feed.origin}#${fa.article.uid}" },
+                        ) { _, fa ->
+                            val k = store.key(fa.feed.origin, fa.article.uid)
+                            ArticleCard(
+                                title = fa.article.title,
+                                source = fa.feed.title,
+                                timeText = formatDate(fa.article.timestamp, fa.article.pubDate),
+                                unread = !readKeys.contains(k),
+                                saved = savedKeys.contains(k),
+                                onClick = { openArticle(fa) },
+                                onLongClick = {
+                                    val now = toggleSaved(fa)
+                                    toast(context, if (now.contains(k)) "已收藏" else "已取消收藏")
+                                },
+                            )
+                        }
                     }
                 }
             }
