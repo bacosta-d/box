@@ -377,6 +377,7 @@ fun ClipboardDashboardCard(
             )
             return@RichDashboardCard
         }
+        Spacer(Modifier.height(10.dp))
         history.take(3).forEachIndexed { index, text ->
             if (index > 0) Spacer(Modifier.height(8.dp))
             RichRow(onClick = { copyText(context, text, "内容") }) {
