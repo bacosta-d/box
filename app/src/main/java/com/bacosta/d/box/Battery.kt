@@ -47,20 +47,27 @@ object BatteryInfoReader {
     }
 
     private const val SYS = "/sys/class/power_supply/battery"
+    private const val XM_FG = "/sys/devices/virtual/xm_power/fg_master"
     private const val ROOT_TTL_MS = 15_000L
     private val ROOT_FIELDS = listOf(
-        "charge_full",
-        "charge_full_design",
-        "charge_counter",
-        "cycle_count",
-        "health",
-        "technology",
-        "temp",
-        "voltage_now",
-        "current_now",
-        "capacity",
-        "time_to_full_now",
-        "time_to_empty_now",
+        "charge_full" to "$SYS/charge_full",
+        "charge_full_design" to "$SYS/charge_full_design",
+        "charge_counter" to "$SYS/charge_counter",
+        "cycle_count" to "$SYS/cycle_count",
+        // 部分小米机型标准 cycle_count 只给占位值，真实累计循环在厂商电量计节点里。
+        "qmax_cyclecount" to "$XM_FG/qmax_cyclecount",
+        "im_qmax_cc" to "$XM_FG/im_qmax_cc",
+        "soh_learn1_cc" to "$XM_FG/soh_learn1_cc",
+        "soh_learn2_cc" to "$XM_FG/soh_learn2_cc",
+        "soh_learn3_cc" to "$XM_FG/soh_learn3_cc",
+        "health" to "$SYS/health",
+        "technology" to "$SYS/technology",
+        "temp" to "$SYS/temp",
+        "voltage_now" to "$SYS/voltage_now",
+        "current_now" to "$SYS/current_now",
+        "capacity" to "$SYS/capacity",
+        "time_to_full_now" to "$SYS/time_to_full_now",
+        "time_to_empty_now" to "$SYS/time_to_empty_now",
     )
 
     @Volatile private var rootCacheAt = 0L
@@ -70,8 +77,8 @@ object BatteryInfoReader {
     private fun rootValues(): Map<String, String> {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - rootCacheAt in 0..ROOT_TTL_MS) return rootCache
-        val script = ROOT_FIELDS.joinToString("; ") { name ->
-            "echo \"$name=\$(cat $SYS/$name 2>/dev/null)\""
+        val script = ROOT_FIELDS.joinToString("; ") { (name, path) ->
+            "echo \"$name=\$(cat $path 2>/dev/null)\""
         }
         val result = runCatching { BoxShell.exec(script, 4_000) }.getOrNull()
         val values = if (result != null && result.ok) {
@@ -129,7 +136,8 @@ object BatteryInfoReader {
         val directTimeEmpty = readLong("$SYS/time_to_empty_now")?.takeIf { it > 0 }
 
         val root = if (directFull == null || directDesign == null ||
-            directCycle == null || directChargeCounter == null
+            directCycle == null || directChargeCounter == null ||
+            directCycle <= 1L
         ) {
             rootValues()
         } else {
@@ -173,7 +181,16 @@ object BatteryInfoReader {
         val rawDesign = directDesign ?: rootLong("charge_full_design")?.takeIf { it > 0 }
         val full = rawFull?.let { toMah(it) }?.takeIf { it > 0 }
         val design = rawDesign?.let { toMah(it) }?.takeIf { it > 0 }
-        val cycle = (directCycle ?: rootLong("cycle_count")?.takeIf { it in 0..100000 })?.toInt()
+        val standardCycle = (directCycle ?: rootLong("cycle_count")?.takeIf { it in 0..100000 })?.toInt()
+        // 厂商电量计的累计循环计数：标准节点为 1 这类占位值时，取可用计数里的最大值。
+        val vendorCycles = listOf(
+            "qmax_cyclecount",
+            "im_qmax_cc",
+            "soh_learn1_cc",
+            "soh_learn2_cc",
+            "soh_learn3_cc",
+        ).mapNotNull { key -> rootLong(key)?.takeIf { it in 0..100000 } }
+        val cycle = (listOfNotNull(standardCycle?.toLong()) + vendorCycles).maxOrNull()?.toInt()
 
         val healthText = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1) {
             BatteryManager.BATTERY_HEALTH_GOOD -> "良好"

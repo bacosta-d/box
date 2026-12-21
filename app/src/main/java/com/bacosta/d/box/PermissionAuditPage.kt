@@ -1,6 +1,10 @@
 package com.bacosta.d.box
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,11 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +34,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
@@ -388,83 +401,113 @@ private fun PermissionAppSheet(
     }
 }
 
-/** 面板隐私体检卡：汇总已授权敏感权限数量与涉及应用最多的几个应用。 */
+/** 面板隐私体检卡：渐变底色 + 应用图标，汇总已授权敏感权限与高风险应用。 */
 @Composable
 fun PrivacyDashboardCard(
     active: Boolean,
     onOpenPrivacy: () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = LocalPrismColors.current
     var apps by remember { mutableStateOf<List<PermissionAudit.AppAudit>>(emptyList()) }
+    var icons by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
-        apps = withContext(Dispatchers.IO) {
-            runCatching { PermissionAudit.scan(context) }.getOrDefault(emptyList())
+        val snapshot = withContext(Dispatchers.IO) {
+            val scanned = runCatching { PermissionAudit.scan(context) }.getOrDefault(emptyList())
+            val top = PermissionAudit.summarize(scanned).topApps
+            val pm = context.packageManager
+            val iconMap = top.mapNotNull { app ->
+                runCatching {
+                    pm.getApplicationIcon(app.packageName).toBitmap(84, 84)
+                }.getOrNull()?.let { icon -> app.packageName to icon }
+            }.toMap()
+            scanned to iconMap
         }
+        apps = snapshot.first
+        icons = snapshot.second
         loaded = true
     }
 
     val summary = remember(apps) { PermissionAudit.summarize(apps) }
-    DashboardCard(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    RichDashboardCard(
+        seed = RichCardSeeds.Privacy,
+        icon = Icons.Rounded.Security,
+        title = "隐私体检",
+        subtitle = when {
+            !loaded -> "扫描中…"
+            apps.isEmpty() -> "没有发现请求敏感权限的应用"
+            summary.appsWithGrant == 0 -> "${apps.size} 个应用 · 当前没有已授权敏感权限"
+            else -> "${summary.appsWithGrant} 个应用 · ${summary.grantedTotal} 项敏感权限已授权"
+        },
+        onClick = onOpenPrivacy,
     ) {
-        CardHeader(
-            title = "隐私体检",
-            subtitle = when {
-                !loaded -> "扫描中…"
-                apps.isEmpty() -> "没有发现请求敏感权限的应用"
-                summary.appsWithGrant == 0 -> "${apps.size} 个应用 · 当前没有已授权敏感权限"
-                else -> "${summary.appsWithGrant} 个应用 · ${summary.grantedTotal} 项敏感权限已授权"
-            },
-            action = "查看",
-            onAction = onOpenPrivacy,
-        )
         if (!loaded) {
-            Spacer(Modifier.height(8.dp))
-            BoxLoadingHint("正在扫描已安装应用…")
-            return@DashboardCard
+            RichHint(text = "正在扫描已安装应用…", icon = Icons.Rounded.Security)
+            return@RichDashboardCard
         }
         if (summary.topApps.isEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "敏感权限均处于未授权状态。",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
-            )
-            return@DashboardCard
+            RichHint(text = "敏感权限均处于未授权状态。", icon = Icons.Rounded.Security)
+            return@RichDashboardCard
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RichStat("已授权权限", "${summary.grantedTotal} 项", Modifier.weight(1f))
+            RichStat("涉及应用", "${summary.appsWithGrant} 个", Modifier.weight(1f))
+            RichStat("已扫描", "${apps.size} 个", Modifier.weight(1f))
         }
         summary.topApps.forEach { app ->
             Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            RichRow {
+                val bitmap = icons[app.packageName]
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(9.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Color.White.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = app.label,
                         style = PrismType.FootnoteEmphasized,
-                        color = colors.onSurface,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = app.packageName,
                         style = PrismType.Caption2,
-                        color = colors.onSurfaceVariant,
+                        color = Color.White.copy(alpha = 0.65f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "${app.grantedCount} 项",
-                    style = PrismType.FootnoteEmphasized,
-                    color = colors.primary,
-                )
+                RichPill(text = "${app.grantedCount} 项", tint = Color(0xFFFFE08A))
             }
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -504,14 +507,13 @@ private fun AutoTextField(
     }
 }
 
-/** 面板自动化状态卡：总开关、启用数量与最近一次执行结果。 */
+/** 面板自动化状态卡：渐变底色、规则统计与最近一次执行结果。 */
 @Composable
 fun AutomationDashboardCard(
     active: Boolean,
     onOpenAutomation: () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = LocalPrismColors.current
     var rules by remember { mutableStateOf<List<AutomationEngine.Rule>>(emptyList()) }
     var master by remember { mutableStateOf(false) }
 
@@ -529,65 +531,79 @@ fun AutomationDashboardCard(
         rules.filter { it.lastRunAt > 0L }.sortedByDescending { it.lastRunAt }.take(2)
     }
 
-    DashboardCard(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    RichDashboardCard(
+        seed = RichCardSeeds.Automation,
+        icon = Icons.Rounded.AutoMode,
+        title = "自动化",
+        subtitle = when {
+            !master -> if (rules.isEmpty()) "还没有规则" else "总开关未开启 · ${rules.size} 条规则"
+            rules.isEmpty() -> "总开关已开启 · 还没有规则"
+            else -> "$enabled/${rules.size} 条规则运行中"
+        },
+        onClick = onOpenAutomation,
     ) {
-        CardHeader(
-            title = "自动化",
-            subtitle = when {
-                !master -> if (rules.isEmpty()) "还没有规则" else "总开关未开启 · ${rules.size} 条规则"
-                rules.isEmpty() -> "总开关已开启 · 还没有规则"
-                else -> "$enabled/${rules.size} 条规则运行中"
-            },
-            action = "管理",
-            onAction = onOpenAutomation,
-        )
         if (rules.isEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
+            RichHint(
                 text = "按电量、充电、开机或每日时间自动执行 root 命令。",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
+                icon = Icons.Rounded.AutoMode,
             )
-            return@DashboardCard
+            return@RichDashboardCard
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RichStat("规则总数", "${rules.size} 条", Modifier.weight(1f))
+            RichStat("已启用", "$enabled 条", Modifier.weight(1f))
+            RichStat("总开关", if (master) "已开启" else "已关闭", Modifier.weight(1f))
         }
         if (latest.isEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
+            RichHint(
                 text = if (master) "$enabled 条规则已启用，等待触发条件…" else "开启总开关后规则才会自动触发。",
-                style = PrismType.Footnote,
-                color = colors.onSurfaceVariant,
+                icon = Icons.Rounded.AutoMode,
             )
-            return@DashboardCard
+            return@RichDashboardCard
         }
         latest.forEach { rule ->
             Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            RichRow {
+                val ok = rule.lastOk == true
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color.White.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoMode,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = rule.name.ifBlank { rule.trigger.label },
                         style = PrismType.FootnoteEmphasized,
-                        color = colors.onSurface,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${formatRunAt(rule.lastRunAt)} · ${rule.summary}",
                         style = PrismType.Caption2,
-                        color = colors.onSurfaceVariant,
+                        color = Color.White.copy(alpha = 0.68f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (rule.lastOk == true) "成功" else "失败",
-                    style = PrismType.Caption2,
-                    color = if (rule.lastOk == true) colors.primary else colors.error,
+                RichPill(
+                    text = if (ok) "成功" else "失败",
+                    tint = if (ok) Color(0xFFB9F6CA) else Color(0xFFFFB4AB),
                 )
             }
         }

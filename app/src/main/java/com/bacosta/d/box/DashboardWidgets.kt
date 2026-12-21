@@ -20,8 +20,6 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.RssFeed
@@ -108,12 +106,6 @@ enum class DashboardWidget(
         summary = "在面板页直接控制播放，点击进入音乐工具",
         icon = Icons.Rounded.MusicNote,
     ),
-    DOWNLOADS(
-        id = "downloads",
-        title = "下载任务",
-        summary = "活跃下载进度，支持暂停与继续",
-        icon = Icons.Rounded.Download,
-    ),
     RSS(
         id = "rss",
         title = "RSS 未读",
@@ -131,12 +123,6 @@ enum class DashboardWidget(
         title = "剪贴板",
         summary = "最近复制的内容，点一下再次复制",
         icon = Icons.Rounded.ContentPaste,
-    ),
-    RECENT(
-        id = "recent",
-        title = "最近使用",
-        summary = "自动记录打开过的工具",
-        icon = Icons.Rounded.History,
     ),
     BATTERY(
         id = "battery",
