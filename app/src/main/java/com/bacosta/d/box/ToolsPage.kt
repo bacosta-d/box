@@ -313,7 +313,7 @@ fun ToolsPage(
             ),
             ToolItem(
                 title = "应用备份",
-                subtitle = "打包 /data/data、恢复与导出 boot",
+                subtitle = "APK 与应用数据，单个或批量备份恢复",
                 category = "系统",
                 icon = Icons.Rounded.Backup,
                 onClick = onOpenAppBackup,
