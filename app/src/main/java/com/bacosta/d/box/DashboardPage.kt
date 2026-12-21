@@ -92,7 +92,6 @@ fun DashboardPage(
     onOpenRss: () -> Unit = {},
     onOpenNotes: () -> Unit = {},
     onOpenClipText: () -> Unit = {},
-    onOpenBattery: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenAutomation: () -> Unit = {},
 ) {
@@ -337,10 +336,6 @@ fun DashboardPage(
                             DashboardWidget.CLIP -> ClipboardDashboardCard(
                                 active = isCurrent,
                                 onOpenClipText = onOpenClipText,
-                            )
-                            DashboardWidget.BATTERY -> BatteryDashboardCard(
-                                active = isCurrent,
-                                onOpenBattery = onOpenBattery,
                             )
                             DashboardWidget.PRIVACY -> PrivacyDashboardCard(
                                 active = isCurrent,

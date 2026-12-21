@@ -45,7 +45,6 @@ internal object RichCardSeeds {
     val Rss = Color(0xFFE86A2C)
     val Notes = Color(0xFF2C9C74)
     val Clip = Color(0xFF3578E5)
-    val Battery = Color(0xFF1F9D68)
     val Privacy = Color(0xFF6857D9)
     val Automation = Color(0xFF8A55D6)
 }

@@ -2,7 +2,6 @@ package com.bacosta.d.box
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,13 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,15 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismCard
@@ -195,150 +186,6 @@ fun BatteryPage(onBack: () -> Unit) {
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
-        }
-    }
-}
-
-/** 面板页电池卡：渐变底色 + 环形电量，显示健康度 / 循环 / 温度 / 功率 / 预计时间。 */
-@Composable
-fun BatteryDashboardCard(
-    active: Boolean,
-    onOpenBattery: () -> Unit,
-) {
-    val context = LocalContext.current
-    var info by remember { mutableStateOf<BatteryInfoReader.Info?>(null) }
-
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
-        while (true) {
-            info = withContext(Dispatchers.IO) {
-                val reading = runCatching { BatteryInfoReader.read(context) }.getOrNull()
-                if (reading != null) {
-                    runCatching { BatteryCurve.record(context, reading) }
-                }
-                reading
-            }
-            delay(5000)
-        }
-    }
-
-    val d = info
-    val charging = d?.charging == true
-    val subtitle = when {
-        d == null -> "读取中…"
-        charging -> buildString {
-            append(d.statusText)
-            d.timeToFullMin?.let { append(" · 预计 ${BatteryInfoReader.formatMinutes(it)} 充满") }
-        }
-        else -> buildString {
-            append(d.statusText)
-            d.timeToEmptyMin?.let { append(" · 预计可用 ${BatteryInfoReader.formatMinutes(it)}") }
-        }
-    }
-
-    RichDashboardCard(
-        seed = RichCardSeeds.Battery,
-        icon = Icons.Rounded.BatteryChargingFull,
-        title = "电池",
-        subtitle = subtitle,
-        onClick = onOpenBattery,
-    ) {
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BatteryRing(
-                percent = d?.percent ?: 0,
-                charging = charging,
-                modifier = Modifier.size(76.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = d?.let { "${it.percent}% 电量" } ?: "—",
-                    style = PrismType.Title3,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = d?.let { info ->
-                        listOfNotNull(
-                            info.healthPercent?.let { "健康度 $it%" },
-                            info.cycleCount?.let { "循环 $it 次" },
-                        ).joinToString(" · ").ifBlank { info.healthText }
-                    } ?: "正在读取电池信息",
-                    style = PrismType.Footnote,
-                    color = Color.White.copy(alpha = 0.76f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            RichStat("温度", fmtTemp(d?.tempC), Modifier.weight(1f))
-            RichStat("功率", fmtPower(d?.powerW), Modifier.weight(1f))
-            RichStat(
-                if (charging) "预计充满" else "预计可用",
-                when {
-                    d == null -> "—"
-                    charging -> d.timeToFullMin?.let { BatteryInfoReader.formatMinutes(it) } ?: "—"
-                    else -> d.timeToEmptyMin?.let { BatteryInfoReader.formatMinutes(it) } ?: "—"
-                },
-                Modifier.weight(1.35f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun BatteryRing(
-    percent: Int,
-    charging: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val fraction = (percent / 100f).coerceIn(0f, 1f)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 7.dp.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = Color.White.copy(alpha = 0.18f),
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = Color.White,
-                startAngle = -90f,
-                sweepAngle = 360f * fraction,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (charging) {
-                Icon(
-                    imageVector = Icons.Rounded.Bolt,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Text(
-                text = "$percent%",
-                style = PrismType.Subheadline,
-                color = Color.White,
-                maxLines = 1,
-            )
         }
     }
 }

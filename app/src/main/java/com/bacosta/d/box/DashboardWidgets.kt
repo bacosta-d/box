@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
-import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Description
@@ -123,12 +122,6 @@ enum class DashboardWidget(
         title = "剪贴板",
         summary = "最近复制的内容，点一下再次复制",
         icon = Icons.Rounded.ContentPaste,
-    ),
-    BATTERY(
-        id = "battery",
-        title = "电池",
-        summary = "电量、温度、充电功率与健康度",
-        icon = Icons.Rounded.BatteryChargingFull,
     ),
     PRIVACY(
         id = "privacy",

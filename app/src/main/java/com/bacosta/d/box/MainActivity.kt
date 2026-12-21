@@ -421,7 +421,6 @@ fun BoxApp() {
                                 onOpenRss = { route = Route.Rss },
                                 onOpenNotes = { route = Route.Notes },
                                 onOpenClipText = { route = Route.ClipText },
-                                onOpenBattery = { route = Route.Battery },
                                 onOpenPrivacy = { route = Route.Privacy },
                                 onOpenAutomation = { route = Route.Automation },
                             )

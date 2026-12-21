@@ -287,7 +287,7 @@ class BoxPrefs(context: Context) {
 
         /** 面板页初始默认顺序：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐，其余新卡片排在后面。 */
         const val DEFAULT_DASHBOARD_ORDER =
-            "bing,parse,status,favorites,music,rss,notes,clip,battery,privacy,automation"
+            "bing,parse,status,favorites,music,rss,notes,clip,privacy,automation"
 
         /** 初始默认收藏的工具，避免首次进入时工具收藏卡空白。 */
         const val DEFAULT_FAVORITE_TOOLS = "应用商店\n小米主题\n云盘解析\n局域网会话"
