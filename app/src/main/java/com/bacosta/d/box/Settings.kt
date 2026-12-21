@@ -23,6 +23,24 @@ class BoxPrefs(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences("box_settings", Context.MODE_PRIVATE)
 
+    init {
+        // 新增卡片默认收起：老版本里只存了 "cpu" 之类的隐藏表，升级后补一次新卡片 id。
+        // 用独立标记保证只迁移一次，之后用户手动添加的新卡片不会被再次隐藏。
+        if (!sp.getBoolean(KEY_HIDDEN_DEFAULTS_MIGRATED, false)) {
+            val current = sp.getString(KEY_DASHBOARD_HIDDEN, DEFAULT_HIDDEN_DASHBOARD_CARDS)
+                .orEmpty()
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+            current.addAll(DEFAULT_HIDDEN_NEW_CARDS)
+            sp.edit()
+                .putString(KEY_DASHBOARD_HIDDEN, current.joinToString(","))
+                .putBoolean(KEY_HIDDEN_DEFAULTS_MIGRATED, true)
+                .apply()
+        }
+    }
+
     var themeMode: ThemeMode
         get() = runCatching {
             ThemeMode.valueOf(sp.getString("theme", ThemeMode.System.name)!!)
@@ -56,16 +74,16 @@ class BoxPrefs(context: Context) {
     /**
      * 本机页隐藏掉的卡片 id（逗号分隔）。
      *
-     * 存「隐藏」而不是「显示」；默认显示每日必应 / 万能解析 / 状态 / 工具收藏 / 音乐，
-     * 只把实时负载收起来。
+     * 存「隐藏」而不是「显示」；默认只显示每日必应 / 万能解析 / 状态 / 工具收藏 / 音乐，
+     * 实时负载与新增卡片默认收起，用户可在编辑模式里按需添加。
      */
     var hiddenDashboardCards: Set<String>
-        get() = sp.getString("dashboard_hidden", DEFAULT_HIDDEN_DASHBOARD_CARDS).orEmpty()
+        get() = sp.getString(KEY_DASHBOARD_HIDDEN, DEFAULT_HIDDEN_DASHBOARD_CARDS).orEmpty()
             .split(',')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toSet()
-        set(value) = sp.edit().putString("dashboard_hidden", value.joinToString(",")).apply()
+        set(value) = sp.edit().putString(KEY_DASHBOARD_HIDDEN, value.joinToString(",")).apply()
 
     /**
      * 本机页卡片的显示顺序（卡片 id 列表）；不在表里的卡片按枚举默认顺序排在后面。
@@ -282,8 +300,14 @@ class BoxPrefs(context: Context) {
         /** 默认输出根目录：所有工具产物都放在它下面。 */
         const val DEFAULT_OUTPUT_DIR = BoxPaths.DEFAULT_OUTPUT_DIR
 
-        /** 面板页初始默认隐藏的卡片：只收起实时负载，其余五张默认显示。 */
-        const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu"
+        private const val KEY_DASHBOARD_HIDDEN = "dashboard_hidden"
+        private const val KEY_HIDDEN_DEFAULTS_MIGRATED = "dashboard_hidden_new_cards_migrated"
+
+        /** 面板页初始默认隐藏的卡片：实时负载与新增卡片默认收起。 */
+        const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu,rss,notes,clip,privacy,automation"
+
+        /** 本轮新增、默认不显示的卡片 id；老用户升级时一次性补进隐藏表。 */
+        val DEFAULT_HIDDEN_NEW_CARDS = listOf("rss", "notes", "clip", "privacy", "automation")
 
         /** 面板页初始默认顺序：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐，其余新卡片排在后面。 */
         const val DEFAULT_DASHBOARD_ORDER =

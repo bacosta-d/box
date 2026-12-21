@@ -60,7 +60,6 @@ object RssApi {
                     "Accept",
                     "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
                 )
-                .header("Accept-Encoding", "identity")
             if (eTag.isNotBlank()) builder.header("If-None-Match", eTag)
             if (lastModified.isNotBlank()) builder.header("If-Modified-Since", lastModified)
             client.newCall(builder.build()).execute().use { response ->
@@ -83,15 +82,22 @@ object RssApi {
                     return FetchResult.Error("源站返回了网页而非订阅内容（可能被限制访问）")
                 }
                 if (!head.startsWith("<?xml") && !head.startsWith("<rss") &&
-                    !head.startsWith("<feed") && !head.startsWith("<!--")
+                    !head.startsWith("<feed") && !head.startsWith("<!--") &&
+                    !head.startsWith("<!doctype") && !head.startsWith("<rdf")
                 ) {
                     return FetchResult.Error("地址返回的不是有效的 RSS / Atom 内容")
                 }
 
                 val parsed = try {
                     parseFeed(body)
-                } catch (e: Exception) {
-                    return FetchResult.Error("订阅内容格式错误，无法解析")
+                } catch (_: Exception) {
+                    // 一些站点会在 XML 里留裸 & 或 &nbsp; 这类 HTML 实体，
+                    // 严格 XML 解析器会直接拒绝；失败后清洗一遍再试。
+                    try {
+                        parseFeed(sanitizeXml(body))
+                    } catch (_: Exception) {
+                        return FetchResult.Error("订阅内容格式错误，无法解析")
+                    }
                 }
                 if (parsed.articles.isEmpty() && parsed.title.isBlank()) {
                     return FetchResult.Error("订阅内容为空或格式不受支持")
@@ -315,6 +321,74 @@ object RssApi {
             }
         }
         return 0L
+    }
+
+    private val XML_ENTITY_OK = setOf("amp", "lt", "gt", "quot", "apos")
+    private val HTML_ENTITY_CODES = mapOf(
+        "nbsp" to 160, "ensp" to 8194, "emsp" to 8195, "thinsp" to 8201,
+        "ndash" to 8211, "mdash" to 8212, "hellip" to 8230,
+        "lsquo" to 8216, "rsquo" to 8217, "ldquo" to 8220, "rdquo" to 8221,
+        "middot" to 183, "bull" to 8226, "copy" to 169, "reg" to 174, "trade" to 8482,
+        "times" to 215, "divide" to 247, "deg" to 176, "plusmn" to 177,
+        "laquo" to 171, "raquo" to 187, "euro" to 8364, "pound" to 163, "yen" to 165,
+        "sect" to 167, "para" to 182, "frac12" to 189, "frac14" to 188, "frac34" to 190,
+    )
+
+    /** 宽松修复常见不合规 XML：裸 &、HTML 命名实体与非法控制字符，CDATA 原样保留。 */
+    private fun sanitizeXml(xml: String): String {
+        val sb = StringBuilder(xml.length + 64)
+        var i = 0
+        val n = xml.length
+        while (i < n) {
+            if (xml.startsWith("<![CDATA[", i)) {
+                val end = xml.indexOf("]]>", i + 9)
+                if (end < 0) {
+                    sb.append(xml, i, n)
+                    break
+                }
+                sb.append(xml, i, end + 3)
+                i = end + 3
+                continue
+            }
+            val c = xml[i]
+            if (c == '&') {
+                val semi = xml.indexOf(';', i + 1)
+                if (semi in (i + 2) until minOf(n, i + 40)) {
+                    val token = xml.substring(i + 1, semi)
+                    val valid = when {
+                        token.startsWith("#x") || token.startsWith("#X") ->
+                            token.length > 2 && token.substring(2).all {
+                                it.isDigit() || it.lowercaseChar() in 'a'..'f'
+                            }
+                        token.startsWith("#") ->
+                            token.length > 1 && token.substring(1).all { it.isDigit() }
+                        else -> token in XML_ENTITY_OK
+                    }
+                    if (valid) {
+                        sb.append(xml, i, semi + 1)
+                        i = semi + 1
+                        continue
+                    }
+                    val named = token.lowercase()
+                    if (!token.startsWith("#") && named in HTML_ENTITY_CODES) {
+                        sb.append("&#").append(HTML_ENTITY_CODES.getValue(named)).append(';')
+                        i = semi + 1
+                        continue
+                    }
+                }
+                sb.append("&amp;")
+                i += 1
+                continue
+            }
+            val code = c.code
+            if (code < 0x20 && c != '\t' && c != '\n' && c != '\r') {
+                i += 1
+                continue
+            }
+            sb.append(c)
+            i += 1
+        }
+        return sb.toString()
     }
 
     /** 把 feed 里的 HTML / CDATA 正文转成可读纯文本，保留段落换行。 */

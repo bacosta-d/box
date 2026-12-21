@@ -144,14 +144,18 @@ fun RssPage(onBack: () -> Unit) {
         }
     }
 
-    suspend fun refreshFeed(origin: String, fresh: Boolean): Boolean {
+    suspend fun refreshFeed(origin: String, fresh: Boolean): RssApi.FetchResult {
         val existing = store.find(origin)
-        val result = withContext(Dispatchers.IO) {
-            RssApi.fetch(
-                origin,
-                if (fresh) "" else existing?.eTag.orEmpty(),
-                if (fresh) "" else existing?.lastModified.orEmpty(),
-            )
+        val result = try {
+            withContext(Dispatchers.IO) {
+                RssApi.fetch(
+                    origin,
+                    if (fresh) "" else existing?.eTag.orEmpty(),
+                    if (fresh) "" else existing?.lastModified.orEmpty(),
+                )
+            }
+        } catch (e: Exception) {
+            return RssApi.FetchResult.Error(e.message ?: e.javaClass.simpleName)
         }
         return when (result) {
             is RssApi.FetchResult.Success -> {
@@ -161,10 +165,10 @@ fun RssPage(onBack: () -> Unit) {
                     result.feed.eTag,
                     result.feed.lastModified,
                 )
-                true
+                result
             }
-            RssApi.FetchResult.NotModified -> true
-            is RssApi.FetchResult.Error -> false
+            RssApi.FetchResult.NotModified -> result
+            is RssApi.FetchResult.Error -> result
         }
     }
 
@@ -172,12 +176,23 @@ fun RssPage(onBack: () -> Unit) {
         if (refreshing) return
         refreshing = true
         var failed = 0
-        for (f in store.feeds()) {
-            if (!refreshFeed(f.origin, fresh)) failed++
+        var firstError: String? = null
+        try {
+            for (f in store.feeds()) {
+                val result = refreshFeed(f.origin, fresh)
+                if (result is RssApi.FetchResult.Error) {
+                    failed++
+                    if (firstError == null) firstError = result.message
+                }
+            }
+        } finally {
+            refreshing = false
+            feeds = store.feeds()
         }
-        feeds = store.feeds()
-        refreshing = false
-        if (failed > 0) toast(context, "$failed 个订阅刷新失败")
+        if (failed > 0) {
+            val detail = firstError?.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()
+            toast(context, "$failed 个订阅刷新失败$detail")
+        }
     }
 
     suspend fun subscribe(rawUrl: String, quiet: Boolean = false): Boolean {
@@ -427,7 +442,15 @@ fun RssPage(onBack: () -> Unit) {
             onDismiss = { showFeeds = false },
             onAdd = { showFeeds = false; showAdd = true },
             onRefreshAll = { scope.launch { refreshAll(fresh = true) } },
-            onRefresh = { origin -> scope.launch { refreshFeed(origin, true); feeds = store.feeds() } },
+            onRefresh = { origin ->
+                scope.launch {
+                    val result = refreshFeed(origin, true)
+                    feeds = store.feeds()
+                    if (result is RssApi.FetchResult.Error) {
+                        toast(context, "刷新失败：${result.message}")
+                    }
+                }
+            },
             onDelete = { feed -> showFeeds = false; pendingDelete = feed },
         )
     }
