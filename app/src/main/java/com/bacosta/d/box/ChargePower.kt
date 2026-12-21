@@ -42,8 +42,20 @@ object ChargePower {
     /** 按空白切列；日志是定长空白分隔，字面量正则只编译一次。 */
     private val WHITESPACE = Regex("\\s+")
 
-    /** 读取当前充电状态与功率。优先小米充电日志，其次通用 sysfs。 */
+    @Volatile private var cachedAt = 0L
+    @Volatile private var cached: Reading? = null
+
+    /** 读取当前充电状态与功率。优先小米充电日志，其次通用 sysfs；读数缓存 2.5 秒避免多页同时重复起 su。 */
     fun read(context: Context): Reading {
+        val now = android.os.SystemClock.elapsedRealtime()
+        cached?.let { if (now - cachedAt in 0..2500) return it }
+        val result = readFresh(context)
+        cached = result
+        cachedAt = now
+        return result
+    }
+
+    private fun readFresh(context: Context): Reading {
         val charging = isCharging(context)
         if (!charging) return Reading(false, null, null)
 

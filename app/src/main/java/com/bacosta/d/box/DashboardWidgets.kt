@@ -15,8 +15,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -99,6 +107,54 @@ enum class DashboardWidget(
         title = "音乐",
         summary = "在面板页直接控制播放，点击进入音乐工具",
         icon = Icons.Rounded.MusicNote,
+    ),
+    DOWNLOADS(
+        id = "downloads",
+        title = "下载任务",
+        summary = "活跃下载进度，支持暂停与继续",
+        icon = Icons.Rounded.Download,
+    ),
+    RSS(
+        id = "rss",
+        title = "RSS 未读",
+        summary = "未读数量与最新文章",
+        icon = Icons.Rounded.RssFeed,
+    ),
+    NOTES(
+        id = "notes",
+        title = "置顶笔记",
+        summary = "最近更新或置顶的 Markdown 笔记",
+        icon = Icons.Rounded.Description,
+    ),
+    CLIP(
+        id = "clip",
+        title = "剪贴板",
+        summary = "最近复制的内容，点一下再次复制",
+        icon = Icons.Rounded.ContentPaste,
+    ),
+    RECENT(
+        id = "recent",
+        title = "最近使用",
+        summary = "自动记录打开过的工具",
+        icon = Icons.Rounded.History,
+    ),
+    BATTERY(
+        id = "battery",
+        title = "电池",
+        summary = "电量、温度、充电功率与健康度",
+        icon = Icons.Rounded.BatteryChargingFull,
+    ),
+    PRIVACY(
+        id = "privacy",
+        title = "隐私体检",
+        summary = "敏感权限授权情况与高风险应用",
+        icon = Icons.Rounded.Security,
+    ),
+    AUTOMATION(
+        id = "automation",
+        title = "自动化",
+        summary = "规则开关与最近一次触发结果",
+        icon = Icons.Rounded.AutoMode,
     );
 
     companion object {

@@ -167,11 +167,25 @@ class BoxPrefs(context: Context) {
         return added
     }
 
+    /** 最近打开过的工具名，最新的在前，最多 8 个。 */
+    var recentTools: List<String>
+        get() = sp.getString("tool_recent", "").orEmpty()
+            .split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(8)
+        set(value) = sp.edit()
+            .putString("tool_recent", value.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8).joinToString("\n"))
+            .apply()
+
     fun recordToolOpen(name: String) {
         val current = toolOpens().toMutableMap()
         current[name] = (current[name] ?: 0) + 1
+        val recent = (listOf(name) + recentTools.filterNot { it == name }).take(8)
         sp.edit()
             .putString("tool_opens", current.entries.joinToString("\n") { "${it.key}=${it.value}" })
+            .putString("tool_recent", recent.joinToString("\n"))
             .apply()
     }
 
@@ -271,8 +285,9 @@ class BoxPrefs(context: Context) {
         /** 面板页初始默认隐藏的卡片：只收起实时负载，其余五张默认显示。 */
         const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu"
 
-        /** 面板页初始默认顺序：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐。 */
-        const val DEFAULT_DASHBOARD_ORDER = "bing,parse,status,favorites,music"
+        /** 面板页初始默认顺序：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐，其余新卡片排在后面。 */
+        const val DEFAULT_DASHBOARD_ORDER =
+            "bing,parse,status,favorites,music,downloads,rss,notes,clip,recent,battery,privacy,automation"
 
         /** 初始默认收藏的工具，避免首次进入时工具收藏卡空白。 */
         const val DEFAULT_FAVORITE_TOOLS = "应用商店\n小米主题\n云盘解析\n局域网会话"

@@ -89,16 +89,26 @@ fun DashboardPage(
     /** 播客卡片：播客在播时点击进入播客工具。 */
     onOpenPodcast: () -> Unit = {},
     onOpenRadio: () -> Unit = {},
+    onOpenRss: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
+    onOpenClipText: () -> Unit = {},
+    onOpenBattery: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenAutomation: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var hidden by remember { mutableStateOf(prefs.hiddenDashboardCards) }
     var order by remember { mutableStateOf(prefs.dashboardOrder) }
-    // 收藏在工具箱里改过、切回来时要刷新：每次本机页重新进入可见态就读一次
+    // 收藏与最近使用在工具箱里改过、切回来时要刷新：每次本机页重新进入可见态就读一次
     var favorites by remember { mutableStateOf(prefs.favoriteTools) }
+    var recent by remember { mutableStateOf(prefs.recentTools) }
     LaunchedEffect(isCurrent) {
-        if (isCurrent) favorites = prefs.favoriteTools
+        if (isCurrent) {
+            favorites = prefs.favoriteTools
+            recent = prefs.recentTools
+        }
     }
     // 卡片列表只取决于 hidden 与 order；把它们作为 key 缓存住，
     // 避免每次重组都重跑一遍 filter + sort（sortBy 里的 indexOf 是 O(n²)）。
@@ -319,6 +329,39 @@ fun DashboardPage(
                                 onOpenMusic = onOpenMusic,
                                 onOpenPodcast = onOpenPodcast,
                                 onOpenRadio = onOpenRadio,
+                            )
+                            DashboardWidget.DOWNLOADS -> DownloadDashboardCard(
+                                onOpenDownloads = onOpenDownloads,
+                            )
+                            DashboardWidget.RSS -> RssDashboardCard(
+                                active = isCurrent,
+                                onOpenRss = onOpenRss,
+                            )
+                            DashboardWidget.NOTES -> NotesDashboardCard(
+                                active = isCurrent,
+                                onOpenNotes = onOpenNotes,
+                            )
+                            DashboardWidget.CLIP -> ClipboardDashboardCard(
+                                active = isCurrent,
+                                onOpenClipText = onOpenClipText,
+                            )
+                            DashboardWidget.RECENT -> RecentToolsCard(
+                                tools = tools,
+                                recent = recent,
+                                onOpenTools = { onOpenTool(null) },
+                                onOpenTool = { onOpenTool(it.title) },
+                            )
+                            DashboardWidget.BATTERY -> BatteryDashboardCard(
+                                active = isCurrent,
+                                onOpenBattery = onOpenBattery,
+                            )
+                            DashboardWidget.PRIVACY -> PrivacyDashboardCard(
+                                active = isCurrent,
+                                onOpenPrivacy = onOpenPrivacy,
+                            )
+                            DashboardWidget.AUTOMATION -> AutomationDashboardCard(
+                                active = isCurrent,
+                                onOpenAutomation = onOpenAutomation,
                             )
                         }
                     }

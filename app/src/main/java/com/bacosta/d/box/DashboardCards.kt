@@ -215,7 +215,16 @@ fun FavoritesCard(
         }
         return
     }
-    // 纯图标网格，四列一行，不带卡片底板
+    ToolShortcutGrid(tools = tools, onOpenTool = onOpenTool)
+}
+
+/** 四列工具快捷网格：收藏卡与最近使用卡共用，保持同样的圆角与图标尺寸。 */
+@Composable
+fun ToolShortcutGrid(
+    tools: List<ToolItem>,
+    onOpenTool: (ToolItem) -> Unit,
+) {
+    val colors = LocalPrismColors.current
     val rows = tools.chunked(4)
     Column(Modifier.fillMaxWidth()) {
         rows.forEachIndexed { rowIndex, rowTools ->
@@ -257,4 +266,46 @@ fun FavoritesCard(
             if (rowIndex != rows.lastIndex) Spacer(Modifier.height(4.dp))
         }
     }
+}
+
+/** 最近使用：自动按打开顺序列出最近 8 个工具，空时引导去工具箱。 */
+@Composable
+fun RecentToolsCard(
+    tools: List<ToolItem>,
+    recent: List<String>,
+    onOpenTools: () -> Unit,
+    onOpenTool: (ToolItem) -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    if (recent.isEmpty()) {
+        DashboardCard(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            padding = PaddingValues(16.dp),
+        ) {
+            Text(
+                text = "还没有最近使用记录。打开工具后会自动出现在这里，最多保留 8 个。",
+                style = PrismType.Footnote,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            PrismButton(text = "去工具箱", onClick = onOpenTools)
+        }
+        return
+    }
+    val byTitle = tools.associateBy { it.title }
+    val ordered = recent.mapNotNull { byTitle[it] }
+    if (ordered.isEmpty()) {
+        DashboardCard(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            padding = PaddingValues(16.dp),
+        ) {
+            Text(
+                text = "最近记录的工具已不存在，去工具箱重新打开一个吧。",
+                style = PrismType.Footnote,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    ToolShortcutGrid(tools = ordered, onOpenTool = onOpenTool)
 }

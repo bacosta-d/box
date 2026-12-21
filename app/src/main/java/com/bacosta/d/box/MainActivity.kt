@@ -207,6 +207,9 @@ sealed interface Route {
     data object CpuSchedule : Route
     data object Notes : Route
     data object SimCountry : Route
+    data object Battery : Route
+    data object Privacy : Route
+    data object Automation : Route
 }
 
 @Composable
@@ -415,6 +418,12 @@ fun BoxApp() {
                                 onOpenMusic = { route = Route.Music },
                                 onOpenPodcast = { route = Route.Podcast },
                                 onOpenRadio = { route = Route.Radio },
+                                onOpenRss = { route = Route.Rss },
+                                onOpenNotes = { route = Route.Notes },
+                                onOpenClipText = { route = Route.ClipText },
+                                onOpenBattery = { route = Route.Battery },
+                                onOpenPrivacy = { route = Route.Privacy },
+                                onOpenAutomation = { route = Route.Automation },
                             )
                             1 -> ToolsPage(
                                 listState = toolsScroll,
@@ -458,6 +467,9 @@ fun BoxApp() {
                                 onOpenCpuSchedule = { route = Route.CpuSchedule },
                                 onOpenNotes = { route = Route.Notes },
                                 onOpenSimCountry = { route = Route.SimCountry },
+                                onOpenBattery = { route = Route.Battery },
+                                onOpenPrivacy = { route = Route.Privacy },
+                                onOpenAutomation = { route = Route.Automation },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -573,6 +585,21 @@ fun BoxApp() {
                 Route.SimCountry -> {
                     BackHandler { route = Route.Tabs }
                     SimCountryPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Battery -> {
+                    BackHandler { route = Route.Tabs }
+                    BatteryPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Privacy -> {
+                    BackHandler { route = Route.Tabs }
+                    PermissionAuditPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.Automation -> {
+                    BackHandler { route = Route.Tabs }
+                    AutomationPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.ClipText -> {

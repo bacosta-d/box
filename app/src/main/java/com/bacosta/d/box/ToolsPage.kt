@@ -33,7 +33,10 @@ import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AppShortcut
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Description
@@ -141,6 +144,9 @@ private object ToolTint {
         "存储分析" -> greenTeal
         "应用备份" -> purpleIndigo
         "hosts 去广告" -> emerald
+        "电池健康" -> greenTeal
+        "权限与 AppOps" -> redPink
+        "自动化规则" -> purpleIndigo
         "CPU 调度" -> orangeAmber
         "Activity 和进程" -> cyanIndigo
         "分区刷写" -> amberRed
@@ -269,6 +275,9 @@ fun ToolsPage(
     onOpenCpuSchedule: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenSimCountry: () -> Unit,
+    onOpenBattery: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenAutomation: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -276,7 +285,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -326,6 +335,27 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.Block,
                 onClick = onOpenHosts,
+            ),
+            ToolItem(
+                title = "电池健康",
+                subtitle = "电量、温度、充电功率与循环次数",
+                category = "系统",
+                icon = Icons.Rounded.BatteryChargingFull,
+                onClick = onOpenBattery,
+            ),
+            ToolItem(
+                title = "权限与 AppOps",
+                subtitle = "敏感权限体检、撤销授权与高风险 AppOps",
+                category = "系统",
+                icon = Icons.Rounded.Security,
+                onClick = onOpenPrivacy,
+            ),
+            ToolItem(
+                title = "自动化规则",
+                subtitle = "按电量、充电、开机或定时执行 root 命令",
+                category = "系统",
+                icon = Icons.Rounded.AutoMode,
+                onClick = onOpenAutomation,
             ),
             ToolItem(
                 title = "CPU 调度",
@@ -588,7 +618,10 @@ fun ToolsPage(
         val wanted = openTool ?: return@LaunchedEffect
         val tool = tools.firstOrNull { it.title == wanted }
         onOpenToolConsumed()
-        tool?.onClick?.invoke()
+        tool?.let {
+            prefs.recordToolOpen(it.title)
+            it.onClick.invoke()
+        }
     }
 
     PrismScaffold(title = "工具箱", subtitle = "${tools.size} 个工具") { padding ->
@@ -642,6 +675,10 @@ fun ToolsPage(
                             favorites = prefs.favoriteTools
                             toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
                         },
+                        onOpenTool = { tool ->
+                            prefs.recordToolOpen(tool.title)
+                            tool.onClick()
+                        },
                     )
                 }
             }
@@ -657,6 +694,10 @@ fun ToolsPage(
                             val added = prefs.toggleFavoriteTool(tool.title)
                             favorites = prefs.favoriteTools
                             toast(context, if (added) "已收藏「${tool.title}」" else "已取消收藏")
+                        },
+                        onOpenTool = { tool ->
+                            prefs.recordToolOpen(tool.title)
+                            tool.onClick()
                         },
                     )
                 }
@@ -674,6 +715,7 @@ private fun ToolGroupCard(
     favorites: Set<String>,
     accent: Boolean = false,
     onToggleFavorite: (ToolItem) -> Unit,
+    onOpenTool: (ToolItem) -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val bg = if (accent) colors.primary.copy(alpha = 0.14f) else LocalPrismSurface.current.next.colorOf(colors)
@@ -694,7 +736,7 @@ private fun ToolGroupCard(
                         favorite = tool.title in favorites,
                         onLongClick = { onToggleFavorite(tool) },
                         tool = tool,
-                        onClick = tool.onClick,
+                        onClick = { onOpenTool(tool) },
                         modifier = Modifier.weight(1f),
                     )
                 }
