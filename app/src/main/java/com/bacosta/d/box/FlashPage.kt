@@ -62,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.bacosta.d.box.core.BoxPaths
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxShell
 import java.security.MessageDigest
 
@@ -483,9 +484,7 @@ fun FlashPage(onBack: () -> Unit) {
 /** 按空白切列（`df -k` 输出）。 */
 private val WHITESPACE = Regex("\\s+")
 
-private fun timestamp(): String =
-    java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-
+private fun timestamp(): String = BoxFormat.timestamp()
 /**
  * 直接以 root 把分区 dd 到文件系统里的目标文件。不走系统文件选择器：
  * 本机 DocumentsUI 保存 .img 时「保存」按钮是禁用的，而且大分区经过 SAF
@@ -650,7 +649,7 @@ private fun runFlash(
         return "dd 退出码 $exit\n$ddOutput"
     }
 
-    val md5 = digest.digest().joinToString("") { "%02x".format(it) }
+    val md5 = BoxFormat.hex(digest.digest())
     val verify = if (image.size > 0) {
         val back = Root.exec(
             "sync; head -c ${image.size} /dev/block/by-name/${part.name} | md5sum",

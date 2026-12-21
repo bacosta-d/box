@@ -59,6 +59,14 @@ private const val DEFAULT_URL = "https://raw.githubusercontent.com/StevenBlack/h
 private const val MAX_RULES = 30_000
 private const val MAX_DOWNLOAD = 4 * 1024 * 1024
 
+private val HOSTS_TIME = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
+private val STATE_FIELD = Regex("^([A-Z])=(.*)$", RegexOption.MULTILINE)
+private val MTIME_NAME = Regex("^(\\d+)\\s+(.+)$")
+private val WHITESPACE = Regex("\\s+")
+private val NUMERIC_ONLY = Regex("^[0-9.:]+$")
+private val DOMAIN_CHARS = Regex("^[a-z0-9._-]+$")
+private val BLOCKED_IPS = setOf("0.0.0.0", "127.0.0.1", "::1", "::")
+
 /** 原版的内置精简规则：没有网络时的兜底。 */
 private val BUILTIN = listOf(
     "ad.doubleclick.net", "googleads.g.doubleclick.net", "pagead2.googlesyndication.com",
@@ -82,8 +90,7 @@ private data class HostsState(
     val moduleRemoving: Boolean,
 )
 
-private fun displayPath(path: String): String =
-    path.replaceFirst("/storage/emulated/0", "/sdcard")
+private fun displayPath(path: String): String = BoxPaths.displayPath(path)
 
 private fun backupDir(context: Context): String =
     BoxPaths.sub(context, "hosts").also { BoxPaths.ensureDir(it) }
@@ -107,23 +114,22 @@ private fun readHostsState(context: Context): HostsState {
             "echo X=\$([ -f $HOSTS_MODULE/remove ] && echo 1)",
         15_000,
     )
-    fun field(name: String): String =
-        Regex("^$name=(.*)$", RegexOption.MULTILINE).find(out)?.groupValues?.get(1)?.trim().orEmpty()
-    val rules = field("R").toIntOrNull() ?: 0
-    val size = field("S").toLongOrNull() ?: 0L
-    val time = field("T").toLongOrNull() ?: 0L
+    val fields = STATE_FIELD.findAll(out).associate { it.groupValues[1] to it.groupValues[2].trim() }
+    val rules = fields["R"]?.toIntOrNull() ?: 0
+    val size = fields["S"]?.toLongOrNull() ?: 0L
+    val time = fields["T"]?.toLongOrNull() ?: 0L
     val preview = runCatching {
-        String(android.util.Base64.decode(field("B"), android.util.Base64.DEFAULT), Charsets.UTF_8)
+        String(android.util.Base64.decode(fields["B"].orEmpty(), android.util.Base64.DEFAULT), Charsets.UTF_8)
     }.getOrDefault("")
     return HostsState(
         rules = rules,
         bytes = size,
         mtime = time,
         preview = preview,
-        writable = field("W") == "1",
-        moduleInstalled = field("M") == "1",
-        moduleDisabled = field("D") == "1",
-        moduleRemoving = field("X") == "1",
+        writable = fields["W"] == "1",
+        moduleInstalled = fields["M"] == "1",
+        moduleDisabled = fields["D"] == "1",
+        moduleRemoving = fields["X"] == "1",
     )
 }
 
@@ -135,7 +141,7 @@ private fun listHostsBackups(context: Context): List<HostsBackup> {
         20_000,
     )
     return out.lineSequence().mapNotNull { line ->
-        val m = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@mapNotNull null
+        val m = MTIME_NAME.find(line.trim()) ?: return@mapNotNull null
         val path = m.groupValues[2]
         HostsBackup(path = path, name = path.substringAfterLast('/'), mtime = m.groupValues[1].toLongOrNull() ?: 0L)
     }.sortedByDescending { it.mtime }.toList()
@@ -165,15 +171,15 @@ private fun parseDomains(text: String, max: Int): List<String> {
         val hash = line.indexOf('#')
         if (hash >= 0) line = line.substring(0, hash).trim()
         if (line.isEmpty()) continue
-        val parts = line.split(Regex("\\s+"))
+        val parts = line.split(WHITESPACE)
         val domain = when {
-            parts.size >= 2 && parts[0] in setOf("0.0.0.0", "127.0.0.1", "::1", "::") -> parts[1]
-            parts.size == 1 && parts[0].contains('.') && !Regex("^[0-9.:]+$").matches(parts[0]) -> parts[0]
+            parts.size >= 2 && parts[0] in BLOCKED_IPS -> parts[1]
+            parts.size == 1 && parts[0].contains('.') && !NUMERIC_ONLY.matches(parts[0]) -> parts[0]
             else -> null
         } ?: continue
         val d = domain.lowercase(Locale.US)
         if (d == "localhost" || d.endsWith(".local") || d == "localhost.localdomain") continue
-        if (d.length > 253 || !Regex("^[a-z0-9._-]+$").matches(d)) continue
+        if (d.length > 253 || !DOMAIN_CHARS.matches(d)) continue
         out.add(d)
         if (out.size >= max) break
     }
@@ -192,7 +198,7 @@ private fun mergeBlock(original: String, domains: List<String>): String {
         }
     }
     val keep = base.toString().trim()
-    val ts = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+    val ts = HOSTS_TIME.get()!!.format(Date())
     return buildString {
         append("127.0.0.1 localhost\n::1 localhost\n")
         if (keep.isNotEmpty()) append('\n').append(keep).append('\n')
@@ -204,7 +210,7 @@ private fun mergeBlock(original: String, domains: List<String>): String {
 
 private fun backupHosts(context: Context): String? {
     val dir = backupDir(context)
-    val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+    val ts = BoxFormat.timestamp()
     val dst = "$dir/hosts.$ts"
     val out = Root.exec(
         "cp -f $HOSTS_PATH ${BoxShell.quote(dst)} && echo OK",
@@ -238,7 +244,7 @@ private fun writeModuleHosts(content: String): String {
             "$MODULE_BACKUP/hosts.$(date +%Y%m%d-%H%M%S) 2>/dev/null; fi",
         15_000,
     )
-    val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+    val ts = BoxFormat.timestamp()
     val prop = buildString {
         append("id=box_hosts\n")
         append("name=box hosts 去广告\n")
@@ -627,5 +633,4 @@ fun HostsPage(onBack: () -> Unit) {
 
 private enum class HostsAction { System, Module, Restore, RemoveModule }
 
-private fun formatHostsTime(mtime: Long): String =
-    if (mtime <= 0) "时间未知" else SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(mtime * 1000))
+private fun formatHostsTime(mtime: Long): String = BoxFormat.shortTimeSeconds(mtime)

@@ -77,11 +77,13 @@ fun ActivityPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
         loading = false
     }
 
-    val shown = entries.filter { e ->
-        query.isBlank() ||
-            e.label.contains(query, true) ||
-            e.pkg.contains(query, true) ||
-            e.activity.contains(query, true)
+    val shown = remember(entries, query) {
+        entries.filter { e ->
+            query.isBlank() ||
+                e.label.contains(query, true) ||
+                e.pkg.contains(query, true) ||
+                e.activity.contains(query, true)
+        }
     }
     // 搜索词变化时回到第一页
     LaunchedEffect(query) { limit = PAGE }

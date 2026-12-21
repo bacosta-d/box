@@ -352,11 +352,19 @@ private fun annotateInline(text: String, linkColor: Color): AnnotatedString = bu
 }
 
 private val INLINE = Regex("""`[^`]+`|\*\*[^*]+\*\*|\$[^$\n]+\$|\*[^*\n]+\*|\[[^\]]+\]\([^)]+\)""")
+private val CODE_BLOCK = Regex("```[\\s\\S]*?```")
+private val IMAGE_TAG = Regex("!\\[([^\\]]*)]\\([^)]+\\)")
+private val HEADING_PREFIX = Regex("^\\s{0,3}#{1,6}\\s+", RegexOption.MULTILINE)
+private val QUOTE_PREFIX = Regex("^\\s{0,3}>\\s?", RegexOption.MULTILINE)
+private val TASK_PREFIX = Regex("^\\s*[-*]\\s+\\[[ xX]]\\s+", RegexOption.MULTILINE)
+private val BULLET_PREFIX = Regex("^\\s*[-*]\\s+", RegexOption.MULTILINE)
+private val ORDERED_PREFIX = Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE)
+private val TABLE_SEP_LINE = Regex("^\\s*\\|?\\s*:?-{2,}:?.*$", RegexOption.MULTILINE)
 
 /** 去掉所有行内 / 块级 markdown 标记，得到纯文字（列表卡片摘要用）。 */
 fun markdownPlainText(markdown: String): String = markdown
-    .replace(Regex("```[\\s\\S]*?```"), " ")
-    .replace(Regex("!\\[([^\\]]*)]\\([^)]+\\)")) { m -> m.groupValues[1].ifBlank { "图片" } }
+    .replace(CODE_BLOCK, " ")
+    .replace(IMAGE_TAG) { m -> m.groupValues[1].ifBlank { "图片" } }
     .replace(INLINE) { m ->
         val token = m.value
         when {
@@ -367,12 +375,12 @@ fun markdownPlainText(markdown: String): String = markdown
             else -> token.removeSurrounding("*")
         }
     }
-    .replace(Regex("^\\s{0,3}#{1,6}\\s+", RegexOption.MULTILINE), "")
-    .replace(Regex("^\\s{0,3}>\\s?", RegexOption.MULTILINE), "")
-    .replace(Regex("^\\s*[-*]\\s+\\[[ xX]]\\s+", RegexOption.MULTILINE), "")
-    .replace(Regex("^\\s*[-*]\\s+", RegexOption.MULTILINE), "")
-    .replace(Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE), "")
-    .replace(Regex("^\\s*\\|?\\s*:?-{2,}:?.*$", RegexOption.MULTILINE), "")
+    .replace(HEADING_PREFIX, "")
+    .replace(QUOTE_PREFIX, "")
+    .replace(TASK_PREFIX, "")
+    .replace(BULLET_PREFIX, "")
+    .replace(ORDERED_PREFIX, "")
+    .replace(TABLE_SEP_LINE, "")
     .replace("|", " ")
     .replace("──────────", "")
     .replace("$$", "")

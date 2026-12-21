@@ -74,6 +74,12 @@ object BoxPaths {
         }
     }
 
+    /** 展示用路径：把规范公共存储前缀写回用户熟悉的 `/sdcard`。 */
+    fun displayPath(path: String): String =
+        if (path == PUBLIC_PREFIX) "/sdcard"
+        else if (path.startsWith(PUBLIC_ROOT)) "/sdcard/" + path.removePrefix(PUBLIC_ROOT)
+        else path
+
     /**
      * 把「根目录 + 子目录」拼成一个规范绝对路径。
      *

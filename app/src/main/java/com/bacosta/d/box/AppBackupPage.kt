@@ -43,13 +43,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private const val TS_FMT = "yyyyMMdd-HHmmss"
 private const val STAGE_ROOT = "/data/local/tmp/box-backup-stage"
-private val PKG_RE = Regex("^[A-Za-z0-9_.]+$")
+private val PKG_RE = BoxFormat.PACKAGE_RE
+private val LEGACY_NAME = Regex("^(.*?)-\\d{8}-\\d{6}\\.tar\\.gz$")
+private val DU_LINE = Regex("^(\\d+)\\s+(.+)$")
+private val STAT_LINE = Regex("^(\\d+)\\s+(\\d+)\\s+(.+)$")
+private val TAR_CODE = Regex("TAR=(\\d+)")
+private val DATA_CODE = Regex("DATA=(\\d+)")
+private val SIZE_CODE = Regex("SIZE=(\\d+)")
 
 /** 应用列表里的一项。 */
 private data class BackupApp(
@@ -63,7 +66,7 @@ private data class BackupApp(
 private data class BackupArchive(val path: String, val name: String, val bytes: Long, val mtime: Long) {
     /** 旧格式只有 `/data/data/<pkg>` 的 tar.gz，文件名是 `<pkg>-yyyyMMdd-HHmmss.tar.gz`。 */
     val legacyPkg: String?
-        get() = Regex("^(.*?)-\\d{8}-\\d{6}\\.tar\\.gz$").find(name)?.groupValues?.get(1)
+        get() = LEGACY_NAME.find(name)?.groupValues?.get(1)
             ?.takeIf { PKG_RE.matches(it) }
 }
 
@@ -78,7 +81,7 @@ private fun appDataSizes(pkgs: List<String>): Map<String, Long> {
     }
     val sizes = HashMap<String, Long>(pkgs.size)
     Root.exec(cmd, 120_000).lineSequence().forEach { line ->
-        val m = Regex("^(\\d+)\\s+(.+)$").find(line.trim()) ?: return@forEach
+        val m = DU_LINE.find(line.trim()) ?: return@forEach
         val kb = m.groupValues[1].toLongOrNull() ?: return@forEach
         sizes[m.groupValues[2].trim().substringAfterLast('/')] = kb * 1024
     }
@@ -93,7 +96,7 @@ private fun listBackups(context: Context): List<BackupArchive> {
         30_000,
     )
     return out.lineSequence().mapNotNull { line ->
-        val m = Regex("^(\\d+)\\s+(\\d+)\\s+(.+)$").find(line.trim()) ?: return@mapNotNull null
+        val m = STAT_LINE.find(line.trim()) ?: return@mapNotNull null
         val path = m.groupValues[3]
         BackupArchive(
             path = path,
@@ -127,7 +130,7 @@ private fun loadThirdPartyApps(context: Context): List<BackupApp> {
  */
 private fun backupApp(context: Context, app: BackupApp): String {
     val q = { s: String -> BoxShell.quote(s) }
-    val ts = SimpleDateFormat(TS_FMT, Locale.US).format(Date())
+    val ts = BoxFormat.timestamp(TS_FMT)
     val dst = "${backupDir(context)}/$ts-${app.pkg}.tar.gz"
     val stage = "$STAGE_ROOT-${app.pkg}-${System.currentTimeMillis()}"
     val meta = JSONObject().apply {
@@ -152,17 +155,17 @@ private fun backupApp(context: Context, app: BackupApp): String {
         append("else echo DATA=none; fi; ")
         append("tar -czf ${q(dst)} -C ${q(stage)} . 2>/dev/null; echo TAR=\$?; ")
         append("chmod 644 ${q(dst)} 2>/dev/null; rm -rf ${q(stage)}; ")
-        append("[ -s ${q(dst)} ] && echo OK")
+        append("[ -s ${q(dst)} ] && echo OK; echo SIZE=\$(stat -c '%s' ${q(dst)} 2>/dev/null || echo 0)")
     }
     val out = Root.exec(cmd, 900_000)
     return when {
         out.contains("ERR_NO_APK") -> "失败：没有找到安装包路径"
         out.contains("TAR=0") && out.contains("OK") -> {
-            val size = Root.exec("stat -c '%s' ${q(dst)} 2>/dev/null").trim().toLongOrNull() ?: 0L
+            val size = SIZE_CODE.find(out)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             "已备份 ${BoxFormat.bytes(size)}"
         }
         else -> {
-            val code = Regex("TAR=(\\d+)").find(out)?.groupValues?.get(1) ?: "?"
+            val code = TAR_CODE.find(out)?.groupValues?.get(1) ?: "?"
             "失败：归档失败（tar 退出码 $code），可能是空间不足"
         }
     }
@@ -183,7 +186,7 @@ private fun extractData(q: (String) -> String, dataTar: String, pkg: String, sta
         if (stage.isNotEmpty()) append("rm -rf ${q(stage)}")
     }
     val out = Root.exec(cmd, 900_000)
-    return Regex("DATA=(\\d+)").find(out)?.groupValues?.get(1) to out
+    return DATA_CODE.find(out)?.groupValues?.get(1) to out
 }
 
 /**
@@ -211,7 +214,7 @@ private fun restoreArchive(archive: BackupArchive): RestoreOutcome {
                 RestoreOutcome(false, "数据解压失败（tar 退出码 $code）")
             }
         }
-        val code = Regex("TAR=(\\d+)").find(unpack)?.groupValues?.get(1) ?: "?"
+        val code = TAR_CODE.find(unpack)?.groupValues?.get(1) ?: "?"
         return RestoreOutcome(false, "不是有效的备份归档（tar 退出码 $code）")
     }
     val metaText = Root.exec("cat ${q("$stage/meta.json")}", 30_000)
@@ -247,11 +250,9 @@ private fun restoreArchive(archive: BackupArchive): RestoreOutcome {
     return RestoreOutcome(true, parts.joinToString("，"))
 }
 
-private fun formatBackupTime(mtime: Long): String =
-    if (mtime <= 0) "时间未知" else SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(mtime * 1000))
+private fun formatBackupTime(mtime: Long): String = BoxFormat.shortTimeSeconds(mtime)
 
-private fun displayBackupDir(context: Context): String =
-    backupDir(context).replaceFirst("/storage/emulated/0", "/sdcard")
+private fun displayBackupDir(context: Context): String = BoxPaths.displayPath(backupDir(context))
 
 /**
  * 应用备份：把应用 APK（含 split）与 `/data/data/<包名>` 一起打成 tar.gz 存到输出目录；
@@ -341,8 +342,10 @@ fun AppBackupPage(onBack: () -> Unit) {
         }
     }
 
-    val chosenApps = apps.filter { it.pkg in selectedApps }
-    val chosenArchives = archives.filter { it.path in selectedArchives }
+    val chosenApps = remember(apps, selectedApps) { apps.filter { it.pkg in selectedApps } }
+    val chosenArchives = remember(archives, selectedArchives) {
+        archives.filter { it.path in selectedArchives }
+    }
 
     PrismScaffold(
         title = "应用备份",

@@ -30,6 +30,17 @@ object GitHubStoreTranslate {
     private val client = BoxHttp.withTimeouts(connectMs = 15_000, readMs = 25_000, writeMs = 15_000)
     private val cache = ConcurrentHashMap<String, String>()
 
+    private val HTML_BR = Regex("(?i)<br\\s*/?>")
+    private val HTML_COMMENT = Regex("(?s)<!--.*?-->")
+    private val HTML_TAG = Regex("<[^>]*>")
+    private val MD_LINK = Regex("\\[([^]]*)]\\([^)]*\\)")
+    private val ORDERED_PREFIX = Regex("^\\d+\\.\\s")
+    private val INLINE_CODE = Regex("`[^`]+`")
+    private val LINK_TARGET = Regex("(!?\\[[^]]*])\\(([^)]*)\\)")
+    private val BARE_URL = Regex("https?://[^\\s)）]+")
+    private val PLACEHOLDER = Regex("__\\s*P(\\d+)\\s*__")
+    private val SENTENCE_BREAK = Regex("(?<=[.!?。！？])\\s+")
+
     /** 一段文本是否已经主要是中文：是就不翻，避免中文被翻成英文。 */
     fun isMostlyChinese(text: String): Boolean {
         val letters = text.count { it.isLetter() }
@@ -47,9 +58,9 @@ object GitHubStoreTranslate {
      */
     fun plainText(raw: String): String {
         var text = raw
-        text = Regex("(?i)<br\\s*/?>").replace(text, "\n")
-        text = Regex("(?s)<!--.*?-->").replace(text, "")
-        text = Regex("<[^>]*>").replace(text, "")
+        text = HTML_BR.replace(text, "\n")
+        text = HTML_COMMENT.replace(text, "")
+        text = HTML_TAG.replace(text, "")
         // README 里常有 &amp;lt; 这种双重转义，解两遍
         repeat(2) {
             text = text
@@ -58,7 +69,7 @@ object GitHubStoreTranslate {
                 .replace("&quot;", "\"").replace("&#39;", "'")
                 .replace("&amp;", "&")
         }
-        text = Regex("\\[([^]]*)]\\([^)]*\\)").replace(text, "$1")
+        text = MD_LINK.replace(text, "$1")
         return text.replace("**", "").replace("`", "").trim()
     }
 
@@ -141,22 +152,22 @@ object GitHubStoreTranslate {
             raw.startsWith("#") -> raw.takeWhile { it == '#' } + " "
             raw.startsWith("- ") || raw.startsWith("* ") || raw.startsWith("+ ") -> raw.take(2)
             raw.startsWith("> ") -> "> "
-            Regex("^\\d+\\.\\s").containsMatchIn(raw) -> raw.substringBefore(' ') + " "
+            ORDERED_PREFIX.containsMatchIn(raw) -> raw.substringBefore(' ') + " "
             else -> ""
         }
         val body = raw.removePrefix(prefix)
         // 保护行内代码与 URL；链接保留 label 可翻，只把地址换成占位符
         val protected = mutableListOf<String>()
         var text = body
-        text = Regex("`[^`]+`").replace(text) { m ->
+        text = INLINE_CODE.replace(text) { m ->
             protected += m.value
             "__P${protected.size - 1}__"
         }
-        text = Regex("(!?\\[[^]]*])\\(([^)]*)\\)").replace(text) { m ->
+        text = LINK_TARGET.replace(text) { m ->
             protected += m.groupValues[2]
             "${m.groupValues[1]}(__P${protected.size - 1}__)"
         }
-        text = Regex("https?://[^\\s)）]+").replace(text) { m ->
+        text = BARE_URL.replace(text) { m ->
             protected += m.value
             "__P${protected.size - 1}__"
         }
@@ -169,7 +180,7 @@ object GitHubStoreTranslate {
                 .replace("__P${i}__", value)
         }
         // 接口偶尔把占位符翻坏（如加空格），兜底清理
-        restored = Regex("__\\s*P(\\d+)\\s*__").replace(restored) { m ->
+        restored = PLACEHOLDER.replace(restored) { m ->
             protected.getOrNull(m.groupValues[1].toIntOrNull() ?: -1) ?: m.value
         }
         return prefix + restored.trim().ifBlank { body }
@@ -178,7 +189,7 @@ object GitHubStoreTranslate {
     /** 按句号 / 问号 / 感叹号 / 换行切短，拼到不超过 [MAX_CHUNK] 字符。 */
     private fun splitChunks(text: String): List<String> {
         if (text.length <= MAX_CHUNK) return listOf(text)
-        val sentences = Regex("(?<=[.!?。！？])\\s+").split(text).filter { it.isNotBlank() }
+        val sentences = SENTENCE_BREAK.split(text).filter { it.isNotBlank() }
         val out = mutableListOf<String>()
         val current = StringBuilder()
         for (s in sentences) {

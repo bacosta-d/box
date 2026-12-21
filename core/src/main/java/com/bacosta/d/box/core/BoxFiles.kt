@@ -54,7 +54,7 @@ object BoxFiles {
 
     /** 扩展名 → MIME；认不出给 octet-stream（调用方可据此转目录打开）。 */
     fun mimeOf(fileName: String): String {
-        val ext = fileName.substringAfterLast('.', "").lowercase()
+        val ext = extensionOf(fileName)
         if (ext.isEmpty()) return "application/octet-stream"
         return mimeOverrides[ext]
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)

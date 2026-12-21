@@ -1,6 +1,7 @@
 package com.bacosta.d.box.wall
 
 import android.content.Context
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxPaths
 import java.io.File
 import java.text.SimpleDateFormat
@@ -172,7 +173,7 @@ object WallpaperOutput {
 
     /** 生成一个新的产物文件名。 */
     fun newFileName(): String {
-        val stamp = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date())
+        val stamp = BoxFormat.timestamp("yyyy-MM-dd-HH-mm-ss")
         return "wallpaper-$stamp.png"
     }
 

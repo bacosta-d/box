@@ -48,6 +48,8 @@ import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -56,23 +58,49 @@ private data class PendingCountryAction(
     val card: SimCardInfo,
     val target: String,
     val restore: Boolean,
-)
+    val title: String,
+    val message: String,
+    val confirmText: String,
+) {
+    companion object {
+        fun apply(card: SimCardInfo, target: String): PendingCountryAction {
+            val country = countryText(target)
+            return PendingCountryAction(
+                card = card,
+                target = target,
+                restore = false,
+                title = "应用 SIM 国家码？",
+                message = "将卡槽 ${card.slot} 的报告国家码改为 $country。\n\n" +
+                    "这是临时 CarrierConfig 改写，重启后恢复；首次应用会保存原值。可能短暂影响运营商服务。",
+                confirmText = "应用",
+            )
+        }
+
+        fun restore(card: SimCardInfo, target: String): PendingCountryAction {
+            return PendingCountryAction(
+                card = card,
+                target = target,
+                restore = true,
+                title = "还原 SIM 国家码？",
+                message = "将卡槽 ${card.slot} 的报告国家码还原为 ${countryText(target)}。",
+                confirmText = "还原",
+            )
+        }
+    }
+}
 
 @Composable
 fun SimCountryPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val appContext = remember(context) { context.applicationContext }
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
     val apkPath = remember { context.applicationInfo.sourceDir }
 
     var cards by remember { mutableStateOf<List<SimCardInfo>>(emptyList()) }
     var targets by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE)
-                == PackageManager.PERMISSION_GRANTED,
-        )
-    }
+    val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==
+        PackageManager.PERMISSION_GRANTED
     var loading by remember { mutableStateOf(true) }
     var rootReady by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -82,11 +110,11 @@ fun SimCountryPage(onBack: () -> Unit) {
     var picker by remember { mutableStateOf<SimCardInfo?>(null) }
     var pending by remember { mutableStateOf<PendingCountryAction?>(null) }
     var customIso by remember { mutableStateOf("") }
+    val rootCheckNeeded = rootReady != true
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        hasPermission = granted
         if (granted) reload++ else loading = false
     }
 
@@ -105,19 +133,28 @@ fun SimCountryPage(onBack: () -> Unit) {
         loadError = null
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
-                val list = SimCountry.cards(context)
-                list to Root.check()
+                coroutineScope {
+                    val list = async { SimCountry.cards(appContext) }
+                    val root = async { if (rootCheckNeeded) Root.check() else null }
+                    list.await() to root.await()
+                }
             }
         }
         loaded.onSuccess { (list, root) ->
             cards = list
-            rootReady = root
-            targets = targets.filterKeys { subId -> list.any { it.subId == subId } }
-            list.forEach { card ->
-                if (targets[card.subId] == null && card.countryIso.matches(Regex("[A-Za-z]{2}"))) {
-                    targets = targets + (card.subId to card.countryIso.lowercase(Locale.ROOT))
+            if (root != null) rootReady = root
+            val validSubIds = list.map { it.subId }.toSet()
+            val initialTargets = buildMap {
+                targets.forEach { (subId, value) ->
+                    if (subId in validSubIds) put(subId, value)
+                }
+                list.forEach { card ->
+                    if (!containsKey(card.subId)) {
+                        CountryPresets.normalizeIso(card.countryIso)?.let { put(card.subId, it) }
+                    }
                 }
             }
+            targets = initialTargets
         }.onFailure {
             loadError = it.message ?: it.toString()
         }
@@ -131,9 +168,9 @@ fun SimCountryPage(onBack: () -> Unit) {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     if (action.restore) {
-                        SimCountry.restore(context, apkPath, action.card)
+                        SimCountry.restore(appContext, apkPath, action.card)
                     } else {
-                        SimCountry.apply(context, apkPath, action.card, action.target)
+                        SimCountry.apply(appContext, apkPath, action.card, action.target)
                     }
                 }
             }
@@ -227,10 +264,10 @@ fun SimCountryPage(onBack: () -> Unit) {
                 }
 
                 else -> items(cards, key = { "sim-${it.subId}" }) { card ->
-                    val target = targets[card.subId]?.lowercase(Locale.ROOT).orEmpty()
-                    val restoreTarget = SimCountry.restoreTarget(context, card)
+                    val target = targets[card.subId].orEmpty()
+                    val restoreTarget = SimCountry.restoreTarget(appContext, card)
                     val canWrite = rootReady == true && card.ready &&
-                        card.operatorNumeric.matches(Regex("[0-9]{3,6}")) && busy == null
+                        CountryPresets.normalizeNumeric(card.operatorNumeric) != null && busy == null
 
                     Column(Modifier.fillMaxWidth()) {
                         PrismSectionHeader(
@@ -307,22 +344,14 @@ fun SimCountryPage(onBack: () -> Unit) {
                                 text = "还原",
                                 enabled = canWrite && restoreTarget != null,
                                 onClick = {
-                                    pending = PendingCountryAction(
-                                        card = card,
-                                        target = restoreTarget.orEmpty(),
-                                        restore = true,
-                                    )
+                                    pending = PendingCountryAction.restore(card, restoreTarget.orEmpty())
                                 },
                             )
                             PrismButton(
                                 text = if (busy != null) "处理中…" else "应用国家码",
-                                enabled = canWrite && target.length == 2,
+                                enabled = canWrite && CountryPresets.normalizeIso(target) != null,
                                 onClick = {
-                                    pending = PendingCountryAction(
-                                        card = card,
-                                        target = target,
-                                        restore = false,
-                                    )
+                                    pending = PendingCountryAction.apply(card, target)
                                 },
                             )
                         }
@@ -366,10 +395,10 @@ fun SimCountryPage(onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     PrismButton(
                         text = "使用 $customIso",
-                        enabled = customIso.length == 2,
+                        enabled = CountryPresets.normalizeIso(customIso) != null,
                         onClick = {
                             targets = targets + (
-                                pickerCard.subId to customIso.lowercase(Locale.ROOT)
+                                pickerCard.subId to CountryPresets.normalizeIso(customIso).orEmpty()
                                 )
                             picker = null
                             customIso = ""
@@ -393,7 +422,7 @@ fun SimCountryPage(onBack: () -> Unit) {
                         showDivider = true,
                         onClick = {
                             targets = targets + (
-                                pickerCard.subId to country.code.lowercase(Locale.ROOT)
+                                pickerCard.subId to CountryPresets.normalizeIso(country.code).orEmpty()
                                 )
                             picker = null
                             customIso = ""
@@ -406,14 +435,9 @@ fun SimCountryPage(onBack: () -> Unit) {
 
     pending?.let { action ->
         PrismAlert(
-            title = if (action.restore) "还原 SIM 国家码？" else "应用 SIM 国家码？",
-            message = if (action.restore) {
-                "将卡槽 ${action.card.slot} 的报告国家码还原为 ${countryText(action.target)}。"
-            } else {
-                "将卡槽 ${action.card.slot} 的报告国家码改为 ${countryText(action.target)}。\n\n" +
-                    "这是临时 CarrierConfig 改写，重启后恢复；首次应用会保存原值。可能短暂影响运营商服务。"
-            },
-            confirmText = if (action.restore) "还原" else "应用",
+            title = action.title,
+            message = action.message,
+            confirmText = action.confirmText,
             onConfirm = {
                 pending = null
                 runAction(action)
@@ -441,7 +465,7 @@ private fun ReportCard(ok: Boolean, text: String) {
 private fun countryText(code: String): String {
     val normalized = code.trim().uppercase(Locale.ROOT)
     if (normalized.isEmpty()) return "未知"
-    return if (normalized.length == 2) {
+    return if (CountryPresets.normalizeIso(normalized) != null) {
         "${CountryPresets.nameOf(normalized)} · $normalized"
     } else {
         normalized

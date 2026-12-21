@@ -87,15 +87,17 @@ fun ProcessPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
         loading = false
     }
 
-    val shown = procs.filter { p ->
-        when (scope) {
-            ProcScope.USER -> p.pkg != null
-            ProcScope.SYSTEM -> p.pkg == null
-            ProcScope.ALL -> true
-        } && (query.isBlank() ||
-            p.name.contains(query, true) ||
-            p.cmd.contains(query, true) ||
-            (p.pkg?.contains(query, true) == true))
+    val shown = remember(procs, scope, query) {
+        procs.filter { p ->
+            when (scope) {
+                ProcScope.USER -> p.pkg != null
+                ProcScope.SYSTEM -> p.pkg == null
+                ProcScope.ALL -> true
+            } && (query.isBlank() ||
+                p.name.contains(query, true) ||
+                p.cmd.contains(query, true) ||
+                (p.pkg?.contains(query, true) == true))
+        }
     }
 
     PrismScaffold(
@@ -362,10 +364,12 @@ private fun guessPkg(name: String, cmd: String): String? {
 /** 读进程的冻结状态：cgroup v2 里按 pid 找所属 scope。 */
 private fun readFrozen(pid: Int): Boolean? = runCatching {
     val scopes = java.io.File("/sys/fs/cgroup/apps").listFiles() ?: return null
+    val pidText = pid.toString()
     for (scope in scopes) {
         val procs = java.io.File(scope, "cgroup.procs")
         if (!procs.exists()) continue
-        if (procs.readText().lineSequence().any { it.trim() == pid.toString() }) {
+        val found = procs.bufferedReader().useLines { lines -> lines.any { it.trim() == pidText } }
+        if (found) {
             val freeze = java.io.File(scope, "cgroup.freeze")
             if (!freeze.exists()) return null
             return freeze.readText().trim() == "1"

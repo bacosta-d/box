@@ -684,22 +684,35 @@ private fun htmlEscape(text: String): String = text
     .replace(">", "&gt;")
     .replace("\"", "&quot;")
 
+private val RSS_DATE = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+}
+private val HTML_SCRIPT = Regex("(?is)<script[^>]*>.*?</script>")
+private val HTML_STYLE = Regex("(?is)<style[^>]*>.*?</style>")
+private val HTML_IFRAME = Regex("(?is)<iframe[^>]*>.*?</iframe>")
+private val HTML_BASE = Regex("(?is)<base\\b[^>]*>")
+private val HTML_SHELL = Regex("(?is)</?html[^>]*>|</?head[^>]*>|</?body[^>]*>")
+private val HTML_EVENT_ATTR = Regex("(?is)\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
+private val HTML_JS_HREF = Regex("(?is)href\\s*=\\s*([\"'])javascript:[^\"']*\\1")
+private val HTML_IMG = Regex("(?is)<img\\b([^>]*)>")
+private val HTML_LAZY_SRC = Regex("(?is)\\bdata-(?:original|src|lazy-src)\\s*=\\s*[\"']([^\"']+)[\"']")
+private val HTML_SRC_ATTR = Regex("(?is)\\bsrc\\s*=")
+
 /** 只留正文里安全的排版与图片，去掉脚本、样式覆盖、事件属性和懒加载占位。 */
 private fun sanitizeRssHtml(html: String): String {
     var s = html
-    s = Regex("(?is)<script[^>]*>.*?</script>").replace(s, "")
-    s = Regex("(?is)<style[^>]*>.*?</style>").replace(s, "")
-    s = Regex("(?is)<iframe[^>]*>.*?</iframe>").replace(s, "")
-    s = Regex("(?is)<base\\b[^>]*>").replace(s, "")
-    s = Regex("(?is)</?html[^>]*>|</?head[^>]*>|</?body[^>]*>").replace(s, "")
-    s = Regex("(?is)\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)").replace(s, "")
-    s = Regex("(?is)href\\s*=\\s*([\"'])javascript:[^\"']*\\1").replace(s, "href=\"#\"")
+    s = HTML_SCRIPT.replace(s, "")
+    s = HTML_STYLE.replace(s, "")
+    s = HTML_IFRAME.replace(s, "")
+    s = HTML_BASE.replace(s, "")
+    s = HTML_SHELL.replace(s, "")
+    s = HTML_EVENT_ATTR.replace(s, "")
+    s = HTML_JS_HREF.replace(s, "href=\"#\"")
     // 不少站点把图片放在 data-src / data-original，WebView 不跑 JS 时补回 src
-    s = Regex("(?is)<img\\b([^>]*)>").replace(s) { m ->
+    s = HTML_IMG.replace(s) { m ->
         val attrs = m.groupValues[1]
-        val lazy = Regex("(?is)\\bdata-(?:original|src|lazy-src)\\s*=\\s*[\"']([^\"']+)[\"']")
-            .find(attrs)?.groupValues?.get(1)
-        if (!lazy.isNullOrBlank() && !Regex("(?is)\\bsrc\\s*=").containsMatchIn(attrs)) {
+        val lazy = HTML_LAZY_SRC.find(attrs)?.groupValues?.get(1)
+        if (!lazy.isNullOrBlank() && !HTML_SRC_ATTR.containsMatchIn(attrs)) {
             "<img src=\"${lazy.replace("\"", "%22")}\"$attrs>"
         } else {
             m.value
@@ -919,6 +932,6 @@ private fun openOriginal(context: Context, url: String) {
 private fun formatDate(timestamp: Long, raw: String): String {
     if (timestamp <= 0L) return raw.take(24)
     return runCatching {
-        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
+        RSS_DATE.get()!!.format(Date(timestamp))
     }.getOrDefault(raw.take(24))
 }

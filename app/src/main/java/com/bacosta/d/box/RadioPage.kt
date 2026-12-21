@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -172,7 +172,7 @@ fun RadioPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "电台",
         subtitle = "国内在线电台",
-        leading = { Icon(Icons.Rounded.ArrowBack, contentDescription = "返回") },
+        leading = { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回") },
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { searchStamp++ }) {
@@ -384,7 +384,7 @@ private fun StationList(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 12.dp),
         ) {
-            itemsIndexed(stations, key = { i, s -> "${s.uid}#$i" }) { _, station ->
+            itemsIndexed(stations, key = { _, s -> s.uid }) { _, station ->
                 val isFavorite = favorites.any { it.uid == station.uid }
                 val isCurrent = station.uid == currentUid
                 PrismListRow(

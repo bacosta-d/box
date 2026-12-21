@@ -88,9 +88,19 @@ fun AppCachePage(onBack: () -> Unit) {
         loading = false
     }
 
-    val total = entries.sumOf { it.bytes }
-    val chosen = entries.filter { it.pkg in selected }
-    val chosenBytes = chosen.sumOf { it.bytes }
+    val (total, chosen, chosenBytes) = remember(entries, selected) {
+        var totalBytes = 0L
+        var selectedBytes = 0L
+        val chosenList = ArrayList<CacheEntry>()
+        for (e in entries) {
+            totalBytes += e.bytes
+            if (e.pkg in selected) {
+                chosenList += e
+                selectedBytes += e.bytes
+            }
+        }
+        Triple(totalBytes, chosenList, selectedBytes)
+    }
 
     fun clear(targets: List<CacheEntry>) {
         if (targets.isEmpty()) return
@@ -274,7 +284,7 @@ private fun loadCaches(context: Context): List<CacheEntry> {
  */
 private fun clearCaches(packages: List<String>): String {
     if (packages.isEmpty()) return "没有要清理的应用"
-    val safe = packages.filter { Regex("^[A-Za-z0-9_.]+$").matches(it) }
+    val safe = packages.filter { BoxFormat.PACKAGE_RE.matches(it) }
     if (safe.isEmpty()) return "包名不合法，已取消"
 
     val script = safe.joinToString("\n") { pkg ->

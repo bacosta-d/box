@@ -5,6 +5,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 全 App 唯一的格式化 / URL / JSON 取值实现。
@@ -16,22 +17,29 @@ import java.util.Locale
  */
 object BoxFormat {
 
+    private val SIZE_UNITS = listOf("KB", "MB", "GB", "TB")
+    private val SIZE_PATTERN = Regex("([\\d.]+)\\s*([KMGT])B?", RegexOption.IGNORE_CASE)
+    val PACKAGE_RE = Regex("^[A-Za-z0-9_.]+$")
+    /** SimpleDateFormat 非线程安全，按 pattern 缓存 ThreadLocal 实例，避免每次格式化都新建。 */
+    private val DATE_FORMATS = ConcurrentHashMap<String, ThreadLocal<SimpleDateFormat>>()
+    private val SHORT_TIME = ThreadLocal.withInitial { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
+    private val TIME_WITH_SECONDS = ThreadLocal.withInitial { SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA) }
+
     // ------------------------------------------------------------ 体积 / 速度 / 时长
 
     /** 1024 进制，>=100 时不留小数：`273 MB`、`1.4 GB`。 */
     fun bytes(bytes: Long): String {
         if (bytes < 1024) return "$bytes B"
-        val units = listOf("KB", "MB", "GB", "TB")
         var value = bytes.toDouble()
         var unit = -1
-        while (value >= 1024 && unit < units.lastIndex) {
+        while (value >= 1024 && unit < SIZE_UNITS.lastIndex) {
             value /= 1024
             unit++
         }
         return if (value >= 100) {
-            String.format(Locale.US, "%.0f %s", value, units[unit])
+            String.format(Locale.US, "%.0f %s", value, SIZE_UNITS[unit])
         } else {
-            String.format(Locale.US, "%.1f %s", value, units[unit])
+            String.format(Locale.US, "%.1f %s", value, SIZE_UNITS[unit])
         }
     }
 
@@ -48,6 +56,18 @@ object BoxFormat {
         if (bytes <= 0L) "大小未知" else bytes(bytes)
 
     /** `--:--` 未知道，小于一小时 `mm:ss`。 */
+    /** 字节数组转十六进制，避免每次用 String.format 建 Formatter。 */
+    fun hex(bytes: ByteArray, upper: Boolean = false, separator: String = ""): String {
+        val table = if (upper) "0123456789ABCDEF" else "0123456789abcdef"
+        return buildString(bytes.size * (2 + separator.length)) {
+            bytes.forEachIndexed { index, byte ->
+                if (index > 0 && separator.isNotEmpty()) append(separator)
+                val v = byte.toInt() and 0xFF
+                append(table[v ushr 4]).append(table[v and 0x0F])
+            }
+        }
+    }
+
     fun duration(seconds: Long?): String {
         if (seconds == null) return "--:--"
         val h = seconds / 3600
@@ -62,7 +82,7 @@ object BoxFormat {
 
     /** `"273.06MB"` / `"1.63G"` → 字节数，认不出返回 0。 */
     fun parseBytes(text: String): Long {
-        val match = Regex("([\\d.]+)\\s*([KMGT])B?", RegexOption.IGNORE_CASE).find(text) ?: return 0
+        val match = SIZE_PATTERN.find(text) ?: return 0
         val value = match.groupValues[1].toDoubleOrNull() ?: return 0
         val unit = when (match.groupValues[2].uppercase()) {
             "K" -> 1024.0
@@ -76,7 +96,20 @@ object BoxFormat {
 
     /** 文件名时间戳，默认 `20261206-2208`。 */
     fun timestamp(pattern: String = "yyyyMMdd-HHmmss"): String =
-        SimpleDateFormat(pattern, Locale.US).format(Date())
+        DATE_FORMATS.computeIfAbsent(pattern) { p ->
+            ThreadLocal.withInitial { SimpleDateFormat(p, Locale.US) }
+        }.get()!!.format(Date())
+
+    /** 列表里的时间标签：`MM-dd HH:mm`。入参是 epoch 毫秒；<=0 返回「时间未知」。 */
+    fun shortTime(epochMs: Long): String =
+        if (epochMs <= 0L) "时间未知" else SHORT_TIME.get().format(Date(epochMs))
+
+    /** 秒级 Unix 时间戳（stat / find 输出）对应的短时间标签。 */
+    fun shortTimeSeconds(epochSeconds: Long): String =
+        if (epochSeconds <= 0L) "时间未知" else shortTime(epochSeconds * 1000L)
+
+    /** 带秒的时间标签：`MM-dd HH:mm:ss`。入参是 epoch 毫秒。 */
+    fun timeWithSeconds(epochMs: Long): String = TIME_WITH_SECONDS.get().format(Date(epochMs))
 
     // ------------------------------------------------------------ URL
 

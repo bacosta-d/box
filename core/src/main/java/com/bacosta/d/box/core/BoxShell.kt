@@ -58,8 +58,8 @@ object BoxShell {
 
         val finished = runCatching { process.waitFor(timeoutMs, TimeUnit.MILLISECONDS) }.getOrDefault(false)
         if (!finished) {
-            runCatching { process.destroy() }
-            reader.join(200)
+            runCatching { process.destroyForcibly() }
+            reader.join(1_000)
             return Result(
                 output = builder.toString(),
                 exitCode = -1,
@@ -72,11 +72,19 @@ object BoxShell {
         return Result(builder.toString(), code)
     }
 
+    data class RootCheck(val isRoot: Boolean, val error: String? = null)
+
     /** 一次 root 探测：`id -u` 输出 0 表示拿到了 root。 */
-    fun isRoot(timeoutMs: Long = 60_000): Boolean {
-        val out = exec("id -u", timeoutMs).output
-        return out.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() } == "0"
+    fun checkRoot(timeoutMs: Long = 60_000): RootCheck {
+        val result = exec("id -u", timeoutMs)
+        val output = result.output.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() }
+        return RootCheck(
+            isRoot = output == "0",
+            error = result.error ?: if (output == null) "root 没有返回结果" else null,
+        )
     }
+
+    fun isRoot(timeoutMs: Long = 60_000): Boolean = checkRoot(timeoutMs).isRoot
 
     /** shell 单引号包裹，避免空格和引号被拆开。 */
     fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

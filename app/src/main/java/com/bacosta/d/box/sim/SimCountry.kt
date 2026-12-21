@@ -2,6 +2,7 @@ package com.bacosta.d.box.sim
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import com.bacosta.d.box.RootBridge
@@ -15,7 +16,6 @@ data class SimCardInfo(
     val carrier: String,
     val countryIso: String,
     val operatorNumeric: String,
-    val networkCountryIso: String,
     val defaultData: Boolean,
     val ready: Boolean,
 )
@@ -23,7 +23,10 @@ data class SimCardInfo(
 object CountryPresets {
     data class CountryInfo(val code: String, val name: String)
 
-    val countries = listOf(
+    private val isoRegex = Regex("[a-z]{2}")
+    private val numericRegex = Regex("[0-9]{3,6}")
+
+    private val definitions = listOf(
         CountryInfo("CN", "中国"),
         CountryInfo("HK", "中国香港"),
         CountryInfo("MO", "中国澳门"),
@@ -52,11 +55,21 @@ object CountryPresets {
         CountryInfo("BR", "巴西"),
         CountryInfo("AR", "阿根廷"),
         CountryInfo("ZA", "南非"),
-    ).sortedBy { it.name }
+    )
+
+    val countries: List<CountryInfo> = definitions.sortedBy { it.name }
+
+    private val namesByCode: Map<String, String> =
+        definitions.associate { it.code to it.name }
 
     fun nameOf(code: String): String =
-        countries.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name
-            ?: code.uppercase(Locale.ROOT)
+        namesByCode[code.trim().uppercase(Locale.ROOT)] ?: code.uppercase(Locale.ROOT)
+
+    fun normalizeIso(value: String?): String? =
+        value?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.matches(isoRegex) }
+
+    fun normalizeNumeric(value: String?): String? =
+        value?.takeIf { it.matches(numericRegex) }
 }
 
 /**
@@ -67,8 +80,6 @@ object SimCountry {
     private const val PREFS = "sim_country_override_v1"
     private const val ISO_PREFIX = "iso_"
     private const val NUMERIC_PREFIX = "numeric_"
-    private const val ISO_PATTERN = "[a-z]{2}"
-    private const val NUMERIC_PATTERN = "[0-9]{3,6}"
     private val LOCK = Any()
 
     @SuppressLint("MissingPermission")
@@ -93,7 +104,6 @@ object SimCountry {
                         .ifEmpty { phone.networkOperatorName.orEmpty() },
                     countryIso = phone.simCountryIso.orEmpty().uppercase(Locale.ROOT),
                     operatorNumeric = phone.simOperator.orEmpty(),
-                    networkCountryIso = phone.networkCountryIso.orEmpty().uppercase(Locale.ROOT),
                     defaultData = subId == defaultDataSubId,
                     ready = phone.simState == TelephonyManager.SIM_STATE_READY,
                 )
@@ -101,13 +111,18 @@ object SimCountry {
         }.sortedBy { it.slot }
     }
 
+    private data class Snapshot(
+        val isoKey: String,
+        val numericKey: String,
+        val iso: String?,
+        val numeric: String?,
+    )
+
     fun restoreTarget(context: Context, card: SimCardInfo): String? {
-        if (!card.operatorNumeric.matches(Regex(NUMERIC_PATTERN))) return null
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val savedIso = prefs.getString(ISO_PREFIX + card.subId, null) ?: return null
-        val savedNumeric = prefs.getString(NUMERIC_PREFIX + card.subId, null) ?: return null
-        if (savedNumeric != card.operatorNumeric) return null
-        return resolveRestoreIso(card.operatorNumeric, savedIso)
+        if (CountryPresets.normalizeNumeric(card.operatorNumeric) == null) return null
+        val snapshot = readSnapshot(context, card.subId)
+        if (snapshot.numeric != card.operatorNumeric) return null
+        return resolveRestoreIso(card.operatorNumeric, snapshot.iso)
     }
 
     fun apply(context: Context, apkPath: String, card: SimCardInfo, countryIso: String): String =
@@ -116,53 +131,76 @@ object SimCountry {
             val phone = phoneFor(context, card.subId)
             val numeric = requireNumeric(phone.simOperator)
             val current = requireIso(phone.simCountryIso)
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val isoKey = ISO_PREFIX + card.subId
-            val numericKey = NUMERIC_PREFIX + card.subId
-            val savedIso = prefs.getString(isoKey, null)
-            val savedNumeric = prefs.getString(numericKey, null)
-            if ((savedIso == null) != (savedNumeric == null)) {
+            val snapshot = readSnapshot(context, card.subId)
+            if ((snapshot.iso == null) != (snapshot.numeric == null)) {
                 throw IllegalStateException("国家码还原快照不完整")
             }
-            if (savedNumeric != null && savedNumeric != numeric) {
+            if (snapshot.numeric != null && snapshot.numeric != numeric) {
                 throw IllegalStateException("SIM 卡已变化，不能覆盖旧卡的国家码快照")
             }
-            if (savedIso == null) {
+            if (snapshot.iso == null) {
                 val original = resolveRestoreIso(numeric, current)
                     ?: throw IllegalStateException("无法确定这张 SIM 的原始国家码")
-                if (!prefs.edit().putString(isoKey, original).putString(numericKey, numeric).commit()) {
+                val prefs = preferences(context)
+                if (!prefs.edit()
+                        .putString(snapshot.isoKey, original)
+                        .putString(snapshot.numericKey, numeric)
+                        .commit()
+                ) {
                     throw IllegalStateException("无法保存国家码快照")
                 }
             }
-            val message = bridge(context, apkPath, "apply", card.subId, target, numeric)
-            verifyReportedCountry(phone, target)
-            message
+            writeAndVerify(context, apkPath, "apply", card.subId, target, numeric, phone)
         }
 
     fun restore(context: Context, apkPath: String, card: SimCardInfo): String =
         synchronized(LOCK) {
             val phone = phoneFor(context, card.subId)
             val numeric = requireNumeric(phone.simOperator)
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val isoKey = ISO_PREFIX + card.subId
-            val numericKey = NUMERIC_PREFIX + card.subId
-            val savedIso = prefs.getString(isoKey, null)
-            val savedNumeric = prefs.getString(numericKey, null)
-            if (savedIso == null || savedNumeric == null) {
+            val snapshot = readSnapshot(context, card.subId)
+            if (snapshot.iso == null || snapshot.numeric == null) {
                 throw IllegalStateException("这张 SIM 没有可用的国家码快照")
             }
-            if (savedNumeric != numeric) {
+            if (snapshot.numeric != numeric) {
                 throw IllegalStateException("SIM 卡已变化，拒绝还原另一张卡的国家码")
             }
-            val target = resolveRestoreIso(numeric, savedIso)
+            val target = resolveRestoreIso(numeric, snapshot.iso)
                 ?: throw IllegalStateException("无法确定这张 SIM 的原始国家码")
-            val message = bridge(context, apkPath, "restore", card.subId, target, numeric)
-            verifyReportedCountry(phone, target)
-            if (!prefs.edit().remove(isoKey).remove(numericKey).commit()) {
+            val message = writeAndVerify(context, apkPath, "restore", card.subId, target, numeric, phone)
+            val prefs = preferences(context)
+            if (!prefs.edit()
+                    .remove(snapshot.isoKey)
+                    .remove(snapshot.numericKey)
+                    .commit()
+            ) {
                 throw IllegalStateException("国家码已还原，但本地快照清理失败")
             }
             message
         }
+
+    private fun preferences(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun readSnapshot(context: Context, subId: Int): Snapshot {
+        val isoKey = ISO_PREFIX + subId
+        val numericKey = NUMERIC_PREFIX + subId
+        val prefs = preferences(context)
+        return Snapshot(isoKey, numericKey, prefs.getString(isoKey, null), prefs.getString(numericKey, null))
+    }
+
+    private fun writeAndVerify(
+        context: Context,
+        apkPath: String,
+        action: String,
+        subId: Int,
+        target: String,
+        numeric: String,
+        phone: TelephonyManager,
+    ): String {
+        val message = bridge(context, apkPath, action, subId, target, numeric)
+        verifyReportedCountry(phone, target)
+        return message
+    }
 
     private fun bridge(
         context: Context,
@@ -200,26 +238,18 @@ object SimCountry {
         return manager.createForSubscriptionId(subId)
     }
 
-    private fun requireIso(value: String?): String {
-        val normalized = value.orEmpty().trim().lowercase(Locale.ROOT)
-        if (!normalized.matches(Regex(ISO_PATTERN))) {
-            throw IllegalArgumentException("国家码必须是两个字母")
-        }
-        return normalized
-    }
+    private fun requireIso(value: String?): String =
+        CountryPresets.normalizeIso(value)
+            ?: throw IllegalArgumentException("国家码必须是两个字母")
 
-    private fun requireNumeric(value: String?): String {
-        if (value == null || !value.matches(Regex(NUMERIC_PATTERN))) {
-            throw IllegalStateException("读取不到 SIM 运营商代码")
-        }
-        return value
-    }
+    private fun requireNumeric(value: String?): String =
+        CountryPresets.normalizeNumeric(value)
+            ?: throw IllegalStateException("读取不到 SIM 运营商代码")
 
     /** MCC 460 is physical mainland China regardless of a reported override. */
     private fun resolveRestoreIso(numeric: String, savedIso: String?): String? {
         val mcc = requireNumeric(numeric).take(3)
         if (mcc == "460") return "cn"
-        val normalized = savedIso?.trim()?.lowercase(Locale.ROOT) ?: return null
-        return normalized.takeIf { it.matches(Regex(ISO_PATTERN)) }
+        return CountryPresets.normalizeIso(savedIso)
     }
 }

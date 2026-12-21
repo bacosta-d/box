@@ -61,13 +61,10 @@ object SimCountryBridge {
     }
 
     private fun runInstrumentation(arguments: Map<String, String>, token: String): String {
-        var process: Process? = null
+        val running = ProcessBuilder(buildCommand(arguments))
+            .redirectErrorStream(true)
+            .start()
         try {
-            val running = ProcessBuilder(buildCommand(arguments))
-                .redirectErrorStream(true)
-                .start()
-            process = running
-
             val output = StringBuilder()
             val handshakeFailure = AtomicReference<Throwable>()
             val accepted = AtomicBoolean(false)
@@ -100,24 +97,20 @@ object SimCountryBridge {
             }
 
             val finished = running.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            if (!finished) {
-                running.destroyForcibly()
-                reader.join(1_000)
-                handshakeFailure.get()?.let {
-                    throw IllegalStateException("delegate permissions: ${it.message}", it)
-                }
-                throw IllegalStateException(
-                    "CarrierConfig instrumentation timed out after $TIMEOUT_SECONDS seconds",
-                )
-            }
+            if (!finished) running.destroyForcibly()
             reader.join(1_000)
             handshakeFailure.get()?.let {
                 throw IllegalStateException("delegate permissions: ${it.message}", it)
             }
+            if (!finished) {
+                throw IllegalStateException(
+                    "CarrierConfig instrumentation timed out after $TIMEOUT_SECONDS seconds",
+                )
+            }
             val text = synchronized(output) { output.toString() }
             return parseInstrumentationOutput(text, running.exitValue())
         } finally {
-            process?.destroy()
+            running.destroy()
         }
     }
 
@@ -149,11 +142,11 @@ object SimCountryBridge {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
     private fun readDelegatedPermissions(): List<String>? {
         val activity = service("activity", "android.app.IActivityManager")
         val getter = Class.forName("android.app.IActivityManager")
             .getMethod("getDelegatedShellPermissions")
-        @Suppress("UNCHECKED_CAST")
         return invoke(getter, activity) as? List<String>
     }
 
@@ -199,10 +192,7 @@ object SimCountryBridge {
         try {
             return method.invoke(target, *arguments)
         } catch (error: InvocationTargetException) {
-            val cause = error.cause ?: throw RuntimeException(error)
-            if (cause is Exception) throw cause
-            if (cause is Error) throw cause
-            throw RuntimeException(cause)
+            throw error.cause ?: RuntimeException(error)
         }
     }
 
@@ -221,21 +211,17 @@ object SimCountryBridge {
         return decode(encodedMessage)
     }
 
-    private fun resultValue(output: String, key: String): String? {
-        val prefix = RESULT_PREFIX + key + "="
-        return output.lineSequence()
+    private fun resultValue(output: String, key: String): String? =
+        firstValue(output, RESULT_PREFIX + key + "=")
+
+    private fun instrumentationCode(output: String): Int? =
+        firstValue(output, CODE_PREFIX)?.toIntOrNull()
+
+    private fun firstValue(output: String, prefix: String): String? =
+        output.lineSequence()
             .firstOrNull { it.startsWith(prefix) }
             ?.substring(prefix.length)
             ?.trim()
-    }
-
-    private fun instrumentationCode(output: String): Int? {
-        return output.lineSequence()
-            .firstOrNull { it.startsWith(CODE_PREFIX) }
-            ?.substring(CODE_PREFIX.length)
-            ?.trim()
-            ?.toIntOrNull()
-    }
 
     private fun decode(encoded: String): String {
         return try {

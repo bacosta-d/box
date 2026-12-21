@@ -68,14 +68,16 @@ fun CrashLogsPage(
 
     LaunchedEffect(Unit) { load() }
 
-    val shown = entries.filter { e ->
-        if (!showSystemLogs && isSystemEntry(e)) return@filter false
-        when (filter) {
-            FILTER_APP -> e.rawName.startsWith("data_app")
-            FILTER_SYSTEM -> e.rawName.startsWith("system_")
-            FILTER_NATIVE -> e.source == CrashLogs.Source.Tombstone ||
-                e.rawName.contains("native_crash")
-            else -> true
+    val shown = remember(entries, showSystemLogs, filter) {
+        entries.filter { e ->
+            if (!showSystemLogs && isSystemEntry(e)) return@filter false
+            when (filter) {
+                FILTER_APP -> e.rawName.startsWith("data_app")
+                FILTER_SYSTEM -> e.rawName.startsWith("system_")
+                FILTER_NATIVE -> e.source == CrashLogs.Source.Tombstone ||
+                    e.rawName.contains("native_crash")
+                else -> true
+            }
         }
     }
 

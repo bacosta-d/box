@@ -13,11 +13,10 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.telephony.TelephonyManager
 import android.util.DisplayMetrics
+import com.bacosta.d.box.core.BoxFormat
 import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 data class DeviceSnapshot(
@@ -116,7 +115,7 @@ object DeviceInfo {
             buildType = Build.TYPE,
             kernel = kernelVersion(),
             soc = if (Build.VERSION.SDK_INT >= 31) {
-                Build.SOC_MODEL ?: Build.HARDWARE
+                Build.SOC_MODEL
             } else {
                 Build.HARDWARE
             },
@@ -297,8 +296,7 @@ fun Long.formatBytes(): String {
     return if (i == 0) "${this} B" else String.format(Locale.US, "%.1f %s", v, units[i])
 }
 
-fun Long.formatTime(): String =
-    SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA).format(Date(this))
+fun Long.formatTime(): String = BoxFormat.timeWithSeconds(this)
 
 /** 实时内存（字节）。 */
 data class MemSnapshot(val total: Long, val avail: Long)

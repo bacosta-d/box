@@ -25,6 +25,7 @@ internal object CpuSchedule {
     const val K_BOOT = "cpu_boot"
     const val K_GUARD = "cpu_guard"
     private const val PREFS = "box_cpu"
+    private val WHITESPACE = Regex("\\s+")
 
     /** 一个调度域（同一 cpufreq policy 的核心）。 */
     data class Cluster(
@@ -38,9 +39,9 @@ internal object CpuSchedule {
         val driver: String,
         val path: String,
     ) {
-        val count: Int get() = cpus.trim().split(Regex("\\s+")).size
+        val count: Int get() = cpus.trim().split(WHITESPACE).size
         fun label(): String {
-            val a = cpus.trim().split(Regex("\\s+"))
+            val a = cpus.trim().split(WHITESPACE)
             return if (a.size <= 1) "核心 ${a.firstOrNull() ?: "0"}" else "核心 ${a.first()}–${a.last()}"
         }
         fun freqRange(): String =
@@ -103,7 +104,7 @@ internal object CpuSchedule {
                     if (affected.isEmpty()) {
                         affected = path.split("/").getOrNull(5)?.replace("cpu", "") ?: "0"
                     }
-                    val cpus = affected.replace(Regex("\\s+"), " ").trim()
+                    val cpus = affected.replace(WHITESPACE, " ").trim()
                     val c = Cluster(
                         cpus = cpus,
                         gov = p[3].trim(),
@@ -136,14 +137,14 @@ internal object CpuSchedule {
     }
 
     private fun firstCpu(c: Cluster): Int =
-        c.cpus.trim().split(Regex("\\s+")).firstOrNull()?.toIntOrNull() ?: 0
+        c.cpus.trim().split(WHITESPACE).firstOrNull()?.toIntOrNull() ?: 0
 
     private fun parseFreqs(s: String): LongArray =
-        s.trim().split(Regex("\\s+")).mapNotNull { it.trim().toLongOrNull()?.takeIf { f -> f > 0 } }
+        s.trim().split(WHITESPACE).mapNotNull { it.trim().toLongOrNull()?.takeIf { f -> f > 0 } }
             .sorted().toLongArray()
 
     fun pickGov(c: Cluster, prefer: String): String {
-        val govs = c.availGov.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val govs = c.availGov.trim().split(WHITESPACE).filter { it.isNotEmpty() }
         if (prefer.isNotEmpty() && govs.contains(prefer)) return prefer
         // 均衡 / 省电（prefer 为空）：先沿用厂商原生动态调速器（如小米 walt），
         // 只有当前是 powersave / performance 时才换成动态调速器，避免丢失原生 boost。
@@ -227,7 +228,7 @@ internal object CpuSchedule {
      */
     fun applyCluster(c: Cluster, gov: String, min: Long, max: Long, lock: Boolean): Boolean {
         if (c.cpus.trim().isEmpty()) return false
-        val cpus = c.cpus.trim().split(Regex("\\s+"))
+        val cpus = c.cpus.trim().split(WHITESPACE)
         val sb = StringBuilder()
         var lo = min.takeIf { it > 0 } ?: c.min
         val hi = max.takeIf { it > 0 } ?: c.max
@@ -246,7 +247,7 @@ internal object CpuSchedule {
     fun unlock(c: Cluster) {
         if (c.cpus.trim().isEmpty()) return
         val sb = StringBuilder()
-        for (cpu in c.cpus.trim().split(Regex("\\s+"))) {
+        for (cpu in c.cpus.trim().split(WHITESPACE)) {
             val b = "/sys/devices/system/cpu/cpu$cpu/cpufreq/"
             sb.append("chmod 644 ${b}scaling_max_freq ${b}scaling_min_freq ${b}scaling_governor 2>/dev/null; ")
         }
@@ -366,10 +367,7 @@ internal object CpuSchedule {
 
     fun uperfSize(): Int = uperfAll.size
 
-    fun uperfWhy(context: Context): String {
-        detectUperf(context)
-        return uperfDiag.ifEmpty { "没有匹配到芯片平台" }
-    }
+    fun uperfWhy(): String = uperfDiag.ifEmpty { "没有匹配到芯片平台" }
 
     fun detectUperf(context: Context): UperfProfile? {
         if (uperfHit != null) return uperfHit
@@ -476,7 +474,7 @@ internal object CpuSchedule {
         )
         val installed = out.contains("__UPERF_MOD__") || out.contains("__UPERF_POWERCFG__")
         val running = !installed && out.lineSequence().any { line ->
-            val tokens = line.trim().split(Regex("\\s+"))
+            val tokens = line.trim().split(WHITESPACE)
             tokens.any { it == "uperf" || it.endsWith("/bin/uperf") || it.endsWith("/uperf") }
         }
         if (!installed && !running) return ""

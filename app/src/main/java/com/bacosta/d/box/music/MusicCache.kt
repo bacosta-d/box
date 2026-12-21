@@ -1,5 +1,7 @@
 package com.bacosta.d.box.music
 
+import com.bacosta.d.box.core.BoxFormat
+
 import android.content.Context
 import android.util.Log
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -185,14 +187,6 @@ object MusicCache {
 
     private fun hash(key: String): String {
         val digest = MessageDigest.getInstance("MD5").digest(key.toByteArray(Charsets.UTF_8))
-        // 查表转十六进制：String.format("%02x") 每次都要建 Formatter，太慢
-        val table = "0123456789abcdef"
-        return buildString(digest.size * 2) {
-            digest.forEach { byte ->
-                val v = byte.toInt() and 0xFF
-                append(table[v ushr 4])
-                append(table[v and 0x0F])
-            }
-        }
+        return BoxFormat.hex(digest)
     }
 }

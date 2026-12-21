@@ -750,7 +750,7 @@ private fun PreviewDetail(
         if (parsed.episodes.isEmpty()) {
             item { BoxEmptyState(title = "没有单集", message = "这个节目暂时没有可播放的内容") }
         } else {
-            itemsIndexed(parsed.episodes, key = { i, ep -> "${ep.uid}#$i" }) { i, ep ->
+            itemsIndexed(parsed.episodes, key = { _, ep -> ep.uid }) { i, ep ->
                 PrismListGroup {
                     PrismListRow(
                         title = ep.title,

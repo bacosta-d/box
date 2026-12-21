@@ -203,10 +203,11 @@ fun ProcessTextManagerPage(onBack: () -> Unit) {
                                 entry.label to Root.exec("pm enable ${entry.component}", 20000)
                             }
                         }
+                        val rootOk = Root.check()
                         val failed = results.filter { (_, r) ->
                             !r.contains("new state", ignoreCase = true) &&
                                 !r.contains("success", ignoreCase = true) &&
-                                !(r.isBlank() && Root.check())
+                                !(r.isBlank() && rootOk)
                         }
                         toast(context, if (failed.isEmpty()) "已恢复 ${disabled.size} 项" else "部分恢复失败")
                         reload()

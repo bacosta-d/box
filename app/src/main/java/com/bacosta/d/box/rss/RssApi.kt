@@ -25,6 +25,17 @@ import java.util.TimeZone
  */
 object RssApi {
 
+    private val SCRIPT_STYLE = Regex("(?is)<(script|style)[^>]*>.*?</(?:script|style)>")
+    private val BR_TAG = Regex("(?i)<br\\s*/?>")
+    private val BLOCK_END = Regex("(?i)</(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|figure|figcaption)>")
+    private val LI_TAG = Regex("(?i)<li[^>]*>")
+    private val HTML_TAG = Regex("<[^>]+>")
+    private val HSPACE = Regex("[ \\t\\u00A0]+")
+    private val SPACED_NEWLINE = Regex(" *\\n *")
+    private val MULTI_NEWLINE = Regex("\\n{3,}")
+    private val DECIMAL_ENTITY = Regex("&#(\\d+);")
+    private val HEX_ENTITY = Regex("&#[xX]([0-9a-fA-F]+);")
+
     private val client = BoxHttp.withTimeouts(connectMs = 12_000, readMs = 25_000)
 
     private const val MAX_CONTENT_CHARS = 60_000
@@ -311,18 +322,15 @@ object RssApi {
         if (html.isBlank()) return ""
         if (!html.contains('<') && !html.contains('&')) return html.trim()
         var s = html
-        s = s.replace(Regex("(?is)<(script|style)[^>]*>.*?</(?:script|style)>"), " ")
-        s = s.replace(Regex("(?i)<br\\s*/?>"), "\n")
-        s = s.replace(
-            Regex("(?i)</(?:p|div|li|h[1-6]|tr|blockquote|section|article|header|footer|figure|figcaption)>"),
-            "\n\n",
-        )
-        s = s.replace(Regex("(?i)<li[^>]*>"), "• ")
-        s = s.replace(Regex("<[^>]+>"), "")
+        s = s.replace(SCRIPT_STYLE, " ")
+        s = s.replace(BR_TAG, "\n")
+        s = s.replace(BLOCK_END, "\n\n")
+        s = s.replace(LI_TAG, "• ")
+        s = s.replace(HTML_TAG, "")
         s = decodeEntities(s)
-        s = s.replace(Regex("[ \\t\\u00A0]+"), " ")
-        s = s.replace(Regex(" *\\n *"), "\n")
-        s = s.replace(Regex("\\n{3,}"), "\n\n")
+        s = s.replace(HSPACE, " ")
+        s = s.replace(SPACED_NEWLINE, "\n")
+        s = s.replace(MULTI_NEWLINE, "\n\n")
         return s.trim()
     }
 
@@ -331,10 +339,10 @@ object RssApi {
             .replace("&lt;", "<").replace("&gt;", ">")
             .replace("&quot;", "\"").replace("&apos;", "'")
             .replace("&nbsp;", " ")
-        s = Regex("&#(\\d+);").replace(s) { m ->
+        s = DECIMAL_ENTITY.replace(s) { m ->
             m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
         }
-        s = Regex("&#[xX]([0-9a-fA-F]+);").replace(s) { m ->
+        s = HEX_ENTITY.replace(s) { m ->
             m.groupValues[1].toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
         }
         s = s.replace("&amp;", "&")

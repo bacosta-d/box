@@ -69,7 +69,7 @@ private fun loadCpuUi(context: Context): CpuUi {
     val list = CpuSchedule.clusters()
     CpuSchedule.snapshotFactoryIfMissing(context, list)
     val profile = CpuSchedule.detectUperf(context)
-    val why = CpuSchedule.uperfWhy(context)
+    val why = CpuSchedule.uperfWhy()
     val aligned = CpuSchedule.uperfAligned(profile, list)
     val conflict = CpuSchedule.uperfConflict()
     val prefs = CpuSchedule.prefs(context)
@@ -747,7 +747,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                 CpuSchedule.prefs(context).edit().putBoolean(CpuSchedule.K_LOCK, nextLock).apply()
                 runBg(if (nextLock) "已锁定" else "已解锁") {
                     if (!nextLock) {
-                        current?.clusters?.forEach { CpuSchedule.unlock(it) }
+                        current.clusters.forEach { CpuSchedule.unlock(it) }
                         "已解除锁定"
                     } else {
                         CpuSchedule.enforce(context)

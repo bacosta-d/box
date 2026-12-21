@@ -59,6 +59,7 @@ import io.github.prism.ui.PrismSheetHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.core.BoxShell
 import java.io.File
@@ -114,17 +115,19 @@ fun AppManagerPage(onBack: () -> Unit) {
     // 搜索或筛选变化时回到第一页
     LaunchedEffect(query, filter) { limit = PAGE }
 
-    val shown = apps.filter { app ->
-        val hit = when (filter) {
-            1 -> !app.system
-            2 -> app.system && app.installed
-            3 -> !app.enabled && app.installed
-            4 -> !app.installed
-            else -> true
+    val shown = remember(apps, query, filter) {
+        apps.filter { app ->
+            val hit = when (filter) {
+                1 -> !app.system
+                2 -> app.system && app.installed
+                3 -> !app.enabled && app.installed
+                4 -> !app.installed
+                else -> true
+            }
+            hit && (query.isBlank() ||
+                app.label.contains(query, true) ||
+                app.pkg.contains(query, true))
         }
-        hit && (query.isBlank() ||
-            app.label.contains(query, true) ||
-            app.pkg.contains(query, true))
     }
 
     fun execute(app: AppEntry, action: AppAction) {
@@ -513,8 +516,7 @@ private fun loadInspect(context: Context, pkg: String): AppInspect {
             info.signatures?.firstOrNull()
         }
         signer?.toByteArray()?.let { bytes ->
-            MessageDigest.getInstance("SHA-256").digest(bytes)
-                .joinToString(":") { String.format("%02X", it) }
+            BoxFormat.hex(MessageDigest.getInstance("SHA-256").digest(bytes), upper = true, separator = ":")
         }
     }.getOrNull()
 

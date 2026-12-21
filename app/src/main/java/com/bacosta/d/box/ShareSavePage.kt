@@ -45,9 +45,6 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismType
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 工具箱里的「分享保存」配置页。
@@ -223,5 +220,4 @@ private fun historyIcon(mime: String) = when {
     else -> Icons.Rounded.Description
 }
 
-private fun formatTime(time: Long): String =
-    SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(time))
+private fun formatTime(time: Long): String = BoxFormat.shortTime(time)

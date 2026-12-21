@@ -83,7 +83,8 @@ public final class CarrierConfigInstrumentation extends Instrumentation {
             String expectedNumeric = arguments.getString(ARG_OPERATOR_NUMERIC, "");
             String actualNumeric = phone == null ? "" : phone
                     .createForSubscriptionId(subId).getSimOperator();
-            if (!expectedNumeric.matches("[0-9]{3,6}") || !expectedNumeric.equals(actualNumeric)) {
+            if (CountryPresets.INSTANCE.normalizeNumeric(expectedNumeric) == null
+                    || !expectedNumeric.equals(actualNumeric)) {
                 throw new IllegalStateException("SIM operator numeric changed before write");
             }
 
@@ -91,20 +92,19 @@ public final class CarrierConfigInstrumentation extends Instrumentation {
             PersistableBundle values = new PersistableBundle();
             values.putString(KEY_COUNTRY_ISO, iso);
 
-            if (ACTION_APPLY.equals(action)) {
-                boolean settled = writeAndAwaitReload(manager, subId, values);
-                result.putString("message", "已写入临时 SIM 国家码 " + iso.toUpperCase(Locale.ROOT)
-                        + "\nsubId=" + subId
-                        + (settled ? "" : "\n未在超时内收到 CarrierConfig 重载广播，但写入已提交"));
-            } else if (ACTION_RESTORE.equals(action)) {
-                if (!writeAndAwaitReload(manager, subId, values)) {
-                    throw new IllegalStateException("还原的 CarrierConfig 重载未获确认");
-                }
-                result.putString("message", "已还原 SIM 国家码为 "
-                        + iso.toUpperCase(Locale.ROOT));
-            } else {
+            if (!ACTION_APPLY.equals(action) && !ACTION_RESTORE.equals(action)) {
                 throw new IllegalArgumentException("Unknown action: " + action);
             }
+            boolean settled = writeAndAwaitReload(manager, subId, values);
+            if (ACTION_RESTORE.equals(action) && !settled) {
+                throw new IllegalStateException("还原的 CarrierConfig 重载未获确认");
+            }
+            String message = ACTION_APPLY.equals(action)
+                    ? "已写入临时 SIM 国家码 " + iso.toUpperCase(Locale.ROOT)
+                            + "\nsubId=" + subId
+                            + (settled ? "" : "\n未在超时内收到 CarrierConfig 重载广播，但写入已提交")
+                    : "已还原 SIM 国家码为 " + iso.toUpperCase(Locale.ROOT);
+            result.putString("message", message);
             resultCode = Activity.RESULT_OK;
         } catch (Throwable throwable) {
             if (throwable instanceof InterruptedException) Thread.currentThread().interrupt();
@@ -157,8 +157,8 @@ public final class CarrierConfigInstrumentation extends Instrumentation {
     }
 
     private static String requireIso(String iso) {
-        String normalized = iso == null ? "" : iso.trim().toLowerCase(Locale.ROOT);
-        if (!normalized.matches("[a-z]{2}")) {
+        String normalized = CountryPresets.INSTANCE.normalizeIso(iso);
+        if (normalized == null) {
             throw new IllegalArgumentException("Country ISO must be two letters");
         }
         return normalized;

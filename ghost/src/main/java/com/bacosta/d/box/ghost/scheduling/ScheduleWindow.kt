@@ -90,10 +90,16 @@ object ScheduleWindow {
         entries.any { it.enabled && it.isActiveAt(nowMs) }
 
     /** Nearest start or end of any enabled window, or `null` if none of them can fire. */
-    fun nextBoundaryMs(nowMs: Long, entries: List<ScheduleEntry>): Long? =
-        entries.filter { it.enabled }
-            .mapNotNull { nextBoundaryMs(nowMs, it.startMinute, it.endMinute, it.days) }
-            .minOrNull()
+    fun nextBoundaryMs(nowMs: Long, entries: List<ScheduleEntry>): Long? {
+        var best: Long? = null
+        for (entry in entries) {
+            if (!entry.enabled) continue
+            val candidate = nextBoundaryMs(nowMs, entry.startMinute, entry.endMinute, entry.days)
+                ?: continue
+            if (best == null || candidate < best) best = candidate
+        }
+        return best
+    }
 
     enum class BoundaryAction { TURN_ON, TURN_OFF, NONE }
 
@@ -104,13 +110,21 @@ object ScheduleWindow {
      * of one window does not undo a manual change made inside another.
      */
     fun boundaryAction(boundaryMs: Long, entries: List<ScheduleEntry>, isOn: Boolean): BoundaryAction {
-        val enabled = entries.filter { it.enabled }
         val before = boundaryMs - MINUTE_MS
-        val starts = enabled.any { it.isActiveAt(boundaryMs) && !it.isActiveAt(before) }
-        val ends = enabled.any { !it.isActiveAt(boundaryMs) && it.isActiveAt(before) }
+        var starts = false
+        var ends = false
+        var activeNow = false
+        for (entry in entries) {
+            if (!entry.enabled) continue
+            val activeBefore = entry.isActiveAt(before)
+            val activeAtBoundary = entry.isActiveAt(boundaryMs)
+            starts = starts || (activeAtBoundary && !activeBefore)
+            ends = ends || (!activeAtBoundary && activeBefore)
+            activeNow = activeNow || activeAtBoundary
+        }
         return when {
             starts -> if (isOn) BoundaryAction.NONE else BoundaryAction.TURN_ON
-            ends && isOn && !isActive(boundaryMs, enabled) -> BoundaryAction.TURN_OFF
+            ends && isOn && !activeNow -> BoundaryAction.TURN_OFF
             else -> BoundaryAction.NONE
         }
     }

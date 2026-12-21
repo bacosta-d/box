@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.password.PasswordCrypto
 import com.bacosta.d.box.password.PasswordEntry
@@ -386,7 +387,7 @@ private fun PasswordVaultScreen(
                 withContext(Dispatchers.IO) {
                     val dir = BoxPaths.ensureDir(BoxPaths.sub(context, "password"))
                         ?: error("无法创建输出目录")
-                    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                    val stamp = BoxFormat.timestamp()
                     val file = File(dir, "passwords-$stamp.csv")
                     val exported = store.exportCsv(key)
                     file.writeText(exported.text, Charsets.UTF_8)
@@ -1077,8 +1078,9 @@ private fun PwInput(
 private fun maskPassword(password: String): String =
     if (password.isEmpty()) "未填写" else "•".repeat(password.length.coerceIn(6, 16))
 
-private fun formatDate(ms: Long): String =
-    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(ms))
+private val PASSWORD_DATE = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+private val PASSWORD_DATE_TIME = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
-private fun formatDateTime(ms: Long): String =
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+private fun formatDate(ms: Long): String = PASSWORD_DATE.get()!!.format(Date(ms))
+
+private fun formatDateTime(ms: Long): String = PASSWORD_DATE_TIME.get()!!.format(Date(ms))

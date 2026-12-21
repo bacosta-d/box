@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.notes.Note
 import com.bacosta.d.box.notes.NoteImages
 import com.bacosta.d.box.notes.NotesStore
@@ -65,9 +66,6 @@ import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Markdown 笔记工具。
@@ -578,8 +576,7 @@ private fun NoteEditorScreen(
     }
 }
 
-private fun formatNoteTime(ms: Long): String =
-    SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+private fun formatNoteTime(ms: Long): String = BoxFormat.shortTime(ms)
 
 /** 从 Compose 的 Context 里找出宿主 Activity（请求权限用）。 */
 private fun findActivity(context: Context): android.app.Activity? {

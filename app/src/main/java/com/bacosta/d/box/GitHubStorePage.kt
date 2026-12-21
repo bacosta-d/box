@@ -198,7 +198,7 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             first = true,
                         )
                     }
-                    itemsIndexed(recommended) { index, repo ->
+                    itemsIndexed(recommended, key = { _, repo -> repo.full }) { index, repo ->
                         RepoRow(
                             index = index + 1,
                             repo = repo,
@@ -220,7 +220,7 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             first = true,
                         )
                     }
-                    itemsIndexed(rankItems) { index, repo ->
+                    itemsIndexed(rankItems, key = { _, repo -> repo.full }) { index, repo ->
                         RepoRow(
                             index = index + 1,
                             repo = repo,
@@ -276,7 +276,7 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                         item {
                             PrismSectionHeader(title = "结果", caption = "${results.size} 个仓库", first = true)
                         }
-                        itemsIndexed(results) { index, repo ->
+                        itemsIndexed(results, key = { _, repo -> repo.full }) { index, repo ->
                             RepoRow(
                                 index = index + 1,
                                 repo = repo,
@@ -543,6 +543,11 @@ private fun GitHubStoreDetailScreen(
         }
     }
 
+    val sourceReadme = detail?.readme.orEmpty()
+    val readme = remember(readmeLines, showOriginal, sourceReadme) {
+        if (!showOriginal && readmeLines.isNotEmpty()) readmeLines.joinToString("\n") else sourceReadme
+    }
+
     PrismScaffold(
         title = full.substringAfter('/'),
         subtitle = full,
@@ -683,12 +688,6 @@ private fun GitHubStoreDetailScreen(
                     }
                 }
 
-                val sourceReadme = detail?.readme.orEmpty()
-                val readme = if (!showOriginal && readmeLines.isNotEmpty()) {
-                    readmeLines.joinToString("\n")
-                } else {
-                    sourceReadme
-                }
                 if (sourceReadme.isNotBlank()) {
                     item {
                         PrismSectionHeader(
@@ -733,19 +732,20 @@ private val README_IMAGE = Regex("!\\[([^]]*)]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\
 private val README_HTML_IMG = Regex(
     "(?i)<img[^>]+src=[\"']([^\"']+)[\"'][^>]*>",
 )
+private val README_ALT = Regex("(?i)alt=[\"']([^\"']*)[\"']")
+private val README_HEADING = Regex("(?i)<h([1-6])[^>]*>(.*?)</h\\1>")
+private val README_LI = Regex("(?i)<li[^>]*>(.*?)</li>")
 
 /** 极简 README 渲染：标题加粗、代码块等宽、列表加点，Markdown / HTML 图片直接加载。 */
 @Composable
 private fun ReadmeContent(readme: String, full: String, branch: String) {
     val colors = LocalPrismColors.current
-    val htmlHeading = Regex("(?i)<h([1-6])[^>]*>(.*?)</h\\1>")
-    val htmlLi = Regex("(?i)<li[^>]*>(.*?)</li>")
     var code = false
     readme.lineSequence().take(300).forEach { raw ->
         val line = raw.trimEnd()
         val trimmed = line.trim()
-        val htmlHeadingMatch = htmlHeading.find(trimmed)
-        val htmlLiMatch = htmlLi.find(trimmed)
+        val htmlHeadingMatch = README_HEADING.find(trimmed)
+        val htmlLiMatch = README_LI.find(trimmed)
         when {
             trimmed.startsWith("```") -> code = !code
             trimmed.isBlank() -> Spacer(Modifier.height(4.dp))
@@ -821,7 +821,7 @@ private fun ReadmeRichLine(line: String, full: String, branch: String) {
             alt = match.groupValues[1]
             url = match.groupValues[2]
         } else {
-            alt = Regex("(?i)alt=[\"']([^\"']*)[\"']").find(matched)?.groupValues?.get(1).orEmpty()
+            alt = README_ALT.find(matched)?.groupValues?.get(1).orEmpty()
             url = match.groupValues[1]
         }
         val resolved = resolveReadmeImage(url, full, branch)

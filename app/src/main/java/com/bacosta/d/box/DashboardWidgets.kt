@@ -113,10 +113,9 @@ enum class DashboardWidget(
         fun shown(hidden: Set<String>, order: List<String> = emptyList()): List<DashboardWidget> {
             val visible = entries.filter { it.id !in hidden }
             if (order.isEmpty()) return visible
-            return visible.sortedBy { widget ->
-                val index = order.indexOf(widget.id)
-                if (index < 0) Int.MAX_VALUE else index
-            }
+            val positions = HashMap<String, Int>(order.size)
+            order.forEachIndexed { index, id -> positions.putIfAbsent(id, index) }
+            return visible.sortedBy { widget -> positions[widget.id] ?: Int.MAX_VALUE }
         }
 
         /** 尚未显示、可以添加的卡片。 */

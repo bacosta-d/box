@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.ghost.GhostGraph
 import com.bacosta.d.box.ghost.data.CommandLogEntry
 import com.bacosta.d.box.ghost.data.SimSlotMode
@@ -47,7 +48,6 @@ import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -318,9 +318,7 @@ fun GhostModePage(onBack: () -> Unit) {
 @Composable
 private fun LogRow(entry: CommandLogEntry, showDivider: Boolean) {
     val colors = LocalPrismColors.current
-    val time = remember(entry.timestampMs) {
-        SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(entry.timestampMs)
-    }
+    val time = remember(entry.timestampMs) { BoxFormat.timeWithSeconds(entry.timestampMs) }
     PrismListRow(
         title = entry.command,
         subtitle = "$time · ${if (entry.isSuccess) "成功" else "失败 ${entry.exitCode}"}" +

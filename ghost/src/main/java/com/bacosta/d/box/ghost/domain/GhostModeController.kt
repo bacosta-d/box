@@ -500,8 +500,12 @@ class GhostModeController(
         // Before the override is cleared below, or a reboot caused by the unbinding goes unnoticed.
         checkRebootWhileUnbound()
         val restoreCommands = expandSlots(snapshot.offCommands, snapshot.slots)
+        val reEnabled = HashSet<String>()
+        for (command in restoreCommands) {
+            PM_ENABLE.matchEntire(command)?.groupValues?.get(1)?.let(reEnabled::add)
+        }
         val reEnables = snapshot.disabledPackages
-            .filter { pkg -> restoreCommands.none { PM_ENABLE.matchEntire(it)?.groupValues?.get(1) == pkg } }
+            .filterNot(reEnabled::contains)
             .map { pkg -> "pm enable $pkg" }
 
         val resolved = (reEnables + restoreCommands).map { resolveRestoreCommand(it, snapshot) }

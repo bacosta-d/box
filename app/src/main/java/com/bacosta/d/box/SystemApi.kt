@@ -9,6 +9,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** 以 root 执行命令 */
+private val DOTTED_PACKAGE_RE = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+""")
+
 object Root {
 
     @Volatile
@@ -23,16 +25,9 @@ object Root {
 
     fun check(): Boolean {
         lastError = null
-        val out = try {
-            exec("id -u", 60000)
-        } catch (e: Throwable) {
-            ""
-        }
-        if (out.isBlank()) {
-            if (lastError == null) lastError = "root 没有返回结果"
-            return false
-        }
-        return out.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() } == "0"
+        val checked = BoxShell.checkRoot(timeoutMs = 60_000)
+        lastError = checked.error
+        return checked.isRoot
     }
 }
 
@@ -210,7 +205,7 @@ object Roles {
                 if (map[role] != null) return@forEach
                 // `cmd role` 对不支持的角色会打印 Error/Unknown；别把错误行当成包名。
                 val pkg = line.substringBefore(' ')
-                if (pkg.matches(Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+"""))) {
+                if (pkg.matches(DOTTED_PACKAGE_RE)) {
                     map[role] = pkg
                 }
             }

@@ -95,6 +95,9 @@ private val dnsPresets = listOf(
 )
 
 private val ipv4 = Regex("^(\\d{1,3}\\.){3}\\d{1,3}${'$'}")
+private val IFACE_LINE = Regex("^\\d+:\\s+([^:@]+)")
+private val GATEWAY_VIA = Regex("via\\s+(\\S+)")
+private val DNS_IP = Regex("(\\d{1,3}(?:\\.\\d{1,3}){3})")
 
 private fun systemServer(snapshot: NetSnapshot?): String =
     snapshot?.dns?.firstOrNull { ipv4.matches(it) } ?: "114.114.114.114"
@@ -514,9 +517,10 @@ private fun readNetwork(): NetSnapshot {
     var currentName: String? = null
     for (raw in ipOut.lineSequence()) {
         val line = raw.trim()
+        val ifaceMatch = IFACE_LINE.find(line)
         when {
-            Regex("^\\d+:\\s+([^:]+):").find(line) != null -> {
-                val name = Regex("^\\d+:\\s+([^:@]+)").find(line)?.groupValues?.get(1)?.trim().orEmpty()
+            ifaceMatch != null -> {
+                val name = ifaceMatch.groupValues[1].trim()
                 currentName = name
                 if (name.isNotEmpty() && name != "lo") ifaces.add(IfaceInfo(name, emptyList()))
             }
@@ -534,18 +538,16 @@ private fun readNetwork(): NetSnapshot {
     val route = Root.exec("ip route 2>/dev/null", 8_000)
     val gateway = route.lineSequence()
         .firstOrNull { it.trim().startsWith("default") }
-        ?.let { Regex("via\\s+(\\S+)").find(it)?.groupValues?.get(1) }
+        ?.let { GATEWAY_VIA.find(it)?.groupValues?.get(1) }
     val preferred = ifaces
         .firstOrNull { it.name.startsWith("wlan") && it.addresses.isNotEmpty() }
         ?: ifaces.firstOrNull { it.addresses.isNotEmpty() }
-        ?: null
 
     val dnsOut = Root.exec(
         "dumpsys connectivity 2>/dev/null | grep -m 6 -i 'DnsAddresses'",
         12_000,
     )
-    val dns = Regex("(\\d{1,3}(?:\\.\\d{1,3}){3})")
-        .findAll(dnsOut)
+    val dns = DNS_IP.findAll(dnsOut)
         .map { it.value }
         .filter { it != "0.0.0.0" }
         .distinct()

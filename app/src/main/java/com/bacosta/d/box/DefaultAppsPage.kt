@@ -315,8 +315,10 @@ private fun PickerSheet(request: Picker, onDismiss: () -> Unit) {
     val colors = LocalPrismColors.current
     var items by remember(request) { mutableStateOf(request.items) }
     var query by remember(request) { mutableStateOf("") }
-    val shown = items.filter {
-        query.isBlank() || it.label.contains(query, true) || it.sub.contains(query, true)
+    val shown = remember(items, query) {
+        items.filter {
+            query.isBlank() || it.label.contains(query, true) || it.sub.contains(query, true)
+        }
     }
 
     PrismModalSheet(
