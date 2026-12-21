@@ -86,9 +86,9 @@ private val sources = listOf(
         note = "资源索引「adblock规则」分类的 AdGuard / DNS / hosts 合并规则（GPL-3.0）",
     ),
     Source(
-        display = "weekend-project-space/top-rss-list",
-        url = "https://github.com/weekend-project-space/top-rss-list",
-        note = "资源索引「RSS订阅」分类的 RSS / 播客订阅地址来源（按 ifeed 订阅人数排序）",
+        display = "zerahchu/rsslist",
+        url = "https://github.com/zerahchu/rsslist",
+        note = "资源索引「RSS订阅」分类的中英文 / 社交平台 OPML 订阅源合集",
     ),
     Source(
         display = "gh_mirrors/read3/read",

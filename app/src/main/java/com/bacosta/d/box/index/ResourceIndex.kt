@@ -5,7 +5,7 @@ package com.bacosta.d.box.index
  *
  * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription、Adpro-Team/GKD_THS_List、
  * skxingyu/lx_music-、zhiyuan1i/adblock_list、217heidai/adblockfilters 和
- * weekend-project-space/top-rss-list 的公开页面；只收录入口、订阅地址与说明，
+ * zerahchu/rsslist 的公开页面；只收录入口、订阅地址与说明，
  * 不内置规则 / 音源。
  * 这些资源可能执行 JS 或请求第三方接口，使用前请只选择可信来源。
  */

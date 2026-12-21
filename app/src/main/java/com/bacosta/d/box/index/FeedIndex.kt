@@ -3,407 +3,2388 @@ package com.bacosta.d.box.index
 /**
  * 资源索引「RSS订阅」（feed）分类的静态条目。
  *
- * 数据来自 weekend-project-space/top-rss-list 的 README：
- * https://github.com/weekend-project-space/top-rss-list
- * 中文区榜单按 ifeed 订阅人数排序，另含播客优质 RSS 源；只收录订阅地址与名称。
+ * 数据来自 zerahchu/rsslist 的 OPML 订阅合集：
+ * https://github.com/zerahchu/rsslist
+ * 收录中文 / 英文 / 社交三类共 1916 个 RSS / Atom 订阅地址，按来源文件夹分组。
  */
 internal object FeedIndex {
-    val entries: List<IndexEntry> = buildList {
-        add(feed("feed-cn-001", "知乎每日精选", "https://www.zhihu.com/rss", "https://www.ifeed.cc/discover?q=www.zhihu.com/rss"))
-        add(feed("feed-cn-002", "阮一峰的网络日志", "https://www.ruanyifeng.com/blog/atom.xml", "https://www.ifeed.cc/discover?q=www.ruanyifeng.com/blog/atom.xml"))
-        add(feed("feed-cn-003", "阮一峰的网络日志", "http://feeds.feedburner.com/ruanyifeng", "https://www.ifeed.cc/discover?q=feeds.feedburner.com/ruanyifeng"))
-        add(feed("feed-cn-004", "少数派", "https://sspai.com/feed", "https://www.ifeed.cc/discover?q=sspai.com/feed"))
-        add(feed("feed-cn-005", "美团技术团队", "https://tech.meituan.com/feed", "https://www.ifeed.cc/discover?q=tech.meituan.com/feed"))
-        add(feed("feed-cn-006", "V2EX", "https://v2ex.com/index.xml", "https://www.ifeed.cc/discover?q=v2ex.com/index.xml"))
-        add(feed("feed-cn-007", "酷 壳 – CoolShell", "http://coolshell.cn/feed", "https://www.ifeed.cc/discover?q=coolshell.cn/feed"))
-        add(feed("feed-cn-008", "爱范儿", "https://www.ifanr.com/feed", "https://www.ifeed.cc/discover?q=www.ifanr.com/feed"))
-        add(feed("feed-cn-009", "知乎热榜", "https://rsshub.app/zhihu/hotlist", "https://www.ifeed.cc/discover?q=rsshub.app/zhihu/hotlist"))
-        add(feed("feed-cn-010", "《联合早报》-中港台-即时", "https://plink.anyfeeder.com/zaobao/realtime/china", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/zaobao/realtime/china"))
-        add(feed("feed-cn-011", "南方周末-新闻", "https://rsshub.app/infzm/2", "https://www.ifeed.cc/discover?q=rsshub.app/infzm/2"))
-        add(feed("feed-cn-012", "机核", "https://www.gcores.com/rss", "https://www.ifeed.cc/discover?q=www.gcores.com/rss"))
-        add(feed("feed-cn-013", "编程随想的博客", "https://feeds2.feedburner.com/programthink", "https://www.ifeed.cc/discover?q=feeds2.feedburner.com/programthink"))
-        add(feed("feed-cn-014", "奇客Solidot–传递最新科技情报", "https://www.solidot.org/index.rss", "https://www.ifeed.cc/discover?q=www.solidot.org/index.rss"))
-        add(feed("feed-cn-015", "热榜 - 煎蛋", "https://rsshub.app/jandan/top", "https://www.ifeed.cc/discover?q=rsshub.app/jandan/top"))
-        add(feed("feed-cn-016", "《联合早报》-国际-即时", "https://plink.anyfeeder.com/zaobao/realtime/world", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/zaobao/realtime/world"))
-        add(feed("feed-cn-017", "「ONE · 一个」", "https://rsshub.app/one", "https://www.ifeed.cc/discover?q=rsshub.app/one"))
-        add(feed("feed-cn-018", "云风的 BLOG", "http://blog.codingnow.com/atom.xml", "https://www.ifeed.cc/discover?q=blog.codingnow.com/atom.xml"))
-        add(feed("feed-cn-019", "知乎日报", "https://rsshub.app/zhihu/daily", "https://www.ifeed.cc/discover?q=rsshub.app/zhihu/daily"))
-        add(feed("feed-cn-020", "小众软件", "http://feed.appinn.com/", "https://www.ifeed.cc/discover?q=feed.appinn.com/"))
-        add(feed("feed-cn-021", "抽屉新热榜-168小时最热榜", "https://rsshub.app/chouti/top/168", "https://www.ifeed.cc/discover?q=rsshub.app/chouti/top/168"))
-        add(feed("feed-cn-022", "极客公园", "http://www.geekpark.net/rss", "https://www.ifeed.cc/discover?q=www.geekpark.net/rss"))
-        add(feed("feed-cn-023", "构建我的被动收入", "https://www.bmpi.dev/index.xml", "https://www.ifeed.cc/discover?q=www.bmpi.dev/index.xml"))
-        add(feed("feed-cn-024", "左岸读书", "http://www.zreading.cn/feed", "https://www.ifeed.cc/discover?q=www.zreading.cn/feed"))
-        add(feed("feed-cn-025", "掘金 前端", "https://rsshub.app/juejin/category/frontend", "https://www.ifeed.cc/discover?q=rsshub.app/juejin/category/frontend"))
-        add(feed("feed-cn-026", "小众软件", "https://www.appinn.com/feed/", "https://www.ifeed.cc/discover?q=www.appinn.com/feed/"))
-        add(feed("feed-cn-027", "虎嗅网", "https://www.huxiu.com/rss/0.xml", "https://www.ifeed.cc/discover?q=www.huxiu.com/rss/0.xml"))
-        add(feed("feed-cn-028", "36氪", "https://36kr.com/feed", "https://www.ifeed.cc/discover?q=36kr.com/feed"))
-        add(feed("feed-cn-029", "酷安 - 新鲜图文", "https://rsshub.app/coolapk/tuwen-xinxian", "https://www.ifeed.cc/discover?q=rsshub.app/coolapk/tuwen-xinxian"))
-        add(feed("feed-cn-030", "太隐", "https://wangyurui.com/feed.xml", "https://www.ifeed.cc/discover?q=wangyurui.com/feed.xml"))
-        add(feed("feed-cn-031", "异次元软件世界", "http://feed.iplaysoft.com/", "https://www.ifeed.cc/discover?q=feed.iplaysoft.com/"))
-        add(feed("feed-cn-032", "DIYGod - 写代码是热爱，写到世界充满爱!", "https://diygod.me/atom.xml", "https://www.ifeed.cc/discover?q=diygod.me/atom.xml"))
-        add(feed("feed-cn-033", "Python 工匠", "https://www.zlovezl.cn/feeds/latest/", "https://www.ifeed.cc/discover?q=www.zlovezl.cn/feeds/latest/"))
-        add(feed("feed-cn-034", "王垠的博客", "https://rsshub.app/blogs/wangyin", "https://www.ifeed.cc/discover?q=rsshub.app/blogs/wangyin"))
-        add(feed("feed-cn-035", "bboysoul的博客", "https://www.bboy.app/atom.xml", "https://www.ifeed.cc/discover?q=www.bboy.app/atom.xml"))
-        add(feed("feed-cn-036", "程序员的喵", "https://catcoding.me/atom.xml", "https://www.ifeed.cc/discover?q=catcoding.me/atom.xml"))
-        add(feed("feed-cn-037", "虎嗅", "https://rss.huxiu.com/", "https://www.ifeed.cc/discover?q=rss.huxiu.com/"))
-        add(feed("feed-cn-038", "微博热搜榜", "https://rsshub.app/weibo/search/hot", "https://www.ifeed.cc/discover?q=rsshub.app/weibo/search/hot"))
-        add(feed("feed-cn-039", "胡涂说", "https://hutusi.com/feed.xml", "https://www.ifeed.cc/discover?q=hutusi.com/feed.xml"))
-        add(feed("feed-cn-040", "小众软件", "https://feeds.appinn.com/appinns/", "https://www.ifeed.cc/discover?q=feeds.appinn.com/appinns/"))
-        add(feed("feed-cn-041", "土木坛子", "https://tumutanzi.com/feed", "https://www.ifeed.cc/discover?q=tumutanzi.com/feed"))
-        add(feed("feed-cn-042", "掘金专栏-字节跳动技术团队", "https://rsshub.app/juejin/posts/1838039172387262", "https://www.ifeed.cc/discover?q=rsshub.app/juejin/posts/1838039172387262"))
-        add(feed("feed-cn-043", "开源中国-软件更新资讯", "https://rsshub.app/oschina/news/project", "https://www.ifeed.cc/discover?q=rsshub.app/oschina/news/project"))
-        add(feed("feed-cn-044", "知乎日报", "http://feeds.feedburner.com/zhihu-daily", "https://www.ifeed.cc/discover?q=feeds.feedburner.com/zhihu-daily"))
-        add(feed("feed-cn-045", "oldj's blog", "https://oldj.net/feed", "https://www.ifeed.cc/discover?q=oldj.net/feed"))
-        add(feed("feed-cn-046", "每日一文", "http://node2.feed43.com/mryw.xml", "https://www.ifeed.cc/discover?q=node2.feed43.com/mryw.xml"))
-        add(feed("feed-cn-047", "Randy's Blog", "https://lutaonan.com/rss.xml", "https://www.ifeed.cc/discover?q=lutaonan.com/rss.xml"))
-        add(feed("feed-cn-048", "让小产品的独立变现更简单 - ezindie.com", "https://www.ezindie.com/feed/rss.xml", "https://www.ifeed.cc/discover?q=www.ezindie.com/feed/rss.xml"))
-        add(feed("feed-cn-049", "晚晴幽草轩", "https://www.jeffjade.com/atom.xml", "https://www.ifeed.cc/discover?q=www.jeffjade.com/atom.xml"))
-        add(feed("feed-cn-050", "刘未鹏   Mind Hacks", "http://mindhacks.cn/feed/", "https://www.ifeed.cc/discover?q=mindhacks.cn/feed/"))
-        add(feed("feed-cn-051", "IT之家", "https://www.ithome.com/rss/", "https://www.ifeed.cc/discover?q=www.ithome.com/rss/"))
-        add(feed("feed-cn-052", "IT之家-24 小时最热", "https://rsshub.app/ithome/ranking/24h", "https://www.ifeed.cc/discover?q=rsshub.app/ithome/ranking/24h"))
-        add(feed("feed-cn-053", "Decohack", "https://www.decohack.com/feed", "https://www.ifeed.cc/discover?q=www.decohack.com/feed"))
-        add(feed("feed-cn-054", "V2EX", "http://www.v2ex.com/index.xml", "https://www.ifeed.cc/discover?q=www.v2ex.com/index.xml"))
-        add(feed("feed-cn-055", "月光博客", "http://www.williamlong.info/rss.xml", "https://www.ifeed.cc/discover?q=www.williamlong.info/rss.xml"))
-        add(feed("feed-cn-056", "ZAKER 精读新闻", "https://rsshub.app/zaker/focusread", "https://www.ifeed.cc/discover?q=rsshub.app/zaker/focusread"))
-        add(feed("feed-cn-057", "透明创业实验", "https://blog.t9t.io/atom.xml", "https://www.ifeed.cc/discover?q=blog.t9t.io/atom.xml"))
-        add(feed("feed-cn-058", "36氪", "https://www.36kr.com/feed", "https://www.ifeed.cc/discover?q=www.36kr.com/feed"))
-        add(feed("feed-cn-059", "小众软件", "http://feeds.appinn.com/appinns", "https://www.ifeed.cc/discover?q=feeds.appinn.com/appinns"))
-        add(feed("feed-cn-060", "卡瓦邦噶！ » Feed", "https://www.kawabangga.com/feed", "https://www.ifeed.cc/discover?q=www.kawabangga.com/feed"))
-        add(feed("feed-cn-061", "离别歌", "https://www.leavesongs.com/feed/", "https://www.ifeed.cc/discover?q=www.leavesongs.com/feed/"))
-        add(feed("feed-cn-062", "风雪之隅", "http://www.laruence.com/feed", "https://www.ifeed.cc/discover?q=www.laruence.com/feed"))
-        add(feed("feed-cn-063", "理想生活实验室", "https://www.toodaylab.com/feed", "https://www.ifeed.cc/discover?q=www.toodaylab.com/feed"))
-        add(feed("feed-cn-064", "木遥的窗子", "http://blog.farmostwood.net/feed", "https://www.ifeed.cc/discover?q=blog.farmostwood.net/feed"))
-        add(feed("feed-cn-065", "Mac玩儿法", "http://www.waerfa.com/feed", "https://www.ifeed.cc/discover?q=www.waerfa.com/feed"))
-        add(feed("feed-cn-066", "掘金专栏-飞猪前端团队", "https://rsshub.app/juejin/posts/3051900006845944", "https://www.ifeed.cc/discover?q=rsshub.app/juejin/posts/3051900006845944"))
-        add(feed("feed-cn-067", "有赞技术团队", "https://tech.youzan.com/rss/", "https://www.ifeed.cc/discover?q=tech.youzan.com/rss/"))
-        add(feed("feed-cn-068", "iDaily 每日环球视野", "https://plink.anyfeeder.com/idaily/today", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/idaily/today"))
-        add(feed("feed-cn-069", "资源分享 - Telegram Channel", "https://rsshub.app/telegram/channel/res_share", "https://www.ifeed.cc/discover?q=rsshub.app/telegram/channel/res_share"))
-        add(feed("feed-cn-070", "张鑫旭-鑫空间-鑫生活", "https://www.zhangxinxu.com/wordpress/feed/", "https://www.ifeed.cc/discover?q=www.zhangxinxu.com/wordpress/feed/"))
-        add(feed("feed-cn-071", "HelloGitHub 月刊", "http://hellogithub.com/rss", "https://www.ifeed.cc/discover?q=hellogithub.com/rss"))
-        add(feed("feed-cn-072", "maxOS", "https://maxoxo.me/rss/", "https://www.ifeed.cc/discover?q=maxoxo.me/rss/"))
-        add(feed("feed-cn-073", "游戏研究社", "https://www.yystv.cn/rss/feed", "https://www.ifeed.cc/discover?q=www.yystv.cn/rss/feed"))
-        add(feed("feed-cn-074", "技術討論區   草榴社區 - t66y.com", "https://rsshub.app/t66y/7", "https://www.ifeed.cc/discover?q=rsshub.app/t66y/7"))
-        add(feed("feed-cn-075", "IT 之家 - IT 资讯", "https://rsshub.app/ithome/it", "https://www.ifeed.cc/discover?q=rsshub.app/ithome/it"))
-        add(feed("feed-cn-076", "轶哥博客", "https://www.wyr.me/rss.xml", "https://www.ifeed.cc/discover?q=www.wyr.me/rss.xml"))
-        add(feed("feed-cn-077", "精选-PMCAFF互联网产品社区", "https://rsshub.app/pmcaff/list/2", "https://www.ifeed.cc/discover?q=rsshub.app/pmcaff/list/2"))
-        add(feed("feed-cn-078", "潮流周刊", "https://weekly.tw93.fun/rss.xml", "https://www.ifeed.cc/discover?q=weekly.tw93.fun/rss.xml"))
-        add(feed("feed-cn-079", "中国日报: 双语新闻", "https://plink.anyfeeder.com/chinadaily/dual", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/chinadaily/dual"))
-        add(feed("feed-cn-080", "影视资源联盟 - Telegram Channel", "https://rsshub.app/telegram/channel/yszylm", "https://www.ifeed.cc/discover?q=rsshub.app/telegram/channel/yszylm"))
-        add(feed("feed-cn-081", "GeekPlux", "https://geekplux.com/feed.xml", "https://www.ifeed.cc/discover?q=geekplux.com/feed.xml"))
-        add(feed("feed-cn-082", "CSS-Tricks", "https://css-tricks.com/feed/", "https://www.ifeed.cc/discover?q=css-tricks.com/feed/"))
-        add(feed("feed-cn-083", "技术小黑屋", "https://droidyue.com/atom.xml", "https://www.ifeed.cc/discover?q=droidyue.com/atom.xml"))
-        add(feed("feed-cn-084", "知乎日报", "https://plink.anyfeeder.com/zhihu/daily", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/zhihu/daily"))
-        add(feed("feed-cn-085", "端传媒 - 最新", "https://plink.anyfeeder.com/initium/latest", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/initium/latest"))
-        add(feed("feed-cn-086", "十点读书", "https://plink.anyfeeder.com/weixin/duhaoshu", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/duhaoshu"))
-        add(feed("feed-cn-087", "360 核心安全技术博客", "https://blogs.360.net/rss.html", "https://www.ifeed.cc/discover?q=blogs.360.net/rss.html"))
-        add(feed("feed-cn-088", "Julia Evans", "https://jvns.ca/atom.xml", "https://www.ifeed.cc/discover?q=jvns.ca/atom.xml"))
-        add(feed("feed-cn-089", "MacTalk-池建强的随想录", "http://macshuo.com/?feed=rss2", "https://www.ifeed.cc/discover?q=macshuo.com/?feed=rss2"))
-        add(feed("feed-cn-090", "weekly 标签新帖", "https://discuss-cn.bestxtools.com/atom/t/weekly/discussions", "https://www.ifeed.cc/discover?q=discuss-cn.bestxtools.com/atom/t/weekly/discussions"))
-        add(feed("feed-cn-091", "开发者头条", "https://plink.anyfeeder.com/toutiao.io", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/toutiao.io"))
-        add(feed("feed-cn-092", "罗辑思维", "https://plink.anyfeeder.com/weixin/luojisw", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/luojisw"))
-        add(feed("feed-cn-093", "读库小报", "https://plink.anyfeeder.com/weixin/dukuxiaobao", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/dukuxiaobao"))
-        add(feed("feed-cn-094", "《联合早报》-中港台-即时", "https://rsshub.app/zaobao/realtime/china", "https://www.ifeed.cc/discover?q=rsshub.app/zaobao/realtime/china"))
-        add(feed("feed-cn-095", "Xuanwo's Blog", "https://xuanwo.io/index.xml", "https://www.ifeed.cc/discover?q=xuanwo.io/index.xml"))
-        add(feed("feed-cn-096", "反斗限免", "http://free.apprcn.com/feed/", "https://www.ifeed.cc/discover?q=free.apprcn.com/feed/"))
-        add(feed("feed-cn-097", "Amicoyuan的高性能计算世界", "https://my-rssh-gwb5d33jd-amicoyuan.vercel.app/hexo/fluid/xingyuanjie.top", "https://www.ifeed.cc/discover?q=my-rssh-gwb5d33jd-amicoyuan.vercel.app/hexo/fluid/xingyuanjie.top"))
-        add(feed("feed-cn-098", "今日话题 - 雪球", "https://plink.anyfeeder.com/xueqiu/hot", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/xueqiu/hot"))
-        add(feed("feed-cn-099", "异次元软件世界", "https://feed.iplaysoft.com", "https://www.ifeed.cc/discover?q=feed.iplaysoft.com"))
-        add(feed("feed-cn-100", "湾区日报第1370期 2021/08/09", "https://wanqu.co/feed/", "https://www.ifeed.cc/discover?q=wanqu.co/feed/"))
-        add(feed("feed-cn-101", "扯氮集", "http://weiwuhui.com/feed", "https://www.ifeed.cc/discover?q=weiwuhui.com/feed"))
-        add(feed("feed-cn-102", "少数派 -- Matrix", "https://plink.anyfeeder.com/ssapi/matrix", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/ssapi/matrix"))
-        add(feed("feed-cn-103", "iNote", "https://inote.xyz/rss", "https://www.ifeed.cc/discover?q=inote.xyz/rss"))
-        add(feed("feed-cn-104", "青年文摘", "https://plink.anyfeeder.com/weixin/qnwzwx", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/qnwzwx"))
-        add(feed("feed-cn-105", "微博热搜榜", "https://plink.anyfeeder.com/weibo/search/hot", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weibo/search/hot"))
-        add(feed("feed-cn-106", "美国之音", "https://plink.anyfeeder.com/voa/chinese", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/voa/chinese"))
-        add(feed("feed-cn-107", "书单来了", "https://plink.anyfeeder.com/weixin/shudanlaile", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/shudanlaile"))
-        add(feed("feed-cn-108", "免费白嫖公益代理/羊毛 - Telegram Channel", "https://rsshub.app/telegram/channel/yangmaoshare", "https://www.ifeed.cc/discover?q=rsshub.app/telegram/channel/yangmaoshare"))
-        add(feed("feed-cn-109", "Halfrost's Field", "http://halfrost.com/rss/", "https://www.ifeed.cc/discover?q=halfrost.com/rss/"))
-        add(feed("feed-cn-110", "新华社新闻_新华网", "https://plink.anyfeeder.com/newscn/whxw", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/newscn/whxw"))
-        add(feed("feed-cn-111", "好奇心日报", "http://www.qdaily.com/feed.xml", "https://www.ifeed.cc/discover?q=www.qdaily.com/feed.xml"))
-        add(feed("feed-cn-112", "InfoQ 推荐", "https://plink.anyfeeder.com/infoq/recommend", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/infoq/recommend"))
-        add(feed("feed-cn-113", "Deepzz's Blog", "https://deepzz.com/feed", "https://www.ifeed.cc/discover?q=deepzz.com/feed"))
-        add(feed("feed-cn-114", "三联生活周刊", "https://plink.anyfeeder.com/weixin/lifeweek", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/lifeweek"))
-        add(feed("feed-cn-115", "二丫讲梵", "https://wiki.eryajf.net/rss.xml", "https://www.ifeed.cc/discover?q=wiki.eryajf.net/rss.xml"))
-        add(feed("feed-cn-116", "美团技术团队", "https://tech.meituan.com/feed/", "https://www.ifeed.cc/discover?q=tech.meituan.com/feed/"))
-        add(feed("feed-cn-117", "web.dev", "https://web.dev/feed.xml", "https://www.ifeed.cc/discover?q=web.dev/feed.xml"))
-        add(feed("feed-cn-118", "商业 - 财富中文网 - FORTUNEChina.com", "https://plink.anyfeeder.com/fortunechina/shangye", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/fortunechina/shangye"))
-        add(feed("feed-cn-119", "真实故事计划", "https://plink.anyfeeder.com/weixin/zhenshigushi1", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/zhenshigushi1"))
-        add(feed("feed-cn-120", "BAI YUN", "https://baiyun.me/feed", "https://www.ifeed.cc/discover?q=baiyun.me/feed"))
-        add(feed("feed-cn-121", "一天一篇经济学人(双语)", "https://plink.anyfeeder.com/weixin/Economist_fans", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/Economist_fans"))
-        add(feed("feed-cn-122", "路透中文", "https://plink.anyfeeder.com/reuters/cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/reuters/cn"))
-        add(feed("feed-cn-123", "MIT 科技评论 - 本周热榜", "https://plink.anyfeeder.com/mittrchina/hot", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/mittrchina/hot"))
-        add(feed("feed-cn-124", "唐巧的博客", "http://blog.devtang.com/atom.xml", "https://www.ifeed.cc/discover?q=blog.devtang.com/atom.xml"))
-        add(feed("feed-cn-125", "华尔街日报", "https://plink.anyfeeder.com/wsj/cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/wsj/cn"))
-        add(feed("feed-cn-126", "Dan Abramov's Overreacted Blog RSS Feed", "https://overreacted.io/rss.xml", "https://www.ifeed.cc/discover?q=overreacted.io/rss.xml"))
-        add(feed("feed-cn-127", "雷峰网 业界资讯", "https://rsshub.app/leiphone/newsflash", "https://www.ifeed.cc/discover?q=rsshub.app/leiphone/newsflash"))
-        add(feed("feed-cn-128", "哈佛商业评论", "https://plink.anyfeeder.com/weixin/hbrchinese", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/hbrchinese"))
-        add(feed("feed-cn-129", "参考消息", "https://plink.anyfeeder.com/weixin/ckxxwx", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/ckxxwx"))
-        add(feed("feed-cn-130", "Tony Bai", "http://tonybai.com/feed/", "https://www.ifeed.cc/discover?q=tonybai.com/feed/"))
-        add(feed("feed-cn-131", "法广", "https://plink.anyfeeder.com/rfi/cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/rfi/cn"))
-        add(feed("feed-cn-132", "奔跑中的奶酪", "https://www.runningcheese.com/feed", "https://www.ifeed.cc/discover?q=www.runningcheese.com/feed"))
-        add(feed("feed-cn-133", "少数派", "http://sspai.me/feed", "https://www.ifeed.cc/discover?q=sspai.me/feed"))
-        add(feed("feed-cn-134", "elmagnifico", "http://elmagnifico.tech/feed.xml", "https://www.ifeed.cc/discover?q=elmagnifico.tech/feed.xml"))
-        add(feed("feed-cn-135", "BBC", "https://plink.anyfeeder.com/bbc/cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/bbc/cn"))
-        add(feed("feed-cn-136", "财富中文网", "https://plink.anyfeeder.com/fortunechina", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/fortunechina"))
-        add(feed("feed-cn-137", "吴晓波频道", "https://plink.anyfeeder.com/weixin/wuxiaobopd", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/wuxiaobopd"))
-        add(feed("feed-cn-138", "卢昌海的个人主页", "https://www.changhai.org/feed.xml", "https://www.ifeed.cc/discover?q=www.changhai.org/feed.xml"))
-        add(feed("feed-cn-139", "中国日报: 时政", "https://plink.anyfeeder.com/chinadaily/china", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/chinadaily/china"))
-        add(feed("feed-cn-140", "央视新闻", "https://plink.anyfeeder.com/weixin/cctvnewscenter", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/cctvnewscenter"))
-        add(feed("feed-cn-141", "MacTalk", "https://plink.anyfeeder.com/weixin/sagacity-mac", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/sagacity-mac"))
-        add(feed("feed-cn-142", "疯投圈", "https://crazy.capital/feed", "https://www.ifeed.cc/discover?q=crazy.capital/feed"))
-        add(feed("feed-cn-143", "光明日报", "https://plink.anyfeeder.com/guangmingribao", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/guangmingribao"))
-        add(feed("feed-cn-144", "东哥解读电商", "https://plink.anyfeeder.com/weixin/dgjdds", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/dgjdds"))
-        add(feed("feed-cn-145", "财富中文网 / 领导力", "https://plink.anyfeeder.com/fortunechina/lindgaoli", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/fortunechina/lindgaoli"))
-        add(feed("feed-cn-146", "半月谈", "https://plink.anyfeeder.com/weixin/banyuetan-weixin", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/banyuetan-weixin"))
-        add(feed("feed-cn-147", "阑夕", "https://plink.anyfeeder.com/weixin/techread", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/techread"))
-        add(feed("feed-cn-148", "雷峰网", "https://plink.anyfeeder.com/leiphone", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/leiphone"))
-        add(feed("feed-cn-149", "人民日报", "https://plink.anyfeeder.com/people-daily", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/people-daily"))
-        add(feed("feed-cn-150", "有书", "https://plink.anyfeeder.com/weixin/youshucc", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/youshucc"))
-        add(feed("feed-cn-151", "华尔街见闻", "https://plink.anyfeeder.com/weixin/wallstreetcn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/wallstreetcn"))
-        add(feed("feed-cn-152", "码农周刊", "https://rsshub.app/manong-weekly", "https://www.ifeed.cc/discover?q=rsshub.app/manong-weekly"))
-        add(feed("feed-cn-153", "糗事百科", "https://plink.anyfeeder.com/weixin/qiubai2005", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/qiubai2005"))
-        add(feed("feed-cn-154", "超能网", "https://plink.anyfeeder.com/expreview", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/expreview"))
-        add(feed("feed-cn-155", "虎嗅网", "https://plink.anyfeeder.com/weixin/huxiu_com", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/huxiu_com"))
-        add(feed("feed-cn-156", "医学界", "https://plink.anyfeeder.com/weixin/yixuejiezazhi", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/yixuejiezazhi"))
-        add(feed("feed-cn-157", "36氪", "https://plink.anyfeeder.com/36kr", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/36kr"))
-        add(feed("feed-cn-158", "Readhub - 热门话题", "https://plink.anyfeeder.com/readhub/topic", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/readhub/topic"))
-        add(feed("feed-cn-159", "新京报 - 好新闻，无止境", "https://plink.anyfeeder.com/bjnews", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/bjnews"))
-        add(feed("feed-cn-160", "今日关注 - 网易新闻", "https://plink.anyfeeder.com/netease/today", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/netease/today"))
-        add(feed("feed-cn-161", "Engadget 中国", "https://cn.engadget.com/rss.xml", "https://www.ifeed.cc/discover?q=cn.engadget.com/rss.xml"))
-        add(feed("feed-cn-162", "JustPod", "https://justpodnews.com/rss/", "https://www.ifeed.cc/discover?q=justpodnews.com/rss/"))
-        add(feed("feed-cn-163", "前端之巅", "https://plink.anyfeeder.com/weixin/frontshow", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/frontshow"))
-        add(feed("feed-cn-164", "钛媒体：引领未来商业与生活新知", "https://plink.anyfeeder.com/tmtpost", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/tmtpost"))
-        add(feed("feed-cn-165", "果壳网", "https://plink.anyfeeder.com/weixin/Guokr42", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/Guokr42"))
-        add(feed("feed-cn-166", "Readhub / 开发者资讯", "https://plink.anyfeeder.com/readhub/technews", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/readhub/technews"))
-        add(feed("feed-cn-167", "腾讯新闻：国际", "https://plink.anyfeeder.com/qq/news/world", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/qq/news/world"))
-        add(feed("feed-cn-168", "科技 - 财富中文网 - FORTUNEChina.com", "https://plink.anyfeeder.com/fortunechina/keji", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/fortunechina/keji"))
-        add(feed("feed-cn-169", "洞见", "https://plink.anyfeeder.com/weixin/DJ00123987", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/DJ00123987"))
-        add(feed("feed-cn-170", "利维坦", "https://plink.anyfeeder.com/weixin/liweitan2014", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/liweitan2014"))
-        add(feed("feed-cn-171", "第一财经周刊", "https://plink.anyfeeder.com/weixin/CBNweekly2008", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/CBNweekly2008"))
-        add(feed("feed-cn-172", "Readhub / 区块链快讯", "https://plink.anyfeeder.com/readhub/blockchain", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/readhub/blockchain"))
-        add(feed("feed-cn-173", "猫笔刀", "https://plink.anyfeeder.com/weixin/maobidao", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/maobidao"))
-        add(feed("feed-cn-174", "澎湃新闻 - 首页头条", "https://plink.anyfeeder.com/thepaper", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/thepaper"))
-        add(feed("feed-cn-175", "小道消息", "https://plink.anyfeeder.com/weixin/WebNotes", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/WebNotes"))
-        add(feed("feed-cn-176", "香港凤凰周刊", "https://plink.anyfeeder.com/weixin/phoenixweekly", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/phoenixweekly"))
-        add(feed("feed-cn-177", "新浪专栏-创事记", "https://plink.anyfeeder.com/sina/csj", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/sina/csj"))
-        add(feed("feed-cn-178", "爱范儿", "https://plink.anyfeeder.com/ifanr", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/ifanr"))
-        add(feed("feed-cn-179", "叶檀财经", "https://plink.anyfeeder.com/weixin/tancaijing", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/tancaijing"))
-        add(feed("feed-cn-180", "人民日报", "https://plink.anyfeeder.com/weixin/rmrbwx", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/rmrbwx"))
-        add(feed("feed-cn-181", "CSDN", "https://plink.anyfeeder.com/weixin/CSDNnews", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/CSDNnews"))
-        add(feed("feed-cn-182", "喷嚏-70", "https://plink.anyfeeder.com/pentitugua", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/pentitugua"))
-        add(feed("feed-cn-183", "澳大利亚广播公司", "https://plink.anyfeeder.com/abc/cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/abc/cn"))
-        add(feed("feed-cn-184", "Phoenix's island", "https://blog.phoenixlzx.com/atom.xml", "https://www.ifeed.cc/discover?q=blog.phoenixlzx.com/atom.xml"))
-        add(feed("feed-cn-185", "微软研究院AI头条", "https://plink.anyfeeder.com/weixin/MSRAsia", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/MSRAsia"))
-        add(feed("feed-cn-186", "长安街知事", "https://plink.anyfeeder.com/weixin/capitalnews", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/capitalnews"))
-        add(feed("feed-cn-187", "新智元", "https://plink.anyfeeder.com/weixin/AI_era", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/AI_era"))
-        add(feed("feed-cn-188", "搬砖小组", "https://plink.anyfeeder.com/weixin/banzhuanxiaozu", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/banzhuanxiaozu"))
-        add(feed("feed-cn-189", "Engadget", "http://www.engadget.com/rss.xml", "https://www.ifeed.cc/discover?q=www.engadget.com/rss.xml"))
-        add(feed("feed-cn-190", "阳志平的网志", "https://www.yangzhiping.com/feed.xml", "https://www.ifeed.cc/discover?q=www.yangzhiping.com/feed.xml"))
-        add(feed("feed-cn-191", "稚晖君 的 bilibili 动态", "https://rsshub.app/bilibili/user/dynamic/20259914", "https://www.ifeed.cc/discover?q=rsshub.app/bilibili/user/dynamic/20259914"))
-        add(feed("feed-cn-192", "纽约时报中文网 国际纵览", "http://cn.nytimes.com/rss/news.xml", "https://www.ifeed.cc/discover?q=cn.nytimes.com/rss/news.xml"))
-        add(feed("feed-cn-193", "腾讯新闻：国内", "https://plink.anyfeeder.com/qq/news/china", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/qq/news/china"))
-        add(feed("feed-cn-194", "首页头条--人民网", "https://plink.anyfeeder.com/people", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/people"))
-        add(feed("feed-cn-195", "keso怎么看", "https://plink.anyfeeder.com/weixin/kesoview", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/kesoview"))
-        add(feed("feed-cn-196", "全栈应用开发:精益实践", "https://www.phodal.com/blog/feeds/rss/", "https://www.ifeed.cc/discover?q=www.phodal.com/blog/feeds/rss/"))
-        add(feed("feed-cn-197", "饭统戴老板", "https://plink.anyfeeder.com/weixin/worldofboss", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/worldofboss"))
-        add(feed("feed-cn-198", "中国日报: 财经", "https://plink.anyfeeder.com/chinadaily/caijing", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/chinadaily/caijing"))
-        add(feed("feed-cn-199", "棱镜", "https://plink.anyfeeder.com/weixin/lengjing_qqfinance", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/lengjing_qqfinance"))
-        add(feed("feed-cn-200", "侠客岛", "https://plink.anyfeeder.com/weixin/xiake_island", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/xiake_island"))
-        add(feed("feed-cn-201", "人民网-英语新闻", "https://plink.anyfeeder.com/people/english", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/people/english"))
-        add(feed("feed-cn-202", "ImportNew", "https://plink.anyfeeder.com/weixin/importnew", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/importnew"))
-        add(feed("feed-cn-203", "南方周末-新闻", "https://plink.anyfeeder.com/infzm/news", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/infzm/news"))
-        add(feed("feed-cn-204", "Tiny Projects", "https://tinyprojects.dev/feed.xml", "https://www.ifeed.cc/discover?q=tinyprojects.dev/feed.xml"))
-        add(feed("feed-cn-205", "六神磊磊读金庸", "https://plink.anyfeeder.com/weixin/dujinyong6", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/dujinyong6"))
-        add(feed("feed-cn-206", "纽约时报", "https://plink.anyfeeder.com/nytimes/cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/nytimes/cn"))
-        add(feed("feed-cn-207", "新经济100人", "https://plink.anyfeeder.com/weixin/qiyejiagc", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/qiyejiagc"))
-        add(feed("feed-cn-208", "36氪 - 快讯", "https://rsshub.app/36kr/newsflashes", "https://www.ifeed.cc/discover?q=rsshub.app/36kr/newsflashes"))
-        add(feed("feed-cn-209", "财新网", "https://plink.anyfeeder.com/weixin/caixinwang", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/caixinwang"))
-        add(feed("feed-cn-210", "少数派", "https://plink.anyfeeder.com/sspai", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/sspai"))
-        add(feed("feed-cn-211", "科学松鼠会", "https://plink.anyfeeder.com/weixin/SquirrelClub", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/SquirrelClub"))
-        add(feed("feed-cn-212", "解放军报", "https://plink.anyfeeder.com/jiefangjunbao", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jiefangjunbao"))
-        add(feed("feed-cn-213", "喷嚏网-财经风云", "https://plink.anyfeeder.com/dapenti/caijing", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/dapenti/caijing"))
-        add(feed("feed-cn-214", "喷嚏网-铂程斋", "https://plink.anyfeeder.com/dapenti/xilei", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/dapenti/xilei"))
-        add(feed("feed-cn-215", "笨方法学写作", "https://www.cnfeat.com/feed.xml", "https://www.ifeed.cc/discover?q=www.cnfeat.com/feed.xml"))
-        add(feed("feed-cn-216", "Vista看天下", "https://plink.anyfeeder.com/weixin/vistaweek", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/vistaweek"))
-        add(feed("feed-cn-217", "Knowyourself", "https://plink.anyfeeder.com/weixin/knowyourself2015", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/knowyourself2015"))
-        add(feed("feed-cn-218", "腾讯科技", "https://plink.anyfeeder.com/weixin/qqtech", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/qqtech"))
-        add(feed("feed-cn-219", "魔宙", "https://plink.anyfeeder.com/weixin/mzmojo", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/mzmojo"))
-        add(feed("feed-cn-220", "华尔街日报", "https://cn.wsj.com/zh-hans/rss", "https://www.ifeed.cc/discover?q=cn.wsj.com/zh-hans/rss"))
-        add(feed("feed-cn-221", "观止·每日一文", "https://plink.anyfeeder.com/meiriyiwen", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/meiriyiwen"))
-        add(feed("feed-cn-222", "Josh Comeau's blog", "https://www.joshwcomeau.com/rss.xml", "https://www.ifeed.cc/discover?q=www.joshwcomeau.com/rss.xml"))
-        add(feed("feed-cn-223", "脑洞故事板", "https://plink.anyfeeder.com/weixin/ndgs233", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/ndgs233"))
-        add(feed("feed-cn-224", "今日话题 - 雪球", "https://xueqiu.com/hots/topic/rss", "https://www.ifeed.cc/discover?q=xueqiu.com/hots/topic/rss"))
-        add(feed("feed-cn-225", "国家人文历史", "https://plink.anyfeeder.com/weixin/gjrwls", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/gjrwls"))
-        add(feed("feed-cn-226", "科技美学", "https://plink.anyfeeder.com/weixin/kejimx", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/kejimx"))
-        add(feed("feed-cn-227", "毛有话说", "https://plink.anyfeeder.com/weixin/mao-talk", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/mao-talk"))
-        add(feed("feed-cn-228", "环球科学", "https://plink.anyfeeder.com/weixin/ScientificAmerican", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/ScientificAmerican"))
-        add(feed("feed-cn-229", "BBC 英语教学", "https://plink.anyfeeder.com/bbc/learningenglish", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/bbc/learningenglish"))
-        add(feed("feed-cn-230", "数字尾巴 - 首页", "https://plink.anyfeeder.com/dgtle", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/dgtle"))
-        add(feed("feed-cn-231", "经济观察网", "https://plink.anyfeeder.com/eeo", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/eeo"))
-        add(feed("feed-cn-232", "环球时报", "https://plink.anyfeeder.com/weixin/hqsbwx", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/hqsbwx"))
-        add(feed("feed-cn-233", "端传媒 / 深度", "https://plink.anyfeeder.com/initium/feature", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/initium/feature"))
-        add(feed("feed-cn-234", "FreeBuf网络安全行业门户", "https://plink.anyfeeder.com/freebuf", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/freebuf"))
-        add(feed("feed-cn-235", "铁血军事", "https://plink.anyfeeder.com/weixin/tiexuejunshi", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/tiexuejunshi"))
-        add(feed("feed-cn-236", "德林社", "https://plink.anyfeeder.com/weixin/delinshe", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/delinshe"))
-        add(feed("feed-cn-237", "软餐 - 新鲜软件资讯", "https://plink.anyfeeder.com/ruancan", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/ruancan"))
-        add(feed("feed-cn-238", "人民网", "https://plink.anyfeeder.com/weixin/people_rmw", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/people_rmw"))
-        add(feed("feed-cn-239", "读小库", "https://plink.anyfeeder.com/weixin/duxiaoku666", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/duxiaoku666"))
-        add(feed("feed-cn-240", "纽约时报双语版", "https://plink.anyfeeder.com/nytimes/dual", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/nytimes/dual"))
-        add(feed("feed-cn-241", "Posts on 煎鱼", "https://eddycjy.com/posts/index.xml", "https://www.ifeed.cc/discover?q=eddycjy.com/posts/index.xml"))
-        add(feed("feed-cn-242", "中国日报: 专栏", "https://plink.anyfeeder.com/chinadaily/column", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/chinadaily/column"))
-        add(feed("feed-cn-243", "唐书房", "https://plink.anyfeeder.com/weixin/clouds70", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/clouds70"))
-        add(feed("feed-cn-244", "涛叔", "https://taoshu.in/feed.xml", "https://www.ifeed.cc/discover?q=taoshu.in/feed.xml"))
-        add(feed("feed-cn-245", "地球知识局", "https://plink.anyfeeder.com/weixin/diqiuzhishiju", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/diqiuzhishiju"))
-        add(feed("feed-cn-246", "人民网-国内新闻", "https://plink.anyfeeder.com/people/politics", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/people/politics"))
-        add(feed("feed-cn-247", "头条 - 求是网", "https://plink.anyfeeder.com/qstheory", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/qstheory"))
-        add(feed("feed-cn-248", "西秦公子", "https://www.ixiqin.com/feed/", "https://www.ifeed.cc/discover?q=www.ixiqin.com/feed/"))
-        add(feed("feed-cn-249", "极客公园", "https://plink.anyfeeder.com/geekpark", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/geekpark"))
-        add(feed("feed-cn-250", "理想岛", "https://plink.anyfeeder.com/weixin/lixiangdao002", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/lixiangdao002"))
-        add(feed("feed-cn-251", "Linux 中国◆开源社区", "https://plink.anyfeeder.com/linux.cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/linux.cn"))
-        add(feed("feed-cn-252", "单读", "https://plink.anyfeeder.com/weixin/dandureading", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/dandureading"))
-        add(feed("feed-cn-253", "理想生活实验室", "https://plink.anyfeeder.com/toodaylab", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/toodaylab"))
-        add(feed("feed-cn-254", "新华网", "https://plink.anyfeeder.com/weixin/newsxinhua", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/newsxinhua"))
-        add(feed("feed-cn-255", "MOOC", "https://plink.anyfeeder.com/weixin/mooc", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/mooc"))
-        add(feed("feed-cn-256", "SBS 中文", "https://plink.anyfeeder.com/sbs/chinese", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/sbs/chinese"))
-        add(feed("feed-cn-257", "人人都是产品经理", "https://plink.anyfeeder.com/weixin/woshipm", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/woshipm"))
-        add(feed("feed-cn-258", "界面", "https://plink.anyfeeder.com/weixin/wowjiemian", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/wowjiemian"))
-        add(feed("feed-cn-259", "钛媒体：引领未来商业与生活新知", "https://www.tmtpost.com/feed", "https://www.ifeed.cc/discover?q=www.tmtpost.com/feed"))
-        add(feed("feed-cn-260", "中国国家地理", "https://plink.anyfeeder.com/weixin/dili360", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/dili360"))
-        add(feed("feed-cn-261", "Readhub - 每日早报", "https://plink.anyfeeder.com/readhub/daily", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/readhub/daily"))
-        add(feed("feed-cn-262", "界面新闻: 商业", "https://plink.anyfeeder.com/jiemian/business", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jiemian/business"))
-        add(feed("feed-cn-263", "小明明s à domicile", "https://www.dongwm.com/atom.xml", "https://www.ifeed.cc/discover?q=www.dongwm.com/atom.xml"))
-        add(feed("feed-cn-264", "YouTube英语精选 的 bilibili 动态", "https://rsshub.app/bilibili/user/dynamic/483301783", "https://www.ifeed.cc/discover?q=rsshub.app/bilibili/user/dynamic/483301783"))
-        add(feed("feed-cn-265", "央视财经", "https://plink.anyfeeder.com/weixin/cctvyscj", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/cctvyscj"))
-        add(feed("feed-cn-266", "小胡子哥的个人网站", "http://www.barretlee.com/rss2.xml", "https://www.ifeed.cc/discover?q=www.barretlee.com/rss2.xml"))
-        add(feed("feed-cn-267", "新世相", "https://plink.anyfeeder.com/weixin/thefair2", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/thefair2"))
-        add(feed("feed-cn-268", "猎云网", "https://plink.anyfeeder.com/lieyunwang", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/lieyunwang"))
-        add(feed("feed-cn-269", "新浪体育", "https://plink.anyfeeder.com/weixin/sports_sina", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/sports_sina"))
-        add(feed("feed-cn-270", "美股研究社", "https://plink.anyfeeder.com/weixin/meigushe", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/meigushe"))
-        add(feed("feed-cn-271", "小球飞鱼", "https://mantyke.icu/index.xml", "https://www.ifeed.cc/discover?q=mantyke.icu/index.xml"))
-        add(feed("feed-cn-272", "维基百科优良条目供稿", "https://zh.wikipedia.org/w/api.php?action=featuredfeed&feed=good&feedformat=atom", "https://www.ifeed.cc/discover?q=zh.wikipedia.org/w/api.php?action=featuredfeed&feed=good&feedformat=atom"))
-        add(feed("feed-cn-273", "译言", "https://plink.anyfeeder.com/weixin/yeeyancom", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/yeeyancom"))
-        add(feed("feed-cn-274", "触乐", "http://www.chuapp.com/feed", "https://www.ifeed.cc/discover?q=www.chuapp.com/feed"))
-        add(feed("feed-cn-275", "caoz的梦呓", "https://plink.anyfeeder.com/weixin/caozsay", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/caozsay"))
-        add(feed("feed-cn-276", "新财富", "https://plink.anyfeeder.com/weixin/newfortune", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/newfortune"))
-        add(feed("feed-cn-277", "21世纪经济报道", "https://plink.anyfeeder.com/weixin/jjbd21", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/jjbd21"))
-        add(feed("feed-cn-278", "王登科-DK博客", "https://greatdk.com/feed", "https://www.ifeed.cc/discover?q=greatdk.com/feed"))
-        add(feed("feed-cn-279", "DBA Notes", "http://dbanotes.net/feed", "https://www.ifeed.cc/discover?q=dbanotes.net/feed"))
-        add(feed("feed-cn-280", "槽边往事", "https://plink.anyfeeder.com/weixin/bitsea", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/bitsea"))
-        add(feed("feed-cn-281", "澎湃新闻", "https://plink.anyfeeder.com/weixin/thepapernews", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/thepapernews"))
-        add(feed("feed-cn-282", "Anyway.FM 设计杂谈", "https://anyway.fm/rss.xml", "https://www.ifeed.cc/discover?q=anyway.fm/rss.xml"))
-        add(feed("feed-cn-283", "笔记侠", "https://plink.anyfeeder.com/weixin/Notesman", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/Notesman"))
-        add(feed("feed-cn-284", "物种日历", "https://plink.anyfeeder.com/weixin/guokrpac", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/guokrpac"))
-        add(feed("feed-cn-285", "X博士", "https://plink.anyfeeder.com/weixin/doctorx666", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/doctorx666"))
-        add(feed("feed-cn-286", "人民网-国际新闻", "https://plink.anyfeeder.com/people/world", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/people/world"))
-        add(feed("feed-cn-287", "经济学人", "https://plink.anyfeeder.com/weixin/theeconomist", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/theeconomist"))
-        add(feed("feed-cn-288", "知乎热榜", "https://plink.anyfeeder.com/zhihu/hotlist", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/zhihu/hotlist"))
-        add(feed("feed-cn-289", "张佳玮写字的地方", "https://plink.anyfeeder.com/weixin/zhangjiawei_1983", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/zhangjiawei_1983"))
-        add(feed("feed-cn-290", "南方周末", "https://plink.anyfeeder.com/weixin/nanfangzhoumo", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/nanfangzhoumo"))
-        add(feed("feed-cn-291", "三节课", "https://plink.anyfeeder.com/weixin/sanjieke01", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/sanjieke01"))
-        add(feed("feed-cn-292", "أخبار - آخر أخبار اليوم   الجزيرة نت", "https://plink.anyfeeder.com/aljazeera/news", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/aljazeera/news"))
-        add(feed("feed-cn-293", "虎嗅", "https://plink.anyfeeder.com/huxiu", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/huxiu"))
-        add(feed("feed-cn-294", "界面新闻: 新闻", "https://plink.anyfeeder.com/jiemian/news", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jiemian/news"))
-        add(feed("feed-cn-295", "阿里云盘发布频道 - Telegram Channel", "http://rsshub.app/telegram/channel/shareAliyun", "https://www.ifeed.cc/discover?q=rsshub.app/telegram/channel/shareAliyun"))
-        add(feed("feed-cn-296", "人人都是产品经理", "https://www.woshipm.com/feed", "https://www.ifeed.cc/discover?q=www.woshipm.com/feed"))
-        add(feed("feed-cn-297", "中国日报: 资讯", "https://plink.anyfeeder.com/chinadaily/world", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/chinadaily/world"))
-        add(feed("feed-cn-298", "简书首页", "https://plink.anyfeeder.com/jianshu/home", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jianshu/home"))
-        add(feed("feed-cn-299", "cnBeta", "https://plink.anyfeeder.com/cnbeta", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/cnbeta"))
-        add(feed("feed-cn-300", "经济日报", "https://plink.anyfeeder.com/jingjiribao", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jingjiribao"))
-        add(feed("feed-cn-301", "热门文章 - 日榜 - 人人都是产品经理", "https://plink.anyfeeder.com/woshipm/popular", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/woshipm/popular"))
-        add(feed("feed-cn-302", "Bing每日壁纸", "https://rsshub.app/bing", "https://www.ifeed.cc/discover?q=rsshub.app/bing"))
-        add(feed("feed-cn-303", "V2EX - 技术", "https://www.v2ex.com/feed/tab/tech.xml", "https://www.ifeed.cc/discover?q=www.v2ex.com/feed/tab/tech.xml"))
-        add(feed("feed-cn-304", "果壳网 科学人", "https://plink.anyfeeder.com/guokr/scientific", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/guokr/scientific"))
-        add(feed("feed-cn-305", "新京报书评周刊", "https://plink.anyfeeder.com/weixin/ibookreview", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/ibookreview"))
-        add(feed("feed-cn-306", "机核", "https://plink.anyfeeder.com/gcores", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/gcores"))
-        add(feed("feed-cn-307", "LinkedIn 领英", "https://plink.anyfeeder.com/weixin/LinkedIn-China", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/LinkedIn-China"))
-        add(feed("feed-cn-308", "豆瓣最受欢迎的书评", "https://www.douban.com/feed/review/book", "https://www.ifeed.cc/discover?q=www.douban.com/feed/review/book"))
-        add(feed("feed-cn-309", "虹膜", "https://plink.anyfeeder.com/weixin/IrisMagazine", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/IrisMagazine"))
-        add(feed("feed-cn-310", "贼拉正经的技术博客", "https://stackoverflow.wiki/blog/rss.xml", "https://www.ifeed.cc/discover?q=stackoverflow.wiki/blog/rss.xml"))
-        add(feed("feed-cn-311", "雪球", "https://plink.anyfeeder.com/weixin/xueqiujinghua", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/xueqiujinghua"))
-        add(feed("feed-cn-312", "南方周末-推荐", "https://plink.anyfeeder.com/infzm/recommends", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/infzm/recommends"))
-        add(feed("feed-cn-313", "月光博客", "http://feed.williamlong.info/", "https://www.ifeed.cc/discover?q=feed.williamlong.info/"))
-        add(feed("feed-cn-314", "人物", "https://plink.anyfeeder.com/weixin/renwumag1980", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/renwumag1980"))
-        add(feed("feed-cn-315", "连岳", "https://plink.anyfeeder.com/weixin/ilianyue", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/ilianyue"))
-        add(feed("feed-cn-316", "Anthony Fu", "https://antfu.me/feed.xml", "https://www.ifeed.cc/discover?q=antfu.me/feed.xml"))
-        add(feed("feed-cn-317", "架构师之路", "https://plink.anyfeeder.com/weixin/gh_10a6b96351a9", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/gh_10a6b96351a9"))
-        add(feed("feed-cn-318", "研究 - 财富中文网 - FORTUNEChina.com", "https://plink.anyfeeder.com/fortunechina/report", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/fortunechina/report"))
-        add(feed("feed-cn-319", "福布斯", "https://plink.anyfeeder.com/weixin/forbes_china", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/forbes_china"))
-        add(feed("feed-cn-320", "看理想", "https://plink.anyfeeder.com/weixin/ikanlixiang", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/ikanlixiang"))
-        add(feed("feed-cn-321", "中国企业家杂志", "https://plink.anyfeeder.com/weixin/iceo-com-cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/iceo-com-cn"))
-        add(feed("feed-cn-322", "抽屉新热榜", "https://plink.anyfeeder.com/chouti/hot", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/chouti/hot"))
-        add(feed("feed-cn-323", "只读", "https://www.rdonly.com/?feed=rss2", "https://www.ifeed.cc/discover?q=www.rdonly.com/?feed=rss2"))
-        add(feed("feed-cn-324", "优设-UISDC", "http://www.uisdc.com/feed", "https://www.ifeed.cc/discover?q=www.uisdc.com/feed"))
-        add(feed("feed-cn-325", "南都周刊", "https://plink.anyfeeder.com/weixin/nbweekly", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/nbweekly"))
-        add(feed("feed-cn-326", "简书", "https://plink.anyfeeder.com/weixin/jianshuio", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/jianshuio"))
-        add(feed("feed-cn-327", "4K影视屋(分屋）-蓝光无损电影 - Telegram Channel", "https://rsshub.app/telegram/channel/dianying4K", "https://www.ifeed.cc/discover?q=rsshub.app/telegram/channel/dianying4K"))
-        add(feed("feed-cn-328", "刘润", "https://plink.anyfeeder.com/weixin/runliu-pub", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/runliu-pub"))
-        add(feed("feed-cn-329", "经济观察报", "https://plink.anyfeeder.com/weixin/eeo-com-cn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/eeo-com-cn"))
-        add(feed("feed-cn-330", "丁香医生", "https://plink.anyfeeder.com/weixin/DingXiangYiSheng", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/DingXiangYiSheng"))
-        add(feed("feed-cn-331", "品玩", "https://plink.anyfeeder.com/pingwest", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/pingwest"))
-        add(feed("feed-cn-332", "小众软件", "https://plink.anyfeeder.com/appinn", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/appinn"))
-        add(feed("feed-cn-333", "煎蛋", "https://plink.anyfeeder.com/jiandan", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jiandan"))
-        add(feed("feed-cn-334", "丁香妈妈", "https://plink.anyfeeder.com/weixin/DingXiangMaMi", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/DingXiangMaMi"))
-        add(feed("feed-cn-335", "历史研习社", "https://plink.anyfeeder.com/weixin/mingqinghistory", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/weixin/mingqinghistory"))
-        add(feed("feed-cn-336", "简书: 热门", "https://plink.anyfeeder.com/jianshu/trending/weekly", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jianshu/trending/weekly"))
-        add(feed("feed-cn-337", "界面新闻: 财经", "https://plink.anyfeeder.com/jiemian/finance", "https://www.ifeed.cc/discover?q=plink.anyfeeder.com/jiemian/finance"))
-        add(podcast("feed-pod-001", "卫诗婕｜商业漫谈Jane's talk", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/6627fda4b56459544087d86a", "https://www.ifeed.cc/discover?q=rsshub.bestblogs.dev/xiaoyuzhou/podcast/6627fda4b56459544087d86a", "科技商业访谈"))
-        add(podcast("feed-pod-002", "张小珺Jùn｜商业访谈录", "https://feed.xyzfm.space/dk4yh3pkpjp3", "https://www.ifeed.cc/discover?q=feed.xyzfm.space/dk4yh3pkpjp3", "商业 / 科技 / 人物访谈"))
-        add(podcast("feed-pod-003", "晚点聊 LateTalk", "https://feeds.fireside.fm/latetalk/rss", "https://www.ifeed.cc/discover?q=feeds.fireside.fm/latetalk/rss", "科技产业 / 商业"))
-        add(podcast("feed-pod-004", "硅谷101", "https://feeds.fireside.fm/sv101/rss", "https://www.ifeed.cc/discover?q=feeds.fireside.fm/sv101/rss", "AI / 科技 / 硅谷"))
-        add(podcast("feed-pod-005", "42章经", "https://feed.xyzfm.space/evgg6xle9rdc", "https://www.ifeed.cc/discover?q=feed.xyzfm.space/evgg6xle9rdc", "创业 / 投资 / 科技"))
-        add(podcast("feed-pod-006", "起朱楼宴宾客", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/65253bf350cf691d245b29aa", "https://www.ifeed.cc/discover?q=rsshub.bestblogs.dev/xiaoyuzhou/podcast/65253bf350cf691d245b29aa", "金融 / 投资 / 宏观"))
-        add(podcast("feed-pod-007", "投资实战派", "https://feed.xyzfm.space/rgnq4rbx9tpv", "https://www.ifeed.cc/discover?q=feed.xyzfm.space/rgnq4rbx9tpv", "投资 / 公司研究"))
-        add(podcast("feed-pod-008", "三点下班", "https://feed.xyzfm.space/tlel9j4tg3eu", "https://www.ifeed.cc/discover?q=feed.xyzfm.space/tlel9j4tg3eu", "投资 / 市场观察"))
-        add(podcast("feed-pod-009", "得意忘形", "https://feed.xyzfm.space/klaak6nmc3ux", "https://www.ifeed.cc/discover?q=feed.xyzfm.space/klaak6nmc3ux", "个人成长 / 生活方式"))
-        add(podcast("feed-pod-010", "HBR IdeaCast", "https://feeds.harvardbusiness.org/harvardbusiness/ideacast", "https://www.ifeed.cc/discover?q=feeds.harvardbusiness.org/harvardbusiness/ideacast", "管理 / 商业"))
-        add(podcast("feed-pod-011", "EconTalk", "https://feeds.simplecast.com/wgl4xEgL", "https://www.ifeed.cc/discover?q=feeds.simplecast.com/wgl4xEgL", "经济学 / 公共议题"))
-        add(podcast("feed-pod-012", "Masters in Business", "https://feeds.bloomberg.fm/BLM2009837476", "https://www.ifeed.cc/discover?q=feeds.bloomberg.fm/BLM2009837476", "投资 / 金融访谈"))
-        add(podcast("feed-pod-013", "TED Business", "https://feeds.feedburner.com/TEDBusiness", "https://www.ifeed.cc/discover?q=feeds.feedburner.com/TEDBusiness", "商业 / 领导力"))
-        add(podcast("feed-pod-014", "Money Talks from The Economist", "https://feeds.acast.com/public/shows/637e33dd7c20e40011ad684e", "https://www.ifeed.cc/discover?q=feeds.acast.com/public/shows/637e33dd7c20e40011ad684e", "金融 / 全球经济"))
-        add(podcast("feed-pod-015", "Slate Money", "https://feeds.megaphone.fm/slate-money", "https://www.ifeed.cc/discover?q=feeds.megaphone.fm/slate-money", "商业 / 金融新闻"))
-        add(podcast("feed-pod-016", "TED Radio Hour", "https://feeds.npr.org/510298/podcast.xml", "https://www.ifeed.cc/discover?q=feeds.npr.org/510298/podcast.xml", "科技 / 社会 / 通识"))
-        add(podcast("feed-pod-017", "Stuff To Blow Your Mind", "https://omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/6EA152C0-9E3A-45DE-8672-AE2F0056B113/D8936746-9E22-4DBA-B762-AE2F0056B126/podcast.rss", "https://www.ifeed.cc/discover?q=omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/6EA152C0-9E3A-45DE-8672-AE2F0056B113/D8936746-9E22-4DBA-B762-AE2F0056B126/podcast.rss", "科学 / 通识"))
+    private const val REPO_PAGE = "https://github.com/zerahchu/rsslist"
+
+    private data class RawFeed(
+        val title: String,
+        val url: String,
+        val pageUrl: String,
+    )
+
+    private fun f(title: String, url: String, pageUrl: String = REPO_PAGE): RawFeed =
+        RawFeed(title, url, pageUrl)
+
+    private fun chunk(
+        idPrefix: String,
+        lang: String,
+        group: String,
+        items: List<RawFeed>,
+    ): List<IndexEntry> = items.mapIndexed { index, item ->
+        IndexEntry(
+            id = "$idPrefix-${index + 1}",
+            category = IndexCategory.FEED,
+            title = item.title,
+            summary = "$lang · $group RSS 订阅源",
+            url = item.url,
+            pageUrl = item.pageUrl,
+            count = group,
+            badge = lang,
+            copyPrimary = true,
+            warning = proxyWarning(item.url),
+        )
     }
 
-    private fun feed(
-        id: String,
-        title: String,
-        url: String,
-        pageUrl: String,
-    ): IndexEntry = IndexEntry(
-        id = id,
-        category = IndexCategory.FEED,
-        title = title,
-        summary = "中文区优质 RSS 源 · ifeed 订阅人数榜单",
-        url = url,
-        pageUrl = pageUrl.ifBlank { null },
-        count = "中文区",
-        badge = "RSS",
-        copyPrimary = true,
-        warning = proxyWarning(url),
-    )
-
-    private fun podcast(
-        id: String,
-        title: String,
-        url: String,
-        pageUrl: String,
-        category: String,
-    ): IndexEntry = IndexEntry(
-        id = id,
-        category = IndexCategory.FEED,
-        title = title,
-        summary = "播客 RSS 源 · $category",
-        url = url,
-        pageUrl = pageUrl.ifBlank { null },
-        count = "播客",
-        badge = "播客",
-        copyPrimary = true,
-        warning = proxyWarning(url),
-    )
-
-    private fun proxyWarning(url: String): String? =
-        if (url.contains("plink.anyfeeder.com") || url.contains("rsshub.app"))
-            "公共 RSSHub 地址可能限流或失效；订阅失败时可换用其他来源。"
+    private fun proxyWarning(url: String): String? {
+        val host = url.substringAfter("://").substringBefore('/').lowercase()
+        return if (host.contains("rsshub.") || host == "plink.anyfeeder.com" || host == "feedx.net")
+            "公共 RSSHub 或代理地址可能限流或失效；订阅失败时可换用其他来源。"
         else null
+    }
+
+    private fun chunk01(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bbs-01",
+        lang = "中文",
+        group = "论坛",
+        items = listOf(
+            f("『瀚思彼岸』» 智能家居技术论坛 - 『HomeAssistant』综合讨论区", "https://bbs.hassbian.com/forum.php?mod=rss&fid=38", "https://bbs.hassbian.com/forum-38-1.html"),
+            f("虫部落", "https://www.chongbuluo.com/forum.php?mod=rss", "https://www.chongbuluo.com/forum.php"),
+            f("恩山无线论坛 - 智能家庭网络设备(监控,音箱,无线,传感器,开关,照明等)", "https://www.right.com.cn/forum/forum.php?mod=rss&fid=287", "https://www.right.com.cn/forum/forum-287-1.html"),
+            f("恩山无线论坛 - NAS、OSS、网盘等网络存储相关", "https://www.right.com.cn/forum/forum.php?mod=rss&fid=73", "https://www.right.com.cn/forum/forum-73-1.html"),
+            f("恩山无线论坛 - OPENWRT专版", "https://www.right.com.cn/forum/forum.php?mod=rss&fid=72", "https://www.right.com.cn/forum/forum-72-1.html"),
+            f("十大热门话题", "https://www.newsmth.net/nForum/rss/topten", "http://www.newsmth.net/nForum"),
+            f("通信人家园 - 技术综合版块", "https://www.txrjy.com/forum.php?mod=rss&fid=11", "https://www.txrjy.com/forum.php?mod=forumdisplay&fid=11"),
+            f("吾爱破解 - 52pojie.cn - 『精品软件区』", "https://www.52pojie.cn/forum.php?mod=rss&fid=16", "https://www.52pojie.cn/forum-16-1.html"),
+            f("V2EX", "https://www.v2ex.com/index.xml", "https://www.v2ex.com/"),
+        ),
+    )
+
+    private fun chunk02(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-01",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("[米随随] s5s5", "https://s5s5.me/feed/", "https://s5s5.me/"),
+            f("/home/rook1e", "https://rook1e.com/feed.xml", "https://rook1e.com/"),
+            f("0x01 byte", "https://1byte.io/rss.xml", "https://1byte.io/articles/"),
+            f("0X8", "https://unixetc.com/index.xml", "https://0x8.net/"),
+            f("0xd00 网络安全攻防博客", "https://blog.0xd00.com/rss.xml", "https://blog.0xd00.com/"),
+            f("1nan", "https://yinan.me/atom.xml", "https://yinan.me/"),
+            f("13 報", "https://www.ethanhuang13.com/feed", "https://www.ethanhuang13.com/"),
+            f("251 的魔法实验室", "https://blog.251.sh/feed/", "https://blog.251.sh/"),
+            f("𝟞𝟙𝟡'𝕤 𝔹𝕃𝕆𝔾", "https://66619.eu.org/feed/", "https://66619.eu.org/"),
+            f("阿呆日记", "https://dai.ge/feed/", "https://dai.ge/"),
+            f("阿锋的小宇宙", "https://feng.pub/feed", "https://feng.pub/"),
+            f("阿猫的博客", "https://ameow.xyz/feed.xml", "https://ameow.xyz/"),
+            f("阿掖山·博客", "https://blog.mountaye.com/feed.xml", "https://blog.mountaye.com/"),
+            f("阿猪的博客", "https://yfzhu.cn/rss2.xml", "https://yfzhu.cn/"),
+            f("白板报", "http://www.wangpei.net/feed/", "https://wangpei.net/"),
+            f("白菜", "https://blog.baicai.me/index.xml", "https://blog.baicai.me/"),
+            f("白丁轶事", "https://fmoran.me/feed/", "https://www.moranfong.com/"),
+            f("白宦成", "https://www.ixiqin.com/feed/", "https://www.ixiqin.com/"),
+            f("白熊阿丸的小屋", "https://blog.bxaw.name/feed/", "https://blog.bxaw.name/"),
+            f("白云苍狗", "https://www.imalun.com/atom.xml", "https://www.imalun.com/"),
+            f("宝硕博客", "https://blog.baoshuo.ren/atom.xml", "https://blog.baoshuo.ren/"),
+            f("保罗的小宇宙", "https://paugram.com/feed", "https://paugram.com/"),
+            f("笨蛋屋", "http://umi.im/index.xml", "https://umi.im/"),
+            f("笨方法学写作", "https://www.cnfeat.com/feed.xml", "https://cnfeat.com/"),
+            f("编程沉思录", "https://www.cyhone.com/atom.xml", "https://www.cyhone.com/"),
+            f("冰屋", "https://blog.millya.top/feed/", "https://blog.millya.top/"),
+            f("波普", "https://booop.net/feed/", "https://booop.net/"),
+            f("菠萝油与天光墟", "https://ramsayleung.github.io/zh/index.xml", "https://ramsayleung.github.io/zh/"),
+            f("不死鸟 - 分享为王官网", "https://iui.su/feed/", "https://iui.su/"),
+            f("不吐不快", "https://mianao.info/atom.xml", "https://mianao.info/"),
+            f("步步走", "https://bubuzou.com/atom.xml", "https://bubuzou.com/"),
+            f("步丈九州的博客", "https://www.buzhangjiuzhou.com/index.php/feed/", "https://www.buzhangjiuzhou.com/"),
+            f("苍穹の下", "https://www.blueskyxn.com/feed/", "https://www.blueskyxn.com/"),
+            f("曹艺瀚的个人网站", "https://www.caoyihan.com/atom.xml", "https://caoyihan.com/"),
+            f("槽边往事", "https://www.hecaitou.com/feeds/posts/default", "https://www.hecaitou.com/"),
+            f("草梅友仁的博客", "https://blog.cmyr.ltd/atom.xml", "https://blog.cmyr.ltd/"),
+            f("叉息的空中咖啡馆", "https://www.xchere.fun/atom.xml", "https://www.xchere.fun/"),
+            f("柴郡猫", "https://www.cheshirex.com/feed", "https://www.cheshirex.com/"),
+            f("唱诗班 | 景知行的博客", "https://changshiban.com/index.xml", "https://changshiban.com/"),
+            f("超牛链AI 个人博客", "https://www.chaoniulian.com/rss/", "https://www.chaoniulian.com/"),
+            f("潮流周刊", "https://weekly.tw93.fun/rss.xml", "https://weekly.tw93.fun/"),
+            f("扯氮集", "http://weiwuhui.com/feed", "http://weiwuhui.com/"),
+            f("沉舟侧畔 Blog", "https://springwood.me/feed/"),
+            f("陈仓颉", "https://imzm.im/feed", "https://imzm.im/"),
+            f("陈沙克日志", "https://chenshake.com/feed.xml", "https://www.chenshake.com/"),
+            f("程沛权 - 养了三只猫", "https://chengpeiquan.com/feed/", "https://chengpeiquan.com/"),
+            f("澄沨的漫游茶记", "https://champhoon.xyz/atom.xml", "https://champhoon.xyz/"),
+            f("橙树志 ｜ citydatum", "https://citydatum.cn/feed", "https://citydatum.cn/"),
+            f("初之音", "https://www.himiku.com/feed", "https://www.himiku.com/"),
+            f("楚天乐的全栈之路", "https://blog.shyclouds.net/feed/", "https://blog.shyclouds.net/"),
+            f("从百草园到三味书屋", "https://youngforever.tech/index.xml", "https://youngforever.tech/"),
+            f("崔鹏飞的Blog", "https://cuipengfei.me/atom.xml", "https://cuipengfei.is-a.dev/"),
+            f("带鱼博客", "https://blog.beltfish.cn/feed/", "https://blog.beltfish.cn/"),
+            f("戴兜的小屋", "https://daidr.me/feed", "https://daidr.me/"),
+            f("戴铭的博客 - 星光社", "https://ming1016.github.io/atom.xml", "https://starming.com/"),
+            f("当下", "https://blog.fueis.com/feed", "http://blog.fueis.com/"),
+            f("第七星尘的独立博客", "https://blog.star7th.com/feed", "https://blog.star7th.com/"),
+            f("丁爸 情报分析师的工具箱", "https://wechat2rss.xlab.app/feed/4fad165589ac854de97e576a6dbcfbd8b9f75320.xml", "https://wechat2rss.xlab.app/feed/4fad165589ac854de97e576a6dbcfbd8b9f75320.xml"),
+            f("东东's Blog", "https://blog.yasking.org/atom.xml", "https://blog.yasking.org/"),
+            f("东评西就", "https://dongjunke.cn/atom.xml", "https://dongjunke.cn/"),
+            f("独立开发沉思录", "https://www.hackthinking.com/index.xml", "https://www.hackthinking.com/"),
+            f("杜老师说", "https://dusays.com/atom.xml", "https://dusays.com/"),
+            f("多多先生的网站", "https://www.haha.ai/rss/feed.xml", "https://haha.ai/"),
+            f("二歪同学", "https://blog.waistu.com/rss.xml", "https://blog.waistu.com/"),
+            f("范明明", "https://www.fanmingming.com/feed/", "https://www.fanmingming.com/"),
+            f("飞刀博客", "https://www.feidaoboke.com/feed.php", "https://www.feidaoboke.com/"),
+            f("飞飞爱折腾 - 宋飞的个人网站", "https://songfei.org/index.xml", "https://songfei.org/"),
+            f("飞觞醉月", "https://oheng.com/feed/", "https://oheng.com/"),
+            f("飞絮落叶雪", "https://www.mrhe.net/feed", "https://www.mrhe.net/"),
+            f("枫言枫语", "https://justinyan.me/feed", "https://justinyan.me/"),
+            f("疯投圈", "https://crazy.capital/feed", "https://crazy.capital/"),
+            f("冯兄话吉", "https://fengmengzhao.github.io/feed.xml", "http://fengmengzhao.github.io/"),
+            f("浮生笔记", "https://www.dennisthink.com/index.xml", "https://www.dennisthink.com/"),
+            f("高金的博客", "https://igaojin.me/atom.xml", "https://igaojin.me/"),
+            f("个人工作记录", "https://retire50blog.wang/feed", "https://retire50blog.wang/"),
+            f("孤岛客", "https://www.huangjiwei.com/blog/?feed=rss2", "https://www.huangjiwei.com/blog"),
+            f("硅上观道・我的个人技术博客", "https://www.changsun.work/atom.xml", "https://www.changsun.work/"),
+            f("郭晓力'Blog", "https://guoxiaoli.com/feed.php", "https://guoxiaoli.com/"),
+            f("国光", "https://www.sqlsec.com/atom.xml", "https://www.sqlsec.com/"),
+            f("海布里天井", "https://blog.feimind.xyz/feed", "https://blog.feimind.xyz/"),
+        ),
+    )
+
+    private fun chunk03(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-02",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("涵哲子居", "https://blog.afingpo.top/rss.xml", "https://blog.afingpo.top/"),
+            f("寒九", "https://www.hhao.wang/feed", "https://www.hhao.wang/"),
+            f("韩小韩博客", "https://www.vvhan.com/rss.xml", "https://www.vvhan.com/"),
+            f("汉洋滔天", "https://hanyang.wtf/feed", "https://hanyang.wtf/"),
+            f("赫赫文王", "https://kqh.me/index.xml", "https://kqh.me/"),
+            f("黑·白", "http://blog.xiayf.cn/feeds/rss.xml"),
+            f("黑羽的个人博客", "https://blog.thetbw.xyz/atom.xml", "https://blog.thetbw.xyz/"),
+            f("虹墨空间站", "https://www.imaegoo.com/atom.xml", "https://www.imaegoo.com/"),
+            f("虹线", "https://1q43.blog/feed/", "https://1q43.blog/"),
+            f("侯锐的思考与分享", "https://www.nosuchfield.com/atom.xml", "https://www.nosuchfield.com/"),
+            f("后端技术杂谈", "https://www.rowkey.cn/atom.xml", "https://www.rowkey.cn/"),
+            f("胡方运的博客", "https://hufangyun.com/atom.xml", "https://hufangyun.com/"),
+            f("胡说", "https://blog.zhangyingwei.com/index.xml"),
+            f("胡涂说", "https://hutusi.com/feed.xml", "https://hutusi.com/"),
+            f("互航飞", "https://www.huhangfei.com/feed/"),
+            f("瓠樽", "https://blog.dylanwu.space/feed.xml", "https://blog.dylanwu.space/"),
+            f("花叔", "https://wechat2rss.bestblogs.dev/feed/ed3e181242a4622709081439d802523ecf7b78f2.xml", "https://wechat2rss.bestblogs.dev/feed/ed3e181242a4622709081439d802523ecf7b78f2.xml"),
+            f("花束渲染", "https://bouquetrender.space/feed.xml", "https://bouquetrender.space/"),
+            f("积薪 - 文章", "https://darmau.co/zh/article/rss.xml"),
+            f("極客死亡計劃", "https://www.geedea.pro/index.xml", "https://www.geedea.pro/"),
+            f("技术改变视野", "https://stackoverflow.wiki/blog/rss.xml", "https://stackoverflow.wiki/blog"),
+            f("技术小黑屋", "https://droidyue.com/atom.xml", "https://droidyue.com/"),
+            f("见字如面", "https://hiwannz.com/feed", "https://hiwannz.com/"),
+            f("江边的旱鸭子", "https://joouis.com/atom.xml", "https://joouis.com/"),
+            f("椒盐豆豉", "https://blog.douchi.space/index.xml"),
+            f("介绍 on SuperTechFans", "https://www.supertechfans.com/cn/index.xml", "https://supertechfans.com/cn/"),
+            f("珒陶", "https://blog.chenjt.com/feed.xml", "https://blog.chenjt.com/"),
+            f("静风说", "http://www.jfsay.com/feed", "https://www.jfsay.com/"),
+            f("静かな森", "https://innei.ren/feed", "https://innei.in/"),
+            f("囧克斯", "https://jiongks.name/atom.xml", "https://jiongks.name/"),
+            f("九仞之行", "https://styunlen.cn/feed", "https://styunlen.cn/"),
+            f("拒绝内耗直接发疯", "https://blog.luijp.cn/rss.xml"),
+            f("掘墓人的小铲子", "https://juemuren4449.com/feed/", "https://juemuren4449.com/"),
+            f("卡瓦邦噶！", "https://www.kawabangga.com/feed", "https://www.kawabangga.com/"),
+            f("开源服务指南", "https://osguider.com/blog/index.xml", "https://osguider.com/blog/"),
+            f("楷鹏 Blog", "https://wukaipeng.com/blog/rss.xml", "https://wukaipeng.com/blog"),
+            f("看川博客", "https://kanchuan.com/feed.xml", "https://kanchuan.com/blog"),
+            f("空白Koobai", "https://koobai.com/index.xml", "https://koobai.com/"),
+            f("空鸣深语", "https://blog.deepchirp.com/atom.xml", "https://blog.deepchirp.com/"),
+            f("空屿", "https://pinaland.cn/feed/", "https://pinaland.cn/"),
+            f("老爸的数字花园 - Nas 私有云", "https://nasdaddy.com/index.xml", "https://nasdaddy.com/"),
+            f("老范讲故事的博客站", "https://lukefan.com/feed/", "https://lukefan.com/"),
+            f("老胡的周刊", "https://weekly.howie6879.com/rss/rss.xml", "https://weekly.howie6879.com/"),
+            f("林海草原", "https://lhcy.org/feed", "https://lhcy.org/"),
+            f("林林杂语", "https://www.xiaozonglin.cn/feed/", "https://www.xiaozonglin.cn/"),
+            f("林中阴影", "https://blog.heysh.xyz/feed.xml", "https://blog.heysh.xyz/"),
+            f("臨池不輟", "https://keelii.com/atom.xml", "https://keelii.com/"),
+            f("刘淼杂记", "https://blog.liumiao.com/rss", "https://blog.liumiao.com/"),
+            f("流浪天下", "https://maie.name/feed", "https://maie.name/"),
+            f("六个周", "https://blog.liugezhou.online/atom.xml", "https://blog.liugezhou.online/"),
+            f("龙鲲博客", "https://lklog.cn/feed/", "https://lklog.cn/"),
+            f("吕立青_JimmyLv 的博客", "https://blog.jimmylv.info/rss/", "https://blog.jimmylv.info/"),
+            f("吕小荣", "http://mednoter.com/feed.xml", "http://mednoter.com/"),
+            f("旅兔驿站", "https://journeybunnies.com/feed", "https://journeybunnies.com/"),
+            f("旅行者的随想", "https://blog.besscroft.com/rss.xml"),
+            f("罗磊的独立博客", "https://luolei.org/feed/", "https://luolei.org/"),
+            f("洛雪のCat", "https://blog.sayhi.moe/index.php/feed/", "https://blog.sayhi.moe/"),
+            f("码农明明桑", "https://isming.me/index.xml", "https://isming.me/?utm_source=rss"),
+            f("码志", "https://mazhuang.org/feed.xml", "https://mazhuang.org/"),
+            f("滿五的部落格", "https://blog.aeilot.top/index.xml", "https://blog.aeilot.top/"),
+            f("猫·仁波切", "https://andelf.github.io/feed.xml", "https://andelf.github.io/"),
+            f("猫和柴的野游", "https://meowshiba.com/feed", "https://meowshiba.com/"),
+            f("蒙奇日记", "https://luffy.cc/feed", "http://luffy.cc/"),
+            f("孟坤博客", "https://mkblog.cn/feed/", "https://mkblog.cn/"),
+            f("梦幻辰风", "http://www.mhcf.net/rss.php", "https://www.mhcf.net/"),
+            f("梦溪博客", "https://www.cyrilstudio.top/feed"),
+            f("面条实验室", "https://feed.miantiao.me/", "https://miantiao.me/"),
+            f("喵二の小博客", "https://www.miaoer.net/atom.xml", "https://www.miaoer.net/"),
+            f("喵二の小博客", "https://www.miaoer.net/feed", "https://www.miaoer.net/"),
+            f("喵喵小站・博客志", "https://www.mmbkz.cn/feed/", "https://www.mmbkz.cn/"),
+            f("明立非|Mingnify的博客", "https://mingnify.com/zh/blog/atom.xml", "https://mingnify.com/zh/blog/"),
+            f("明明如月成长笔记", "https://lmmsoft.github.io/feed.atom", "https://lmmsoft.github.io//"),
+            f("明天的乌云", "https://blog.xlab.app/atom.xml", "https://blog.xlab.app/"),
+            f("莫拉维克猫屋", "https://www.cvzoo.cn/atom.xml", "http://www.cvzoo.cn/"),
+            f("某岛", "http://www.shuizilong.com/house/feed/", "https://www.shuizilong.com/house"),
+            f("木木木木木", "https://immmmm.com/feed", "https://immmmm.com/"),
+            f("木匣子", "https://blog.mutoo.im/atom.xml", "https://blog.mutoo.im/"),
+            f("木澤的研發腦", "https://woodloch.blog/feed/", "https://woodloch.blog/"),
+            f("你是下雨天", "https://glooow1024.github.io/atom.xml", "https://glooow1024.github.io/"),
+            f("年华转瞬", "https://blog.xiaket.org/feed.xml", "https://xiaket.github.io/"),
+        ),
+    )
+
+    private fun chunk04(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-03",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("鸟窝", "https://colobu.com/atom.xml", "https://colobu.com/"),
+            f("农码生涯，无酒无花 – The coding life, no wine, no shine.", "https://nicrosoft.net/blog/feed/", "https://nicrosoft.net/blog"),
+            f("欧雷流", "https://ourai.ws/atom.xml", "https://ourai.ws/"),
+            f("潘深练的个人网站", "https://www.panshenlian.com/atom.xml", "https://www.panshenlian.com/"),
+            f("旁逸斜出", "https://www.mihu.live/feed/", "https://www.mihu.live/"),
+            f("裴先生笔记", "https://blog.peiluming.com/feed/", "https://blog.peiluming.com/"),
+            f("彭宏豪的个人博客，个人电子产品使用心得", "https://penghh.fun/atom.xml", "https://penghh.fun/"),
+            f("披萨盒的赛博日志", "https://blog.pushihao.com/atom.xml", "https://blog.pushihao.com/"),
+            f("皮普的数字花园", "https://pipuwong.com/rss.xml", "https://pipuwong.com/"),
+            f("频率", "https://pinlyu.com/atom.xml", "https://pinlyu.com/"),
+            f("苹果fans博客", "https://www.mac52ipod.cn/feed.php", "https://www.mac52ipod.cn/index.php"),
+            f("樸論清言", "https://plausistory.blog/feed/", "https://plausistory.blog/"),
+            f("七夜安全博客", "https://wechat2rss.xlab.app/feed/019145f03889dce72141b912d697750e7e00106a.xml", "https://wechat2rss.xlab.app/feed/019145f03889dce72141b912d697750e7e00106a.xml"),
+            f("崎径 其镜赵安琪的博客", "http://www.z16388.top/atom.xml"),
+            f("千百度", "https://blog.qaiu.top/rss.xml", "https://blog.qaiu.top/"),
+            f("千里之豪的格物垛", "https://blog.gadore.top/feed.xml", "https://blog.gadore.top/"),
+            f("愆伏", "https://www.tortorse.com/atom.xml", "https://www.tortorse.com/"),
+            f("浅时光博客", "https://www.dqzboy.com/feed", "https://www.dqzboy.com/"),
+            f("嵌入式工程猫的博客", "https://blog.vvzero.com/atom.xml", "https://blog.vvzero.com/"),
+            f("墙外看", "https://qiangwaikan.com/feed/"),
+            f("且听书吟", "https://yufan.me/feed", "https://yufan.me/"),
+            f("青空之蓝", "https://blog.ixk.me/rss.xml", "https://blog.ixk.me/"),
+            f("青石坞", "https://www.qs5.org/feed/", "https://www.qs5.org/"),
+            f("清竹志-(原清竹茶馆)", "https://blog.vadxq.com/atom.xml", "https://blog.vadxq.com/"),
+            f("晴雀堂", "https://blog.verynb.me/atom.xml"),
+            f("晴雀堂", "https://hehysh.github.io/atom.xml", "https://blog.nbplus.eu.org/"),
+            f("丘卡饮品店", "https://blog.zerolacqua.top/atom.xml", "https://blog.zerolacqua.top/"),
+            f("秋风于渭水", "https://www.tjsky.net/feed", "https://www.tjsky.net/"),
+            f("人生足迹 · 博客", "https://blog.lifebus.top/feed.xml", "https://blog.lifebus.top/"),
+            f("任霏博客", "https://blog.renfei.net/rss.xml", "https://blog.renfei.net/"),
+            f("任峻宏的小站", "https://renny.ren/feed", "https://renny.ren/"),
+            f("如有乐享", "https://51.ruyo.net/feed", "https://51.ruyo.net/"),
+            f("如鱼饮水", "https://wangjiezhe.com/atom.xml", "https://wangjiezhe.com/"),
+            f("阮一峰的网络日志", "http://www.ruanyifeng.com/blog/atom.xml", "http://www.ruanyifeng.com/blog/"),
+            f("瑞安的网络日志", "https://blog.12ms.xyz/feed", "https://blog.12ms.xyz/"),
+            f("桑弧蓬矢射四方", "https://iphyer.github.io/feed.xml", "https://iphyer.github.io/"),
+            f("扫地老僧的Blog", "https://doyj.com/feed/", "https://doyj.com/"),
+            f("沙多多的奇思妙想", "https://fallen.wang/index.xml", "https://fallen.wang/"),
+            f("山野愚人居", "https://www.iyuren.com/feed", "https://www.iyuren.com/"),
+            f("山月", "https://sanguok.com/feed/", "https://sanguok.com/"),
+            f("尚磊的博客", "https://shanglei.net/feed", "https://shanglei.net/"),
+            f("烧饼博客", "https://u.sb/rss.xml", "https://u.sb/"),
+            f("沈唁志", "https://qq52o.me/feed", "https://qq52o.me/"),
+            f("生信爱好者周刊", "https://openbiox.github.io/weekly/feed_rss_created.xml", "https://openbiox.github.io/weekly/"),
+            f("失迹的博客", "https://blog.reincarnatey.net/index.xml", "https://blog.reincarnatey.net/"),
+            f("失眠海峡", "https://blog.imalan.cn/feed/index.xml", "https://blog.imalan.cn/"),
+            f("十二的编程笔记", "https://blog.twelveeee.top/rss.xml", "https://blog.twelveeee.top/"),
+            f("十月遗忘诗", "https://greniray.org/rss/", "http://greniray.org/"),
+            f("时光的时光轴", "https://outti.me/feed", "https://outti.me/"),
+            f("时光旅行者 on 小豪的博客天空", "https://imzh.me/index.xml", "https://imzh.me/"),
+            f("时间的朋友", "https://blog.storycn.cn/index.xml"),
+            f("世界观察日记", "https://fiftysixtimes7.github.io/MyWorldObservationJournal/feeds/all.atom.xml", "https://fiftysixtimes7.github.io/MyWorldObservationJournal/"),
+            f("首页 on 映屿", "https://www.yingyu5658.me/atom.xml", "https://www.glowisle.me/"),
+            f("数字移民", "https://blog.shuziyimin.org/feed"),
+            f("双绞麻痹", "https://numb.tech/atom.xml", "https://numb.tech/"),
+            f("思有云 - IOIOX", "https://www.ioiox.com/feed/", "https://www.ioiox.com/"),
+            f("四火的唠叨", "https://www.raychase.net/feed", "https://www.raychase.net/"),
+            f("四喜丸子", "https://fourhappylions.com/index.xml", "https://fourhappylions.com/"),
+            f("四月", "https://matsuri.site/atom.xml", "https://matsuri.site/"),
+            f("酥米的小站", "https://www.sumi233.top/rss.xml", "https://www.sumi233.top/"),
+            f("蘇SU", "https://suus.me/index.xml"),
+            f("素生", "http://z.arlmy.me/atom.xml", "https://z.arlmy.me/"),
+            f("算法花园", "https://blog.xiang578.com/atom.xml", "https://blog.xiang578.com/"),
+            f("碎言 - SuiYan Blog", "https://www.suiyan.cc/rss.xml", "https://www.suiyan.cc/"),
+            f("孙威的阳光海", "https://www.sunnyfly.com/feed", "https://www.sunnyfly.com/"),
+            f("太隐", "https://wangyurui.com/feed.xml", "https://wangyurui.com/"),
+            f("唐巧的博客", "https://blog.devtang.com/atom.xml", "https://blog.devtang.com/"),
+            f("特立独行的异类", "https://demochen.com/atom.xml", "https://demochen.com/"),
+            f("屠·城", "https://www.haomwei.com/atom.xml", "https://www.haomwei.com/"),
+            f("土豆不好吃", "https://dmesg.app/feed", "https://dmesg.app/"),
+            f("土木坛子", "https://tumutanzi.com/feed", "https://tumutanzi.com/"),
+            f("挖井", "https://blog.ismisv.com/feed.xml", "https://blog.ismisv.com/"),
+            f("豌豆花下猫", "https://pythoncat.top/rss.xml", "https://pythoncat.top/"),
+            f("完美的胖达", "https://wmdpd.com/rss/", "https://wmdpd.com/"),
+            f("晚晴幽草轩", "https://www.jeffjade.com/atom.xml", "https://www.jeffjade.com/"),
+            f("王半仙的学习分享|Digital Garden", "https://banxian-w.com/feed/", "https://banxian-w.com/feed/"),
+            f("王登科-DK博客", "https://greatdk.com/feed", "https://greatdk.com/"),
+            f("王福强的个人博客：一个架构士的思考与沉淀", "https://afoo.me/feeds.xml", "http://afoo.me/"),
+            f("王光卫博客", "https://www.guangweiblog.com/feed/", "https://www.guangweiblog.com/"),
+            f("王佳冬中文博客", "http://wjd.name/feed/", "http://wjd.name/"),
+        ),
+    )
+
+    private fun chunk05(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-04",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("王小嗨的不老歌", "https://sogola.com/index.xml", "https://sogola.com/"),
+            f("王玄的博客", "https://blog.wangxuan.name/feed/", "https://blog.wangxuan.name/"),
+            f("王志勇-和平海底", "http://www.auiou.com/feed/", "http://www.auiou.com/"),
+            f("维基萌", "https://www.wikimoe.com/rss.php", "https://www.wikimoe.com/"),
+            f("伪斜杠青年", "http://i.lckiss.com/?feed=rss2", "https://i.lckiss.com/"),
+            f("卫博生", "https://www.webersongao.com/feed", "https://www.webersongao.com/"),
+            f("卫星实验室 on XLabs", "https://www.xlabs.club/index.xml", "https://www.xlabs.club/"),
+            f("为自己写代码", "https://c4ys.com/feed", "https://c4ys.com/"),
+            f("文武科技柜", "https://www.wangdu.site/feed", "https://www.wangdu.site/"),
+            f("文轩的Blog", "https://allanware.github.io/zh/index.xml"),
+            f("蚊子的前端博客", "https://www.xiabingbao.com/atom.xml", "https://www.xiabingbao.com/"),
+            f("我爱自然语言处理", "https://www.52nlp.cn/feed", "https://www.52nlp.cn/"),
+            f("乌托邦是个理想国", "https://shenyongfan.com/rss/", "https://shenyongfan.com/"),
+            f("乌云盖雪", "https://wygxmew.github.io/index.xml", "https://wygxmew.github.io/"),
+            f("无名博客", "https://wuminboke.site/feed/", "https://wuminboke.site/"),
+            f("无辄的栈", "https://www.zackwu.com/feed.xml", "https://www.zackwu.com/"),
+            f("无主题博客", "https://wuzhuti.cn/feed", "https://wuzhuti.cn/"),
+            f("雾林博客", "https://www.baiwulin.com/feed/", "https://www.baiwulin.com/"),
+            f("遐说", "https://blog.cuger.cn/atom.xml", "https://blog.cuger.cn/"),
+            f("闲人LIFE", "https://www.xianrenlife.com/feeds/posts/default", "https://www.xianrenlife.com/"),
+            f("贤民的博客", "https://www.xianmin.org/index.xml", "https://www.xianmin.org/"),
+            f("相逢一场", "https://unmei.cn/feed/", "https://unmei.cn/"),
+            f("小胡子哥的个人网站", "https://www.barretlee.com/rss2.xml", "https://www.barretlee.com/"),
+            f("小孙同学", "https://blog.sunguoqi.com/rss.xml"),
+            f("小吴乐意Blog", "https://www.xiaowuleyi.com/rss.php"),
+            f("小小的小", "https://one21.cn/feed.xml", "https://www.one21.cn/"),
+            f("小学後生", "https://dnevend.site/blog/rss.xml", "https://dnevend.site/blog"),
+            f("晓空blog", "https://blog.moeworld.tech/feed/", "https://blog.moeworld.tech/"),
+            f("谢乾坤 | Kingname", "https://www.kingname.info/atom.xml"),
+            f("謝懿Shine©", "https://xieyi.org/rss.xml", "https://xieyi.org/"),
+            f("蟹壳", "https://shellc.cn/feed.xml", "https://shellc.cn/"),
+            f("星辰日记", "https://blog.xsot.cn/feed", "https://blog.xsot.cn/"),
+            f("刑辩人在路上", "https://xingbianren.cn/feed.php", "https://xingbianren.cn/"),
+            f("邢平cn's blog", "https://cf-blog.xingpingcn.top/atom.xml", "https://xingpingcn.top/"),
+            f("姓王者的博客", "https://xingwangzhe.fun/rss.xml", "https://xingwangzhe.fun/"),
+            f("熊猫不是猫", "https://panda995.xyz/feed/", "https://panda995.xyz/"),
+            f("熊言熊语", "https://kaopubear.top/blog/atom.xml", "https://kaopubear.top/blog"),
+            f("虚拟号", "https://xunihao.net/feed", "https://xunihao.net/"),
+            f("泫言", "https://blog.cugxuan.cn/atom.xml", "https://blog.cugxuan.cn/"),
+            f("炎忍的博客", "https://blog.imyan.ren/atom.xml"),
+            f("颜海镜", "https://yanhaijing.com/rss.xml", "http://yanhaijing.com/"),
+            f("遥远的街市", "https://blog.henix.info/rss2.0.xml", "https://blog.henix.info/"),
+            f("叶泯希", "https://blog.418121.xyz/rss2.xml", "https://blog.418121.xyz/"),
+            f("叶星优酸乳", "https://weiyexing.win/feed", "https://weiyexing.win/"),
+            f("叶寻的博客", "https://cyrusyip.org/zh-cn/index.xml", "https://cyrusyip.org/zh-cn/"),
+            f("夜法之书", "https://blog.17lai.site/atom.xml", "https://blog.17lai.site/"),
+            f("夜庭記", "https://musenxi.com/feed", "https://musenxi.com/"),
+            f("一个工匠", "https://www.yigegongjiang.com/atom.xml", "https://www.yigegongjiang.com/"),
+            f("一个坏掉的番茄", "https://tomotoes.com/blog/atom.xml"),
+            f("一盘家常菜", "https://life.wellwellsleep.com/feed", "http://life.wellwellsleep.com/"),
+            f("一天世界", "https://blog.yitianshijie.net/feed/"),
+            f("一桐のBlog", "https://blog.ytmc.fun/rss.xml", "https://blog.ytmc.fun/"),
+            f("一心的小屋", "https://www.redon.cc/atom.xml", "https://www.redon.cc/"),
+            f("一叶斋", "https://xieguanglei.github.io/blog/feed.xml", "https://xieguanglei.github.io/"),
+            f("一纸忘忧", "https://www.ikxin.com/feed/", "https://blog.ikxin.com/"),
+            f("一座島", "https://island.shaform.com/zh/index.xml", "https://island.shaform.com/zh/"),
+            f("伊藤 • Blog", "https://moc.1tlt1.com/index.php/feed/", "https://moc.1tlt1.com/"),
+            f("依云's Blog", "https://blog.lilydjwg.me/feed", "https://blog.lilydjwg.me/"),
+            f("弋牧", "https://emuia.com/feed", "https://emuia.com/"),
+            f("忆往事", "https://zhou.ge/feed", "https://zhou.ge/"),
+            f("屹铭说 - LEO屹铭 - 朕弟先生的笔记", "https://www.iccat.cn/feed", "https://www.iccat.cn/"),
+            f("轶哥博客", "https://www.wyr.me/rss.xml", "https://www.wyr.me/"),
+            f("逸思杂陈", "https://blog.ponder.work/atom.xml", "http://ponder.work/"),
+            f("印记", "https://yinji.org/feed", "https://yinji.org/"),
+            f("用中文编程", "http://codeinchinese.com/feed.xml"),
+            f("游魂博客", "https://www.iyouhun.com/rss.php", "https://www.iyouhun.com/"),
+            f("有思想的芦苇's Blog", "https://thinking-reed.cn/atom.xml"),
+            f("玉明-风起于青萍之末", "https://xdym11235.com/feed", "https://xdym11235.com/"),
+            f("浴沂咏归", "https://zexwoo.blog/index.xml", "https://zexwoo.blog/"),
+            f("月光博客", "https://www.williamlong.info/rss.xml", "https://www.williamlong.info/"),
+            f("月球背面", "https://moonvy.com/blog/rss.xml", "https://moonvy.com/blog"),
+            f("月石MoonStone", "https://moonstone.fun/feed/", "https://www.moonstone.fun/"),
+            f("云端的解构者 | 西行寺岩羊的博客", "https://www.zheep.top/atom.xml", "https://www.zheep.top/"),
+            f("云端的杂货铺", "https://blog.illsky.com/rss.xml", "https://blog.illsky.com/"),
+            f("云风的 BLOG", "https://blog.codingnow.com/atom.xml", "https://blog.codingnow.com/"),
+            f("云无心天天向上", "https://yangk.net/blog/rss.xml"),
+            f("云萧的咕咕屋", "https://blog.crrashh.com/feed", "https://blog.crrashh.com/"),
+            f("云心怀鹤", "https://bluehe.cn/feed/", "https://bluehe.cn/"),
+            f("云游君的小站", "https://www.yunyoujun.cn/atom.xml", "https://www.yunyoujun.cn/"),
+            f("云游君的小站", "https://yunyoujun.cn/atom.xml", "https://www.yunyoujun.cn/"),
+        ),
+    )
+
+    private fun chunk06(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-05",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("张戈博客", "https://zhangge.net/feed/", "https://zhang.ge/"),
+            f("张凯强的博客", "https://zkqiang.cn/atom.xml"),
+            f("张可的博客", "https://zhangke.space/feed/", "https://zhangke.space/"),
+            f("张小凯的博客", "https://jasonkayzk.github.io/atom.xml", "https://jasonkayzk.github.io/"),
+            f("张智勇 - 创业、投资", "https://zyzhang.com/feed/", "https://zyzhang.com/"),
+            f("找生活", "https://zhaolife.com/atom.xml", "http://zhaolife.com/"),
+            f("政子的博客", "https://blog.zhengzi.me/atom.xml", "https://blog.zhengi.me/"),
+            f("知足常乐-水星投资理财的基本意念", "http://mercurychong.blogspot.com/feeds/posts/default"),
+            f("纸鹿摸鱼处", "https://blog.zhilu.cyou/atom.xml", "https://blog.zhilu.site/"),
+            f("治部少辅", "https://www.codewoody.com/atom.xml", "https://www.codewoody.com/"),
+            f("质数人生", "https://2357.life/rss/feed.xml", "https://2357.life/"),
+            f("智朋的个人博客", "https://coffeelize.top/atom.xml", "https://coffeelize.top/"),
+            f("中文博客 on 范叶亮 | Leo Van", "https://leovan.me/cn/index.xml", "https://leovan.me/cn/"),
+            f("钟意博客", "https://blog.thatcoder.cn/atom.xml", "https://blog.thatcoder.cn/"),
+            f("仲儿的自留地", "https://blog.lui8.cn/feed.xml", "https://lisz.me/"),
+            f("重归混沌的BLOG", "https://blog.gotocoding.com/feed", "https://blog.gotocoding.com/"),
+            f("重生云", "https://xiaochopin.github.io/feed.xml", "https://xiaochopin.github.io//"),
+            f("粥里有勺糖", "https://sugarat.top/feed.rss", "https://sugarat.top/"),
+            f("肘子的 Swift 记事本 ｜ Fatbobman's Blog", "https://fatbobman.com/zh/rss.xml", "https://fatbobman.com/"),
+            f("昼河万里", "https://tothemoonriver.icu/index.xml", "https://tothemoonriver.icu/"),
+            f("竹林里有冰的博客", "https://zhul.in/rss.xml", "https://zhul.in/"),
+            f("逐水寻源", "https://www.zair.top/index.xml", "https://www.zair.top/"),
+            f("渚碧", "https://jubeny.com/feed.xml"),
+            f("专享生活", "https://zhjwork.online/feed", "https://zhjwork.online/"),
+            f("追逐日落", "https://zzrl.cc/atom.xml", "https://zzrl.cc/"),
+            f("坠月川", "https://hujingnb.com/feed", "https://www.hujingnb.com/"),
+            f("子恒的博客", "https://chestnutheng.cn/index.xml"),
+            f("子舒的博客", "https://zishu.me/index.xml", "https://zishu.me/"),
+            f("子虚栈", "https://blog.si-on.top/atom.xml", "https://blog.si-on.top/"),
+            f("最好金龟换酒", "https://fz0512.net/feed", "https://fz0512.net/"),
+            f("最小可读", "https://mvread.blog/feed", "https://mvread.blog/"),
+            f("醉里博客", "https://202271.xyz/atom.xml"),
+            f("佐仔志", "https://www.jinbo123.com/feed", "https://www.jinbo123.com/"),
+            f("A Small World of unnamedtat", "https://www.unnamedtat.xyz/rss.xml", "https://www.unnamedtat.xyz/"),
+            f("AabyssZG's Blog", "https://blog.zgsec.cn/feed/", "https://blog.zgsec.cn/"),
+            f("Aemon's Blog", "https://aemoncao.github.io/rss2.xml", "https://aemoncao.github.io/"),
+            f("After 27", "https://www.after27.me/blog?format=rss", "https://www.after27.me/"),
+            f("AI洞察日报 RSS Feed", "https://justlovemaki.github.io/CloudFlare-AI-Insight-Daily/rss.xml", "https://ai.hubtoday.app/"),
+            f("aiken's blog", "https://aikenh.cn/index.xml", "https://aikenh.cn/"),
+            f("Airing 的博客", "https://blog.ursb.me/feed.xml", "https://blog.ursb.me/"),
+            f("Ali’s blog", "https://blog.liuailin.top/atom.xml", "https://liu620.github.io/"),
+            f("Allen Hua 的网络博客", "https://hellodk.cn/feed/", "https://hellodk.cn/"),
+            f("Alliot's blog", "https://www.iots.vip/atom.xml", "https://www.iots.vip/"),
+            f("Amon's Blog", "https://amonxu.com/atom.xml", "https://amonxu.com/"),
+            f("Android Performance", "https://androidperformance.com/atom.xml", "https://androidperformance.com/"),
+            f("Angine's Blog", "https://angine.tech/atom.xml", "https://angine.tech/"),
+            f("Another Dayu", "https://anotherdayu.com/feed/", "https://anotherdayu.com/"),
+            f("AsyncX", "https://hi.asyncx.top/rss.xml", "https://hi.asyncx.top/"),
+            f("AsyncX | 嘿!我是AX!", "https://blog.asyncx.top/zh.xml", "https://blog.asyncx.top/"),
+            f("Ayx 博客", "https://imayx.top/index.xml", "https://imayx.top/"),
+            f("B1ue1nWh1te", "https://www.seaeye.cn/feed/", "https://www.seaeye.cn/"),
+            f("BAIYUN'S BLOG", "https://baiyun.me/feed", "https://baiyun.me/"),
+            f("bang's blog", "https://blog.cnbang.net/feed/", "https://blog.cnbang.net/"),
+            f("Bboysoul's Blog", "https://www.bboy.app/atom.xml", "https://www.bboy.app/"),
+            f("Bensz", "https://blognas.hwb0307.com/feed", "https://blognas.hwb0307.com/"),
+            f("Beyond the Void", "https://www.byvoid.com/feed", "https://byvoid.com/zht/"),
+            f("Bing's Blog", "https://imcbc.cn/index.xml", "https://imcbc.cn/"),
+            f("Bingwhispers", "https://cyril3.github.io/feed.xml", "https://cyril3.github.io/"),
+            f("BlackHoleMax", "https://blackholemax.github.io/atom.xml", "https://blackholemax.github.io/"),
+            f("Blanboom", "https://blanboom.org/feed/", "https://blanboom.org/"),
+            f("Blog | Lyunvy", "https://blog.lyunvy.top/atom.xml", "https://blog.lyunvy.top/"),
+            f("Blog | Phodal - A Growth Engineer", "https://www.phodal.com/blog/feeds/rss/", "http://www.phodal.com/blog/"),
+            f("blog@real186526", "https://blog.186526.xyz/atom.xml", "https://blog.186526.xyz/"),
+            f("BMPI", "https://www.bmpi.dev/index.xml", "https://www.bmpi.dev/"),
+            f("Bojie Li", "https://01.me/atom.xml", "https://01.me/"),
+            f("Bright LGM's Blog", "https://brightliao.com/atom.xml", "http://brightliao.com/"),
+            f("by Upsangel", "https://upsangel.com/feed/", "https://upsangel.com/"),
+            f("C0reFast记事本", "https://www.ichenfu.com/atom.xml", "https://www.ichenfu.com/"),
+            f("CatCoding", "https://catcoding.me/atom.xml", "http://catcoding.me/"),
+            f("Ceeji 笃志者 - 宁心勉学，慎思笃行", "https://ceeji.net/blog/feed/", "https://ceeji.net/"),
+            f("CHEGVA", "https://chegva.com/feed/", "https://chegva.com/"),
+            f("Chino's Studio", "http://chinomars.com/atom.xml", "https://chinomars.com/"),
+            f("ChrAlpha's Blog", "https://blog.ichr.me/atom.xml", "https://blog.ichr.me/"),
+            f("Cirry's Blog", "https://cirry.cn/rss.xml", "https://cirry.cn/"),
+            f("clark", "https://www.dongyao.ren/feed/", "https://www.dongyao.ren/"),
+            f("coderbee笔记", "http://coderbee.net/index.php/feed", "https://coderbee.net/"),
+            f("Colin's Blog", "https://blog.oyyko.com/index.xml", "https://blog.oyyko.com/"),
+            f("Colorful", "https://www.xiaoa.name/feed.xml", "https://xiaoa.name/"),
+            f("ControlNet Blog", "https://controlnet.space/atom.xml", "https://controlnet.space/"),
+            f("Cosmos的博客", "https://cosmo-polite.com/feed/", "https://cosmo-polite.com/"),
+        ),
+    )
+
+    private fun chunk07(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-06",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("crossoverJie's Blog", "https://crossoverjie.top/atom.xml", "http://crossoverjie.top/"),
+            f("CyberClip", "https://shyrz.me/rss/", "https://shyrz.me/"),
+            f("Cysime Moflu", "https://blog.cysi.me/index.xml", "https://blog.cysi.me/"),
+            f("Cytrogen 的个人博客", "https://cytrogen.icu/atom.xml", "https://cytrogen.icu/"),
+            f("czp's blog", "https://www.hiczp.com/rss.xml", "https://www.hiczp.com/"),
+            f("DaBai", "https://ucds.me/feed/", "https://ucds.me/"),
+            f("DanielJia 的博客", "https://danieljia.com/rss.xml", "https://danieljia.com/"),
+            f("darkless", "https://darkless.cn/atom.xml", "https://darkless.cn/"),
+            f("Dawner", "https://dawner.top/atom.xml", "https://dawner.top/"),
+            f("DBA Notes | 闲思录", "https://dbanotes.net/feed", "https://dbanotes.net/"),
+            f("ddadaal.me", "https://ddadaal.me/rss.xml", "https://ddadaal.me/"),
+            f("Debug客栈", "https://blog.debuginn.com/index.xml", "https://blog.debuginn.com/"),
+            f("Decohack", "https://decohack.com/feed/", "https://decohack.com/"),
+            f("Deep Router", "https://deeprouter.org/rss/feed.xml", "https://deeprouter.org/"),
+            f("Deepzz's Blog", "https://deepzz.com/feed", "https://deepzz.com/"),
+            f("DengQNcom", "https://dengqn.com/feed", "https://dengqn.com/"),
+            f("Dennis", "https://www.domon.cn/rss/", "https://www.domon.cn/"),
+            f("DEVCORE 戴夫寇爾", "https://devco.re/rss", "https://devco.re/"),
+            f("DGideas' Blog", "https://dgideas.net/feed/", "https://dgideas.net/"),
+            f("Diff客旅日记", "https://diff.im/blog/?feed=rss2", "https://diff.im/blog"),
+            f("distjr_的博客", "https://ruufly.github.io/atom.xml", "https://ruufly.github.io/"),
+            f("Dr34m's Blog", "https://blog.ctftools.com/atom.xml", "https://dr34m.cn/"),
+            f("DrPika's Blog", "https://blog.drpika.com/atom.xml", "https://blog.drpika.com/"),
+            f("Easton Man's Blog", "https://blog.eastonman.com/feed/"),
+            f("echoc's blog", "https://echoccc.online/atom.xml", "http://example.com/"),
+            f("ÉKRITS / エクリ", "https://ekrits.jp/feed/", "https://ekrits.jp/"),
+            f("Elmagnifico's Blog", "https://elmagnifico.tech/feed.xml", "https://elmagnifico.tech/"),
+            f("ELuyee", "https://www.eluyee.com/feed/", "https://www.eluyee.com/"),
+            f("emperinter", "https://www.emperinter.info/sitemap.rss", "https://www.emperinter.info/"),
+            f("Eric's Blog", "https://wsdjeg.net/feed.xml", "https://wsdjeg.net/"),
+            f("Eson Wong's Blog", "https://blog.esonwong.com/atom.xml", "https://blog.esonwong.com/"),
+            f("Ethan's Blog", "https://ethan-phu.github.io/index.xml", "https://ethan-phu.github.io/"),
+            f("Evan's Space", "https://www.evan.xin/feed/", "https://www.evan.xin/"),
+            f("f2h2h1's blog", "https://f2h2h1.github.io/rss.xml", "https://f2h2h1.github.io/"),
+            f("Feng's Blog", "https://057000.xyz/feed/", "https://057000.xyz/"),
+            f("Fernweh", "https://blog.wohin.me/index.xml", "https://blog.wohin.me/"),
+            f("FGHRSH 的博客", "https://www.fghrsh.net/feed.php", "https://www.fghrsh.net/"),
+            f("Fidel's Lab", "https://fidel.js.org/rss.xml", "https://fidel.js.org/"),
+            f("Finisky Garden", "https://finisky.github.io/atom.xml", "https://finisky.github.io/"),
+            f("fivestone", "https://feed.fivest.one/", "https://fivest.one/"),
+            f("FKYnJYQ", "https://blog.fkynjyq.com/feed.xml", "https://blog.fkynjyq.com/"),
+            f("forecho's Blog", "https://blog.forecho.com/atom.xml", "https://blog.forecho.com/"),
+            f("FOTOMEN", "https://fotomen.cn/feed/", "https://fotomen.cn/"),
+            f("Frank's Weblog", "https://nyan.im/feed", "https://nyan.im/"),
+            f("Frost's Blog", "https://frost-lee.github.io/atom.xml", "https://frost-lee.github.io/"),
+            f("Frost's Blog", "https://frostming.com/feed.xml", "https://frostming.com/"),
+            f("FrWalker Blog", "https://blog.frwalker.top/atom.xml", "https://blog.frwalker.top/"),
+            f("GamerNoTitle", "https://bili33.top/atom.xml", "https://bili33.top/"),
+            f("Ganxiaozhe's Values", "https://gxzv.com/api/article/open/rss", "https://gxzv.com/"),
+            f("Geek", "https://www.igeekbb.com/atom.xml", "https://igeekbb.github.io/"),
+            f("GeekPlux", "https://geekplux.com/feed.xml", "https://geekplux.com/"),
+            f("GentleLucky", "https://blog.gentlelucky.com/zh/index.xml", "https://blog.gentlelucky.com/zh/"),
+            f("Gino Notes", "https://www.ginonotes.com/feed.xml", "https://ginonotes.com/"),
+            f("GoodBoyboy 's Blog｜惬意小屋-点滴记忆", "https://blog.goodboyboy.top/atom.xml", "https://blog.goodboyboy.top/"),
+            f("gorpeln的个人博客 - gorpeln", "https://gorpeln.top/feed.xml", "https://gorpeln.top/"),
+            f("Guyskk的博客", "https://blog.guyskk.com/feed.xml", "https://blog.guyskk.com/"),
+            f("HaoKunT的博客", "https://hkvision.cn/index.xml", "https://hkvision.cn/"),
+            f("happy xiao", "https://happyxiao.com/feed", "https://happyxiao.com/"),
+            f("Hawstein - Blog", "http://hawstein.com/feed.xml", "https://hawstein.com/"),
+            f("HCLonely Blog", "https://blog.hclonely.com/atom.xml", "https://blog.hclonely.com/"),
+            f("HelloDog", "https://wsgzao.github.io/atom.xml", "https://wsgzao.github.io/"),
+            f("HelloGitHub 月刊", "https://www.hellogithub.com/rss", "https://hellogithub.com/"),
+            f("Hi, DIYgod", "https://diygod.cc/feed", "https://diygod.cc/"),
+            f("HiFeng's Blog", "https://www.hicairo.com/feed.php"),
+            f("HikariLan's Blog", "https://blog.hikarilan.life/feed/", "https://blog.hikarilan.life/"),
+            f("Holmesian Blog", "https://holmesian.org/feed", "https://holmesian.org/"),
+            f("Home - Space Looming", "http://www.gtdstudy.com/index.xml", "https://www.gtdstudy.com/"),
+            f("Home on codedump notes", "https://www.codedump.info/index.xml", "https://www.codedump.info/"),
+            f("Homelab Dolingou Network", "https://www.dolingou.com/rss/feed.xml", "https://www.dolingou.com/"),
+            f("hsfzxjy 的博客", "https://i.hsfzxjy.site/rss.xml", "https://i.hsfzxjy.site/"),
+            f("Huan's Blog", "https://blog.huan99.com/atom.xml", "https://blog.huan99.com/"),
+            f("HugeTerry", "http://hugeterry.cn/feed", "http://hugeterry.cn/"),
+            f("Huiris's Blog", "http://huiris.com/feed/", "https://huiris.com/"),
+            f("huizhou92's Blog", "https://huizhou92.com/zh-cn/index.xml", "https://huizhou92.com/zh-cn/"),
+            f("Huli's blog", "https://blog.huli.tw/atom-ch.xml", "https://blog.huli.tw/"),
+            f("I'm OWenT", "https://owent.net/index.xml", "http://owent.net/index.html"),
+            f("I'm TualatriX", "https://imtx.me/feed/latest/", "http://imtx.me/"),
+            f("icodex | 前端技术博客 | 专注 React、TypeScript、AI 与性能优化 Blog", "https://icodex.me/atom.xml", "https://icodex.me/"),
+            f("iconpik", "https://www.iconpik.com/rss/", "https://www.iconpik.com/"),
+            f("idealclover", "https://idealclover.top/feed", "https://idealclover.top/"),
+        ),
+    )
+
+    private fun chunk08(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-07",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("iDiMi · ZH", "https://idimi.com/zh/rss.xml", "https://www.yunhe.com.cn/"),
+            f("ike‘s blog", "https://blog.ikeno.top/rss.xml", "https://blog.ikeno.top/"),
+            f("Indigo's Digital Mirror", "https://www.indigox.me/rss/", "https://www.indigox.me/"),
+            f("ipfans's Blog", "https://www.4async.com/atom.xml", "https://www.4async.com/"),
+            f("iPotato", "https://ipotato.me/feed", "https://ipotato.me/"),
+            f("ISLAND", "https://youngxhui.top/index.xml", "https://youngxhui.top/"),
+            f("iTimothy", "https://xiaozhou.net/atom.xml", "https://xiaozhou.net/"),
+            f("J实验室", "https://weijunext.com/rss.xml", "https://weijunext.com/"),
+            f("Jack Pu's Blog (蒲小花的博客－ポーのブログ)", "https://www.jackpu.com/rss/", "https://www.jackpu.com/"),
+            f("Jame", "https://jame.work/feed.xml", "https://jame.work/"),
+            f("Jartto's blog", "http://jartto.wang/atom.xml", "http://jartto.wang/"),
+            f("Jason", "https://atjason.com/atom.xml", "https://atjason.com/"),
+            f("Java for You", "https://java4u.cn/feed"),
+            f("jax", "https://cdjax.com/?feed=rss2", "https://cdjax.com/"),
+            f("jdhao's digital space", "https://jdhao.github.io/index.xml", "https://jdhao.github.io/"),
+            f("jdjwzx233的博客", "https://www.jdjwzx233.cn/atom.xml", "https://jdjwzx233.cn/"),
+            f("Jedi's BLOG", "https://jedi.org/blog/index.xml", "https://jedi.org/blog/"),
+            f("Jeffer.Z", "https://www.jeffer.xyz/feed", "https://www.jeffer.xyz/"),
+            f("JieJiSS' Blog", "https://blog.jiejiss.com/atom.xml", "https://blog.jiejiss.com/"),
+            f("Jimersy Lee's blog", "https://blog.jimersylee.com/feed", "https://blog.jimersylee.com/"),
+            f("Jing blog", "https://jingine.com/feed", "https://jingine.com/"),
+            f("Joe’s Blog", "https://hijiangtao.github.io/feed.xml", "https://hijiangtao.github.io/"),
+            f("Josherich’s Blog", "https://www.josherich.me/feed.xml", "https://josherich.me/"),
+            f("JustGoIdea", "https://justgoidea.com/rss.xml", "https://justgoidea.com/"),
+            f("JustZht's EchoChamber", "https://www.justzht.com/rss/", "https://www.justzht.com/"),
+            f("jz's ramblings", "https://ramble.imzh.me/index.xml", "https://ramble.imzh.me/"),
+            f("KAIX.IN", "https://kaix.in/feed/", "https://kaix.in/"),
+            f("Kang", "https://blog.kdev.top/atom.xml", "https://kaysonyu.github.io/"),
+            f("KEKKJ BLOG - 小世界的一瞥", "https://kekkj123.github.io/RSS_atom.xml", "https://kekkj123.github.io/"),
+            f("Kenvix's Blog", "https://kenvix.com/rss.xml", "https://kenvix.com/"),
+            f("Kevin Blog", "https://blog.kevinzhow.com/feed.xml", "https://blog.kevinzhow.com/"),
+            f("Kinnouka Bokudo", "https://kinnoukabokudo.com/feed/", "https://kinnoukabokudo.com/"),
+            f("KirimaSharo's Blog  |  Syaro最可爱了", "https://kirimasharo.com/feed/", "https://kirimasharo.com/"),
+            f("kirito's blog", "https://www.kirito.info/index.xml", "https://www.kirito.info/"),
+            f("Kivinsae's Nest", "https://www.kivinsae.com/atom.xml", "https://www.kivinsae.com/"),
+            f("Krysztal的书桌", "https://blog.krysztal.dev/atom.xml", "https://blog.krysztal.dev/"),
+            f("laike9m's blog", "https://laike9m.com/blog/rss/", "https://laike9m.com/blog/rss"),
+            f("LanYunのBlog", "https://lanyundev.com/atom.xml", "https://lanyundev.com/"),
+            f("Lawrence Li", "https://lawrenceli.me/atom.xml", "https://lawrenceli.me/"),
+            f("lazy_forever's Blog", "https://blog.lazyforever.top/atom.xml", "https://blog.lazyforever.top/"),
+            f("LCZBlog", "https://blog.licaoz.com/feed/", "https://blog.licaoz.com/"),
+            f("LearnData 开源笔记", "https://newzone.top/rss.xml", "https://newzone.top/"),
+            f("Lenix Blog", "https://blog.p2hp.com/feed", "https://blog.p2hp.com/"),
+            f("Leo’s blog", "https://leonis.cc/feed.xml", "https://leonis.cc/"),
+            f("Li Hui Blog", "https://lihui.net/feed", "https://lihui.net/"),
+            f("libfeihu Blog", "http://feihu.me/blog/feed.atom", "https://feihu.me/"),
+            f("Limboy's Essays", "https://limboy.me/index.xml", "https://limboy.me/"),
+            f("LinkinStar's Blog", "https://www.linkinstars.com/atom.xml", "https://www.linkinstars.com/"),
+            f("LinuxTOY", "https://linuxtoy.org/feeds/all.atom.xml", "https://linuxtoy.org/"),
+            f("LiuShen's Blog", "https://blog.liushen.fun/atom.xml", "https://blog.liushen.fun/"),
+            f("Log4D", "https://blog.alswl.com/atom.xml", "https://blog.alswl.com/"),
+            f("Long Luo's Life Notes", "https://www.longluo.me/atom.xml", "https://www.longluo.me/"),
+            f("LoRexxar's Blog | 信息技术分享", "https://lorexxar.cn/atom.xml", "https://lorexxar.cn/"),
+            f("Lucien's Blog", "https://blog.lucien.ink/feed/", "https://blog.lucien.ink/"),
+            f("lucifer的网络博客", "https://lucifer.ren/blog/atom.xml", "https://lucifer.ren/blog/"),
+            f("luozhiyun`s Blog", "https://www.luozhiyun.com/feed", "https://www.luozhiyun.com/"),
+            f("Luyu Huang's Blog", "https://luyuhuang.tech/feed.xml", "https://luyuhuang.tech/"),
+            f("M-x Chris-An-Emacser", "https://chriszheng.science/atom.xml", "https://chriszheng.science/"),
+            f("Macin", "https://macin.org/atom.xml", "https://macin.org/"),
+            f("MacTalk-池建强的随想录", "http://macshuo.com/?feed=rss2", "https://macshuo.com/"),
+            f("Mag's Blog", "https://mag267.github.io/atom.xml", "https://mag267.github.io/"),
+            f("Makerlife 的小站", "https://blog.makerlife.top/atom.xml", "https://blog.makerlife.top/"),
+            f("Maohang Gao's Blog", "https://kangaroogao.com/atom.xml", "http://kangaroogao.com/"),
+            f("Mark24", "https://mark24code.github.io/feed.xml", "https://mark24code.github.io/"),
+            f("Markon Review", "https://markonreview.com/rss/", "https://markonreview.com/"),
+            f("Matrix67: The Aha Moments", "http://www.matrix67.com/blog/feed", "https://matrix67.com/blog"),
+            f("maxOS", "https://maxoxo.me/rss/", "https://maxoxo.me/"),
+            f("Mayx的博客", "https://mabbs.github.io/atom.xml", "https://mabbs.github.io/"),
+            f("Measure Zero", "https://shiina18.github.io/atom.xml", "https://shiina18.github.io/"),
+            f("Menghuan1918&apos;s Blog", "https://blog.menghuan1918.com/rss.xml", "https://blog.menghuan1918.com/"),
+            f("Mengke's blog - Mengke's coding journey", "https://www.mengke.me/feed.xml", "https://www.mengke.me/blog"),
+            f("mephisto.cc", "https://mephisto.cc/index.xml", "https://mephisto.cc/"),
+            f("Mereith's Blog", "https://www.mereith.com/feed.xml", "https://www.mereith.com/"),
+            f("MikeoPerfect's Diary", "https://blog.mikeoperfect.com/atom.xml", "https://blog.mikeoperfect.com/"),
+            f("Ming Blog", "https://puming.zone/index.xml", "https://puming.zone/"),
+            f("Mivansaka's Blog", "https://mivansaka.xyz/feed.xml", "https://mivansaka.github.io/"),
+            f("Mobility", "http://lichuanyang.top/atom.xml", "http://lichuanyang.top/"),
+            f("Mokeyjay's Blog - 超能小紫", "https://mok.moe/feed", "https://mok.moe/"),
+            f("Mosu", "https://www.mosuzi.com/atom.xml", "https://mosuzi.com/"),
+            f("Mox的笔记库", "https://mocusez.site/zh-CN/atom.xml", "https://mocusez.site/zh-CN/"),
+        ),
+    )
+
+    private fun chunk09(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-08",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("Mukti", "https://feizhaojun.com/?feed=rss2", "https://feizhaojun.com/"),
+            f("Mumulhl's Blog", "https://mumulhl.eu.org/index.xml", "https://mumulhl.eu.org/"),
+            f("Muspi Merol", "https://muspimerol.site/feed", "https://muspimerol.site/blog"),
+            f("Nansey's Blog", "https://www.nansey.me/feeds/posts/default", "https://www.nansey.me/"),
+            f("NBlog", "https://nocp.space/rss/feed.json", "https://blog.nocp.space/"),
+            f("Nemo", "https://nemo.cool/feed", "https://nemo.cool/"),
+            f("Neuman’s blog", "https://lineuman.github.io/blog/feed.xml", "https://lineuman.github.io/blog/"),
+            f("news view", "https://zsqk.github.io/news/feed.xml", "https://zsqk.github.io/news/"),
+            f("Next.js Blog", "https://nextjs.org/feed.xml", "https://nextjs.org/"),
+            f("Nicksxs's Blog", "https://nicksxs.me/atom.xml", "https://nicksxs.me/"),
+            f("Niracler 的博物志", "https://niracler.com/rss.xml", "https://niracler.com/"),
+            f("Noise&Blog", "https://www.noiseblogs.top/atom.xml", "https://www.noiseblogs.top/"),
+            f("obaby@mars", "https://h4ck.org.cn/feed", "https://h4ck.org.cn/"),
+            f("oldj's blog", "https://oldj.net/feed", "https://oldj.net/"),
+            f("OneCoder", "https://www.coderli.com/feed.xml", "https://www.coderli.com/"),
+            f("OneV's Den", "https://onevcat.com/feed.xml", "https://onevcat.com/"),
+            f("openSUSE 中文社区", "https://suse.org.cn/feed.xml"),
+            f("Oragekk&apos;s Blog", "https://oragekk.me/rss.xml", "https://oragekk.me/"),
+            f("Origin", "https://blog.singee.me/atom.xml", "https://blog.singee.me/"),
+            f("Oskyla 烹茶室", "https://frytea.com/feed/", "https://frytea.com/"),
+            f("Ouroboros", "https://utopia.pursuitus.com/feed", "https://blog.pursuitus.com/"),
+            f("Owen的博客", "https://www.owenyoung.com/atom.xml", "https://www.owenyoung.com/"),
+            f("peijie's wiki", "https://liupj.top/atom.xml", "https://liupj.top/"),
+            f("Peng's Blog", "https://pengs.top/atom.xml", "https://pengs.top/"),
+            f("Peter267", "https://peter267.github.io/atom.xml", "https://peter267.github.io/"),
+            f("Phoenix's island", "https://blog.phoenixlzx.com/atom.xml", "https://blog.phoenixlzx.com/"),
+            f("Phuker's Blog", "https://phuker.github.io/feeds/all.atom.xml", "https://phuker.github.io/"),
+            f("physixfan", "https://www.physixfan.com/feed/", "https://www.physixfan.com/"),
+            f("PixelNest", "https://ifttl.com/index.xml", "https://ifttl.com/"),
+            f("Platform Thinking", "https://pt.plus/rss/", "https://pt.neozhang.xyz/"),
+            f("Posts on 熊鑫伟（cubxxw）的简体中文博客 🇨🇳", "https://nsddd.top/zh/posts/index.xml", "https://nsddd.top/zh/posts/"),
+            f("Power's Wiki", "https://wiki-power.com/feed_rss_updated.xml", "https://wiki-power.com/"),
+            f("pseudoyu", "https://www.pseudoyu.com/zh/index.xml", "https://www.pseudoyu.com/"),
+            f("QianQian's Blog", "https://wwyqianqian.github.io/atom.xml", "https://wwyqianqian.github.io/"),
+            f("QP's Blog", "https://www.szqp.site/feed", "https://www.szqp.site/"),
+            f("qubeijun的博客", "https://qubeijun.github.io/atom.xml", "https://qubeijun.github.io/"),
+            f("Ramen's Box", "https://blog.lxdlam.com/index.xml", "https://blog.lxdlam.com/"),
+            f("Random Thoughts", "https://blog.joway.io/index.xml", "https://blog.joway.io/"),
+            f("Randy's Blog", "https://lutaonan.com/rss.xml", "https://lutaonan.com/"),
+            f("Raye's Journey", "https://rayepeng.net/feed", "https://rayepeng.net/"),
+            f("Raz1ner", "https://dev-coco.github.io/atom.xml", "https://raz1ner.com/"),
+            f("Razeen`s Blog", "https://razeen.me/index.xml", "https://razeen.me/"),
+            f("Rehtt's Blog - 个人学习分享", "https://rehtt.com/index.php/feed/", "https://rehtt.com/"),
+            f("ReiAC's Blog", "https://rei.ac/index.xml", "https://blog.rei.ac/"),
+            f("Reimu's blog", "https://blog.k8s.li/atom.xml", "https://blog.k8s.li/"),
+            f("Release notes from iOS-Weekly", "https://github.com/SwiftOldDriver/iOS-Weekly/releases.atom", "https://github.com/SwiftOldDriver/iOS-Weekly/releases"),
+            f("Release notes from weekly", "https://github.com/ascoders/weekly/releases.atom", "https://github.com/ascoders/weekly/releases"),
+            f("Reorx’s Forge", "https://reorx.com/feed.xml", "https://reorx.com/"),
+            f("Richie的时光机", "https://riichiie.net/feed/", "https://riichiie.net/"),
+            f("Royc30ne", "https://royc30ne.xlog.app/feed", "https://royc30ne.xlog.app/"),
+            f("ROYWANG", "https://roy.wang/feed/", "https://roy.wang/"),
+            f("rxliuli blog", "https://blog.rxliuli.com/atom.xml", "https://blog.rxliuli.com/"),
+            f("s22y's Blog", "https://blog.s22y.moe/rss.xml", "http://blog.s22y.moe/"),
+            f("Sakuraのblog", "http://eternalsakura13.com/atom.xml", "http://eternalsakura13.com/"),
+            f("Save The Web Project", "https://blog.save-web.org/feed/", "https://blog.save-web.org/"),
+            f("ScarSu - 终身成长,前端技术,信息源", "https://scarsu.com/rss.xml", "https://www.scarsu.com/"),
+            f("Sehnsucht", "https://blog.sehnsucht.top/rss.xml", "https://blog.sehnsucht.top/"),
+            f("SEO 网站优化及网站推广", "https://seo.g2soft.net/atom.xml", "https://seo.g2soft.net/"),
+            f("Seven's blog", "https://blog.diqigan.cn/atom.xml", "https://blog.diqigan.cn/"),
+            f("Shadow Walker 松烟阁", "https://www.edony.ink/rss/", "https://www.edony.ink/"),
+            f("Shanwer's Blog", "https://blog.shanwer.top/feed/", "https://blog.shanwer.top/"),
+            f("Shaun's Space", "https://cniter.github.io/atom.xml", "http://cniter.github.io/"),
+            f("ShineKid", "https://shinekid.com/feed/", "https://shinekid.com/"),
+            f("Shiroha白羽的博客", "https://blog.mauve.icu/rss.xml", "https://blog.mauve.icu/"),
+            f("Shuibaco • 水八口", "https://blog.shuiba.co/feed", "http://shuiba.co/"),
+            f("siwei.io", "https://siwei.io/index.xml", "https://siwei.io/"),
+            f("sjdhome", "https://sjdhome.com/blog/atom.xml", "https://sjdhome.com/"),
+            f("Skywind Inside", "http://www.skywind.me/blog/feed", "https://skywind.me/blog"),
+            f("SkyWT", "https://blog.skywt.cn/feed/", "https://skywt.cn/"),
+            f("SkyWT", "https://skywt.cn/rss.xml", "https://skywt.cn/"),
+            f("smallyu的博客", "https://smallyu.net/atom.xml", "https://smallyu.net/"),
+            f("SRE运维博客", "https://www.cnsre.cn/index.xml", "https://www.cnsre.cn/"),
+            f("Steve Blank", "https://steveblank.com/feed/", "https://steveblank.com/"),
+            f("Steve Sun", "https://sund.site/index.xml", "https://sund.site/"),
+            f("Stray Episode", "https://farer.org/rss/", "https://farer.org/"),
+            f("SUiTHiNK", "https://suithink.me/feed/", "https://suithink.me/"),
+            f("Super Blog", "https://superpung.com/atom.xml", "https://superpung.com/"),
+            f("Surager", "https://surager.pub/feed.xml", "https://surager.pub/"),
+            f("Surmon.me", "https://surmon.me/rss.xml", "https://surmon.me/"),
+            f("SЕSSのB10GТЕ5Т", "https://sess.xhustudio.eu.org/feed.xml", "https://sess.xhustudio.eu.org/"),
+        ),
+    )
+
+    private fun chunk10(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-bolg-09",
+        lang = "中文",
+        group = "博客",
+        items = listOf(
+            f("Terrarum::异世界丨居正博客", "https://blog.skyju.cc/index.xml", "https://blog.skyju.cc/"),
+            f("Tevin Zhang |", "https://tevinzhang.com/zh/feed.xml", "https://tevinzhang.com/"),
+            f("the5fire", "https://www.the5fire.com/rss/", "https://www.the5fire.com/"),
+            f("This Cute World", "https://thiscute.world/index.xml", "https://thiscute.world/"),
+            f("Tianhe Gao", "https://tianheg.co/index.xml", "https://tianheg.co/"),
+            f("TimochanのBlog", "https://www.timochan.cn/feed", "https://www.timochan.cn/"),
+            f("Tinyfool的个人网站", "https://codechina.org/feed/", "https://codechina.org/"),
+            f("To the Lighthouse", "https://owlswims.com/feed/", "https://owlswims.com/"),
+            f("Tony Bai", "https://tonybai.com/feed/", "https://tonybai.com/"),
+            f("Tripper Press - Take Photo, Think Seriously.", "https://tripper.press/atom.xml", "https://tripper.press/"),
+            f("TrumanDu's Blog", "http://blog.trumandu.top/atom.xml", "http://blog.trumandu.top/"),
+            f("Tw93 Blog", "https://tw93.fun/feed.xml", "https://tw93.fun/"),
+            f("u3blog", "https://u3blog.xyz/feed.php", "https://u3blog.xyz/"),
+            f("blog.fivest.one", "http://blog.fivest.one/feed", "https://blog.fivest.one/"),
+            f("Usubeni Fantasy", "https://ssshooter.com/rss.xml", "https://ssshooter.com/"),
+            f("Vanilla Java", "http://blog.vanillajava.blog/feeds/posts/default", "http://blog.vanillajava.blog/"),
+            f("Velas电波站", "https://www.velasx.com/feed", "https://www.velasx.com/"),
+            f("Vlad Mihalcea", "https://vladmihalcea.com/feed/", "https://vladmihalcea.com/"),
+            f("Wang Fenjin", "https://www.wangfenjin.com/index.xml", "https://www.wangfenjin.com/"),
+            f("WangDeer", "https://w.toomore.us/index.xml", "https://w.toomore.us/"),
+            f("WAYJAM", "https://wayjam.me/index.xml", "https://wayjam.me/"),
+            f("Wayne的博客", "https://blog.michealwayne.cn/atom.xml", "http://blog.michealwayne.cn/"),
+            f("Weekly on 子舒的博客", "https://zishu.me/categories/weekly/index.xml"),
+            f("weirane’s blog", "https://weirane.github.io/feed.xml", "https://blog.ruo-chen.wang/"),
+            f("Weishu's Notes", "https://weishu.me/atom.xml", "http://weishu.me/"),
+            f("Wener Live & Life Blog", "https://wener.me/story/rss.xml", "https://wener.me/story"),
+            f("whyes 的博客", "https://whyes.org/feed.xml", "http://whyes.org/"),
+            f("windsong", "https://www.windsong.top/atom.xml", "https://windsong.top/"),
+            f("WSH", "https://www.wsh233.cn/feed.xml", "https://www.wsh233.cn/"),
+            f("WuHJ's Personel Site", "https://hjwu.cc/rss/feed.xml"),
+            f("Wulu's Blog", "https://wulu.zone/feed/post.xml", "https://wulu.zone/posts/"),
+            f("WuSiYu Blog", "https://wusiyu.me/feed/", "https://wusiyu.me/"),
+            f("X·myLog", "https://www.xmylog.com/rss/feed.xml"),
+            f("Xeonzilla's Note", "https://xeonzilla.github.io/index.xml"),
+            f("Xi'an Daily", "http://www.xaxw.cn/rss"),
+            f("Xiamen Daily", "http://www.xmdaily.com.cn/rss"),
+            f("Xiaobin's Notes", "https://lxb.wiki/atom.xml", "https://lxb.wiki/"),
+            f("XiaoZhaoBlog", "https://blog.xiaozhao233.com/feed/", "https://blog.xiaozhao233.com/"),
+            f("Xie Yonglin Blog", "https://xieyonglin.com/posts/rss.xml", "https://xieyonglin.com/posts/"),
+            f("Xieisabug", "https://www.xiejingyang.com/feed/", "https://www.xiejingyang.com/"),
+            f("XINDOO", "https://zxs.io/feed", "https://zxs.io/"),
+            f("xnum’s blog", "https://xnum.github.io/feed.xml", "https://xnum.github.io/"),
+            f("xStack", "https://www.noicdi.com/atom.xml"),
+            f("Xuanwo's Blog", "https://xuanwo.io/index.xml", "https://xuanwo.io/"),
+            f("xulihang's blog", "https://blog.xulihang.me/feed/"),
+            f("Yatzer RSS Feed", "https://www.yatzer.com/rss.xml"),
+            f("Yegor Bugayenko", "https://www.yegor256.com/rss.xml", "https://www.yegor256.com/"),
+            f("YeungYeah 的乱写地", "http://scottyeung.top/atom.xml", "https://scottyeung.top/"),
+            f("Yi's Blog", "https://wangyi.ai/atom.xml", "https://wangyi.ai/"),
+            f("Yiran's Blog", "https://zdyxry.github.io/atom.xml", "https://zdyxry.github.io/"),
+            f("YOLO Blog", "https://www.yolo.blue/blog/rss.xml", "https://www.yolo.blue/blog"),
+            f("Yomiuri Shimbun", "https://www.yomiuri.co.jp/rss"),
+            f("ypingcn", "https://blog.ypingcn.com/feed.xml", "https://blog.ypingcn.com/"),
+            f("Yubolun", "https://yubolun.com/feed.xml", "https://yubolun.com/"),
+            f("Yuics Blog", "https://arckive.cn/index.xml"),
+            f("Yuk的部落格", "https://blog.yuk7.com/atom.xml"),
+            f("Yuko's Blog", "https://blog.amamiyayuuko.com/index.xml", "https://blog.amamiyayuuko.com/"),
+            f("Yunfeng's Simple Blog", "https://vra.github.io/atom.xml", "http://vra.github.io/"),
+            f("yzqzss|一座桥在水上’s Blog", "https://blog.othing.xyz/feed/", "https://blog.othing.xyz/"),
+            f("Zac Sweers", "https://www.zacsweers.dev/rss/", "https://www.zacsweers.dev/"),
+            f("Zach Holman", "https://zachholman.com/atom.xml", "http://zachholman.com/"),
+            f("Zarah Dominguez", "https://zarah.dev/feed.xml", "https://zarah.dev/"),
+            f("ZFB", "https://blog.whuzfb.cn/feed.xml", "https://blog.whuzfb.cn/"),
+            f("Zhengzhou Daily", "http://www.zzrb.cn/rss"),
+            f("zhengziying.com", "https://zhengziying.com/feed/", "https://zhengziying.com/"),
+            f("ZingLix Blog", "https://zinglix.xyz/feed.xml", "https://zinglix.xyz/"),
+            f("zStack", "https://blog.noicdi.com/atom.xml", "https://blog.noicdi.com/"),
+            f("ʕ•ᴥ•ʔ RUNNINGJ", "https://runningj.top/feed.xml", "https://blog.runningj.top/"),
+        ),
+    )
+
+    private fun chunk11(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-gov-01",
+        lang = "中文",
+        group = "政务",
+        items = listOf(
+            f("例行记者会_中华人民共和国外交部", "https://rsshub.bestblogs.dev/gov/fmprc/fyrbt", "https://www.mfa.gov.cn/web/wjdt_674879/fyrbt_674889"),
+            f("领导人活动-外交部", "https://rsshub.bestblogs.dev/gov/mfa/wjdt/gjldrhd", "https://www.mfa.gov.cn/web/wjdt_674879/gjldrhd_674881"),
+            f("数据发布", "https://www.stats.gov.cn/sj/zxfb/rss.xml", "https://www.stats.gov.cn/sj/zxfb/"),
+            f("新闻发布-国家发展和改革委员会", "https://rsshub.bestblogs.dev/gov/ndrc/xwdt", "https://www.ndrc.gov.cn/xwdt/xwfb"),
+            f("中国政府网 - 最新政策", "https://rsshub.bestblogs.dev/gov/zhengce/zuixin", "https://www.gov.cn/zhengce/zuixin/"),
+            f("中华人民共和国国家发展和改革委员会 - 政府信息公开", "https://rsshub.bestblogs.dev/gov/ndrc/zfxxgk", "https://zfxxgk.ndrc.gov.cn/web/dirlist.jsp"),
+        ),
+    )
+
+    private fun chunk12(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-news-01",
+        lang = "中文",
+        group = "新闻",
+        items = listOf(
+            f("界面新闻: 新闻", "https://plink.anyfeeder.com/jiemian/news", "https://www.jiemian.com/lists/801.html"),
+            f("光明日报", "https://plink.anyfeeder.com/guangmingribao", "https://www.gmw.cn/"),
+            f("喷嚏网-财经风云", "https://plink.anyfeeder.com/dapenti/caijing", "https://www.dapenti.com/blog/blog.asp?name=caijing"),
+            f("中国日报: 时政", "https://plink.anyfeeder.com/chinadaily/china", "http://china.chinadaily.com.cn/5bd5639ca3101a87ca8ff636"),
+            f("- 求是网", "https://plink.anyfeeder.com/qstheory", "http://www.qstheory.cn/v9zhuanqu/toutiao/index.htm"),
+            f("人民日报", "https://plink.anyfeeder.com/people-daily", "http://www.people.com.cn/"),
+            f("澎湃新闻", "https://feedx.net/rss/thepaper.xml"),
+            f("喷嚏网-铂程斋", "https://plink.anyfeeder.com/dapenti/xilei", "https://www.dapenti.com/blog/blog.asp?name=xilei"),
+            f("新华社新闻_新华网", "https://plink.anyfeeder.com/newscn/whxw", "http://www.news.cn/xhsxw.htm"),
+            f("南方周末", "https://feedx.net/rss/infzm.xml"),
+            f("虎嗅", "https://rss.huxiu.com/", "https://www.huxiu.com/"),
+            f("爱思想 - 地缘政治", "https://rsshub.bestblogs.dev/aisixiang/zhuanti/366", "https://www.aisixiang.com/zhuanti/366.html"),
+        ),
+    )
+
+    private fun chunk13(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-news-01",
+        lang = "中文",
+        group = "新闻 / 生活方式",
+        items = listOf(
+            f("钛媒体：引领未来商业与生活新知", "https://www.tmtpost.com/feed", "http://www.tmtpost.com/"),
+            f("果壳网 科学人", "https://plink.anyfeeder.com/guokr/scientific", "https://www.guokr.com/scientific"),
+            f("音范丝|影音集", "http://www.yinfans.me/feed", "https://www.yinfans.me/"),
+            f("华丽志", "https://luxe.co/feed", "https://luxe.co/"),
+            f("理想生活实验室", "https://www.toodaylab.com/feed", "http://www.toodaylab.com/"),
+        ),
+    )
+
+    private fun chunk14(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-news-01",
+        lang = "中文",
+        group = "新闻 / 科技",
+        items = listOf(
+            f("IT之家", "https://www.ithome.com/rss/", "https://www.ithome.com/"),
+            f("人人都是产品经理", "https://www.woshipm.com/feed", "https://www.woshipm.com/"),
+            f("奇客Solidot–传递最新科技情报", "https://www.solidot.org/index.rss", "https://www.solidot.org/"),
+            f("机核", "https://www.gcores.com/rss", "https://www.gcores.com/"),
+            f("InfoQ 推荐", "https://plink.anyfeeder.com/infoq/recommend", "https://www.infoq.cn/"),
+            f("反斗限免", "https://free.apprcn.com/feed/", "https://free.apprcn.com/"),
+            f("极道", "https://www.jdon.com/rss", "https://www.jdon.com/"),
+            f("简书首页", "https://plink.anyfeeder.com/jianshu/home", "https://www.jianshu.com/"),
+            f("掘金本周最热", "https://rsshub.bestblogs.dev/juejin/trending/all/weekly", "https://juejin.im/recommended?sort=weekly_hottest"),
+            f("超能网", "https://plink.anyfeeder.com/expreview"),
+            f("最新限免 / 促销应用", "https://rsshub.bestblogs.dev/gofans", "https://gofans.cn/"),
+            f("小众软件", "https://feeds.appinn.com/appinns/", "https://www.appinn.com/"),
+            f("动点科技", "https://cn.technode.com/feed/", "https://cn.technode.com/"),
+            f("异次元软件世界", "https://feed.iplaysoft.com/", "https://www.iplaysoft.com/"),
+            f("拆盒", "http://www.chaihezi.com/feed/", "https://www.chaihezi.com/"),
+            f("极客公园", "https://www.geekpark.net/rss", "http://mainssl.geekpark.net/rss.rss"),
+            f("雷峰网", "https://plink.anyfeeder.com/leiphone", "https://www.leiphone.com//"),
+            f("爱范儿", "https://www.ifanr.com/feed", "https://www.ifanr.com?utm_source=rss&utm_medium=rss&utm_campaign=/"),
+            f("精品MAC应用分享", "https://xclient.info/feed/", "https://xclient.info/"),
+            f("收藏榜-周榜", "https://rsshub.bestblogs.dev/coolapk/hot/scb/weekly", "https://www.coolapk.com/"),
+        ),
+    )
+
+    private fun chunk15(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-news-01",
+        lang = "中文",
+        group = "新闻 / 外文媒体",
+        items = listOf(
+            f("自由亚洲电台普通话", "https://www.rfa.org/arc/outboundfeeds/mandarin/rss/"),
+            f("共同网", "https://feedx.net/rss/kyodo.xml"),
+            f("《联合早报》-中港台-即时", "https://plink.anyfeeder.com/zaobao/realtime/china", "https://www.zaobao.com/realtime/china"),
+            f("Axios每日简报", "https://axiosbriefautorss.onrender.com/axiosbrief.xml", "https://github.com/yourusername/AxiosRSS"),
+            f("日经中文网", "https://feedx.net/rss/nikkei.xml"),
+            f("澳大利亚广播公司", "https://plink.anyfeeder.com/abc/cn", "http://www.abc.net.au/"),
+            f("BBC News 中文网", "https://feeds.feedburner.com/cnbbc"),
+            f("纽约时报", "https://plink.anyfeeder.com/nytimes/cn", "https://nytimes.com/"),
+            f("华尔街日报", "https://cn.wsj.com/zh-hans/rss"),
+            f("朝鲜日报", "https://feedx.net/rss/chosun.xml"),
+            f("德国之声", "https://feedx.net/rss/dw.xml"),
+            f("iDaily · 每日环球视野", "https://plink.anyfeeder.com/idaily/today", "https://idai.ly/"),
+            f("法广", "https://plink.anyfeeder.com/rfi/cn", "http://rfi.fr/"),
+            f("中央社", "https://feedx.net/rss/cna.xml"),
+            f("《联合早报》-国际-即时", "https://plink.anyfeeder.com/zaobao/realtime/world", "https://www.zaobao.com/realtime/world"),
+            f("新闻提要 | NHK WORLD-JAPAN News", "https://rsshub.bestblogs.dev/nhk/news/zh", "https://www3.nhk.or.jp/nhkworld/zh/news/list/"),
+        ),
+    )
+
+    private fun chunk16(): List<IndexEntry> = chunk(
+        idPrefix = "feed-ch-news-01",
+        lang = "中文",
+        group = "新闻 / 商业",
+        items = listOf(
+            f("商业 - 财富中文网", "https://plink.anyfeeder.com/fortunechina/shangye", "https://www.fortunechina.com/shangye"),
+            f("社群 - 韭研公社-研究共享，茁壮成长（原韭菜公社）", "https://rsshub.bestblogs.dev/jiuyangongshe/community", "https://www.jiuyangongshe.com/"),
+            f("今日话题 - 雪球", "https://xueqiu.com/hots/topic/rss", "http://xueqiu.com/hots/topic"),
+            f("经济日报", "https://plink.anyfeeder.com/jingjiribao", "http://www.ce.cn/"),
+            f("界面新闻: 商业", "https://plink.anyfeeder.com/jiemian/business", "https://www.jiemian.com/lists/2.html"),
+            f("界面新闻: 财经", "https://plink.anyfeeder.com/jiemian/finance", "https://www.jiemian.com/lists/800.html"),
+            f("7*24小时全球财经直播_同花顺财经", "https://rsshub.bestblogs.dev/10jqka/realtimenews", "https://news.10jqka.com.cn/realtimenews.html"),
+            f("第一财经 - 头条", "https://rsshub.bestblogs.dev/yicai/headline", "https://www.yicai.com/"),
+            f("快讯 - Followin", "https://rsshub.bestblogs.dev/followin/news/zh-Hans", "https://followin.io/zh-Hans/news"),
+            f("最热文章 - 日排行 - 格隆汇", "https://rsshub.bestblogs.dev/gelonghui/hot-article", "https://www.gelonghui.com/"),
+            f("财联社 - 头条", "https://rsshub.bestblogs.dev/cls/depth/1000", "https://www.cls.cn/depth?id=1000"),
+            f("穆迪评级(全部)", "https://rsshub.bestblogs.dev/moodysmismicrosite/report/%E5%85%A8%E9%83%A8", "https://www.moodysmismicrosite.com/report"),
+            f("36氪", "https://www.36kr.com/feed", "http://36kr.com/"),
+            f("财富中文网", "https://plink.anyfeeder.com/fortunechina", "https://www.fortunechina.com/"),
+            f("21财经 - 热点", "https://rsshub.bestblogs.dev/21caijing/channel/%E7%83%AD%E7%82%B9"),
+            f("新浪专栏-创事记", "https://plink.anyfeeder.com/sina/csj", "https://tech.sina.com.cn/chuangshiji"),
+            f("财联社 - 热门文章排行榜", "https://rsshub.bestblogs.dev/cls/hot", "https://www.cls.cn/"),
+        ),
+    )
+
+    private fun chunk17(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-ai-01",
+        lang = "英文",
+        group = "AI",
+        items = listOf(
+            f("Latent.Space", "https://www.latent.space/feed", "https://www.latent.space/"),
+            f("DeepMind", "https://deepmind.com/blog/rss"),
+            f("Google AI Blog", "https://ai.googleblog.com/feeds/posts/default"),
+            f("Google DeepMind News", "https://deepmind.google/blog/rss.xml", "https://deepmind.google/blog/"),
+            f("Anthropic News", "https://rsshub.bestblogs.dev/anthropic/news"),
+            f("Ben's Bites", "https://bensbites.substack.com/feed"),
+            f("Hugging Face Blog", "https://huggingface.co/blog/feed.xml"),
+            f("Jina AI", "https://jina.ai/feed.rss", "https://jina.ai/news"),
+            f("AI Musings by Mu", "https://kelvinmu.substack.com/feed"),
+            f("Last Week in AI", "https://lastweekin.ai/feed", "https://lastweekin.ai/"),
+            f("The Batch - DeepLearning.AI", "https://www.deeplearning.ai/the-batch/rss/"),
+            f("LangChain Blog", "https://blog.langchain.com/rss/", "https://blog.langchain.com/"),
+            f("ElevenLabs Blog", "https://api.bestblogs.dev/feed/elevenLabsBlog", "https://elevenlabs.io/blog"),
+            f("Apple Machine Learning Research", "https://machinelearning.apple.com/rss.xml", "https://machinelearning.apple.com/"),
+            f("A Few Thoughts on Cryptographic Engineering", "https://blog.cryptographyengineering.com/feed/", "https://blog.cryptographyengineering.com/"),
+            f("OpenAI News", "https://openai.com/blog/rss.xml", "https://openai.com/news"),
+            f("The Batch | DeepLearning.AI | AI News & Insights", "https://rsshub.bestblogs.dev/deeplearning/the-batch", "https://www.deeplearning.ai/the-batch/"),
+        ),
+    )
+
+    private fun chunk18(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-arts-01",
+        lang = "英文",
+        group = "艺术文化",
+        items = listOf(
+            f("History in 28-minutes", "https://www.historyisnowmagazine.com/blog?format=RSS", "http://www.historyisnowmagazine.com/blog/"),
+            f("POPSUGAR", "https://www.popsugar.com/feed", "https://www.popsugar.com/"),
+            f("Environment | The Guardian", "https://www.theguardian.com/us/environment/rss"),
+            f("Orange", "https://feeds.feedburner.com/blogspot/Aohx"),
+            f("taylor.town", "https://taylor.town/feed.xml", "https://taylor.town/"),
+            f("Jesal Gadhia", "https://jes.al/atom.xml", "https://jes.al/"),
+            f("Insinuator.net", "https://insinuator.net/feed/", "https://insinuator.net/"),
+            f("Radiolab", "https://feeds.simplecast.com/EmVW7VGp", "https://www.wnycstudios.org/podcasts/radiolab/projects/podcasts"),
+            f("ComingSoon.net – Movie Trailers, TV & Streaming News, and More", "https://www.comingsoon.net/feed", "https://www.comingsoon.net/"),
+            f("Snook.ca", "https://snook.ca/posts/index.rss", "https://snook.ca/"),
+            f("Tonite – Abante", "https://tonite.abante.com.ph/feed/", "https://tonite.abante.com.ph/"),
+            f("wirtualnemedia", "https://www.wirtualnemedia.pl/rss/aktualnosci", "https://www.wirtualnemedia.pl/"),
+            f("The Bloggess", "https://thebloggess.com/feed/", "https://thebloggess.com/"),
+            f("TV Fanatic", "https://www.tvfanatic.com/rss.xml"),
+            f("BBC/Education & Family", "https://plink.anyfeeder.com/bbc/education", "https://www.bbc.co.uk/news/education"),
+            f("You Must Remember This", "https://feeds.megaphone.fm/YMRT7068253588", "http://youmustrememberthispodcast.com/"),
+            f("Design in government", "https://designnotes.blog.gov.uk/feed/", "https://designnotes.blog.gov.uk/"),
+            f("The Onion", "https://theonion.com/feed/", "https://theonion.com/"),
+            f("Le Figaro - Actualité en direct et informations en continu", "https://www.lefigaro.fr/rss/figaro_actualites.xml", "http://www.lefigaro.fr/"),
+            f("BikeEXIF", "https://www.bikeexif.com/feed", "https://www.bikeexif.com/"),
+            f("Mashable", "http://feeds.mashable.com/Mashable", "https://mashable.com/"),
+            f("Wait But Why", "https://waitbutwhy.com/feed?code=c6f56c4214621ab98b86acbcae6b4405", "https://waitbutwhy.com/"),
+        ),
+    )
+
+    private fun chunk19(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-automotive-01",
+        lang = "英文",
+        group = "汽车",
+        items = listOf(
+            f("Latest Content - Car and Driver", "https://www.caranddriver.com/rss/all.xml/", "https://www.caranddriver.com/"),
+            f("Autocar India - News", "https://www.autocarindia.com/rss/news", "https://www.autocarindia.com/"),
+            f("BMW Blog", "https://feeds.feedburner.com/BmwBlog"),
+            f("TheTruthAboutCars", "https://www.thetruthaboutcars.com/rss/feed/all", "https://www.thetruthaboutcars.com/"),
+            f("Autoblog News", "https://www.autoblog.com/.rss/feed/7a401613-317c-4892-acfb-6f19ee932643.xml", "https://www.autoblog.com/"),
+            f("Topgear.com.ph", "https://www.topgear.com.ph/feed/rss1", "https://www.topgear.com.ph/"),
+            f("Car Body Design", "https://www.carbodydesign.com/feed/", "https://www.carbodydesign.com/"),
+            f("Jalopnik - Obsessed with the culture of cars", "https://www.jalopnik.com/feed/", "https://www.jalopnik.com/"),
+            f("Autocar RSS Feed", "https://www.autocar.co.uk/rss", "https://www.autocar.co.uk/"),
+            f("Top Gear", "https://www.topgear.com/rss"),
+            f("Carscoops", "https://www.carscoops.com/feed/", "https://www.carscoops.com/"),
+        ),
+    )
+
+    private fun chunk20(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-big-01",
+        lang = "英文",
+        group = "大厂与技术平台",
+        items = listOf(
+            f("blag", "https://avi.im/blag/index.xml", "https://avi.im/blag/"),
+            f("The GitHub Blog", "https://github.blog/feed/", "https://github.blog/"),
+            f("Etsy Engineering | Code as Craft", "https://www.etsy.com/codeascraft/rss"),
+            f("ariya.io", "https://ariya.io/index.xml", "https://ariya.io/"),
+            f("HackerNoon", "https://hackernoon.com/feed", "https://hackernoon.com/"),
+            f("Haptik Tech Blog", "https://www.haptik.ai/tech/rss.xml", "https://www.haptik.ai/tech"),
+            f("The Keyword", "https://blog.google/rss/", "https://blog.google/"),
+            f("Confluent: Data in motion", "https://www.confluent.io/rss.xml", "https://www.confluent.io/"),
+            f("RoseHosting", "https://www.rosehosting.com/blog/feed/", "https://www.rosehosting.com/blog/"),
+            f("Engineering Blog – Wealthfront", "https://eng.wealthfront.com/feed/"),
+            f("Blog - Atredis Partners", "https://www.atredis.com/blog?format=RSS", "https://www.atredis.com/blog/"),
+            f("Java, SQL and jOOQ.", "https://blog.jooq.org/feed/", "https://blog.jooq.org/"),
+            f("Artificial Intelligence", "https://aws.amazon.com/blogs/machine-learning/feed/", "https://aws.amazon.com/blogs/machine-learning/"),
+            f("Vercel", "https://vercel.com/blog/feed"),
+            f("LogRocket Blog", "https://blog.logrocket.com/feed/", "https://blog.logrocket.com/"),
+            f("Microsoft Azure Blog", "https://azure.microsoft.com/en-us/blog/feed/", "https://azure.microsoft.com/en-us/blog/"),
+            f("DigitalOcean Blog", "https://www.digitalocean.com/blog.atom", "https://www.digitalocean.com/blog"),
+            f("Postmark (en-US)", "https://postmarkapp.com/blog/feed.atom", "https://postmarkapp.com/blog"),
+            f("Chromium Blog", "https://blog.chromium.org/feeds/posts/default"),
+            f("AWS Compute Blog", "https://aws.amazon.com/compute/blog/rss/"),
+            f("Yelp Engineering and Product Blog", "https://engineeringblog.yelp.com/feed.xml", "https://engineeringblog.yelp.com/"),
+            f("Artsy Engineering", "http://artsy.github.io/feed", "https://artsy.github.io/"),
+            f("High Scalability", "https://highscalability.com/rss/", "https://highscalability.com/"),
+            f("Blog — PlanetScale", "https://planetscale.com/blog/feed.atom", "https://planetscale.com/blog"),
+            f("Netflix TechBlog", "https://netflixtechblog.com/feed"),
+            f("Blog - EDM", "https://edm.com/.rss/full/", "https://edm.com/blog/"),
+            f("JEB in Action", "https://www.pnfsoftware.com/blog/feed/", "https://www.pnfsoftware.com/blog"),
+            f("Stripe Blog", "https://stripe.com/blog/feed.rss", "https://stripe.com/blog"),
+            f("Android", "https://blog.google/products/android/rss/", "https://blog.google/products/android/"),
+            f("Engineering on Grafana Labs", "https://grafana.com/categories/engineering/index.xml", "https://grafana.com/categories/engineering/"),
+            f("2ality – JavaScript and more", "https://2ality.com/feeds/posts.atom"),
+            f("Cloud Blog", "https://cloudblog.withgoogle.com/rss/"),
+            f(".NET Blog", "https://devblogs.microsoft.com/dotnet/feed/", "https://devblogs.microsoft.com/dotnet/"),
+            f("Cisco Umbrella", "https://umbrella.cisco.com/feed/", "https://umbrella.cisco.com/"),
+            f("Kubernetes Blog", "https://kubernetes.io/feed.xml", "https://kubernetes.io/"),
+            f("Dropbox Tech Blog", "https://dropbox.tech/feed", "https://dropbox.tech/"),
+            f("Better world by better software", "https://glebbahmutov.com/blog/atom.xml"),
+            f("Apple Newsroom", "https://www.apple.com/newsroom/rss-feed.rss"),
+            f("Evil Martians", "https://evilmartians.com/chronicles.atom", "https://evilmartians.com/chronicles"),
+            f("The Old New Thing", "https://devblogs.microsoft.com/oldnewthing/feed", "https://devblogs.microsoft.com/oldnewthing"),
+            f("RocksDB", "https://rocksdb.org/feed.xml", "https://rocksdb.org/feed.xml"),
+            f("Semaphore", "https://semaphore.io/feed", "https://semaphore.io/"),
+            f("Twilio Blog", "https://www.twilio.com/en-us/blog.feed.xml", "https://www.twilio.com/en-us/blog"),
+            f("Engineering at Slack", "https://slack.engineering/feed/", "https://slack.engineering/"),
+            f("PubNub Blog", "https://www.pubnub.com/feed/blog/", "https://www.pubnub.com/"),
+            f("Pyrefly Blog", "https://pyrefly.org/blog/atom.xml", "https://pyrefly.org/blog/"),
+            f("Blog on Latacora", "https://www.latacora.com/blog/index.xml", "https://www.latacora.com/blog/"),
+            f("Laws of UX", "https://lawsofux.com/rss"),
+            f("Lyft Engineering", "https://eng.lyft.com/rss.xml"),
+            f("Visual Studio Blog", "https://devblogs.microsoft.com/visualstudio/feed/", "https://devblogs.microsoft.com/visualstudio/"),
+            f("MongoDB | Blog", "https://www.mongodb.com/company/blog/rss", "https://www.mongodb.com/blog"),
+            f("Eliran Turgeman", "https://www.16elt.com/atom.xml"),
+            f("Docker", "https://www.docker.com/feed/", "https://www.docker.com/"),
+            f("Microsoft for Python Developers Blog", "https://devblogs.microsoft.com/python/feed/", "https://devblogs.microsoft.com/python/"),
+            f("jbp.io", "https://jbp.io/atom.xml"),
+            f("Google Developers Blog", "https://developers.googleblog.com/feeds/posts/default/"),
+            f("MapTiler News", "https://www.maptiler.com/news/feed/posts.xml"),
+            f("Capgemini Software Engineering", "https://capgemini.github.io/feed.xml", "https://capgemini.github.io/"),
+            f("Airbnb Tech Blog", "https://medium.com/feed/airbnb-engineering"),
+            f("AWS News Blog", "https://aws.amazon.com/blogs/aws/feed/", "https://aws.amazon.com/blogs/aws/"),
+            f("Engineering at Meta", "https://engineering.fb.com/feed/", "https://engineering.fb.com/"),
+            f("Redis", "https://redis.io/feed/", "https://redis.io/"),
+            f("Dennis Yurichev", "https://yurichev.com/blog/rss.xml", "https://yurichev.com/blog/"),
+            f("Okta Developer", "https://developer.okta.com/feed.xml", "https://developer.okta.com/"),
+            f("AWS Architecture Blog", "https://aws.amazon.com/blogs/architecture/feed/", "https://aws.amazon.com/blogs/architecture/"),
+            f("Jayesh Bhoot's Ghost Town – All Posts", "https://bhoot.dev/feed.xml"),
+            f("Hypercritical", "https://hypercritical.co/feeds/main", "http://hypercritical.co/"),
+            f("Blog – Hackaday", "https://hackaday.com/blog/feed/", "https://hackaday.com/"),
+            f("Exodus Intelligence", "https://blog.exodusintel.com/feed/", "https://blog.exodusintel.com/"),
+            f("Joseph Thacker", "https://josephthacker.com/feed.xml", "http://josephthacker.com/"),
+            f("TypeScript", "https://devblogs.microsoft.com/typescript/feed/", "https://devblogs.microsoft.com/typescript/"),
+            f("Augmented Code", "https://augmentedcode.io/feed/", "https://augmentedcode.io/"),
+            f("Avenue Code Snippets", "https://blog.avenuecode.com/rss.xml", "https://blog.avenuecode.com/"),
+            f("Blog | Codename One", "https://www.codenameone.com/blog/feed", "https://www.codenameone.com/"),
+            f("Databricks", "https://www.databricks.com/feed", "https://www.databricks.com/"),
+            f("Articles on Smashing Magazine — For Web Designers And Developers", "https://www.smashingmagazine.com/feed", "https://www.smashingmagazine.com/"),
+            f("RET2 Systems Blog", "https://blog.ret2.io/feed.xml", "https://blog.ret2.io/"),
+            f("Blender Developers Blog", "https://code.blender.org/feed/", "https://code.blender.org/"),
+            f("The latest from GitHub's engineering team - The GitHub Blog", "https://github.blog/category/engineering/feed/", "https://github.blog/engineering/"),
+            f("Chris Keenan Codes", "https://chrynan.codes/rss/", "https://chrynan.codes/"),
+        ),
+    )
+
+    private fun chunk21(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-big-02",
+        lang = "英文",
+        group = "大厂与技术平台",
+        items = listOf(
+            f("JavaScript", "https://developer.mozilla.org/en-US/docs/Web/JavaScript/news.rss"),
+            f("Josh Haberman", "https://blog.reverberate.org/feed.xml", "https://blog.reverberate.org/"),
+            f("8th Light Insights", "https://8thlight.com/insights/feed/rss.xml", "https://8thlight.com/insights"),
+            f("HashiCorp Blog", "https://www.hashicorp.com/blog/feed.xml", "https://hashicorp.com/blog"),
+            f("NPR visuals team blog", "https://blog.apps.npr.org/atom.xml"),
+            f("Infrequently Noted", "https://infrequently.org/feed/"),
+            f("NVIDIA Blog", "https://blogs.nvidia.com/feed/", "https://blogs.nvidia.com/"),
+            f("Hashrocket", "https://hashrocket.com/blog.rss", "https://hashrocket.com/blog.rss"),
+            f("</> htmx - high power tools for html", "https://htmx.org/atom.xml", "https://htmx.org/"),
+            f("Farnam Street", "https://fs.blog/feed/", "https://fs.blog/"),
+            f("Replit Blog", "https://blog.replit.com/feed.xml", "https://blog.replit.com/"),
+            f("Uber Engineering", "https://www.uber.com/blog/engineering/feed/"),
+            f("Elastic Blog - Elasticsearch, Kibana, and ELK Stack", "https://www.elastic.co/blog/feed", "https://www.elastic.co/"),
+            f("OLX Engineering - Medium", "https://tech.olx.com/feed", "https://tech.olx.com?source=rss----761b019b483f---4/"),
+            f("The Cloudflare Blog", "https://blog.cloudflare.com/rss", "https://blog.cloudflare.com/"),
+            f("Spotify Engineering", "https://engineering.atspotify.com/feed", "https://engineering.atspotify.com/"),
+        ),
+    )
+
+    private fun chunk22(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-blogs-01",
+        lang = "英文",
+        group = "个人博客",
+        items = listOf(
+            f("blog | jelv.is", "http://jelv.is/blog/rss.xml", "http://jelv.is/"),
+            f("Filippo Valsorda", "https://words.filippo.io/rss/", "https://words.filippo.io/"),
+            f("Ruslan's Blog", "https://ruslanspivak.com/feeds/all.atom.xml", "https://ruslanspivak.com/"),
+            f("Julia Evans", "https://jvns.ca/atom.xml"),
+            f("Blogs on Evil Trout Inc.", "https://eviltrout.com/feed.xml", "https://eviltrout.com/blog/feed.xml"),
+            f("Vale.Rocks Posts", "https://vale.rocks/posts/feed.xml", "https://vale.rocks/posts"),
+            f("Eli Bendersky's website", "https://eli.thegreenplace.net/feeds/all.atom.xml", "https://eli.thegreenplace.net/"),
+            f("seangoedecke.com RSS feed", "https://www.seangoedecke.com/rss.xml", "https://seangoedecke.com/"),
+            f("Jake Archibald's blog", "https://jakearchibald.com/posts.rss", "https://jakearchibald.com/"),
+            f("Philip Walton", "https://feeds.feedburner.com/philipwalton"),
+            f("Robin's Blog", "https://blog.rtwilson.com/feed/", "https://blog.rtwilson.com/"),
+            f("Luciano Mammino", "https://loige.co/rss.xml", "https://loige.co/"),
+            f("A Beautiful Mess", "https://abeautifulmess.com/feed/"),
+            f("Haoxiang’s Blog", "https://haoxiang.org/feed/", "https://blog.haoxiang.org/"),
+            f("Dragan Djuric", "https://dragan.rocks/feed.xml", "http://dragan.rocks/"),
+            f("Forte Labs", "https://fortelabs.com/rss", "https://fortelabs.com/"),
+            f("MetaFilter", "https://www.metafilter.com/guidedessays.xml"),
+            f("charity.wtf", "https://charity.wtf/feed/", "https://charity.wtf/"),
+            f("Hi, we're Arkency", "https://blog.arkency.com/feed.xml", "https://blog.arkency.com/"),
+            f("Anthony Fu", "https://antfu.me/feed.xml", "https://antfu.me/"),
+            f("Informal's blog", "https://informal.top/feed.xml", "https://wa008.github.io/"),
+            f("shikaan", "https://shikaan.github.io/feed.xml", "https://shikaan.github.io/"),
+            f("decoist", "https://www.decoist.com/feed/", "https://www.decoist.com/"),
+            f("Math ∩ Programming", "https://www.jeremykun.com/index.xml", "https://www.jeremykun.com/"),
+            f("Alex Edwards", "https://www.alexedwards.net/static/feed.rss", "https://www.alexedwards.net/blog"),
+            f("Matt Might's blog", "http://matt.might.net/articles/feed.rss", "http://matt.might.net/"),
+            f("Rob Allen", "https://akrabat.com/feed/", "https://akrabat.com/"),
+            f("RBleug", "https://regilero.github.io/feed.xml", "http://regilero.github.io/"),
+            f("std::bodun::blog", "https://www.bodunhu.com/blog/index.xml", "https://www.bodunhu.com/blog/"),
+            f("Hanno's blog", "https://blog.hboeck.de/feeds/index.rss2", "https://blog.hboeck.de/"),
+            f("Daniel Lemire's blog", "https://lemire.me/blog/feed/", "https://lemire.me/blog"),
+            f("pamela fox's blog", "http://blog.pamelafox.org/feeds/posts/default", "http://blog.pamelafox.org/"),
+            f("Ain't It Cool News Feed", "https://www.aintitcool.com/node/feed/", "http://www.aintitcool.com/"),
+            f("David Walsh Blog", "https://davidwalsh.name/feed", "https://davidwalsh.name/"),
+            f("Max Bernstein's Blog", "https://bernsteinbear.com/feed.xml", "https://bernsteinbear.com/"),
+            f("Oh She Glows", "https://ohsheglows.com/feed/", "https://ohsheglows.com/"),
+            f("Scott Hanselman's Blog", "http://feeds.hanselman.com/ScottHanselman", "https://www.hanselman.com/blog/"),
+            f("Blogs  dade", "https://0xda.de/blog/index.xml", "https://0xda.de/blog/"),
+            f("Josh Comeau's blog", "https://www.joshwcomeau.com/rss.xml", "https://www.joshwcomeau.com/"),
+            f("Jake Wharton", "https://jakewharton.com/atom.xml"),
+            f("Paul Graham: Essays", "http://www.aaronsw.com/2002/feeds/pgessays.rss", "http://www.paulgraham.com/"),
+            f("Simon Willison's Weblog", "https://simonwillison.net/atom/everything/", "http://simonwillison.net/"),
+            f("EINDEX's Blog", "https://eindex.me/rss/", "https://eindex.me/en"),
+            f("A Java geek", "https://blog.frankel.ch/feed.xml", "https://blog.frankel.ch/"),
+            f("Aphyr: Posts", "https://aphyr.com/posts.atom"),
+            f("Robert Heaton | Blog", "https://robertheaton.com/feed.xml", "https://robertheaton.com/"),
+            f("A List Apart: The Full Feed", "https://alistapart.com/main/feed", "https://alistapart.com/"),
+            f("Feld Thoughts", "https://feld.com/feed/", "https://feld.com/"),
+            f("Kevin Burke", "https://kevin.burke.dev/feed/", "https://kevin.burke.dev/"),
+            f("Thinking Inside a Bigger Box", "http://johannesbrodwall.com/index.xml", "https://jhannes.github.io/"),
+            f("Sam Saffron's Blog - Latest posts", "https://discuss.samsaffron.com/posts.rss", "https://discuss.samsaffron.com/"),
+            f("Dean Hume's Blog", "https://deanhume.com/rss/", "https://deanhume.com/"),
+            f("David Heinemeier Hansson", "https://world.hey.com/dhh/feed.atom", "https://world.hey.com/dhh"),
+            f("BREAKDEV", "https://breakdev.org/rss/", "https://breakdev.org/"),
+            f("samwho.dev", "https://samwho.dev/rss.xml"),
+            f("Robin Wieruch - Freelance Web Developer", "https://www.robinwieruch.de/index.xml", "https://www.robinwieruch.de/"),
+            f("Armin Ronacher's Thoughts and Writings", "https://lucumr.pocoo.org/feed.atom"),
+            f("Desvl's blog", "https://desvl.xyz/atom.xml"),
+            f("Javier Sánchez Céspedes", "https://javier.xyz/rss.xml"),
+            f("Ahmad Shadeed", "https://ishadeed.com/feed.xml", "https://ishadeed.com/"),
+            f("Tommi Hovi | The Security blog", "https://tommihovi.com/feed/", "https://tommihovi.com/"),
+            f("Blog – The Beauty Brains", "https://thebeautybrains.com/blog/feed/", "https://thebeautybrains.com/"),
+            f("Posts on Max Woolf's Blog", "https://minimaxir.com/post/index.xml", "https://minimaxir.com/post/"),
+            f("Think Big", "https://www.bigeng.io/rss/", "https://www.bigeng.io/"),
+            f("Joel on Software", "https://www.joelonsoftware.com/feed/", "https://www.joelonsoftware.com/"),
+            f("Raptitude.com", "https://www.raptitude.com/feed/"),
+            f("Gary' Blog", "https://garymeng.com/feed", "https://garymeng.com/"),
+            f("Brendan Gregg's Blog", "https://www.brendangregg.com/blog/rss.xml", "http://www.brendangregg.com/blog"),
+            f("AddyOsmani.com", "https://addyosmani.com/rss.xml", "https://addyosmani.com/"),
+            f("Erik Runyon", "https://erikrunyon.com/feed.xml", "https://erikrunyon.com/"),
+            f("katafrakt’s garden", "https://katafrakt.me/feed.xml", "https://katafrakt.me/"),
+            f("Dave Cheney", "https://dave.cheney.net/feed", "https://dave.cheney.net/"),
+            f("overreacted — A blog by Dan Abramov", "https://overreacted.io/rss.xml", "https://overreacted.io/"),
+            f("Huon on the internet", "https://huonw.github.io/blog/atom.xml"),
+            f("Jon Udell", "https://blog.jonudell.net/feed/", "https://blog.jonudell.net/"),
+            f("Kyle Simpson", "https://getify.github.io/atom.xml"),
+            f("Maciej Walkowiak - Java & Spring", "https://maciejwalkowiak.com/rss.xml", "https://maciejwalkowiak.com/"),
+            f("Rob Bowley", "https://blog.robbowley.net/feed/", "https://blog.robbowley.net/"),
+            f("Coding Horror", "https://blog.codinghorror.com/rss/", "https://blog.codinghorror.com/"),
+            f("absorptions", "https://www.windytan.com/feeds/posts/default", "https://www.windytan.com/"),
+        ),
+    )
+
+    private fun chunk23(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-blogs-02",
+        lang = "英文",
+        group = "个人博客",
+        items = listOf(
+            f("Amit Merchant", "https://www.amitmerchant.com/feed.xml", "https://www.amitmerchant.com/"),
+        ),
+    )
+
+    private fun chunk24(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-business-01",
+        lang = "英文",
+        group = "商业财经",
+        items = listOf(
+            f("Music Business Worldwide", "https://www.musicbusinessworldwide.com/feed/", "https://www.musicbusinessworldwide.com/"),
+            f("Moneyweb", "https://www.moneyweb.co.za/feed/"),
+            f("Financial Samurai", "https://www.financialsamurai.com/feed/", "https://www.financialsamurai.com/"),
+            f("Forbes", "https://www.forbes.com/business/feed/"),
+            f("Business News Today: Latest Business News, Finance News", "https://www.thehindubusinessline.com/feeder/default.rss", "https://www.thehindubusinessline.com/"),
+            f("Forbes", "https://www.forbes.com/innovation/feed/"),
+            f("El Financiero", "https://www.elfinanciero.com.mx/arc/outboundfeeds/rss/?outputType=xml", "https://www.elfinanciero.com.mx/"),
+            f("Economic Times", "https://economictimes.indiatimes.com/rssfeedstopstories.cms"),
+            f("Business Insider", "https://plink.anyfeeder.com/businessinsider", "https://www.businessinsider.com/"),
+            f("Reuters Money", "https://www.reuters.com/rss/money"),
+            f("The Economist", "https://www.economist.com/rss/the-economist-sections"),
+            f("The Wall Street Journal", "https://feeds.a.wsj.com/rss/WSJCOM-US-NONWS"),
+            f("All News", "https://www.investing.com/rss/news.rss"),
+            f("The Blog of Author Tim Ferriss", "https://tim.blog/feed/", "https://tim.blog/"),
+            f("Money Crashers", "https://www.moneycrashers.com/feed/", "https://www.moneycrashers.com/"),
+            f("Fortune | FORTUNE", "https://fortune.com/feed/fortune-feeds/?id=3230629", "https://fortune.com/"),
+            f("Money Under 30", "https://www.moneyunder30.com/feed/", "https://www.moneyunder30.com/"),
+            f("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
+            f("Reuters Business", "https://www.reuters.com/rss/business/"),
+            f("SurveyMonkey", "https://www.surveymonkey.com/feed/", "https://www.surveymonkey.com/curiosity/"),
+            f("The College Investor", "https://thecollegeinvestor.com/feed/"),
+            f("Bloomberg", "https://www.bloomberg.com/feed/"),
+            f("Bloomberg", "https://www.bloomberg.com/markets/rss"),
+            f("BBC/Business", "https://plink.anyfeeder.com/bbc/business", "https://www.bbc.co.uk/news/business"),
+            f("Side Hustle Nation", "https://www.sidehustlenation.com/feed", "https://www.sidehustlenation.com/"),
+            f("Millennial Money", "https://millennialmoney.com/feed/"),
+            f("Financial Times", "https://www.ft.com/rss/home/us"),
+        ),
+    )
+
+    private fun chunk25(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-design-01",
+        lang = "英文",
+        group = "设计",
+        items = listOf(
+            f("UX Movement", "https://uxmovement.com/feed/", "https://uxmovement.com/"),
+            f("NN/g Nielsen Norman Group", "https://www.nngroup.com/feed/"),
+            f("Figma", "https://medium.com/feed/@figma"),
+            f("Brand New", "https://feeds.feedblitz.com/brandnew"),
+            f("Interaction Design Foundation", "https://www.interaction-design.org/library/rss"),
+            f("UX Magazine", "https://uxmag.com/feed", "https://uxmag.com/"),
+            f("Freshome", "https://freshome.com/feed/"),
+            f("Charles Féval", "https://fev.al/feed.xml"),
+            f("ArchDaily", "https://www.archdaily.com/rss"),
+            f("SiteInspire", "https://www.siteinspire.com/blog/feed/"),
+            f("Architectural Digest", "https://www.architecturaldigest.com/feed/rss", "https://www.architecturaldigest.com/"),
+            f("Trendir", "https://www.trendir.com/feed/"),
+            f("JUST™ Creative", "https://feeds.feedburner.com/JustCreativeDesignBlog"),
+            f("Sketch Blog", "https://www.sketch.com/blog/feed.xml", "https://www.sketch.com/"),
+            f("NN/g latest articles and announcements", "https://www.nngroup.com/feed/rss/", "https://www.nngroup.com/feed/rss/"),
+            f("ArchDaily", "http://feeds.feedburner.com/Archdaily"),
+            f("Core77", "https://www.core77.com/blog/feed"),
+            f("Yanko Design", "http://feeds.feedburner.com/yankodesign"),
+            f("Design Milk - Architecture", "https://design-milk.com/category/architecture/feed/"),
+            f("A List Apart: The Full Feed", "https://alistapart.com/main/feed/", "https://alistapart.com/"),
+            f("The Architect’s Newspaper", "https://www.archpaper.com/feed", "https://www.archpaper.com/"),
+            f("Identity Designed", "https://identitydesigned.com/feed/", "https://identitydesigned.com/"),
+            f("Dezeen", "https://www.dezeen.com/feed/", "https://www.dezeen.com/"),
+            f("MyDomaine", "https://www.mydomaine.com/feed"),
+            f("Design Milk", "https://design-milk.com/feed/"),
+            f("Awwwards - Blog", "https://www.awwwards.com/blog/feed/", "https://www.awwwards.com/"),
+            f("It's Nice That", "https://www.itsnicethat.com/rss"),
+            f("Dribbble", "https://dribbble.com/dribbble.rss"),
+        ),
+    )
+
+    private fun chunk26(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-development-01",
+        lang = "英文",
+        group = "开发技术",
+        items = listOf(
+            f("Python Insider", "https://pythoninsider.blogspot.com/feeds/posts/default"),
+            f("MIT News - Artificial intelligence", "https://news.mit.edu/rss/topic/artificial-intelligence2", "https://news.mit.edu/rss/topic/artificial-intelligence2"),
+            f("Una Kravets Online", "https://una.im/rss.xml", "https://una.im/"),
+            f("Rob Pike", "https://commandcenter.blogspot.com/feeds/posts/default"),
+            f("Martin Fowler", "https://martinfowler.com/feed.atom"),
+            f("Serverless Blog: News, Tutorials & Releases On Serverless Architectures", "https://www.serverless.com/blog/rss.xml", "http://github.com/dylang/node-rss"),
+            f("Ruby News", "https://www.ruby-lang.org/en/feeds/news.rss", "https://www.ruby-lang.org/en/feeds/news.rss"),
+            f("WonderHowTo", "https://www.wonderhowto.com/rss.xml", "https://www.wonderhowto.com/"),
+            f("The Codist", "https://thecodist.com/rss/", "https://thecodist.com/"),
+            f("Vinted Engineering", "https://vinted.engineering/atom.xml", "https://vinted.engineering//"),
+            f("REA Group Tech Blog | Engineering blog from the REA Group", "https://www.rea-group.com/category/tech/feed/", "https://www.rea-group.com/category/tech/"),
+            f("V8", "https://v8.dev/blog.atom"),
+            f("The Go Blog", "https://go.dev/blog/feed.atom"),
+            f("Swift by Sundell", "https://www.swiftbysundell.com/feed.rss", "https://www.swiftbysundell.com/"),
+            f("LearnKube", "https://learnkube.com/rss.xml"),
+            f("The Crazy Programmer - Python", "https://www.thecrazyprogrammer.com/category/python/feed"),
+            f("SMBlog -- Steve Bellovin's Blog", "https://www.cs.columbia.edu/~smb/blog/control/blog.xml", "https://www.cs.columbia.edu/~smb/blog"),
+            f("LLVM", "https://llvm.org/rss.xml"),
+            f("Laravel News", "https://feed.laravel-news.com/", "https://laravel-news.com/"),
+            f("trivago tech blog", "https://tech.trivago.com/rss.xml", "https://tech.trivago.com/"),
+            f("Posts on abhinavsarkar.net", "https://abhinavsarkar.net/posts/feed.atom", "https://abhinavsarkar.net/"),
+            f("Real Python", "https://realpython.com/atom.xml"),
+            f("NSHipster", "https://nshipster.com/feed.xml", "https://nshipster.com/"),
+            f("Vue.js News", "https://news.vuejs.org/rss.xml"),
+            f("Use Your Loaf - iOS Development News & Tips", "https://useyourloaf.com/blog/rss.xml", "https://useyourloaf.com/blog/"),
+            f("Mary Rose Cook", "https://maryrosecook.com/blog/feed.xml", "https://maryrosecook.com/"),
+            f("Michael West", "https://michaelwest.com.au/feed/", "https://michaelwest.com.au/"),
+            f("Spring", "https://spring.io/blog.atom", "https://spring.io/"),
+            f("The Crystal Programming Language", "https://crystal-lang.org/feed.xml", "https://crystal-lang.org/"),
+            f("UnifyID Engineering", "https://unify.id/engineering.xml"),
+            f("The Teleport Blog", "https://goteleport.com/blog/rss.xml", "https://goteleport.com/blog/"),
+            f("Tenderlove Making", "https://tenderlovemaking.com/atom.xml"),
+            f("Node.js Blog", "https://nodejs.org/en/feed/blog.xml", "https://nodejs.org/en"),
+            f("schakko.de", "https://schakko.de/feed", "https://www.schakko.de/"),
+            f("Michał Górny", "https://blogs.gentoo.org/mgorny/feed/", "https://blogs.gentoo.org/mgorny"),
+            f("SentinelOne", "https://www.sentinelone.com/feed/", "https://www.sentinelone.com/"),
+            f("Red Hat Developer", "https://developers.redhat.com/blog/feed/atom", "https://developers.redhat.com/blog/feed/atom"),
+            f("Stack Abuse", "https://stackabuse.com/rss/", "https://stackabuse.com/"),
+            f("Salesforce Developers Blog", "https://developer.salesforce.com/blogs/feed", "https://developer.salesforce.com/blogs"),
+            f("The Swift Blog", "https://developer.apple.com/swift/blog/rss.xml"),
+            f("Rust Blog", "https://blog.rust-lang.org/feed.xml", "https://blog.rust-lang.org/"),
+        ),
+    )
+
+    private fun chunk27(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-gaming-01",
+        lang = "英文",
+        group = "游戏娱乐",
+        items = listOf(
+            f("Eurogamer.net Latest Articles Feed", "https://www.eurogamer.net/feed", "https://www.eurogamer.net/feed"),
+            f("PCGamer latest", "https://www.pcgamer.com/rss/", "https://www.pcgamer.com/"),
+            f("Steam RSS News Feed", "https://store.steampowered.com/feeds/news.xml", "http://www.steampowered.com/"),
+            f("Rock Paper Shotgun Latest Articles Feed", "https://www.rockpapershotgun.com/feed/", "https://www.rockpapershotgun.com/feed"),
+            f("Gematsu", "https://www.gematsu.com/feed"),
+            f("VGChartz", "http://feeds.feedburner.com/VGChartz"),
+            f("Giant Bomb's Site Mashup", "https://www.giantbomb.com/feeds/mashup/", "https://www.giantbomb.com/feeds/mashup/"),
+            f("GamesIndustry.biz Latest Articles Feed", "https://www.gamesindustry.biz/feed", "https://www.gamesindustry.biz/feed"),
+            f("IGN Articles", "https://feeds.ign.com/ign/all", "https://www.ign.com/articles"),
+            f("GameSpot", "https://www.gamespot.com/rss/news/"),
+            f("RPG Cast", "http://feeds.feedburner.com/Rpgcast"),
+            f("Kotaku", "https://kotaku.com/feed"),
+            f("Polygon.com", "https://www.polygon.com/feed/", "https://www.polygon.com/"),
+            f("The Escapist", "https://www.escapistmagazine.com/feed/", "https://www.escapistmagazine.com/"),
+        ),
+    )
+
+    private fun chunk28(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-life-01",
+        lang = "英文",
+        group = "生活方式",
+        items = listOf(
+            f("Money Saving Mom®", "https://moneysavingmom.com/feed/", "https://moneysavingmom.com/"),
+            f("Joy the Baker", "http://joythebaker.com/feed/", "https://joythebaker.com/"),
+            f("Chocolate & Zucchini", "https://cnz.to/feed/", "https://cnz.to/"),
+            f("KFF Health News", "https://kffhealthnews.org/feed/", "https://kffhealthnews.org/"),
+            f("Smitten Kitchen", "http://feeds.feedburner.com/smittenkitchen"),
+            f("Serious Eats", "https://www.seriouseats.com/rss"),
+            f("Shutterbean", "https://follow.it/shutterbean/rss", "https://follow.it/shutterbean"),
+            f("101 Cookbooks", "https://www.101cookbooks.com/feed", "https://www.101cookbooks.com/"),
+            f("BBC/Entertainment & Arts", "https://plink.anyfeeder.com/bbc/entertainment_and_arts", "https://www.bbc.co.uk/news/entertainment_and_arts"),
+            f("This day’s portion – Posts", "https://www.thisdaysportion.com/feed/index.xml", "https://www.thisdaysportion.com/posts/"),
+            f("TIME Health", "https://time.com/health/feed/"),
+            f("The Guardian Health & Wellbeing", "https://www.theguardian.com/lifeandstyle/health-and-wellbeing/rss"),
+            f("Liz Marie Blog", "https://www.lizmarieblog.com/feed/", "https://www.lizmarieblog.com/"),
+            f("David Lebovitz", "https://www.davidlebovitz.com/feed/"),
+            f("Sprouted Kitchen", "https://www.sproutedkitchen.com/home?format=rss", "https://www.sproutedkitchen.com/"),
+            f("Health | The Guardian", "https://www.theguardian.com/society/health/rss"),
+            f("Bon Appétit", "https://bonappetit.com/rss"),
+            f("Skinnytaste", "https://www.skinnytaste.com/feed/", "https://www.skinnytaste.com/"),
+            f("Kitchn | Inspiring cooks, nourishing homes", "https://www.thekitchn.com/main.rss", "https://www.thekitchn.com/"),
+            f("Serious Eats", "https://www.seriouseats.com/feed"),
+        ),
+    )
+
+    private fun chunk29(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-podcast-01",
+        lang = "英文",
+        group = "播客",
+        items = listOf(
+            f("TED Talks Daily", "https://feeds.acast.com/public/shows/67587e77c705e441797aff96"),
+            f("The Daily", "https://feeds.simplecast.com/the-daily"),
+            f("Wondery", "https://feeds.megaphone.fm/wondery"),
+            f("The Duct Tape Marketing Podcast", "https://ducttape.libsyn.com/rss"),
+            f("30 for 30 Podcasts", "https://feeds.megaphone.fm/ESP5765452710"),
+            f("Programming Throwdown", "https://feeds.transistor.fm/programming-throwdown"),
+            f("Software Defined Talk", "https://feeds.fireside.fm/sdt/rss"),
+            f("The Vergecast", "https://feeds.megaphone.fm/vergecast", "https://www.theverge.com/the-vergecast"),
+            f("Essential Tennis Podcast", "https://feed.podbean.com/essentialtennis/feed.xml"),
+            f("Sawbones: A Marital Tour of Misguided Medicine", "https://feeds.simplecast.com/y1LF_sn2"),
+            f("Discovery", "https://podcasts.files.bbci.co.uk/p002w557.rss"),
+            f("Hanselminutes with Scott Hanselman", "https://feeds.simplecast.com/gvtxUiIf"),
+            f("Probably Science", "https://rss.libsyn.com/shows/35408/destinations/88459.xml"),
+            f("Invisibilia", "https://feeds.npr.org/510307/podcast.xml"),
+            f("Developer Tea", "https://feeds.simplecast.com/dLRotFGk"),
+            f("Gimlet Media", "https://feeds.simplecast.com/gimlet"),
+            f("Podcast Archives - Software Engineering Daily", "https://softwareengineeringdaily.com/category/podcast/feed/"),
+            f("Switch Hit Podcast", "https://feeds.megaphone.fm/ESP9247246951", "http://www.espncricinfo.com/"),
+            f("Fragmented - Android Developer Podcast", "https://feeds.simplecast.com/LpAGSLnY"),
+            f("Throughline", "https://feeds.npr.org/510333/podcast.xml"),
+            f("Song Exploder", "http://songexploder.net/feed"),
+            f("Sky Sports Cricket Podcast", "https://www.spreaker.com/show/3387348/episodes/feed"),
+            f("The Growth Show", "https://feeds.megaphone.fm/HS8360247339"),
+            f("The Startup Junkies Podcast", "https://startupjunkie.libsyn.com/rss", "https://www.startupjunkie.org/podcast"),
+            f("The Ancient Gaming Noob", "http://feeds.feedburner.com/TheAncientGamingNoob"),
+        ),
+    )
+
+    private fun chunk30(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-politics-01",
+        lang = "英文",
+        group = "政治",
+        items = listOf(
+            f("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
+            f("The Wire China", "https://chinadigitaltimes.net/chinese/feed"),
+            f("France 24 - International breaking news, top stories and headlines", "https://www.france24.com/en/rss", "https://www.france24.com/en/"),
+            f("Swarajya", "https://prod-qt-images.s3.amazonaws.com/production/swarajya/feed.xml"),
+            f("Article | The Nation", "https://www.thenation.com/feed/?post_type=article", "https://www.thenation.com/article/"),
+            f("OpIndia", "https://feeds.feedburner.com/opindia"),
+            f("BBC/Politics", "https://plink.anyfeeder.com/bbc/politics", "https://www.bbc.co.uk/news/politics"),
+            f("Latest & Breaking News on Fox News", "https://moxie.foxnews.com/google-publisher/latest.xml", "https://www.foxnews.com/"),
+            f("ABC News: Top Stories", "https://abcnews.go.com/abcnews/topstories", "http://abcnews.go.com/"),
+            f("The Washington Post", "https://feeds.washingtonpost.com/rss/world"),
+            f("Deutsche Welle", "https://rss.dw.com/rdf/rss-en-all"),
+            f("Breitbart News", "http://feeds.feedburner.com/BreitbartFeed"),
+            f("Jakarta Globe", "https://jakartaglobe.id/feed/"),
+            f("Associated Press (AP)", "https://apnews.com/hub/ap-top-news/rss"),
+            f("CNN.com - RSS Channel - Politics", "http://rss.cnn.com/rss/edition_politics.rss"),
+            f("Associated Press", "https://feedx.net/rss/ap.xml"),
+            f("Twitchy", "https://twitchy.com/category/us-politics/feed/"),
+            f("The Moscow Times - Independent News From Russia", "https://www.themoscowtimes.com/rss/news", "https://www.themoscowtimes.com/news"),
+            f("BBC/Top Stories", "https://plink.anyfeeder.com/bbc", "https://www.bbc.co.uk/news"),
+            f("BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),
+            f("The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml"),
+            f("RedState", "https://redstate.com/feed/"),
+            f("The Atlantic", "https://plink.anyfeeder.com/theatlantic", "https://www.theatlantic.com/"),
+            f("CNN.com - RSS Channel - Top Stories", "http://rss.cnn.com/rss/edition.rss"),
+            f("The Washington Post", "https://feeds.washingtonpost.com/rss/home-page"),
+            f("Playbook", "https://rss.politico.com/playbook.xml", "https://rss.politico.com/playbook.xml"),
+        ),
+    )
+
+    private fun chunk31(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-science-01",
+        lang = "英文",
+        group = "科学",
+        items = listOf(
+            f("Grist", "https://grist.org/feed/", "https://grist.org/"),
+            f("Scientific American Content: Global", "http://rss.sciam.com/ScientificAmerican-Global", "https://www.scientificamerican.com/"),
+            f("Latest Science News -- ScienceDaily", "https://www.sciencedaily.com/rss/all.xml", "https://www.sciencedaily.com/news/"),
+            f("The Christian Science Monitor | Science", "https://rss.csmonitor.com/feeds/science"),
+            f("Science | HowStuffWorks", "https://syndication.howstuffworks.com/rss/science", "https://science.howstuffworks.com/"),
+            f("Conge", "https://conge.livingwithfcs.org/feed.xml", "https://conge.livingwithfcs.org/"),
+            f("60-Second Science", "http://rss.sciam.com/sciam/60secsciencepodcast", "https://www.sciencequickly.com/"),
+            f("Science", "https://feeds.science.org/rss/science.xml", "https://www.science.org/journal/science"),
+            f("Phys.org - latest science and technology news stories", "https://phys.org/rss-feed/", "https://phys.org/"),
+            f("This Week in Science – The Kickass Science Podcast", "http://www.twis.org/feed/", "https://www.twis.org/"),
+            f("Interjected Future", "https://interjectedfuture.com/rss/", "https://interjectedfuture.com/"),
+            f("Science | The Guardian", "https://www.theguardian.com/science/rss"),
+            f("New Scientist - Home", "https://www.newscientist.com/feed/home/", "https://www.newscientist.com/"),
+            f("MedPageToday.com - medical news for physicians", "https://www.medpagetoday.com/rss/headlines.xml", "https://www.medpagetoday.com/"),
+            f("BBC/Health", "https://plink.anyfeeder.com/bbc/health", "https://www.bbc.co.uk/news/health"),
+            f("Shirtloads of Science", "https://shirtloadsofscience.libsyn.com/rss", "http://shirtloadsofscience.libsyn.com/podcast"),
+            f("BBC/Science & Environment", "https://plink.anyfeeder.com/bbc/science_and_environment", "https://www.bbc.co.uk/news/science_and_environment"),
+            f("Nature", "https://www.nature.com/nature.rss", "http://feeds.nature.com/nature/rss/current"),
+            f("Scientific American News", "http://rss.sciam.com/ScientificAmerican-News", "https://www.scientificamerican.com/section/news/"),
+            f("Science-Based Medicine", "https://sciencebasedmedicine.org/feed/", "https://sciencebasedmedicine.org/"),
+        ),
+    )
+
+    private fun chunk32(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-sport-01",
+        lang = "英文",
+        group = "体育",
+        items = listOf(
+            f("Sports News - Latest Sports and Football News | Sky News", "https://feeds.skynews.com/feeds/rss/sports.xml", "https://news.sky.com/sports"),
+            f("Soccer News", "https://www.soccernews.com/feed/", "https://www.soccernews.com/"),
+            f("Sportskeeda", "https://api.sportskeeda.com/v3/feeds_v2/1414?limit=1000&response_type=w3c", "https://www.sportskeeda.com/"),
+            f("Cricket news from ESPN Cricinfo.com", "https://www.espncricinfo.com/rss/content/story/feeds/0.xml", "https://www.espncricinfo.com/"),
+            f("Tennis - ATP World Tour", "https://www.atptour.com/en/media/rss-feed/xml-feed", "https://www.atptour.com/"),
+            f("www.espn.com - SOCCER", "https://www.espn.com/espn/rss/soccer/news", "https://www.espn.com/"),
+            f("NDTV News Search Records Found 1000", "http://feeds.feedburner.com/ndtvsports-cricket"),
+            f("CBS Sports Headlines", "https://www.cbssports.com/rss/headlines/", "https://www.cbssports.com/"),
+            f("Perfect Tennis", "https://www.perfect-tennis.com/feed/", "https://www.perfect-tennis.com/"),
+        ),
+    )
+
+    private fun chunk33(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-technology-01",
+        lang = "英文",
+        group = "科技",
+        items = listOf(
+            f("The Verge", "https://www.theverge.com/rss/index.xml", "https://www.theverge.com/"),
+            f("Latest from TechRadar", "https://www.techradar.com/feeds.xml", "https://www.techradar.com/"),
+            f("Six Colors", "https://feedpress.me/sixcolors", "https://sixcolors.com/"),
+            f("Canva - Engineering Blog", "https://www.canva.dev/blog/engineering/feed.xml", "https://www.canva.dev/blog/engineering/"),
+            f("AppleInsider News", "https://appleinsider.com/rss/news/", "https://appleinsider.com/rss/news"),
+            f("Engadget", "https://www.engadget.com/rss.xml"),
+            f("Anil Dash", "https://anildash.com/feed"),
+            f("XDA", "https://www.xda-developers.com/feed/", "https://www.xda-developers.com/"),
+            f("iMore - The #1 iPhone, iPad, and iPod touch blog", "http://feeds.feedburner.com/TheiPhoneBlog"),
+            f("Latest from Android Central", "http://feeds.androidcentral.com/androidcentral", "https://www.androidcentral.com/"),
+            f("The Next Web", "https://thenextweb.com/feed", "https://thenextweb.com/"),
+            f("Channel News Asia", "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml"),
+            f("PCWorld", "https://www.pcworld.com/feed", "https://www.pcworld.com/"),
+            f("Marco.org", "https://marco.org/rss", "https://marco.org/"),
+            f("IMQ Minded Security Blog", "https://blog.mindedsecurity.com/feeds/posts/default", "https://blog.mindedsecurity.com/"),
+            f("MIT Technology Review", "https://www.technologyreview.com/feed/", "https://www.technologyreview.com/"),
+            f("Payatu", "https://payatu.com/feed/", "https://payatu.com/"),
+            f("The latest from GitHub's engineering team - The GitHub Blog", "https://github.blog/engineering.atom", "https://github.blog/engineering/"),
+            f("MacStories", "https://www.macstories.net/feed/"),
+            f("Product Hunt — The best new products, every day", "https://www.producthunt.com/feed", "https://www.producthunt.com/"),
+            f("The Technium", "https://kk.org/thetechnium/feed/", "https://kk.org/thetechnium"),
+            f("The Hacker News", "https://feeds.feedburner.com/TheHackersNews"),
+            f("The Android Arsenal", "https://feeds.feedburner.com/Android_Arsenal"),
+            f("ReadWrite", "https://readwrite.com/feed/", "https://readwrite.com/"),
+            f("Severalnines", "https://severalnines.com/feed/", "https://severalnines.com/"),
+            f("Innovation Stories", "https://innovation.ebayinc.com/stories/rss", "https://innovation.ebayinc.com/stories/rss"),
+            f("Techgenyz", "http://feeds.feedburner.com/techgenyz"),
+            f("NVISO Labs", "https://blog.nviso.eu/feed/", "https://blog.nviso.eu/"),
+            f("Cult of Mac", "https://www.cultofmac.com/feed", "https://www.cultofmac.com/"),
+            f("Hacker News", "https://news.ycombinator.com/rss"),
+            f("Digital Photography School", "https://feeds.feedburner.com/DigitalPhotographySchool"),
+            f("CryptoSlate", "https://cryptoslate.com/feed", "https://cryptoslate.com/"),
+            f("BBC/Technology", "https://plink.anyfeeder.com/bbc/technology", "https://www.bbc.co.uk/news/technology"),
+            f("freek.dev - all blogposts", "https://freek.dev/feed"),
+            f("Nikola Brežnjak blog", "http://www.nikola-breznjak.com/blog/feed/atom/", "https://nikola-breznjak.com/blog"),
+            f("Coindesk", "https://feeds.feedburner.com/Coindesk"),
+            f("TechPinas", "http://feeds.feedburner.com/Techpinas"),
+            f("9to5Mac", "https://9to5mac.com/feed/", "https://9to5mac.com/"),
+            f("IEEE Spectrum", "http://feeds.feedburner.com/IeeeSpectrumFullText"),
+            f("ByteByteGo Newsletter", "https://blog.bytebytego.com/feed", "https://blog.bytebytego.com/"),
+            f("AP Technology and Science", "https://www.chron.com/rss/feed/AP-Technology-and-Science-266.php", "https://www.chron.com/rss/feed/ap-technology-and-science-266.php"),
+            f("TechCrunch", "https://plink.anyfeeder.com/techcrunch", "https://techcrunch.com/"),
+            f("Tailwind CSS Blog", "https://tailwindcss.com/feeds/feed.xml", "https://tailwindcss.com/blog"),
+            f("Lenny Zeltser", "https://zeltser.com/feed/", "https://zeltser.com/"),
+            f("INQUIRER.net", "https://www.inquirer.net/fullfeed/"),
+            f("Pat Shaughnessy", "http://feeds2.feedburner.com/patshaughnessy"),
+            f("Qdrant - Vector Database", "https://qdrant.tech/index.xml", "https://qdrant.tech/"),
+            f("Discord Blog", "https://discord.com/blog/rss.xml"),
+            f("ElcomSoft blog", "https://blog.elcomsoft.com/feed/", "https://blog.elcomsoft.com/"),
+            f("C++ Stories", "https://www.cppstories.com/index.xml", "https://www.cppstories.com/"),
+            f("MacRumors: Mac News and Rumors - All Stories", "https://feeds.macrumors.com/MacRumors-All", "https://www.macrumors.com/"),
+            f("TechCentral", "https://techcentral.co.za/feed/", "https://techcentral.co.za/"),
+            f("Bit Bashing", "http://bitbashing.io/feed.xml", "https://bitbashing.io/"),
+            f("TechSpot", "https://www.techspot.com/backend.xml"),
+            f("The Loop", "https://www.loopinsight.com/feed/", "https://www.loopinsight.com/"),
+            f("Schneier on Security", "https://www.schneier.com/feed/", "https://www.schneier.com/"),
+            f("inFERENCe", "https://www.inference.vc/rss/", "https://www.inference.vc/"),
+            f("Red Programming Language", "https://www.red-lang.org/feeds/posts/default", "https://www.red-lang.org/"),
+            f("Ethereum World News", "https://ethereumworldnews.com/feed"),
+            f("Drew DeVault's blog", "https://drewdevault.com/blog/index.xml", "https://drewdevault.com/"),
+            f("AndroidGuys", "https://androidguys.com/feed/", "https://androidguys.com/"),
+            f("Evan Miller’s News", "http://www.evanmiller.org/news.xml", "https://www.evanmiller.org/"),
+            f("Stratechery by Ben Thompson", "https://stratechery.com/feed/", "https://stratechery.com/"),
+            f("Mozilla Hacks – the Web developer blog", "https://hacks.mozilla.org/feed/", "https://hacks.mozilla.org/"),
+            f("Technology | The Guardian", "https://www.theguardian.com/technology/rss"),
+            f("Android Authority", "https://www.androidauthority.com/feed/", "https://www.androidauthority.com/"),
+            f("Macworld", "https://www.macworld.com/feed", "https://www.macworld.com/"),
+            f("VentureBeat", "https://feeds.feedburner.com/venturebeat/SZYF"),
+            f("Phandroid", "http://feeds2.feedburner.com/AndroidPhoneFans"),
+            f("WIRED", "https://www.wired.com/feed/rss", "https://www.wired.com/"),
+            f("Ars Technica - All content", "http://feeds.arstechnica.com/arstechnica/index", "https://arstechnica.com/"),
+            f("Daring Fireball", "https://daringfireball.net/feeds/main", "https://daringfireball.net/"),
+            f("The JetBrains Blog", "https://blog.jetbrains.com/feed/", "https://blog.jetbrains.com/"),
+            f("Gizmodo", "https://gizmodo.com/feed"),
+            f("Jon Skeet's coding blog", "https://codeblog.jonskeet.uk/feed/", "https://codeblog.jonskeet.uk/"),
+        ),
+    )
+
+    private fun chunk34(): List<IndexEntry> = chunk(
+        idPrefix = "feed-en-world-01",
+        lang = "英文",
+        group = "国际",
+        items = listOf(
+            f("Mexico News Daily", "https://mexiconewsdaily.com/feed/", "https://mexiconewsdaily.com/"),
+            f("The Japan News", "https://japannews.yomiuri.co.jp/feed/"),
+            f("Japan Today", "https://japantoday.com/feed", "https://japantoday.com/"),
+            f("De Telegraaf", "https://www.telegraaf.nl/rss/", "https://www.telegraaf.nl/"),
+            f("The Mail & Guardian", "https://mg.co.za/feed/", "https://mg.co.za/"),
+            f("Premium Times Nigeria", "https://www.premiumtimesng.com/feed", "https://premiumtimesng.com/"),
+            f("TheJournal.ie", "https://www.thejournal.ie/feed/", "https://www.thejournal.ie/"),
+            f("ElNorte", "https://www.elnorte.com/rss/portada.xml", "https://www.elnorte.com/"),
+            f("RMF24.pl", "https://www.rmf24.pl/feed", "https://www.rmf24.pl/"),
+            f("The Nation - Top Stories", "https://www.nation.com.pk/rss/top-stories", "https://www.nation.com.pk/rss/top-stories"),
+            f("Agence Congolaise d'Information", "https://www.aci.cg/feed/"),
+            f("The Japan Times", "https://www.japantimes.co.jp/feed/topstories/"),
+            f("Vanguardia", "https://vanguardia.com.mx/rss.xml", "https://vanguardia.com.mx/rss.xml"),
+            f("South China Morning Post", "https://www.scmp.com/rss/91/feed/"),
+            f("The Nation Newspaper", "https://thenationonlineng.net/feed/", "https://thenationonlineng.net/"),
+            f("RSS BelTA", "https://eng.belta.by/rss/", "https://eng.belta.by/"),
+            f("Vanguard News", "https://www.vanguardngr.com/feed", "https://www.vanguardngr.com/"),
+            f("BRASILWIRE", "https://www.brasilwire.com/feed/", "https://www.brasilwire.com/"),
+            f("Reuters", "https://www.reuters.com/rss/world/"),
+            f("24 Horas", "https://24-horas.mx/feed/", "https://24-horas.mx/"),
+            f("The Straits Times World News", "https://www.straitstimes.com/news/asia/rss.xml"),
+            f("Repubblica.it", "https://www.repubblica.it/rss/homepage/rss2.0.xml", "https://repubblica.it/"),
+            f("DIE ZEIT | Nachrichten, News, Hintergründe und Debatten", "http://newsfeed.zeit.de/index", "https://www.zeit.de/index"),
+            f("El Informador :: Noticias de Jalisco, México, Deportes & Entretenimiento", "https://www.informador.mx/rss/ultimas-noticias.xml"),
+            f("IOL section feed for News", "https://rss.iol.io/iol/news", "https://www.iol.co.za/"),
+            f("Panorama", "https://www.panorama.it/feed/gn", "https://www.panorama.it/"),
+            f("Daily Maverick", "https://www.dailymaverick.co.za/dmrss/"),
+            f("BBC/World", "https://plink.anyfeeder.com/bbc/world", "https://www.bbc.co.uk/news/world"),
+            f("CNN.com - RSS Channel - World", "http://rss.cnn.com/rss/edition_world.rss", "https://www.cnn.com/world/index.html"),
+            f("Internazionale", "https://www.internazionale.it/sitemaps/rss.xml", "https://www.internazionale.it/"),
+            f("ABC News (Australia)", "https://www.abc.net.au/news/feed/1948/rss.xml"),
+            f("PerthNow", "https://www.perthnow.com.au/news/feed", "https://www.perthnow.com.au/news"),
+            f("The Age - Latest News", "https://www.theage.com.au/rss/feed.xml", "https://www.theage.com.au/rss/feed.xml"),
+            f("Irish Mirror - Home", "https://www.irishmirror.ie/?service=rss", "https://www.irishmirror.ie/"),
+            f("The Irrawaddy", "https://www.irrawaddy.com/rss", "https://www.irrawaddy.com/"),
+            f("Legit.ng", "https://www.legit.ng/rss/all.rss"),
+            f("Myanmar Gazette Print News Media Forum Network", "http://myanmargazette.net/feed", "https://myanmargazette.net/"),
+            f("Sydney Morning Herald - Latest News", "https://www.smh.com.au/rss/feed.xml"),
+            f("FENA RSS", "https://www.fena.ba/rss", "http://www.fena.ba/"),
+            f("Mercari Engineering blog", "https://engineering.mercari.com/en/blog/feed.xml"),
+            f("China - South China Morning Post", "https://www.scmp.com/rss/4/feed/"),
+            f("Libero Quotidiano", "https://www.liberoquotidiano.it/rss.xml", "https://www.liberoquotidiano.it/"),
+            f("La Dépêche du Midi : actualités et info en direct de la région Occitanie et des environs - ladepeche.fr", "https://www.ladepeche.fr/rss.xml", "https://www.ladepeche.fr/"),
+            f("tagesschau.de - Die Nachrichten der ARD", "https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml"),
+            f("BBC/UK", "https://plink.anyfeeder.com/bbc/uk", "https://www.bbc.co.uk/news/uk"),
+            f("SBNation.com -  All Posts", "http://feeds.sbnation.com/rss/streams", "https://www.sbnation.com/"),
+            f("ASEAN Main Portal", "https://asean.org/feed/", "https://asean.org/"),
+            f("Le Monde", "https://www.lemonde.fr/rss/une.xml"),
+            f("Adnkronos - Italy", "https://www.adnkronos.com//RSS_PrimaPagina.xml"),
+            f("Portada, El Siglo de Torreón", "https://www.elsiglodetorreon.com.mx/index.xml", "https://www.elsiglodetorreon.com.mx/"),
+            f("Daily Post Nigeria", "https://dailypost.ng/feed/", "https://dailypost.ng/"),
+            f("Yonhap News Agency | All News", "https://en.yna.co.kr/RSS/news.xml", "https://en.yna.co.kr/news"),
+            f("L'essentiel", "https://www.sudouest.fr/essentiel/rss.xml"),
+            f("Brisbane Times - Latest News", "https://www.brisbanetimes.com.au/rss/feed.xml", "https://www.brisbanetimes.com.au/rss/feed.xml"),
+            f("The Rio Times", "https://www.riotimesonline.com/feed/"),
+            f("Eritrea Ministry Of Information", "https://shabait.com/rss", "https://shabait.com/"),
+            f("The Citizen", "https://www.citizen.co.za/feed/", "https://www.citizen.co.za/"),
+            f("Jornal de Brasília", "https://jornaldebrasilia.com.br/feed/", "https://jornaldebrasilia.com.br/"),
+            f("Ouest France.fr - L'actualité en direct, en continu et en images", "https://www.ouest-france.fr/rss/une", "https://www.ouest-france.fr/rss/une"),
+            f("Excélsior - RSS", "https://www.excelsior.com.mx/rss.xml", "https://www.excelsior.com.mx/rss"),
+            f("Fanpage", "https://www.fanpage.it/feed/", "https://www.fanpage.it/"),
+            f("Hong Kong Free Press HKFP", "https://hongkongfp.com/feed/"),
+            f("Latest articles - The Japan Times", "https://www.japantimes.co.jp/feed/"),
+            f("ElDiario.es - ElDiario.es", "https://www.eldiario.es/rss/", "https://www.eldiario.es/"),
+            f("Hong Kong - South China Morning Post", "https://www.scmp.com/rss/2/feed/"),
+            f("The Local Italy", "https://feeds.thelocal.com/rss/it", "https://feeds.thelocal.com/"),
+            f("The South African", "https://www.thesouthafrican.com/feed/", "https://www.thesouthafrican.com/"),
+            f("Information Nigeria", "https://www.informationng.com/feed"),
+            f("Le Nouvel Obs", "https://www.nouvelobs.com/a-la-une/rss.xml"),
+            f("LaPresse.ca", "https://www.lapresse.ca/actualites/rss"),
+            f("Clarin.com - Home - Lo último", "https://www.clarin.com/rss/lo-ultimo/"),
+            f("Laotian Times", "https://laotiantimes.com/feed/", "https://laotiantimes.com/"),
+            f("Gazeta.ua", "https://gazeta.ua/rss", "https://gazeta.ua/"),
+            f("Bangla Online News Portal", "https://www.bd24live.com/feed/", "https://www.bd24live.com/"),
+            f("Free Press Journal", "https://www.freepressjournal.in/stories.rss"),
+            f("Reforma", "https://www.reforma.com/rss/portada.xml"),
+            f("EL PAÍS: el periódico global", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"),
+        ),
+    )
+
+    private fun chunk35(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-bilibili-01",
+        lang = "社交",
+        group = "哔哩哔哩",
+        items = listOf(
+            f("大问题Dialectic 的 bilibili 空间", "https://rsshub.bestblogs.dev/bilibili/user/video/1871365234"),
+            f("棱镜Talk 的 bilibili 空间", "https://rsshub.bestblogs.dev/bilibili/user/video/596847138"),
+            f("罗翔说刑法 的 bilibili 空间", "https://rsshub.bestblogs.dev/bilibili/user/video/517327498"),
+            f("南半球聊财经 的 bilibili 空间", "https://rsshub.bestblogs.dev/bilibili/user/video/517986781"),
+            f("小Lin说 的 bilibili 空间", "https://rsshub.bestblogs.dev/bilibili/user/video/520819684"),
+            f("影视飓风 的 bilibili 空间", "https://rsshub.bestblogs.dev/bilibili/user/video/946974"),
+            f("B站每周必看", "https://rsshub.bestblogs.dev/bilibili/weekly", "https://www.bilibili.com/h5/weekly-recommend"),
+            f("bilibili 极客DIY 最热视频", "https://rsshub.bestblogs.dev/bilibili/partion/ranking/233/30", "https://www.bilibili.com/"),
+            f("bilibili 排行榜-知识", "https://rsshub.bestblogs.dev/bilibili/ranking/9"),
+        ),
+    )
+
+    private fun chunk36(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-douban-01",
+        lang = "社交",
+        group = "豆瓣",
+        items = listOf(
+            f("豆瓣小组-读书交流组", "https://rsshub.app/douban/group/dushujiaoliu/essence"),
+            f("豆瓣小组-豆瓣读书会", "https://rsshub.app/douban/group/678915/essence"),
+            f("豆瓣小组-『内在力量』研究中心", "https://rsshub.app/douban/group/714388/essence"),
+            f("豆瓣小组-请来参观我的房间", "https://rsshub.app/douban/group/702726/essence"),
+            f("豆瓣小组-用利息生活｜投资理财", "https://rsshub.app/douban/group/648435/essence"),
+            f("豆瓣小组-Women in Law 女性律师互助组", "https://rsshub.app/douban/group/WomenInLaw/essence"),
+            f("豆瓣小组-~穷人版~丧心病狂攒钱小组", "https://rsshub.app/douban/group/649358/essence"),
+            f("豆瓣小组-理财失败相互鼓励小组", "https://rsshub.app/douban/group/721209/essence"),
+            f("豆瓣小组-体制内工作者茶话会", "https://rsshub.app/douban/group/679239/essence"),
+            f("豆瓣小组-Women in Finance 金融行业女性", "https://rsshub.app/douban/group/705637/essence"),
+            f("豆瓣小组-管理实践与学习", "https://rsshub.app/douban/group/542139/essence"),
+            f("豆瓣小组-经典短篇阅读", "https://rsshub.app/douban/group/classicreading/essence"),
+            f("豆瓣小组-每月养成一个好习惯", "https://rsshub.app/douban/group/You_arelegend/essence"),
+            f("一周口碑电影榜", "https://rsshub.app/douban/movie/weekly"),
+            f("正在上映的超过 7.5 分的电影", "https://rsshub.app/douban/movie/playing/7.5"),
+            f("豆瓣小组-极简生活", "https://rsshub.app/douban/group/minimalists/essence"),
+            f("豆瓣小组-有译著的图书译者", "https://rsshub.app/douban/group/booktranslator/essence"),
+            f("豆瓣小组-Women in the Legal Profession 女性法律人", "https://rsshub.app/douban/group/734293/essence"),
+            f("豆瓣小组-榜单图书鉴评中心", "https://rsshub.app/douban/group/728965/essence"),
+            f("豆瓣小组-数字极简主义者", "https://rsshub.app/douban/group/662976/essence"),
+            f("豆瓣小组-海龟汤", "https://rsshub.app/douban/group/SituationPuzzle/essence"),
+            f("豆瓣小组-社畜买房共进会", "https://rsshub.app/douban/group/677158/essence"),
+            f("豆瓣小组-博士，退学了嘛？", "https://rsshub.app/douban/group/657268/essence"),
+            f("豆瓣小组-副业失败的一天", "https://rsshub.app/douban/group/701765/essence"),
+            f("豆瓣小组-鹅们栖息地", "https://rsshub.app/douban/group/259104/essence"),
+        ),
+    )
+
+    private fun chunk37(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-jike-01",
+        lang = "社交",
+        group = "即刻",
+        items = listOf(
+            f("公务员的日常 - 即刻App", "https://rsshub.app/jike/topic/605c4ec4a9ff8200181b4aa5"),
+            f("热点后续追踪队 - 即刻App", "https://rsshub.app/jike/topic/5a55ecbbd8d3040011d980e9"),
+            f("好贵但想买 - 即刻App", "https://rsshub.app/jike/topic/5a3241fce149960011763752"),
+            f("一个想法不一定对 - 即刻圈子", "https://rsshub.app/jike/topic/5aa21c7ae54af10017dc93f8"),
+            f("Mac爱好者小站 - 即刻圈子", "https://rsshub.app/jike/topic/5806f701c8e0ff12004c1e94"),
+            f("厕所读物 - 即刻App", "https://rsshub.app/jike/topic/5667cb37f16dda1100acd723"),
+            f("短篇阅读分享会 - 即刻App", "https://rsshub.app/jike/topic/56c1c4b49fc1e81100fe960c"),
+            f("旧物改造小组 - 即刻App", "https://rsshub.app/jike/topic/569e19c38fc9941100252754"),
+            f("文案真好玩 - 即刻圈子", "https://rsshub.app/jike/topic/596c60377836b200109b17d8"),
+            f("AI探索站 - 即刻圈子", "https://rsshub.app/jike/topic/63579abb6724cc583b9bba9a"),
+            f("JitHub程序员 - 即刻App", "https://rsshub.app/jike/topic/55e02198dcef9f0e00d7b3c3"),
+            f("广告人的日常 - 即刻圈子", "https://rsshub.app/jike/topic/5a9fc6417b0f7c0017c45384"),
+            f("热门网络梗普及 - 即刻App", "https://rsshub.app/jike/topic/54eee25fe4b0b0057177fc59"),
+            f("这些社会新闻都是真的 - 即刻圈子", "https://rsshub.app/jike/topic/568e1537fbdba21100fb46b8"),
+            f("李继刚的即刻动态", "https://rsshub.app/jike/user/752D3103-1107-43A0-BA49-20EC29D09E36"),
+            f("Web3研究所 - 即刻圈子", "https://rsshub.app/jike/topic/5738965b6628391200809ff1"),
+            f("自我管理互助会 - 即刻圈子", "https://rsshub.app/jike/topic/566539b8bab9191200b7169e"),
+            f("出海人的日常 - 即刻App", "https://rsshub.app/jike/topic/61e120ee29850b0010e0bf08"),
+            f("家居生活指南 - 即刻App", "https://rsshub.app/jike/topic/56b78ae36c53a3110026a42d"),
+            f("自由职业者的日常 - 即刻圈子", "https://rsshub.app/jike/topic/604093ab85bea3001803cb7c"),
+            f("数字游民聚集地 - 即刻圈子", "https://rsshub.app/jike/topic/637c3d1d14f14ca19d3f02a0"),
+            f("字节跳动情报社 - 即刻圈子", "https://rsshub.app/jike/topic/59a6a6ec6f3319001210f74d"),
+            f("大产品小细节 - 即刻App", "https://rsshub.app/jike/topic/57079a1526b0ab12002c29da"),
+            f("创业者的日常 - 即刻圈子", "https://rsshub.app/jike/topic/60484430cc0fe8001152585e"),
+            f("有一点哲学在里面 - 即刻圈子", "https://rsshub.app/jike/topic/5bf22b38ffa4f00017e1a8ff"),
+            f("产品安利社 - 即刻App", "https://rsshub.app/jike/topic/564c2ce508987312006e2326"),
+            f("人工智能讨论组 - 即刻圈子", "https://rsshub.app/jike/topic/55fadac08cc2e30e00e2e42a"),
+            f("大公司财报研究所 - 即刻App", "https://rsshub.app/jike/topic/5742a86291dbb111005958b5"),
+            f("JK制服爱好者 - 即刻App", "https://rsshub.app/jike/topic/5afc2201b7c2840017c019bd"),
+            f("浴室沉思 - 即刻圈子", "https://rsshub.app/jike/topic/5618c159add4471100150637"),
+            f("奇趣网站收藏家 - 即刻App", "https://rsshub.app/jike/topic/55d81b4b60b296e5679785de"),
+            f("产品经理的日常 - 即刻圈子", "https://rsshub.app/jike/topic/563a2995306dab1300a32227"),
+            f("优质长文分享会 - 即刻圈子", "https://rsshub.app/jike/topic/56d2fabe7cb3331100467e2b"),
+            f("副业探索小分队 - 即刻App", "https://rsshub.app/jike/topic/65544021a2935ec6b005bcd2"),
+            f("大公司负面监督小组 - 即刻App", "https://rsshub.app/jike/topic/56947811773a0511001b7cff"),
+            f("科技圈大小事 - 即刻App", "https://rsshub.app/jike/topic/597ae4ac096cde0012cf6c06"),
+            f("抑郁症研究所 - 即刻圈子", "https://rsshub.app/jike/topic/58d4bece9965e5001696214d"),
+            f("你不知道的行业内幕 - 即刻圈子", "https://rsshub.app/jike/topic/5699f451d3e8351200bffdc8"),
+            f("数据分析师的日常 - 即刻圈子", "https://rsshub.app/jike/topic/5982c9892cf7ee0010089bcc"),
+            f("值得一看的互联网报道 - 即刻圈子", "https://rsshub.app/jike/topic/5b3c56e0972c9b0017ede6aa"),
+            f("运营的日常 - 即刻圈子", "https://rsshub.app/jike/topic/5ab9c9ed2ca389001ba1feb5"),
+            f("经济学小教室 - 即刻App", "https://rsshub.app/jike/topic/565757874b715411006b3e45"),
+            f("一觉醒来发生了什么 - 即刻圈子", "https://rsshub.app/jike/topic/553870e8e4b0cafb0a1bef68"),
+            f("虚拟与混合现实小组 - 即刻圈子", "https://rsshub.app/jike/topic/55fada9c8cc2e30e00e2e428"),
+            f("财经圈大小事 - 即刻App", "https://rsshub.app/jike/topic/585a855e8d91700012b9ade9"),
+            f("旅行攻略分享组 - 即刻App", "https://rsshub.app/jike/topic/55d6e6b360b271ce97052822"),
+            f("去过的好玩的地方 - 即刻App", "https://rsshub.app/jike/topic/5717750f021d411200fc3a7c"),
+            f("笔记交流站 - 即刻圈子", "https://rsshub.app/jike/topic/660165c504703c909c6d8b2e"),
+            f("市场人的日常 - 即刻圈子", "https://rsshub.app/jike/topic/5c401cde0b35bf00112cc713"),
+            f("无用但有趣的冷知识 - 即刻圈子", "https://rsshub.app/jike/topic/557ed045e4b0a573eb66b751"),
+            f("法律小知识课堂 - 即刻App", "https://rsshub.app/jike/topic/57714c4a86c896120092a62c"),
+            f("媒体人的日常 - 即刻App", "https://rsshub.app/jike/topic/5afd3f39e6e4af00175f5822"),
+            f("少楠Plidezus的即刻动态", "https://rsshub.app/jike/user/7B1385A9-FCC9-4446-B8CE-472EAF6817B2"),
+            f("创意广告分享 - 即刻圈子", "https://rsshub.app/jike/topic/562f0933daf87d13002cb4f4"),
+            f("小散户的日常 - 即刻圈子", "https://rsshub.app/jike/topic/5b288dde7eea410017e98d20"),
+            f("心理学研究小组 - 即刻圈子", "https://rsshub.app/jike/topic/5635ed20bba31f1100637618"),
+            f("投资人黄海的即刻动态", "https://rsshub.app/jike/user/5DD412BB-2100-4AED-9570-9B5BD95AF061"),
+            f("极简生活 - 即刻App", "https://rsshub.app/jike/topic/589babed570f31001527e564"),
+            f("大厂坊间八卦 - 即刻App", "https://rsshub.app/jike/topic/5ad050b819e1000018cf2a8f"),
+        ),
+    )
+
+    private fun chunk38(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-medium-01",
+        lang = "社交",
+        group = "Medium",
+        items = listOf(
+            f("Android Developers - Medium", "https://medium.com/feed/androiddevelopers", "https://medium.com/androiddevelopers?source=rss----95b274b437c2---4"),
+            f("Criteo Tech Blog - Medium", "https://medium.com/feed/criteo-engineering", "https://medium.com/criteo-engineering?source=rss----fc3ea5a64a12---4"),
+            f("Expedia Group Technology - Medium", "https://medium.com/feed/expedia-group-tech", "https://medium.com/expedia-group-tech?source=rss----38998a53046f---4"),
+            f("Stories by Md Faizan Alam on Medium", "https://medium.com/feed/@faizan711", "https://medium.com/@faizan711?source=rss-68973638c35a------2"),
+            f("Android in The Airbnb Tech Blog on Medium", "https://medium.com/feed/airbnb-engineering/tagged/android", "https://medium.com/airbnb-engineering/tagged/android?source=rss----53c7c27702d5--android"),
+            f("Thumbtack Engineering - Medium", "https://medium.com/feed/thumbtack-engineering", "https://medium.com/thumbtack-engineering?source=rss----1199c607a13f---4"),
+            f("GumGum Tech Blog - Medium", "https://medium.com/feed/gumgum-tech", "https://medium.com/gumgum-tech?source=rss----d4c1dee0f87b---4"),
+            f("Stories by Vincent on Medium", "https://medium.com/@vincentlambert0/feed", "https://medium.com/@vincentlambert0?source=rss-ee47b85f2541------2"),
+            f("Better Practices - Medium", "https://medium.com/feed/better-practices", "https://medium.com/better-practices?source=rss----410f2fbc015d---4"),
+            f("Android in MindOrks on Medium", "https://medium.com/feed/mindorks/tagged/android", "https://medium.com/mindorks/tagged/android?source=rss----f1a763fc7443--android"),
+            f("Xandr-Tech - Medium", "https://medium.com/feed/xandr-tech", "https://medium.com/xandr-tech?source=rss----8205519eb4c3---4"),
+            f("Tinder Tech Blog - Medium", "https://medium.com/feed/tinder", "https://medium.com/tinder?source=rss----906928af8599---4"),
+            f("Medium Engineering - Medium", "https://medium.engineering/feed", "https://medium.engineering?source=rss----2817475205d3---4/"),
+            f("VNGRS - Medium", "https://medium.com/feed/vngrs", "https://medium.com/vngrs?source=rss----da694b2aecfb---4"),
+            f("The PayPal Technology Blog - Medium", "https://medium.com/feed/paypal-tech", "https://medium.com/paypal-tech?source=rss----6423323524ba---4"),
+            f("UX Collective - Medium", "https://uxdesign.cc/feed", "https://uxdesign.cc?source=rss----138adf9c44c---4/"),
+            f("Stories by Pinterest Engineering on Medium", "https://medium.com/feed/@Pinterest_Engineering", "https://medium.com/@Pinterest_Engineering?source=rss-ef81ef829bcb------2"),
+            f("BBC Product &amp; Technology - Medium", "https://medium.com/feed/bbc-design-engineering", "https://medium.com/bbc-product-technology?source=rss----ccd524e1760a---4"),
+            f("Stories by Skyscanner Engineering on Medium", "https://medium.com/feed/@SkyscannerEng", "https://medium.com/@SkyscannerEng?source=rss-401f3b3c958f------2"),
+            f("Building Panorama Education - Medium", "https://medium.com/feed/building-panorama-education", "https://medium.com/building-panorama-education?source=rss----9b022488f892---4"),
+            f("Myntra Engineering - Medium", "https://medium.com/feed/myntra-engineering", "https://medium.com/myntra-engineering?source=rss----7484818e9f88---4"),
+            f("PicCollage Company Blog - Medium", "https://tech.pic-collage.com/feed", "https://tech.pic-collage.com?source=rss----3819a69148cb---4/"),
+            f("Feedzai Techblog - Medium", "https://medium.com/feed/feedzaitech", "https://medium.com/feedzaitech?source=rss----e11168e7fe6b---4"),
+            f("JobTeaser Engineering - Medium", "https://medium.com/feed/jobteaser-dev-team", "https://medium.com/jobteaser-dev-team?source=rss----bd77d16a0035---4"),
+            f("Wise Engineering - Medium", "https://medium.com/feed/wise-engineering", "https://medium.com/wise-engineering?source=rss----f2565bbe9c46---4"),
+            f("JavaScript Scene - Medium", "https://medium.com/feed/javascript-scene", "https://medium.com/javascript-scene?source=rss----c0aeac5284ad---4"),
+            f("Bumble Tech - Medium", "https://medium.com/feed/bumble-tech", "https://medium.com/bumble-tech?source=rss----6353b5325b1a---4"),
+            f("helpshift-engineering - Medium", "https://medium.com/feed/helpshift-engineering", "https://medium.com/helpshift-engineering?source=rss----3229f31ca4f4---4"),
+            f("Palantir Blog - Medium", "https://blog.palantir.com/feed", "https://blog.palantir.com?source=rss----3c87dc14372f---4/"),
+            f("strava-engineering - Medium", "https://medium.com/feed/strava-engineering", "https://medium.com/strava-engineering?source=rss----89d4108ce2a3---4"),
+            f("Hootsuite Engineering - Medium", "https://medium.com/feed/hootsuite-engineering", "https://medium.com/hootsuite-engineering?source=rss----bd76b18d2917---4"),
+            f("tech-at-instacart - Medium", "https://tech.instacart.com/feed", "https://tech.instacart.com?source=rss----587883b5d2ee---4/"),
+        ),
+    )
+
+    private fun chunk39(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-reddit-01",
+        lang = "社交",
+        group = "Reddit",
+        items = listOf(
+            f("User Experience", "https://www.reddit.com/r/userexperience/.rss", "https://www.reddit.com/r/userexperience/"),
+            f("Personal Finance", "https://www.reddit.com/r/personalfinance/.rss", "https://www.reddit.com/r/personalfinance/"),
+            f("📺 Television Discussion and News", "https://www.reddit.com/r/television/.rss", "https://www.reddit.com/r/television/"),
+            f("Tennis News & Discussion", "https://www.reddit.com/r/tennis/.rss", "https://www.reddit.com/r/tennis/"),
+            f("eBay Newsroom", "https://www.ebayinc.com/stories/news/rss/", "https://www.ebayinc.com/stories/news/rss/"),
+            f("Reddit Sports", "https://www.reddit.com/r/sports.rss", "https://www.reddit.com/r/sports"),
+            f("r/Apple: Unofficial Apple Community", "https://www.reddit.com/r/apple/.rss", "https://www.reddit.com/r/apple/"),
+            f("r/iPhone", "https://www.reddit.com/r/iphone/.rss", "https://www.reddit.com/r/iphone/"),
+            f("r/gaming", "https://www.reddit.com/r/gaming.rss", "https://www.reddit.com/r/gaming"),
+            f("Movie News and Discussion", "https://www.reddit.com/r/movies/.rss", "https://www.reddit.com/r/movies/"),
+            f("Reddit Science", "https://www.reddit.com/r/science/.rss", "https://www.reddit.com/r/science/"),
+            f("So many books, so little time", "https://www.reddit.com/r/books/.rss", "https://www.reddit.com/r/books/"),
+            f("programming", "https://www.reddit.com/r/programming/.rss", "https://www.reddit.com/r/programming/"),
+            f("r/technology", "https://www.reddit.com/r/technology/.rss", "https://www.reddit.com/r/technology/"),
+            f("r/ios", "https://www.reddit.com/r/ios/.rss", "https://www.reddit.com/r/ios/"),
+            f("r/android", "https://www.reddit.com/r/android/.rss", "https://www.reddit.com/r/android/"),
+        ),
+    )
+
+    private fun chunk40(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-telegram-01",
+        lang = "社交",
+        group = "Telegram",
+        items = listOf(
+            f("看鉴中国 OutsightChina - Telegram Channel", "https://rsshub.app/telegram/channel/OutsightChina"),
+            f("hayami's blog｜日常人间观察 - Telegram Channel", "https://rsshub.app/telegram/channel/hayami_kiraa"),
+            f("校长读报 - Telegram Channel", "https://rsshub.app/telegram/channel/XiaoZhangDuBao"),
+            f("APPDO 数字生活指南 - Telegram Channel", "https://rsshub.app/telegram/channel/appdodo"),
+            f("小破不入渠🌏 - Telegram Channel", "https://rsshub.app/telegram/channel/forwardlikehell"),
+            f("经济信息联播 - Telegram Channel", "https://rsshub.app/telegram/channel/eco_cn"),
+            f("4K影视屋(分屋）-蓝光无损电影 - Telegram Channel", "https://rsshub.app/telegram/channel/dianying4K"),
+            f("Yummy 😋 - Telegram Channel", "https://rsshub.app/telegram/channel/GodlyNews1"),
+            f("竹新社 - Telegram Channel", "https://rsshub.app/telegram/channel/tnews365"),
+            f("Iyouport - Telegram Channel", "https://rsshub.app/telegram/channel/iyouport"),
+            f("南国微雪 | 一切，都很美丽。 - Telegram Channel", "https://rsshub.app/telegram/channel/TinySnow4Yi"),
+            f("85.60×53.98卡粉订阅/提醒 - Telegram Channel", "https://rsshub.app/telegram/channel/DocOfCard"),
+            f("【华尔街见闻】- 财经时讯 - Telegram Channel", "https://rsshub.app/telegram/channel/FinanceNewsDaily"),
+            f("夸克网盘资源收藏夹 - Telegram Channel", "https://rsshub.app/telegram/channel/QuarkFree"),
+            f("阿里云盘发布频道 - Telegram Channel", "https://rsshub.app/telegram/channel/shareAliyun"),
+            f("Newlearnerの自留地 - Telegram Channel", "https://rsshub.app/telegram/channel/NewlearnerChannel"),
+            f("ALL About RSS - Telegram Channel", "https://rsshub.app/telegram/channel/aboutrss"),
+            f("TestFlightX - Telegram Channel", "https://rsshub.app/telegram/channel/TestFlightX"),
+            f("RSSHub News - Telegram Channel", "https://rsshub.app/telegram/channel/awesomeRSSHub"),
+            f("我爱白嫖 - Telegram Channel", "https://rsshub.app/telegram/channel/anranbp"),
+            f("科技圈的日常 - Telegram Channel", "https://rsshub.app/telegram/channel/misakatech"),
+            f("风向旗参考快讯 - Telegram Channel", "https://rsshub.app/telegram/channel/xhqcankao"),
+            f("阿里、夸克、百度网盘4K影视资源 - Telegram Channel", "https://rsshub.app/telegram/channel/Aliyun_4K_Movies"),
+            f("VPS信号旗播报 - Telegram Channel", "https://rsshub.app/telegram/channel/vps_xhq"),
+            f("Readhub - Telegram Channel", "https://rsshub.app/telegram/channel/readhub_cn"),
+            f("缤纷世界的彩色冒险 - Telegram Channel", "https://rsshub.app/telegram/channel/bunte_Welt"),
+            f("即刻精选 - Telegram Channel", "https://rsshub.app/telegram/channel/jike_collection"),
+        ),
+    )
+
+    private fun chunk41(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-wechat-01",
+        lang = "社交",
+        group = "微信",
+        items = listOf(
+            f("21世纪经济报道", "https://plink.anyfeeder.com/weixin/jjbd21", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=21%E4%B8%96%E7%BA%AA%E7%BB%8F%E6%B5%8E%E6%8A%A5%E9%81%93"),
+            f("搬砖小组", "https://plink.anyfeeder.com/weixin/banzhuanxiaozu", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%90%AC%E7%A0%96%E5%B0%8F%E7%BB%84"),
+            f("半月谈", "https://plink.anyfeeder.com/weixin/banyuetan-weixin", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8D%8A%E6%9C%88%E8%B0%88"),
+            f("笔记侠", "https://plink.anyfeeder.com/weixin/Notesman", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%AC%94%E8%AE%B0%E4%BE%A0"),
+            f("财新网", "https://plink.anyfeeder.com/weixin/caixinwang", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%B4%A2%E6%96%B0%E7%BD%91"),
+            f("参考消息", "https://plink.anyfeeder.com/weixin/ckxxwx", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8F%82%E8%80%83%E6%B6%88%E6%81%AF"),
+            f("槽边往事", "https://plink.anyfeeder.com/weixin/bitsea", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%A7%BD%E8%BE%B9%E5%BE%80%E4%BA%8B"),
+            f("单读", "https://plink.anyfeeder.com/weixin/dandureading", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8D%95%E8%AF%BB"),
+            f("德林社", "https://plink.anyfeeder.com/weixin/delinshe", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%BE%B7%E6%9E%97%E7%A4%BE"),
+            f("地球知识局", "https://plink.anyfeeder.com/weixin/diqiuzhishiju", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%9C%B0%E7%90%83%E7%9F%A5%E8%AF%86%E5%B1%80"),
+            f("第一财经周刊", "https://plink.anyfeeder.com/weixin/CBNweekly2008", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%AC%AC%E4%B8%80%E8%B4%A2%E7%BB%8F%E5%91%A8%E5%88%8A"),
+            f("丁香妈妈", "https://plink.anyfeeder.com/weixin/DingXiangMaMi", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%81%E9%A6%99%E5%A6%88%E5%A6%88"),
+            f("丁香医生", "https://plink.anyfeeder.com/weixin/DingXiangYiSheng", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%81%E9%A6%99%E5%8C%BB%E7%94%9F"),
+            f("东哥解读电商", "https://plink.anyfeeder.com/weixin/dgjdds", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%9C%E5%93%A5%E8%A7%A3%E8%AF%BB%E7%94%B5%E5%95%86"),
+            f("洞见", "https://plink.anyfeeder.com/weixin/DJ00123987", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%B4%9E%E8%A7%81"),
+            f("读库小报", "https://plink.anyfeeder.com/weixin/dukuxiaobao", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%AF%BB%E5%BA%93%E5%B0%8F%E6%8A%A5"),
+            f("读小库", "https://plink.anyfeeder.com/weixin/duxiaoku666", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%AF%BB%E5%B0%8F%E5%BA%93"),
+            f("饭统戴老板", "https://plink.anyfeeder.com/weixin/worldofboss", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E9%A5%AD%E7%BB%9F%E6%88%B4%E8%80%81%E6%9D%BF"),
+            f("福布斯", "https://plink.anyfeeder.com/weixin/forbes_china", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%A6%8F%E5%B8%83%E6%96%AF"),
+            f("国家人文历史", "https://plink.anyfeeder.com/weixin/gjrwls", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%9B%BD%E5%AE%B6%E4%BA%BA%E6%96%87%E5%8E%86%E5%8F%B2"),
+            f("果壳网", "https://plink.anyfeeder.com/weixin/Guokr42", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%9E%9C%E5%A3%B3%E7%BD%91"),
+            f("哈佛商业评论", "https://plink.anyfeeder.com/weixin/hbrchinese", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%93%88%E4%BD%9B%E5%95%86%E4%B8%9A%E8%AF%84%E8%AE%BA"),
+            f("虹膜", "https://plink.anyfeeder.com/weixin/IrisMagazine", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%99%B9%E8%86%9C"),
+            f("虎嗅网", "https://plink.anyfeeder.com/weixin/huxiu_com", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%99%8E%E5%97%85%E7%BD%91"),
+            f("华尔街见闻", "https://plink.anyfeeder.com/weixin/wallstreetcn", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8D%8E%E5%B0%94%E8%A1%97%E8%A7%81%E9%97%BB"),
+            f("环球科学", "https://plink.anyfeeder.com/weixin/ScientificAmerican", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%8E%AF%E7%90%83%E7%A7%91%E5%AD%A6"),
+            f("环球时报", "https://plink.anyfeeder.com/weixin/hqsbwx", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%8E%AF%E7%90%83%E6%97%B6%E6%8A%A5"),
+            f("机器之心", "http://plink.anyfeeder.com/weixin/almosthuman2014", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%9C%BA%E5%99%A8%E4%B9%8B%E5%BF%83"),
+            f("架构师之路", "https://plink.anyfeeder.com/weixin/gh_10a6b96351a9", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%9E%B6%E6%9E%84%E5%B8%88%E4%B9%8B%E8%B7%AF"),
+            f("简书", "https://plink.anyfeeder.com/weixin/jianshuio", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%AE%80%E4%B9%A6"),
+            f("界面", "https://plink.anyfeeder.com/weixin/wowjiemian", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%95%8C%E9%9D%A2"),
+            f("经济观察报", "https://plink.anyfeeder.com/weixin/eeo-com-cn", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%BB%8F%E6%B5%8E%E8%A7%82%E5%AF%9F%E6%8A%A5"),
+            f("经济学人", "https://plink.anyfeeder.com/weixin/theeconomist", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%BB%8F%E6%B5%8E%E5%AD%A6%E4%BA%BA"),
+            f("经济学原理", "https://plink.anyfeeder.com/weixin/jingjixue_yuanli", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%BB%8F%E6%B5%8E%E5%AD%A6%E5%8E%9F%E7%90%86"),
+            f("看理想", "https://plink.anyfeeder.com/weixin/ikanlixiang", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%9C%8B%E7%90%86%E6%83%B3"),
+            f("科技美学", "https://plink.anyfeeder.com/weixin/kejimx", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%A7%91%E6%8A%80%E7%BE%8E%E5%AD%A6"),
+            f("阑夕", "https://plink.anyfeeder.com/weixin/techread", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E9%98%91%E5%A4%95"),
+            f("棱镜", "https://plink.anyfeeder.com/weixin/lengjing_qqfinance", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%A3%B1%E9%95%9C"),
+            f("理想岛", "https://plink.anyfeeder.com/weixin/lixiangdao002", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%90%86%E6%83%B3%E5%B2%9B"),
+            f("历史研习社", "https://plink.anyfeeder.com/weixin/mingqinghistory", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8E%86%E5%8F%B2%E7%A0%94%E4%B9%A0%E7%A4%BE"),
+            f("利维坦", "https://plink.anyfeeder.com/weixin/liweitan2014", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%88%A9%E7%BB%B4%E5%9D%A6"),
+            f("连岳", "https://plink.anyfeeder.com/weixin/ilianyue", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%BF%9E%E5%B2%B3"),
+            f("刘润", "https://plink.anyfeeder.com/weixin/runliu-pub", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%88%98%E6%B6%A6"),
+            f("六神磊磊读金庸", "https://plink.anyfeeder.com/weixin/dujinyong6", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%85%AD%E7%A5%9E%E7%A3%8A%E7%A3%8A%E8%AF%BB%E9%87%91%E5%BA%B8"),
+            f("罗辑思维", "https://plink.anyfeeder.com/weixin/luojisw", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%BD%97%E8%BE%91%E6%80%9D%E7%BB%B4"),
+            f("猫笔刀", "https://plink.anyfeeder.com/weixin/maobidao", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%8C%AB%E7%AC%94%E5%88%80"),
+            f("毛有话说", "https://plink.anyfeeder.com/weixin/mao-talk", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%AF%9B%E6%9C%89%E8%AF%9D%E8%AF%B4"),
+            f("美股研究社", "https://plink.anyfeeder.com/weixin/meigushe", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%BE%8E%E8%82%A1%E7%A0%94%E7%A9%B6%E7%A4%BE"),
+            f("魔宙", "https://plink.anyfeeder.com/weixin/mzmojo", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E9%AD%94%E5%AE%99"),
+            f("南都周刊", "https://plink.anyfeeder.com/weixin/nbweekly", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8D%97%E9%83%BD%E5%91%A8%E5%88%8A"),
+            f("南方周末", "https://plink.anyfeeder.com/weixin/nanfangzhoumo", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8D%97%E6%96%B9%E5%91%A8%E6%9C%AB"),
+            f("脑洞故事板", "https://plink.anyfeeder.com/weixin/ndgs233", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%84%91%E6%B4%9E%E6%95%85%E4%BA%8B%E6%9D%BF"),
+            f("澎湃新闻", "https://plink.anyfeeder.com/weixin/thepapernews", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%BE%8E%E6%B9%83%E6%96%B0%E9%97%BB"),
+            f("前端之巅", "https://plink.anyfeeder.com/weixin/frontshow", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%89%8D%E7%AB%AF%E4%B9%8B%E5%B7%85"),
+            f("青年文摘", "https://plink.anyfeeder.com/weixin/qnwzwx", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E9%9D%92%E5%B9%B4%E6%96%87%E6%91%98"),
+            f("人民日报", "https://plink.anyfeeder.com/weixin/rmrbwx", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%BA%BA%E6%B0%91%E6%97%A5%E6%8A%A5"),
+            f("人民网", "https://plink.anyfeeder.com/weixin/people_rmw", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%BA%BA%E6%B0%91%E7%BD%91"),
+            f("人人都是产品经理", "https://plink.anyfeeder.com/weixin/woshipm", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%BA%BA%E4%BA%BA%E9%83%BD%E6%98%AF%E4%BA%A7%E5%93%81%E7%BB%8F%E7%90%86"),
+            f("人物", "https://plink.anyfeeder.com/weixin/renwumag1980", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%BA%BA%E7%89%A9"),
+            f("三节课", "https://plink.anyfeeder.com/weixin/sanjieke01", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%89%E8%8A%82%E8%AF%BE"),
+            f("三联生活周刊", "https://plink.anyfeeder.com/weixin/lifeweek", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%89%E8%81%94%E7%94%9F%E6%B4%BB%E5%91%A8%E5%88%8A"),
+            f("十点读书", "https://plink.anyfeeder.com/weixin/duhaoshu", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8D%81%E7%82%B9%E8%AF%BB%E4%B9%A6"),
+            f("书单来了", "https://plink.anyfeeder.com/weixin/shudanlaile", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B9%A6%E5%8D%95%E6%9D%A5%E4%BA%86"),
+            f("腾讯科技", "https://plink.anyfeeder.com/weixin/qqtech", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%85%BE%E8%AE%AF%E7%A7%91%E6%8A%80"),
+            f("微软研究院AI头条", "https://plink.anyfeeder.com/weixin/MSRAsia", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%BE%AE%E8%BD%AF%E7%A0%94%E7%A9%B6%E9%99%A2AI%E5%A4%B4%E6%9D%A1"),
+            f("吴晓波频道", "https://plink.anyfeeder.com/weixin/wuxiaobopd", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%90%B4%E6%99%93%E6%B3%A2%E9%A2%91%E9%81%93"),
+            f("物种日历", "https://plink.anyfeeder.com/weixin/guokrpac", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%89%A9%E7%A7%8D%E6%97%A5%E5%8E%86"),
+            f("侠客岛", "https://plink.anyfeeder.com/weixin/xiake_island", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%BE%A0%E5%AE%A2%E5%B2%9B"),
+            f("香港凤凰周刊", "https://plink.anyfeeder.com/weixin/phoenixweekly", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E9%A6%99%E6%B8%AF%E5%87%A4%E5%87%B0%E5%91%A8%E5%88%8A"),
+            f("小道消息", "https://plink.anyfeeder.com/weixin/WebNotes", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%B0%8F%E9%81%93%E6%B6%88%E6%81%AF"),
+            f("新财富", "https://plink.anyfeeder.com/weixin/newfortune", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E8%B4%A2%E5%AF%8C"),
+            f("新华网", "https://plink.anyfeeder.com/weixin/newsxinhua", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E5%8D%8E%E7%BD%91"),
+            f("新京报书评周刊", "https://plink.anyfeeder.com/weixin/ibookreview", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E4%BA%AC%E6%8A%A5%E4%B9%A6%E8%AF%84%E5%91%A8%E5%88%8A"),
+            f("新经济100人", "https://plink.anyfeeder.com/weixin/qiyejiagc", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E7%BB%8F%E6%B5%8E100%E4%BA%BA"),
+            f("新浪体育", "https://plink.anyfeeder.com/weixin/sports_sina", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E6%B5%AA%E4%BD%93%E8%82%B2"),
+            f("新世相", "https://plink.anyfeeder.com/weixin/thefair2", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E4%B8%96%E7%9B%B8"),
+            f("新智元", "https://plink.anyfeeder.com/weixin/AI_era", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%96%B0%E6%99%BA%E5%85%83"),
+            f("雪球", "https://plink.anyfeeder.com/weixin/xueqiujinghua", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E9%9B%AA%E7%90%83"),
+            f("央视财经", "https://plink.anyfeeder.com/weixin/cctvyscj", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%A4%AE%E8%A7%86%E8%B4%A2%E7%BB%8F"),
+            f("央视新闻", "https://plink.anyfeeder.com/weixin/cctvnewscenter", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%A4%AE%E8%A7%86%E6%96%B0%E9%97%BB"),
+        ),
+    )
+
+    private fun chunk42(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-wechat-02",
+        lang = "社交",
+        group = "微信",
+        items = listOf(
+            f("叶檀财经", "https://plink.anyfeeder.com/weixin/tancaijing", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8F%B6%E6%AA%80%E8%B4%A2%E7%BB%8F"),
+            f("一天一篇经济学人(双语)", "https://plink.anyfeeder.com/weixin/Economist_fans", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%80%E5%A4%A9%E4%B8%80%E7%AF%87%E7%BB%8F%E6%B5%8E%E5%AD%A6%E4%BA%BA%28%E5%8F%8C%E8%AF%AD%29"),
+            f("医学界", "https://plink.anyfeeder.com/weixin/yixuejiezazhi", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%8C%BB%E5%AD%A6%E7%95%8C"),
+            f("译言", "https://plink.anyfeeder.com/weixin/yeeyancom", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E8%AF%91%E8%A8%80"),
+            f("有书", "https://plink.anyfeeder.com/weixin/youshucc", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E6%9C%89%E4%B9%A6"),
+            f("张佳玮写字的地方", "https://plink.anyfeeder.com/weixin/zhangjiawei_1983", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E5%BC%A0%E4%BD%B3%E7%8E%AE%E5%86%99%E5%AD%97%E7%9A%84%E5%9C%B0%E6%96%B9"),
+            f("知识分子", "http://plink.anyfeeder.com/weixin/The-Intellectual", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E7%9F%A5%E8%AF%86%E5%88%86%E5%AD%90"),
+            f("中国国家地理", "https://plink.anyfeeder.com/weixin/dili360", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%AD%E5%9B%BD%E5%9B%BD%E5%AE%B6%E5%9C%B0%E7%90%86"),
+            f("中国企业家杂志", "https://plink.anyfeeder.com/weixin/iceo-com-cn", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=%E4%B8%AD%E5%9B%BD%E4%BC%81%E4%B8%9A%E5%AE%B6%E6%9D%82%E5%BF%97"),
+            f("caoz的梦呓", "https://plink.anyfeeder.com/weixin/caozsay", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=caoz%E7%9A%84%E6%A2%A6%E5%91%93"),
+            f("ImportNew", "https://plink.anyfeeder.com/weixin/importnew", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=ImportNew"),
+            f("Knowyourself", "https://plink.anyfeeder.com/weixin/knowyourself2015", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=Knowyourself"),
+            f("MacTalk", "https://plink.anyfeeder.com/weixin/sagacity-mac", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=MacTalk"),
+            f("Vista看天下", "https://plink.anyfeeder.com/weixin/vistaweek", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=Vista%E7%9C%8B%E5%A4%A9%E4%B8%8B"),
+            f("X博士", "https://plink.anyfeeder.com/weixin/doctorx666", "http://weixin.sogou.com/weixin?type=1&s_from=input&query=X%E5%8D%9A%E5%A3%AB"),
+        ),
+    )
+
+    private fun chunk43(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-x-01",
+        lang = "社交",
+        group = "X / Twitter",
+        items = listOf(
+            f("Twitter @文昭談古論今", "https://rsshub.app/twitter/user/wenzhaocomment"),
+            f("Twitter @陈思远Yosef", "https://rsshub.app/twitter/user/YosefBlockchain"),
+            f("Qdrant(@qdrant_engine)", "https://rsshub.app/twitter/user/qdrant_engine"),
+            f("Milvus(@milvusio)", "https://rsshub.app/twitter/user/milvusio"),
+            f("LlamaIndex 🦙(@llama_index)", "https://rsshub.app/twitter/user/llama_index"),
+            f("Google AI Developers(@googleaidevs)", "https://rsshub.app/twitter/user/googleaidevs"),
+            f("Yann LeCun(@ylecun)", "https://rsshub.app/twitter/user/ylecun"),
+            f("Berkeley AI Research(@berkeley_ai)", "https://rsshub.app/twitter/user/berkeley_ai"),
+            f("Paul Couvert(@itsPaulAi)", "https://rsshub.app/twitter/user/itsPaulAi"),
+            f("Taranjeet(@taranjeetio)", "https://rsshub.app/twitter/user/taranjeetio"),
+            f("Latent.Space(@latentspacepod)", "https://rsshub.app/twitter/user/latentspacepod"),
+            f("Junyang Lin(@JustinLin610)", "https://rsshub.app/twitter/user/JustinLin610"),
+            f("Akshay Kothari(@akothari)", "https://rsshub.app/twitter/user/akothari"),
+            f("a16z(@a16z)", "https://rsshub.app/twitter/user/a16z"),
+            f("AI SDK(@aisdk)", "https://rsshub.app/twitter/user/aisdk"),
+            f("Monica AI(@hey_im_monica)", "https://rsshub.app/twitter/user/hey_im_monica"),
+            f("Twitter @亚洲金融 Asia Finance", "https://rsshub.app/twitter/user/AsiaFinance"),
+            f("Arthur Mensch(@arthurmensch)", "https://rsshub.app/twitter/user/arthurmensch"),
+            f("Mistral AI(@MistralAI)", "https://rsshub.app/twitter/user/MistralAI"),
+            f("Kevin Weil 🇺🇸(@kevinweil)", "https://rsshub.app/twitter/user/kevinweil"),
+            f("AI Breakfast(@AiBreakfast)", "https://rsshub.app/twitter/user/AiBreakfast"),
+            f("Twitter @Sam Altman", "https://rsshub.app/twitter/user/sama"),
+            f("clem 🤗(@ClementDelangue)", "https://rsshub.app/twitter/user/ClementDelangue"),
+            f("Stanford AI Lab(@StanfordAILab)", "https://rsshub.app/twitter/user/StanfordAILab"),
+            f("AI Engineer(@aiDotEngineer)", "https://rsshub.app/twitter/user/aiDotEngineer"),
+            f("GitHub(@github)", "https://rsshub.app/twitter/user/github"),
+            f("NotebookLM(@NotebookLM)", "https://rsshub.app/twitter/user/NotebookLM"),
+            f("Microsoft Research(@MSFTResearch)", "https://rsshub.app/twitter/user/MSFTResearch"),
+            f("Fei-Fei Li(@drfeifei)", "https://rsshub.app/twitter/user/drfeifei"),
+            f("elvis(@omarsar0)", "https://rsshub.app/twitter/user/omarsar0"),
+            f("Claude(@claudeai)", "https://rsshub.app/twitter/user/claudeai"),
+            f("Twitter @曹山石", "https://rsshub.app/twitter/user/caolei1"),
+            f("Twitter @orange.ai", "https://rsshub.app/twitter/user/oran_ge"),
+            f("Pika(@pika_labs)", "https://rsshub.app/twitter/user/pika_labs"),
+            f("Greg Brockman(@gdb)", "https://rsshub.app/twitter/user/gdb"),
+            f("The Rundown AI(@TheRundownAI)", "https://rsshub.app/twitter/user/TheRundownAI"),
+            f("Twitter @黄赟", "https://rsshub.app/twitter/user/huangyun_122"),
+            f("cohere(@cohere)", "https://rsshub.app/twitter/user/cohere"),
+            f("Twitter @Edward Hu", "https://rsshub.app/twitter/user/edwardjhu"),
+            f("eric zakariasson(@ericzakariasson)", "https://rsshub.app/twitter/user/ericzakariasson"),
+            f("lmarena.ai(@lmarena_ai)", "https://rsshub.app/twitter/user/lmarena_ai"),
+            f("Cognition(@cognition_labs)", "https://rsshub.app/twitter/user/cognition_labs"),
+            f("Ideogram(@ideogram_ai)", "https://rsshub.app/twitter/user/ideogram_ai"),
+            f("Twitter @小Fo", "https://rsshub.app/twitter/user/Awsomefo"),
+            f("Marc Andreessen 🇺🇸(@pmarca)", "https://rsshub.app/twitter/user/pmarca"),
+            f("Justine Moore(@venturetwins)", "https://rsshub.app/twitter/user/venturetwins"),
+            f("Figma(@figma)", "https://rsshub.app/twitter/user/figma"),
+            f("Andrej Karpathy(@karpathy)", "https://rsshub.app/twitter/user/karpathy"),
+            f("Twitter @Tim Cook", "https://rsshub.app/twitter/user/tim_cook"),
+            f("Richard Socher(@RichardSocher)", "https://rsshub.app/twitter/user/RichardSocher"),
+            f("Firecrawl(@firecrawl_dev)", "https://rsshub.app/twitter/user/firecrawl_dev"),
+            f("Jan Leike(@janleike)", "https://rsshub.app/twitter/user/janleike"),
+            f("Augment Code(@augmentcode)", "https://rsshub.app/twitter/user/augmentcode"),
+            f("Google DeepMind(@GoogleDeepMind)", "https://rsshub.app/twitter/user/GoogleDeepMind"),
+            f("Browser Use(@browser_use)", "https://rsshub.app/twitter/user/browser_use"),
+            f("OpenAI Developers(@OpenAIDevs)", "https://rsshub.app/twitter/user/OpenAIDevs"),
+            f("Jina AI(@JinaAI_)", "https://rsshub.app/twitter/user/JinaAI_"),
+            f("Suhail(@Suhail)", "https://rsshub.app/twitter/user/Suhail"),
+            f("Replicate(@replicate)", "https://rsshub.app/twitter/user/replicate"),
+            f("Replit ⠕(@Replit)", "https://rsshub.app/twitter/user/Replit"),
+            f("AI Will(@FinanceYF5)", "https://rsshub.app/twitter/user/FinanceYF5"),
+            f("AK(@_akhaliq)", "https://rsshub.app/twitter/user/_akhaliq"),
+            f("LangChain(@LangChainAI)", "https://rsshub.app/twitter/user/LangChainAI"),
+            f("Twitter @Yufan Sheng", "https://rsshub.app/twitter/user/amehochan"),
+            f("Y Combinator(@ycombinator)", "https://rsshub.app/twitter/user/ycombinator"),
+            f("Poe(@poe_platform)", "https://rsshub.app/twitter/user/poe_platform"),
+            f("Twitter @Time Horizon📊", "https://rsshub.app/twitter/user/Time_HorizonX"),
+            f("andrew chen(@andrewchen)", "https://rsshub.app/twitter/user/andrewchen"),
+            f("Fireworks AI(@FireworksAI_HQ)", "https://rsshub.app/twitter/user/FireworksAI_HQ"),
+            f("ElevenLabs(@elevenlabsio)", "https://rsshub.app/twitter/user/elevenlabsio"),
+            f("Google Gemini App(@GeminiApp)", "https://rsshub.app/twitter/user/GeminiApp"),
+            f("Twitter @财经数据库", "https://rsshub.app/twitter/user/caijingshujuku"),
+            f("Aman Sanger(@amanrsanger)", "https://rsshub.app/twitter/user/amanrsanger"),
+            f("Dia(@diabrowser)", "https://rsshub.app/twitter/user/diabrowser"),
+            f("Mustafa Suleyman(@mustafasuleyman)", "https://rsshub.app/twitter/user/mustafasuleyman"),
+            f("Julien Chaumond(@julien_c)", "https://rsshub.app/twitter/user/julien_c"),
+            f("Satya Nadella(@satyanadella)", "https://rsshub.app/twitter/user/satyanadella"),
+            f("Twitter @William Long", "https://rsshub.app/twitter/user/williamlong"),
+            f("Anthropic(@AnthropicAI)", "https://rsshub.app/twitter/user/AnthropicAI"),
+            f("mem0(@mem0ai)", "https://rsshub.app/twitter/user/mem0ai"),
+        ),
+    )
+
+    private fun chunk44(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-x-02",
+        lang = "社交",
+        group = "X / Twitter",
+        items = listOf(
+            f("idoubi(@idoubicc)", "https://rsshub.app/twitter/user/idoubicc"),
+            f("Sahil Lavingia(@shl)", "https://rsshub.app/twitter/user/shl"),
+            f("Patrick Loeber(@patloeber)", "https://rsshub.app/twitter/user/patloeber"),
+            f("Google AI(@GoogleAI)", "https://rsshub.app/twitter/user/GoogleAI"),
+            f("Hunyuan(@TXhunyuan)", "https://rsshub.app/twitter/user/TXhunyuan"),
+            f("LovartAI(@lovart_ai)", "https://rsshub.app/twitter/user/lovart_ai"),
+            f("Geoffrey Hinton(@geoffreyhinton)", "https://rsshub.app/twitter/user/geoffreyhinton"),
+            f("Jim Fan(@DrJimFan)", "https://rsshub.app/twitter/user/DrJimFan"),
+            f("Fellou(@FellouAI)", "https://rsshub.app/twitter/user/FellouAI"),
+            f("Recraft(@recraftai)", "https://rsshub.app/twitter/user/recraftai"),
+            f("Thomas Wolf(@Thom_Wolf)", "https://rsshub.app/twitter/user/Thom_Wolf"),
+            f("Logan Kilpatrick(@OfficialLoganK)", "https://rsshub.app/twitter/user/OfficialLoganK"),
+            f("Anton Osika – eu/acc(@antonosika)", "https://rsshub.app/twitter/user/antonosika"),
+            f("Sualeh Asif(@sualehasif996)", "https://rsshub.app/twitter/user/sualehasif996"),
+            f("NVIDIA AI(@NVIDIAAI)", "https://rsshub.app/twitter/user/NVIDIAAI"),
+            f("Jerry Liu(@jerryjliu0)", "https://rsshub.app/twitter/user/jerryjliu0"),
+            f("Andrew Ng(@AndrewYNg)", "https://rsshub.app/twitter/user/AndrewYNg"),
+            f("ChatGPT(@ChatGPTapp)", "https://rsshub.app/twitter/user/ChatGPTapp"),
+            f("Justin Welsh(@thejustinwelsh)", "https://rsshub.app/twitter/user/thejustinwelsh"),
+            f("Sundar Pichai(@sundarpichai)", "https://rsshub.app/twitter/user/sundarpichai"),
+            f("Mike Krieger(@mikeyk)", "https://rsshub.app/twitter/user/mikeyk"),
+            f("Twitter @Michael Anti", "https://rsshub.app/twitter/user/mranti"),
+            f("Character.AI(@character_ai)", "https://rsshub.app/twitter/user/character_ai"),
+            f("Nick St. Pierre(@nickfloats)", "https://rsshub.app/twitter/user/nickfloats"),
+            f("Barsee 🐶(@heyBarsee)", "https://rsshub.app/twitter/user/heyBarsee"),
+            f("Twitter @王局志安", "https://rsshub.app/twitter/user/wangzhian8848"),
+            f("Fish Audio(@FishAudio)", "https://rsshub.app/twitter/user/FishAudio"),
+            f("Lilian Weng(@lilianweng)", "https://rsshub.app/twitter/user/lilianweng"),
+            f("Twitter @宝玉", "https://rsshub.app/twitter/user/dotey"),
+            f("hidecloud(@hidecloud)", "https://rsshub.app/twitter/user/hidecloud"),
+            f("Lenny Rachitsky(@lennysan)", "https://rsshub.app/twitter/user/lennysan"),
+            f("Rowan Cheung(@rowancheung)", "https://rsshub.app/twitter/user/rowancheung"),
+            f("Lovable(@lovable_dev)", "https://rsshub.app/twitter/user/lovable_dev"),
+            f("Tw93(@HiTw93)", "https://rsshub.app/twitter/user/HiTw93"),
+            f("Harrison Chase(@hwchase17)", "https://rsshub.app/twitter/user/hwchase17"),
+            f("Philipp Schmid(@_philschmid)", "https://rsshub.app/twitter/user/_philschmid"),
+            f("Notion(@NotionHQ)", "https://rsshub.app/twitter/user/NotionHQ"),
+            f("Eric Jing(@ericjing_ai)", "https://rsshub.app/twitter/user/ericjing_ai"),
+            f("HeyGen(@HeyGen_Official)", "https://rsshub.app/twitter/user/HeyGen_Official"),
+            f("Midjourney(@midjourney)", "https://rsshub.app/twitter/user/midjourney"),
+            f("Martin Fowler(@martinfowler)", "https://rsshub.app/twitter/user/martinfowler"),
+            f("FlowiseAI(@FlowiseAI)", "https://rsshub.app/twitter/user/FlowiseAI"),
+            f("Twitter @知识分享官", "https://rsshub.app/twitter/user/knowledgefxg"),
+            f("DeepSeek(@deepseek_ai)", "https://rsshub.app/twitter/user/deepseek_ai"),
+            f("Twitter @阑夕", "https://rsshub.app/twitter/user/foxshuo"),
+            f("cat(@_catwu)", "https://rsshub.app/twitter/user/_catwu"),
+            f("Runway(@runwayml)", "https://rsshub.app/twitter/user/runwayml"),
+            f("Twitter @小互", "https://rsshub.app/twitter/user/imxiaohu"),
+            f("Twitter @李老师不是你老师", "https://rsshub.app/twitter/user/whyyoutouzhele"),
+            f("Skywork(@Skywork_ai)", "https://rsshub.app/twitter/user/Skywork_ai"),
+            f("Varun Mohan(@_mohansolo)", "https://rsshub.app/twitter/user/_mohansolo"),
+            f("bolt.new(@boltdotnew)", "https://rsshub.app/twitter/user/boltdotnew"),
+            f("Aadit Sheth(@aaditsh)", "https://rsshub.app/twitter/user/aaditsh"),
+            f("Paul Graham(@paulg)", "https://rsshub.app/twitter/user/paulg"),
+            f("Yangyi(@Yangyixxxx)", "https://rsshub.app/twitter/user/Yangyixxxx"),
+            f("Cursor(@cursor_ai)", "https://rsshub.app/twitter/user/cursor_ai"),
+            f("Dario Amodei(@DarioAmodei)", "https://rsshub.app/twitter/user/DarioAmodei"),
+            f("Guillermo Rauch(@rauchg)", "https://rsshub.app/twitter/user/rauchg"),
+            f("Hailuo AI (MiniMax)(@Hailuo_AI)", "https://rsshub.app/twitter/user/Hailuo_AI"),
+            f("Viking(@vikingmute)", "https://rsshub.app/twitter/user/vikingmute"),
+            f("Manus(@ManusAI_HQ)", "https://rsshub.app/twitter/user/ManusAI_HQ"),
+            f("Dify(@dify_ai)", "https://rsshub.app/twitter/user/dify_ai"),
+            f("OpenAI(@OpenAI)", "https://rsshub.app/twitter/user/OpenAI"),
+            f("OpenRouter(@OpenRouterAI)", "https://rsshub.app/twitter/user/OpenRouterAI"),
+            f("Jeff Dean(@JeffDean)", "https://rsshub.app/twitter/user/JeffDean"),
+            f("ollama(@ollama)", "https://rsshub.app/twitter/user/ollama"),
+            f("Alex Albert(@alexalbert__)", "https://rsshub.app/twitter/user/alexalbert__"),
+            f("Twitter @iGeekbb", "https://rsshub.app/twitter/user/igeekbb"),
+            f("Hugging Face(@huggingface)", "https://rsshub.app/twitter/user/huggingface"),
+            f("Twitter @方舟子", "https://rsshub.app/twitter/user/fangshimin"),
+            f("Perplexity(@perplexity_ai)", "https://rsshub.app/twitter/user/perplexity_ai"),
+            f("Twitter @向阳乔木", "https://rsshub.app/twitter/user/vista8"),
+            f("Genspark(@genspark_ai)", "https://rsshub.app/twitter/user/genspark_ai"),
+            f("Adam D'Angelo(@adamdangelo)", "https://rsshub.app/twitter/user/adamdangelo"),
+            f("Naval(@naval)", "https://rsshub.app/twitter/user/naval"),
+            f("v0(@v0)", "https://rsshub.app/twitter/user/v0"),
+            f("Twitter @外汇交易员", "https://rsshub.app/twitter/user/myfxtrader"),
+            f("AI at Meta(@AIatMeta)", "https://rsshub.app/twitter/user/AIatMeta"),
+            f("Weaviate vector database(@weaviate_io)", "https://rsshub.app/twitter/user/weaviate_io"),
+            f("Qwen(@Alibaba_Qwen)", "https://rsshub.app/twitter/user/Alibaba_Qwen"),
+        ),
+    )
+
+    private fun chunk45(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-x-03",
+        lang = "社交",
+        group = "X / Twitter",
+        items = listOf(
+            f("Lex Fridman(@lexfridman)", "https://rsshub.app/twitter/user/lexfridman"),
+            f("Ian Goodfellow(@goodfellow_ian)", "https://rsshub.app/twitter/user/goodfellow_ian"),
+            f("Groq Inc(@GroqInc)", "https://rsshub.app/twitter/user/GroqInc"),
+            f("meng shao(@shao__meng)", "https://rsshub.app/twitter/user/shao__meng"),
+            f("Twitter @Amjad Masad", "https://rsshub.app/twitter/user/amasad"),
+            f("Twitter @郭明錤 (Ming-Chi Kuo)", "https://rsshub.app/twitter/user/mingchikuo"),
+            f("Twitter @中国政经事实ChinaFacts", "https://rsshub.app/twitter/user/ChinaMacroFacts"),
+            f("Gary Marcus(@GaryMarcus)", "https://rsshub.app/twitter/user/GaryMarcus"),
+            f("Kling AI(@Kling_ai)", "https://rsshub.app/twitter/user/Kling_ai"),
+            f("Scott Wu(@ScottWu46)", "https://rsshub.app/twitter/user/ScottWu46"),
+            f("Geek(@geekbb)", "https://rsshub.app/twitter/user/geekbb"),
+            f("歸藏(guizang.ai)(@op7418)", "https://rsshub.app/twitter/user/op7418"),
+            f("Twitter @Donald J. Trump", "https://rsshub.app/twitter/user/realDonaldTrump"),
+            f("Twitter @红猪漫画", "https://rsshub.app/twitter/user/remonwangxt"),
+            f("Ray Dalio(@RayDalio)", "https://rsshub.app/twitter/user/RayDalio"),
+            f("李继刚(@lijigang_com)", "https://rsshub.app/twitter/user/lijigang_com"),
+            f("Demis Hassabis(@demishassabis)", "https://rsshub.app/twitter/user/demishassabis"),
+            f("Twitter @AI产品黄叔", "https://rsshub.app/twitter/user/PMbackttfuture"),
+            f("Binyuan Hui(@huybery)", "https://rsshub.app/twitter/user/huybery"),
+            f("DeepLearning.AI(@DeepLearningAI)", "https://rsshub.app/twitter/user/DeepLearningAI"),
+            f("Windsurf(@windsurf_ai)", "https://rsshub.app/twitter/user/windsurf_ai"),
+            f("Aravind Srinivas(@AravSrinivas)", "https://rsshub.app/twitter/user/AravSrinivas"),
+            f("Simon Willison(@simonw)", "https://rsshub.app/twitter/user/simonw"),
+        ),
+    )
+
+    private fun chunk46(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-xiaoyuzhou-01",
+        lang = "社交",
+        group = "小宇宙",
+        items = listOf(
+            f("42章经", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/648b0b641c48983391a63f98"),
+            f("半拿铁 | 商业沉浮录", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/62382c1103bea1ebfffa1c00", "https://www.xiaoyuzhoufm.com/podcast/62382c1103bea1ebfffa1c00"),
+            f("保持偏见", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/663e3c95af1e22bb157dcee3", "https://www.xiaoyuzhoufm.com/podcast/663e3c95af1e22bb157dcee3"),
+            f("此话当真", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/646f194853a5e5ea1408d97c", "https://www.xiaoyuzhoufm.com/podcast/646f194853a5e5ea1408d97c"),
+            f("东腔西调", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/5f72b66083c34e85dd14fde9", "https://www.xiaoyuzhoufm.com/podcast/5f72b66083c34e85dd14fde9"),
+            f("枫言枫语", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/5e2864f5418a84a04628e249"),
+            f("硅谷101", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/5e5c52c9418a84a04625e6cc"),
+            f("开始连接LinkStart", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/63ff0da51b1faf8a0b70b337", "https://www.xiaoyuzhoufm.com/podcast/63ff0da51b1faf8a0b70b337"),
+            f("跨国串门儿计划", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/670f3da40d2f24f28978736f", "https://www.xiaoyuzhoufm.com/podcast/670f3da40d2f24f28978736f"),
+            f("乱翻书", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/61358d971c5d56efe5bcb5d2", "https://www.xiaoyuzhoufm.com/podcast/61358d971c5d56efe5bcb5d2"),
+            f("罗永浩的十字路口", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/68981df29e7bcd326eb91d88", "https://www.xiaoyuzhoufm.com/podcast/68981df29e7bcd326eb91d88"),
+            f("奇想驿 by 产品沉思录", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/6034daea97755b8fc9c66480"),
+            f("人民公园说AI", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/65257ff6e8ce9deaf70a65e9", "https://www.xiaoyuzhoufm.com/podcast/65257ff6e8ce9deaf70a65e9"),
+            f("三五环", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/5e280fab418a84a0461faa3c", "https://www.xiaoyuzhoufm.com/podcast/5e280fab418a84a0461faa3c"),
+            f("十字路口Crossing", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/60502e253c92d4f62c2a9577", "https://www.xiaoyuzhoufm.com/podcast/60502e253c92d4f62c2a9577"),
+            f("天真不天真", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/65cef9e3cace72dff8d98de3", "https://www.xiaoyuzhoufm.com/podcast/65cef9e3cace72dff8d98de3"),
+            f("屠龙之术", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/6507bc165c88d2412626b401", "https://www.xiaoyuzhoufm.com/podcast/6507bc165c88d2412626b401"),
+            f("晚点聊 LateTalk", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/61933ace1b4320461e91fd55", "https://www.xiaoyuzhoufm.com/podcast/61933ace1b4320461e91fd55"),
+            f("卫诗婕｜商业漫谈Jane's talk", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/6627fda4b56459544087d86a", "https://www.xiaoyuzhoufm.com/podcast/6627fda4b56459544087d86a"),
+            f("无人知晓", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/611719d3cb0b82e1df0ad29e", "https://www.xiaoyuzhoufm.com/podcast/611719d3cb0b82e1df0ad29e"),
+            f("硬地骇客", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/640ee2438be5d40013fe4a87", "https://www.xiaoyuzhoufm.com/podcast/640ee2438be5d40013fe4a87"),
+            f("张小珺Jùn｜商业访谈录", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/626b46ea9cbbf0451cf5a962", "https://www.xiaoyuzhoufm.com/podcast/626b46ea9cbbf0451cf5a962"),
+            f("知行小酒馆", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/6013f9f58e2f7ee375cf4216"),
+            f("纵横四海", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/62694abdb221dd5908417d1e", "https://www.xiaoyuzhoufm.com/podcast/62694abdb221dd5908417d1e"),
+            f("AI炼金术", "https://rsshub.bestblogs.dev/xiaoyuzhou/podcast/63e9ef4de99bdef7d39944c8", "https://www.xiaoyuzhoufm.com/podcast/63e9ef4de99bdef7d39944c8"),
+        ),
+    )
+
+    private fun chunk47(): List<IndexEntry> = chunk(
+        idPrefix = "feed-so-youtube-01",
+        lang = "社交",
+        group = "YouTube",
+        items = listOf(
+            f("Dwarkesh Patel", "https://www.youtube.com/feeds/videos.xml?channel_id=UCXl4i9dYBrFOabk0xGmbkRA", "https://www.youtube.com/channel/UCXl4i9dYBrFOabk0xGmbkRA"),
+            f("Serious Eats", "https://www.youtube.com/feeds/videos.xml?user=SeriousEats"),
+            f("Fireship", "https://www.youtube.com/feeds/videos.xml?channel_id=UCsBjURrPoezykLs9EqgamOA", "https://www.youtube.com/channel/UCsBjURrPoezykLs9EqgamOA"),
+            f("England & Wales Cricket Board", "https://www.youtube.com/feeds/videos.xml?user=ecbcricket", "https://www.youtube.com/channel/UCz1D0n02BR3t51KuBOPmfTQ"),
+            f("Liam Ottley", "https://www.youtube.com/feeds/videos.xml?channel_id=UCui4jxDaMb53Gdh-AZUTPAg", "https://www.youtube.com/channel/UCui4jxDaMb53Gdh-AZUTPAg"),
+            f("Sequoia Capital", "https://www.youtube.com/feeds/videos.xml?channel_id=UCWrF0oN6unbXrWsTN7RctTw"),
+            f("Siraj Raval", "https://www.youtube.com/feeds/videos.xml?channel_id=UCWN3xxRkmTPmbKwht9FuE5A"),
+            f("The Diary Of A CEO Clips", "https://www.youtube.com/feeds/videos.xml?channel_id=UCnjgxChqYYnyoqO4k_Q1d6Q"),
+            f("Jason West", "https://www.youtube.com/feeds/videos.xml?channel_id=UCQ-rZd0NpjXYTpB3y5BNxPw", "https://www.youtube.com/channel/UCQ-rZd0NpjXYTpB3y5BNxPw"),
+            f("No Priors: AI, Machine Learning, Tech, & Startups", "https://www.youtube.com/feeds/videos.xml?channel_id=UCSI7h9hydQ40K5MJHnCrQvw", "https://www.youtube.com/channel/UCSI7h9hydQ40K5MJHnCrQvw"),
+            f("All-In Podcast", "https://www.youtube.com/feeds/videos.xml?channel_id=UCESLZhusAkFfsNsApnjF_Cg", "https://www.youtube.com/channel/UCESLZhusAkFfsNsApnjF_Cg"),
+            f("Android Developers", "https://www.youtube.com/feeds/videos.xml?user=androiddevelopers", "https://www.youtube.com/channel/UCVHFbqXqoYvEWM1Ddxl0QDg"),
+            f("GaryVee", "https://www.youtube.com/feeds/videos.xml?user=GaryVaynerchuk", "https://www.youtube.com/channel/UCctXZhXmG-kf3tlIXgVZUlw"),
+            f("SpaceX", "https://www.youtube.com/feeds/videos.xml?user=spacexchannel"),
+            f("Linus Tech Tips", "https://www.youtube.com/feeds/videos.xml?user=LinusTechTips", "https://www.youtube.com/channel/UCXuqSBlHAE6Xw-yeJA0Tunw"),
+            f("Spring I/O", "https://www.youtube.com/feeds/videos.xml?channel_id=UCLMPXsvSrhNPN3i9h-u8PYg"),
+            f("Architectural Digest", "https://www.youtube.com/feeds/videos.xml?user=ArchitecturalDigest", "https://www.youtube.com/channel/UC0k238zFx-Z8xFH0sxCrPJg"),
+            f("Bon Appétit", "https://www.youtube.com/feeds/videos.xml?user=BonAppetitDotCom", "https://www.youtube.com/channel/UCbpMy0Fg74eXXkvxJrtEn3w"),
+            f("droidcon SF", "https://www.youtube.com/feeds/videos.xml?channel_id=UCKubKoe1CBw_-n_GXetEQbg", "https://www.youtube.com/channel/UCKubKoe1CBw_-n_GXetEQbg"),
+            f("Kotlin", "https://www.youtube.com/feeds/videos.xml?playlist_id=PLQ176FUIyIUa6SChjajjVc-LMzxWiz6dy"),
+            f("Marques Brownlee", "https://www.youtube.com/feeds/videos.xml?user=marquesbrownlee", "https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ"),
+            f("TED", "https://www.youtube.com/feeds/videos.xml?channel_id=UCAuUUnT6oDeKwE6v1NGQxug"),
+            f("Unbox Therapy", "https://www.youtube.com/feeds/videos.xml?user=unboxtherapy"),
+            f("Laura in the Kitchen", "https://www.youtube.com/feeds/videos.xml?user=LauraVitalesKitchen", "https://www.youtube.com/channel/UCNbngWUqL2eqRw12yAwcICg"),
+            f("Riley Brown", "https://www.youtube.com/feeds/videos.xml?channel_id=UCMcoud_ZW7cfxeIugBflSBw"),
+            f("OpenAI", "https://www.youtube.com/feeds/videos.xml?channel_id=UCXZCJLdBC09xxGZ6gcdrc6A", "https://www.youtube.com/channel/UCXZCJLdBC09xxGZ6gcdrc6A"),
+            f("Google TechTalks", "https://www.youtube.com/feeds/videos.xml?user=GoogleTechTalks", "https://www.youtube.com/channel/UCtXKDgv1AVoG88PLl8nGXmw"),
+            f("Google DeepMind", "https://www.youtube.com/feeds/videos.xml?channel_id=UCP7jMXSY2xbc3KCAE0MHQ-A", "https://www.youtube.com/channel/UCP7jMXSY2xbc3KCAE0MHQ-A"),
+            f("ByteByteGo", "https://www.youtube.com/feeds/videos.xml?channel_id=UCZgt6AzoyjslHTC9dz0UoTw", "https://www.youtube.com/channel/UCZgt6AzoyjslHTC9dz0UoTw"),
+            f("Tina Huang", "https://www.youtube.com/feeds/videos.xml?channel_id=UC2UXDak6o7rBm23k3Vv5dww"),
+            f("Apple", "https://www.youtube.com/feeds/videos.xml?user=Apple", "https://www.youtube.com/channel/UCE_M8A5yxnLfW0KghEeajjw"),
+            f("Product School", "https://www.youtube.com/feeds/videos.xml?channel_id=UC6hlQ0x6kPbAGjYkoz53cvA"),
+            f("Android Authority", "https://www.youtube.com/feeds/videos.xml?user=AndroidAuthority", "https://www.youtube.com/channel/UCgyqtNWZmIxTx3b6OxTSALw"),
+            f("yobi321", "https://www.youtube.com/feeds/videos.xml?channel_id=UCB_DbqNN9w30tnyWJSrIwyA", "https://www.youtube.com/channel/UCB_DbqNN9w30tnyWJSrIwyA"),
+            f("Sri Lanka Cricket", "https://www.youtube.com/feeds/videos.xml?user=TheOfficialSLC"),
+            f("cricket.com.au", "https://www.youtube.com/feeds/videos.xml?user=cricketaustraliatv", "https://www.youtube.com/channel/UCkBY0aHJP9BwjZLDYxAQrKg"),
+            f("Living Big In A Tiny House", "https://www.youtube.com/feeds/videos.xml?user=livingbigtinyhouse", "https://www.youtube.com/channel/UCoNTMWgGuXtGPLv9UeJZwBw"),
+            f("Andrej Karpathy", "https://www.youtube.com/feeds/videos.xml?channel_id=UCXUPKJO5MZQN11PqgIvyuvQ", "https://www.youtube.com/channel/UCXUPKJO5MZQN11PqgIvyuvQ"),
+            f("freeCodeCamp.org", "https://www.youtube.com/feeds/videos.xml?channel_id=UC8butISFwT-Wl7EV0hUK0BQ", "https://www.youtube.com/channel/UC8butISFwT-Wl7EV0hUK0BQ"),
+            f("Pakistan Cricket", "https://www.youtube.com/feeds/videos.xml?channel_id=UCiWrjBhlICf_L_RK5y6Vrxw", "https://www.youtube.com/channel/UCiWrjBhlICf_L_RK5y6Vrxw"),
+            f("Lex Fridman", "https://www.youtube.com/feeds/videos.xml?channel_id=UCSHZKyawb77ixDdsGog4iWA", "https://www.youtube.com/channel/UCSHZKyawb77ixDdsGog4iWA"),
+            f("Binging with Babish", "https://www.youtube.com/feeds/videos.xml?user=bgfilms", "https://www.youtube.com/channel/UCJHA_jMfCvEnv-3kRjTCQXw"),
+            f("Business Insider", "https://www.youtube.com/feeds/videos.xml?user=businessinsider", "https://www.youtube.com/channel/UCcyq283he07B7_KUX07mmtA"),
+            f("Marie Forleo", "https://www.youtube.com/feeds/videos.xml?user=marieforleo", "https://www.youtube.com/channel/UCuoxrRDDgk3UUnxR4tlkJYQ"),
+            f("Anthropic", "https://www.youtube.com/feeds/videos.xml?channel_id=UCrDwWp7EBBv4NwvScIpBDOA", "https://www.youtube.com/channel/UCrDwWp7EBBv4NwvScIpBDOA"),
+            f("Bloomberg Originals", "https://www.youtube.com/feeds/videos.xml?user=Bloomberg", "https://www.youtube.com/channel/UCUMZ7gohGI9HcU9VNsr2FJQ"),
+            f("Cricbuzz", "https://www.youtube.com/feeds/videos.xml?channel_id=UCSRQXk5yErn4e14vN76upOw", "https://www.youtube.com/channel/UCSRQXk5yErn4e14vN76upOw"),
+            f("Two Minute Papers", "https://www.youtube.com/feeds/videos.xml?channel_id=UCbfYPyITQ-7l4upoX8nvctg"),
+            f("Wes Roth", "https://www.youtube.com/feeds/videos.xml?channel_id=UCqcbQf6yw5KzRoDDcZ_wBSw"),
+            f("MacRumors", "https://www.youtube.com/feeds/videos.xml?user=macrumors", "https://www.youtube.com/channel/UCaFGDBmGK_jw66u3av2Ysjw"),
+            f("Lenny's Podcast", "https://www.youtube.com/feeds/videos.xml?channel_id=UC6t1O76G0jYXOAoYCm153dA", "https://www.youtube.com/channel/UC6t1O76G0jYXOAoYCm153dA"),
+            f("Matthew Berman", "https://www.youtube.com/feeds/videos.xml?channel_id=UCawZsQWqfGSbCI5yjkdVkTA", "https://www.youtube.com/channel/UCawZsQWqfGSbCI5yjkdVkTA"),
+            f("Last Week in AI", "https://www.youtube.com/feeds/videos.xml?channel_id=UCKARTq-t5SPMzwtft8FWwnA", "https://www.youtube.com/channel/UCKARTq-t5SPMzwtft8FWwnA"),
+            f("My First Million", "https://www.youtube.com/feeds/videos.xml?channel_id=UCyaN6mg5u8Cjy2ZI4ikWaug", "https://www.youtube.com/channel/UCyaN6mg5u8Cjy2ZI4ikWaug"),
+            f("Stripe", "https://www.youtube.com/feeds/videos.xml?channel_id=UCM1guA1E-RHLO2OyfQPOkEQ"),
+            f("droidcon NYC", "https://www.youtube.com/feeds/videos.xml?channel_id=UCSLXy31j2Z0sdDeeAX5JpPw", "https://www.youtube.com/channel/UCSLXy31j2Z0sdDeeAX5JpPw"),
+            f("Greg Isenberg", "https://www.youtube.com/feeds/videos.xml?channel_id=UCPjNBjflYl0-HQtUvOx0Ibw", "https://www.youtube.com/channel/UCPjNBjflYl0-HQtUvOx0Ibw"),
+            f("Matt Wolfe", "https://www.youtube.com/feeds/videos.xml?channel_id=UChpleBmo18P08aKCIgti38g", "https://www.youtube.com/channel/UChpleBmo18P08aKCIgti38g"),
+            f("leerob", "https://www.youtube.com/feeds/videos.xml?channel_id=UCZMli3czZnd1uoc1ShTouQw", "https://www.youtube.com/channel/UCZMli3czZnd1uoc1ShTouQw"),
+            f("The Verge", "https://www.youtube.com/feeds/videos.xml?user=TheVerge"),
+            f("LangChain", "https://www.youtube.com/feeds/videos.xml?channel_id=UCC-lyoTfSrcJzA1ab3APAgw", "https://www.youtube.com/channel/UCC-lyoTfSrcJzA1ab3APAgw"),
+            f("Hung-yi Lee", "https://www.youtube.com/feeds/videos.xml?channel_id=UC2ggjtuuWvxrHHHiaDH1dlQ", "https://www.youtube.com/channel/UC2ggjtuuWvxrHHHiaDH1dlQ"),
+            f("Y Combinator", "https://www.youtube.com/feeds/videos.xml?channel_id=UCcefcZRL2oaA_uBNeo5UOWg", "https://www.youtube.com/channel/UCcefcZRL2oaA_uBNeo5UOWg"),
+        ),
+    )
+
+    val entries: List<IndexEntry> = buildList {
+        addAll(chunk01())
+        addAll(chunk02())
+        addAll(chunk03())
+        addAll(chunk04())
+        addAll(chunk05())
+        addAll(chunk06())
+        addAll(chunk07())
+        addAll(chunk08())
+        addAll(chunk09())
+        addAll(chunk10())
+        addAll(chunk11())
+        addAll(chunk12())
+        addAll(chunk13())
+        addAll(chunk14())
+        addAll(chunk15())
+        addAll(chunk16())
+        addAll(chunk17())
+        addAll(chunk18())
+        addAll(chunk19())
+        addAll(chunk20())
+        addAll(chunk21())
+        addAll(chunk22())
+        addAll(chunk23())
+        addAll(chunk24())
+        addAll(chunk25())
+        addAll(chunk26())
+        addAll(chunk27())
+        addAll(chunk28())
+        addAll(chunk29())
+        addAll(chunk30())
+        addAll(chunk31())
+        addAll(chunk32())
+        addAll(chunk33())
+        addAll(chunk34())
+        addAll(chunk35())
+        addAll(chunk36())
+        addAll(chunk37())
+        addAll(chunk38())
+        addAll(chunk39())
+        addAll(chunk40())
+        addAll(chunk41())
+        addAll(chunk42())
+        addAll(chunk43())
+        addAll(chunk44())
+        addAll(chunk45())
+        addAll(chunk46())
+        addAll(chunk47())
+    }
 }
