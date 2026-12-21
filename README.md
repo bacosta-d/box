@@ -34,7 +34,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
    - GitHub 解析：解析 release 资产并生成镜像下载地址
    - GitHub 商店：代码货架（推荐 / 星榜 / 搜索，推荐与星榜都上滑加载更多；星榜走 GitHub 搜索 `topic:android-app stars:>200` 按星标降序）；项目详情自动把简介与 README 翻成中文（跳过代码块与图片行，无需密钥），README 的 Markdown / HTML 图片直接加载，顶栏按钮切回原文；下载只显示最新版本资产，数据与形态来自 moshengdeni/ghstore（MIT）
    - 逐级返回：各工具内部子界面（GitHub 商店详情、网盘目录、密码保险库、音乐/播客/小说/阅读、壁纸详情、云盘登录等）的返回键先退一层，退到顶层才退出工具
-  - 资源索引：网络分类下的外部资源导航，分「阅读 / GKD订阅 / 洛雪音源 / adblock规则」四类；阅读类同时收书源、书源站点、净化规则与导入工具，支持搜索、分类计数、复制导入/订阅/音源/规则地址，书源可直接导入小说
+  - 资源索引：网络分类下的外部资源导航，分「阅读 / GKD订阅 / 洛雪音源 / adblock规则 / RSS订阅」五类；阅读类同时收书源、书源站点、净化规则与导入工具，RSS订阅类收录 337 个中文区 RSS 与 17 个播客订阅源；支持搜索、分类计数、复制导入/订阅/音源/规则地址，书源可直接导入小说
   - 云盘解析：粘贴分享链接取直链并下载，支持夸克、UC、蓝奏云、蓝奏优享、光鸭云盘、123 云盘、115 网盘、139 和彩云、百度网盘、迅雷网盘；分「解析 / 登录」两页，蓝奏云等完全匿名可用，其余平台取直链需登录
   - 视频解析：粘贴分享链接取直链并下载，支持抖音、快手、微博、AcFun、哔哩哔哩、小红书；分「解析 / 登录」两页，小红书与 B 站高清需登录
   - Cloudflare 测速：延迟、下行与上行的实测带宽
@@ -74,6 +74,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [skxingyu/lx_music-](https://github.com/skxingyu/lx_music-) | 资源索引「洛雪音源」分类的本地音源包与在线音源地址，音源版权归各作者 |
 | [zhiyuan1i/adblock_list](https://github.com/zhiyuan1i/adblock_list) | 资源索引「adblock规则」分类的中文区广告与隐私规则（GPL-3.0） |
 | [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) | 资源索引「adblock规则」分类的 AdGuard / DNS / hosts 合并规则（GPL-3.0） |
+| [weekend-project-space/top-rss-list](https://github.com/weekend-project-space/top-rss-list) | 资源索引「RSS订阅」分类的 RSS / 播客订阅地址来源（按 ifeed 订阅人数排序） |
 | [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
 | [feice11/mochi-compose](https://github.com/feice11/mochi-compose) | 动效参数来源（Apache-2.0）：Motion Tokens 分档弹簧、Dock 透镜跟手 / 果冻落点与页面推入取值按它重构 |
 | [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |

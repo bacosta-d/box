@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -76,7 +77,8 @@ import java.io.IOException
 import java.util.Locale
 
 /**
- * 网络资源索引：第一批分类是「阅读书源」，数据来自 liufuyou/read 的公开索引。
+ * 网络资源索引：分「阅读 / GKD订阅 / 洛雪音源 / adblock规则 / RSS订阅」五类，
+ * 数据来自各公开索引仓库。
  *
  * 书源合集可以直接下载并合并进 box 的小说书源；站点和工具只打开/复制链接。
  * 书源不是纯文本，可能执行 JS；页面明确提示只导入可信来源，且不在索引里内置书源内容。
@@ -155,7 +157,7 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
                     PrismSearchField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = "搜书源、站点或工具",
+                        placeholder = "搜资源、站点或订阅源",
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -187,7 +189,7 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
             item {
                 PrismListFooter(
                     if (shown.size == all.size) {
-                        "${all.size} 条资源 · 数据来自 liufuyou/read"
+                        "${all.size} 条资源 · 数据来自公开索引仓库"
                     } else {
                         "筛选出 ${shown.size} / ${all.size} 条资源"
                     },
@@ -419,6 +421,8 @@ private fun ResourceIndexDetail(
                             "复制地址到浏览器下载；解压后把 .js 文件导入 LX Music 的本地音源。"
                         entry.category == IndexCategory.ADBLOCK ->
                             "复制地址后到 AdGuard 等广告拦截器的订阅/规则导入处添加。"
+                        entry.category == IndexCategory.FEED ->
+                            "复制订阅地址，打开 box 的「rss订阅」，点右上角 + 粘贴添加。"
                         else -> "复制地址后到对应应用里导入。"
                     },
                 )
@@ -497,11 +501,13 @@ private fun indexIcon(category: IndexCategory): ImageVector = when (category) {
     IndexCategory.GKD_SUBSCRIPTION -> Icons.Rounded.Tune
     IndexCategory.LX_SOURCES -> Icons.Rounded.LibraryMusic
     IndexCategory.ADBLOCK -> Icons.Rounded.Block
+    IndexCategory.FEED -> Icons.Rounded.RssFeed
 }
 
 private fun copyLabel(entry: IndexEntry): String = when {
     entry.category == IndexCategory.GKD_SUBSCRIPTION && entry.copyPrimary -> "复制订阅地址"
     entry.category == IndexCategory.LX_SOURCES && entry.copyPrimary -> "复制音源地址"
+    entry.category == IndexCategory.FEED && entry.copyPrimary -> "复制订阅地址"
     entry.category == IndexCategory.LX_SOURCES && entry.download -> "复制下载地址"
     entry.category == IndexCategory.ADBLOCK -> "复制规则地址"
     else -> "复制地址"
@@ -509,6 +515,7 @@ private fun copyLabel(entry: IndexEntry): String = when {
 
 private fun openLabel(entry: IndexEntry): String = when {
     entry.category == IndexCategory.GKD_SUBSCRIPTION && entry.copyPrimary -> "打开 GKD 官网"
+    entry.category == IndexCategory.FEED && entry.copyPrimary -> "打开来源页"
     entry.category == IndexCategory.LX_SOURCES && entry.copyPrimary -> "打开来源页"
     entry.category == IndexCategory.LX_SOURCES && entry.download -> "下载音源包"
     else -> "打开链接"

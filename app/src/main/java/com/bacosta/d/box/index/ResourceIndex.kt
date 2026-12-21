@@ -3,8 +3,10 @@ package com.bacosta.d.box.index
 /**
  * 网络资源索引的静态条目。
  *
- * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription、Adpro-Team/GKD_THS_List
- * 和 skxingyu/lx_music- 的公开页面；只收录入口、订阅地址与说明，不内置规则/音源。
+ * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription、Adpro-Team/GKD_THS_List、
+ * skxingyu/lx_music-、zhiyuan1i/adblock_list、217heidai/adblockfilters 和
+ * weekend-project-space/top-rss-list 的公开页面；只收录入口、订阅地址与说明，
+ * 不内置规则 / 音源。
  * 这些资源可能执行 JS 或请求第三方接口，使用前请只选择可信来源。
  */
 
@@ -13,6 +15,7 @@ enum class IndexCategory(val key: String, val label: String) {
     GKD_SUBSCRIPTION("gkd_subscription", "GKD订阅"),
     LX_SOURCES("lx_sources", "洛雪音源"),
     ADBLOCK("adblock", "adblock规则"),
+    FEED("feed", "RSS订阅"),
 }
 
 data class IndexEntry(
@@ -507,7 +510,7 @@ object ResourceIndex {
             badge = "规则",
             copyPrimary = true,
         ),
-    )
+    ) + FeedIndex.entries
 
     val categories: List<IndexCategory> = IndexCategory.entries
 }
