@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -248,32 +247,6 @@ private fun restoreArchive(archive: BackupArchive): RestoreOutcome {
     return RestoreOutcome(true, parts.joinToString("，"))
 }
 
-/** 只读导出 boot 分区镜像作为备份，不写分区。 */
-private fun exportBoot(context: Context): String {
-    val q = { s: String -> BoxShell.quote(s) }
-    val dir = backupDir(context)
-    val ts = SimpleDateFormat(TS_FMT, Locale.US).format(Date())
-    val dst = "$dir/boot-$ts.img"
-    val out = Root.exec(
-        "if [ ! -e /dev/block/by-name/boot ]; then echo NO_PART; exit 0; fi; " +
-            "dd if=/dev/block/by-name/boot of=${q(dst)} 2>/dev/null; " +
-            "echo DD=\$?; chmod 644 ${q(dst)} 2>/dev/null; " +
-            "[ -s ${q(dst)} ] && echo OK",
-        900_000,
-    )
-    return when {
-        out.contains("NO_PART") -> "没有找到 /dev/block/by-name/boot（这台机器分区路径不同）"
-        out.contains("OK") -> {
-            val size = Root.exec("stat -c '%s' ${q(dst)} 2>/dev/null").trim().toLongOrNull() ?: 0L
-            "已导出 boot 镜像 ${BoxFormat.bytes(size)}"
-        }
-        else -> {
-            val code = Regex("DD=(\\d+)").find(out)?.groupValues?.get(1) ?: "?"
-            "导出失败（dd 退出码 $code）"
-        }
-    }
-}
-
 private fun formatBackupTime(mtime: Long): String =
     if (mtime <= 0) "时间未知" else SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(mtime * 1000))
 
@@ -282,8 +255,7 @@ private fun displayBackupDir(context: Context): String =
 
 /**
  * 应用备份：把应用 APK（含 split）与 `/data/data/<包名>` 一起打成 tar.gz 存到输出目录；
- * 支持单个与批量备份、恢复。恢复时先安装 APK，再恢复数据并修正属主与 SELinux 上下文；
- * 另有只读导出 boot 分区作备份。
+ * 支持单个与批量备份、恢复。恢复时先安装 APK，再恢复数据并修正属主与 SELinux 上下文。
  */
 @Composable
 fun AppBackupPage(onBack: () -> Unit) {
@@ -300,7 +272,6 @@ fun AppBackupPage(onBack: () -> Unit) {
     var selectedArchives by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingBackup by remember { mutableStateOf<List<BackupApp>?>(null) }
     var pendingRestore by remember { mutableStateOf<List<BackupArchive>?>(null) }
-    var pendingBoot by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<String?>(null) }
 
@@ -599,18 +570,6 @@ fun AppBackupPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(12.dp))
                 }
-                item {
-                    PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        Text("boot 分区", style = PrismType.FootnoteEmphasized, color = colors.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        PrismTonalButton(
-                            text = "只读导出 boot 分区",
-                            enabled = busy == null,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { pendingBoot = true },
-                        )
-                    }
-                }
             }
         }
     }
@@ -649,26 +608,4 @@ fun AppBackupPage(onBack: () -> Unit) {
         )
     }
 
-    if (pendingBoot) {
-        PrismAlert(
-            title = "导出 boot 分区？",
-            message = "只读 dd 出 /dev/block/by-name/boot 到 ${displayBackupDir(context)}，不会写分区。",
-            confirmText = "导出",
-            onConfirm = {
-                pendingBoot = false
-                if (busy == null) {
-                    busy = "正在导出 boot 分区…"
-                    scope.launch {
-                        val msg = withContext(Dispatchers.IO) {
-                            runCatching { exportBoot(context) }.getOrElse { "失败：${it.message ?: it}" }
-                        }
-                        busy = null
-                        toast(context, msg.take(180))
-                        reload++
-                    }
-                }
-            },
-            onDismiss = { pendingBoot = false },
-        )
-    }
 }
