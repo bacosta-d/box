@@ -47,6 +47,7 @@ internal object RichCardSeeds {
     val Clip = Color(0xFF3578E5)
     val Privacy = Color(0xFF6857D9)
     val Automation = Color(0xFF8A55D6)
+    val GitHub = Color(0xFF8957E5)
 }
 
 /**

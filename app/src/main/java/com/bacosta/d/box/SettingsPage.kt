@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material3.Icon
@@ -148,6 +149,26 @@ fun SettingsPage(
             state = listState,
             contentPadding = withDockBottom(padding),
         ) {
+            item {
+                RichDashboardCard(
+                    seed = RichCardSeeds.GitHub,
+                    icon = Icons.Rounded.Star,
+                    title = "给 GitHub 点个星",
+                    subtitle = "觉得好用就去仓库点个 Star 支持一下",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/bacosta-d/box"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+
             item {
                 PrismSectionHeader("外观", first = true)
                 PrismListGroup {
