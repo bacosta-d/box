@@ -46,7 +46,9 @@ object PrismGlassStyle {
 
 /**
  * iOS 玻璃胶囊外观：半透明 mochi 底色 + 顶部高光 + 1 dp 亮描边，不采样背景模糊
- * （与 Dock 一致）。[tint] 不为空时按 iOS prominentGlass 用按钮底色染玻璃；
+ * （与 Dock 一致）。[tint] 只取色调做低透明度染色，**不改变明暗**：浅色模式始终是
+ * 浅色玻璃、深色模式始终是深色玻璃，不会因为 primary / error 在深浅色下的亮度差异
+ * 而把按钮染反。文字一律用 [PrismColors.onSurface] 保证两套模式下的对比度。
  * [alpha] 用于禁用态压暗。
  */
 @Composable
@@ -58,11 +60,12 @@ fun Modifier.prismGlassCapsule(
     val colors = LocalPrismColors.current
     val glass = PrismGlassStyle.fallbackOf(colors)
     val base = if (tint != null) {
-        tint.copy(alpha = 0.90f).compositeOver(glass)
+        val tintAlpha = if (colors.dark) 0.24f else 0.16f
+        tint.copy(alpha = tintAlpha).compositeOver(glass)
     } else {
         glass
     }
-    val sheen = Color.White.copy(alpha = if (colors.dark) 0.12f else 0.32f)
+    val sheen = Color.White.copy(alpha = if (colors.dark) 0.10f else 0.30f)
     val rim = Color.White.copy(alpha = if (colors.dark) 0.14f else 0.38f)
     return this
         .clip(shape)

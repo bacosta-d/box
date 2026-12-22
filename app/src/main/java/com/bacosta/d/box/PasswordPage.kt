@@ -683,7 +683,7 @@ private fun PasswordVaultScreen(
                 PrismTonalButton(
                     text = "删除",
                     tint = colors.error,
-                    contentColor = colors.onError,
+                    contentColor = colors.error,
                     onClick = {
                         deleteTarget = null
                         scope.launch {
@@ -746,7 +746,7 @@ private fun PasswordVaultScreen(
                 PrismTonalButton(
                     text = "清空全部",
                     tint = colors.error,
-                    contentColor = colors.onError,
+                    contentColor = colors.error,
                     onClick = {
                         resetConfirm = false
                         resetVault()

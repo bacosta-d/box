@@ -257,12 +257,12 @@ fun PrismSearchField(
                     PrismPressSurface(
                         shape = CircleShape,
                         modifier = Modifier.size(18.dp),
-                        fill = colors.onSurface.copy(alpha = 0.25f),
+                        fill = colors.onSurface.copy(alpha = 0.12f),
                         delay = false,
                         onClick = { onValueChange("") },
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            PrismGlyphs.Close(color = Color.White, size = 10.dp)
+                            PrismGlyphs.Close(color = colors.onSurfaceVariant, size = 10.dp)
                         }
                     }
                 }

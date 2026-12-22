@@ -119,7 +119,7 @@ fun PrismButton(
             Text(
                 text = text,
                 style = PrismType.BodyEmphasized,
-                color = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
+                color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )
         }
@@ -171,7 +171,7 @@ fun PrismTonalButton(
             Text(
                 text = text,
                 style = PrismType.BodyEmphasized,
-                color = if (enabled) contentColor ?: colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f),
+                color = if (enabled) contentColor ?: colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )
         }
@@ -191,7 +191,7 @@ fun PrismChip(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
-    val ink = if (selected) colors.onPrimary else colors.onSurface
+    val ink = colors.onSurface
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier
