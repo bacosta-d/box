@@ -58,15 +58,15 @@ fun Modifier.prismGlassCapsule(
     alpha: Float = 1f,
 ): Modifier {
     val colors = LocalPrismColors.current
-    val glass = PrismGlassStyle.fallbackOf(colors).copy(alpha = if (colors.dark) 0.40f else 0.44f)
+    val glass = PrismGlassStyle.fallbackOf(colors).copy(alpha = if (colors.dark) 0.24f else 0.26f)
     val base = if (tint != null) {
-        val tintAlpha = if (colors.dark) 0.16f else 0.12f
+        val tintAlpha = if (colors.dark) 0.12f else 0.09f
         tint.copy(alpha = tintAlpha).compositeOver(glass)
     } else {
         glass
     }
-    val sheen = Color.White.copy(alpha = if (colors.dark) 0.06f else 0.18f)
-    val rim = Color.White.copy(alpha = if (colors.dark) 0.10f else 0.24f)
+    val sheen = Color.White.copy(alpha = if (colors.dark) 0.04f else 0.12f)
+    val rim = Color.White.copy(alpha = if (colors.dark) 0.08f else 0.18f)
     return this
         .clip(shape)
         .background(if (alpha == 1f) base else base.copy(alpha = alpha))
