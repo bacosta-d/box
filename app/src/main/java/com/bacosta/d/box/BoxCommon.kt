@@ -41,6 +41,7 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
+import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismEmptyState
 import io.github.prism.ui.PrismGlyphs
 import io.github.prism.ui.PrismListGroup
@@ -140,48 +141,17 @@ fun BoxErrorGroup(
     }
 }
 
-/** 行内右侧的「复制」按钮。SourcesPage 和 GitHubPage 各写了一遍。 */
+/** 行内右侧的「复制」按钮：统一走 iOS 玻璃胶囊 chip。 */
 @Composable
 fun BoxCopyButton(text: String, label: String = "复制") {
-    val colors = LocalPrismColors.current
     val context = LocalContext.current
-    PrismPressSurface(
-        shape = CircleShape,
-        modifier = Modifier.prismGlassCapsule(),
-        delay = false,
-        onClick = { copyText(context, text, label) },
-    ) {
-        Text(
-            text = label,
-            style = PrismType.Caption2,
-            color = colors.primary,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
+    PrismChip(text = label, selected = false, onClick = { copyText(context, text, label) })
 }
 
-/**
- * 行内右侧的文字动作。
- *
- * prism 规范里行内不该塞整块按钮，简单的动作就用主色文字，
- * 保持行的克制。BootAnimPage 的「用本机」用的是这个。
- */
+/** 行内右侧的文字动作：统一走 iOS 玻璃胶囊 chip，避免各页自造小胶囊。 */
 @Composable
 fun BoxInlineAction(text: String, onClick: () -> Unit) {
-    val colors = LocalPrismColors.current
-    PrismPressSurface(
-        shape = CircleShape,
-        modifier = Modifier.prismGlassCapsule(),
-        delay = false,
-        onClick = onClick,
-    ) {
-        Text(
-            text = text,
-            style = PrismType.Caption2,
-            color = colors.primary,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
+    PrismChip(text = text, selected = false, onClick = onClick)
 }
 
 /** 行首图标槽：20dp、次要前景色、无彩色底块。 */
@@ -268,7 +238,7 @@ fun BoxTagChip(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * 下拉选框：36 dp 圆角条，当前值靠右，后面跟一个朝下的箭头。
+ * 下拉选框：与按钮同高 48 dp 的玻璃胶囊，当前值靠右，后面跟一个朝下的箭头。
  *
  * ThemePage 和 AppStorePage 各写了一份，箭头位置还不一样（一个行内居中、一个靠右），
  * 这里统一成靠右对齐。
@@ -280,7 +250,7 @@ fun BoxSelector(value: String, onClick: () -> Unit, modifier: Modifier = Modifie
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier
-            .height(PrismMetrics.buttonSection)
+            .height(PrismMetrics.button)
             .prismGlassCapsule(tint = fill),
         delay = false,
         onClick = onClick,
@@ -289,12 +259,12 @@ fun BoxSelector(value: String, onClick: () -> Unit, modifier: Modifier = Modifie
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = value,
-                style = PrismType.SubheadlineEmphasized,
+                style = PrismType.BodyEmphasized,
                 color = colors.onSurface,
                 maxLines = 1,
                 textAlign = TextAlign.Center,

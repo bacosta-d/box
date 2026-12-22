@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,30 +206,38 @@ fun toast(context: Context, text: String) {
 }
 
 /**
- * 顶部胶囊 toast，样式与位置按 mochi 的 MochiToast（iOS 顶部胶囊提示）：
+ * 顶部玻璃胶囊 toast，样式与位置按 mochi 的 MochiToast（iOS 顶部胶囊提示）：
  * - 位置：状态栏下方 8dp、水平居中；
- * - 样式：反色高对比胶囊（onSurface 底 + surface 字，浅色模式黑底白字、深色模式白底黑字），
- *   无描边，胶囊圆角，14sp SemiBold，左右 20dp / 上下 10dp，最小高 48dp，柔和投影；
+ * - 样式：透明玻璃胶囊（与 Dock / 独立按钮同一套 mochi Regular 半透明底色 + 顶部高光 +
+ *   1dp 亮描边，不采样背景模糊），正文用 onSurface 色：浅色模式浅底深字、深色模式深底浅字；
+ * - 14sp Medium，左右 20dp / 上下 10dp，最小高 48dp，柔和投影；
  * - 最多两行，超出省略。
  */
 private fun showToast(context: Context, text: String) {
     val density = context.resources.displayMetrics.density
-    val colors = themeColors(context)
+    val prismColors = themeColors(context)
     val statusBar = runCatching {
         val res = context.resources
         val id = res.getIdentifier("status_bar_height", "dimen", "android")
         if (id > 0) res.getDimensionPixelSize(id) else 0
     }.getOrDefault(0)
-    val container = colors.onSurface.toArgb()
-    val content = colors.surface.toArgb()
+    // 半透明玻璃底色，与 prism 的 Dock / 按钮胶囊一致；文字跟随主题正文色。
+    val glass = io.github.prism.ui.PrismGlassStyle.fallbackOf(prismColors).copy(alpha = 0.86f)
+    val sheen = Color.White.copy(alpha = if (prismColors.dark) 0.10f else 0.30f)
+    val rim = Color.White.copy(alpha = if (prismColors.dark) 0.14f else 0.38f)
     val bg = GradientDrawable().apply {
-        setColor(container)
+        orientation = GradientDrawable.Orientation.TOP_BOTTOM
+        colors = intArrayOf(
+            sheen.compositeOver(glass).toArgb(),
+            glass.toArgb(),
+        )
         cornerRadius = 100f * density
+        setStroke((1f * density).toInt().coerceAtLeast(1), rim.toArgb())
     }
     val view = TextView(context).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-        setTextColor(content)
+        setTextColor(prismColors.onSurface.toArgb())
         background = bg
         elevation = 10f * density
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -263,7 +272,7 @@ private fun themeColors(context: Context): io.github.prism.ui.PrismColors {
     }
     val palette = PrismPalettes.all[prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)]
     val style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)]
-    val seed = prefs.customSeed.takeIf { it != 0 }?.let { androidx.compose.ui.graphics.Color(it) }
+    val seed = prefs.customSeed.takeIf { it != 0 }?.let { Color(it) }
     return if (seed != null) {
         PrismSeedColors.of(seed, dark, style, prefs.pureBlack)
     } else {

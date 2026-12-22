@@ -29,10 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismDropdownList
-import io.github.prism.ui.PrismPressSurface
+import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismType
-import io.github.prism.ui.squircle
-import io.github.prism.ui.prismGlassCapsule
 
 /**
  * 笔记编辑器的 markdown 格式工具栏（对齐常见在线 markdown 编辑器的工具栏），
@@ -104,24 +102,15 @@ private fun ToolButton(
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    PrismPressSurface(
-        shape = squircle(8.dp),
-        modifier = Modifier
-            .size(36.dp)
-            .prismGlassCapsule(shape = squircle(8.dp)),
-        delay = false,
-        onClick = onClick,
-    ) {
-        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            when {
-                icon != null -> icon()
-                text != null -> Text(
-                    text = text,
-                    style = PrismType.Caption1Emphasized,
-                    color = colors.onSurface,
-                )
-                else -> Text(label, style = PrismType.Caption1)
-            }
+    PrismBarButton(onClick = onClick) {
+        when {
+            icon != null -> icon()
+            text != null -> Text(
+                text = text,
+                style = PrismType.Caption1Emphasized,
+                color = colors.onSurface,
+            )
+            else -> Text(label, style = PrismType.Caption1, color = colors.onSurface)
         }
     }
 }

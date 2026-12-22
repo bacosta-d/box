@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Favorite
@@ -56,14 +55,13 @@ import com.bacosta.d.box.music.PlayMode
 import com.bacosta.d.box.podcast.PodcastPlayer
 import com.bacosta.d.box.radio.RadioPlayer
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismMeter
-import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
-import io.github.prism.ui.prismGlassCapsule
 
 /**
  * 面板页的播放卡片：不进工具就能控制正在播放的内容。
@@ -239,9 +237,7 @@ fun DashboardMusicCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        CardGlyph(
-                            size = 34.dp,
-                            onClick = {
+                        PrismBarButton(onClick = {
                                 if (empty) {
                                     onOpenMusic()
                                 } else if (isPodcast) {
@@ -275,7 +271,7 @@ fun DashboardMusicCard(
                                 )
                             }
                         }
-                        CardGlyph(size = 34.dp, onClick = {
+                        PrismBarButton(onClick = {
                             if (empty) onOpenMusic()
                             else if (isRadio) toast(context, "直播电台不支持上一首")
                             else AppPlayer.previous()
@@ -287,7 +283,7 @@ fun DashboardMusicCard(
                                 modifier = Modifier.size(24.dp),
                             )
                         }
-                        CardGlyph(size = 38.dp, onClick = { if (empty) onOpenMusic() else AppPlayer.togglePlayPause() }) {
+                        PrismBarButton(onClick = { if (empty) onOpenMusic() else AppPlayer.togglePlayPause() }) {
                             if (buffering) {
                                 PrismSpinner(diameter = 26.dp)
                             } else {
@@ -299,7 +295,7 @@ fun DashboardMusicCard(
                                 )
                             }
                         }
-                        CardGlyph(size = 34.dp, onClick = {
+                        PrismBarButton(onClick = {
                             if (empty) onOpenMusic()
                             else if (isRadio) toast(context, "直播电台不支持下一首")
                             else AppPlayer.next()
@@ -321,7 +317,7 @@ fun DashboardMusicCard(
                             }
                         }
                         // 收藏只对音乐有意义；播客 / 电台时这一枚改为进对应工具
-                        CardGlyph(size = 34.dp, onClick = {
+                        PrismBarButton(onClick = {
                             when {
                                 empty -> onOpenMusic()
                                 isPodcast -> onOpenPodcast()
@@ -396,27 +392,6 @@ fun DashboardMusicCard(
             }
         }
     }
-    }
-}
-
-/** 卡片里的圆形图标按钮：44dp 命中区，按压有收缩。 */
-@Composable
-private fun CardGlyph(
-    onClick: () -> Unit,
-    size: androidx.compose.ui.unit.Dp = 44.dp,
-    background: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Transparent,
-    content: @Composable () -> Unit,
-) {
-    PrismPressSurface(
-        shape = CircleShape,
-        modifier = Modifier
-            .size(size)
-            .prismGlassCapsule(tint = background.takeIf { it.alpha > 0f }),
-        delay = false,
-        pressScale = 0.9f,
-        onClick = onClick,
-    ) {
-        Box(Modifier.size(size), contentAlignment = Alignment.Center) { content() }
     }
 }
 

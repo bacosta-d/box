@@ -127,9 +127,10 @@ fun PrismButton(
 }
 
 /**
- * A secondary action: the same pill at 36, filled with `secondaryContainer` and no
- * accent — a filled button is the screen's one action, so the rest stay quiet (mochi 的
- * Tonal：secondaryContainer / onSecondaryContainer).
+ * A secondary action: the same 48 dp glass pill as [PrismButton], tinted with
+ * `secondaryContainer` and no accent — a filled button is the screen's one action, so
+ * the rest stay quiet (mochi 的 Tonal：secondaryContainer / onSecondaryContainer).
+ * 与 [PrismButton] 同高同字阶，同一行并排不会出现两种尺寸。
  */
 @Composable
 fun PrismTonalButton(
@@ -147,7 +148,7 @@ fun PrismTonalButton(
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier
-            .height(PrismMetrics.buttonSection)
+            .height(PrismMetrics.button)
             .prismGlassCapsule(
                 tint = if (enabled) glassTint else null,
                 alpha = if (enabled) 1f else 0.55f,
@@ -160,16 +161,16 @@ fun PrismTonalButton(
         Row(
             Modifier
                 .fillMaxHeight()
-                .padding(start = if (leading == null) 16.dp else 12.dp, end = 16.dp),
+                .padding(start = if (leading == null) 24.dp else 16.dp, end = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
-                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { leading() }
-                Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(PrismMetrics.buttonGlyph), contentAlignment = Alignment.Center) { leading() }
+                Spacer(Modifier.width(8.dp))
             }
             Text(
                 text = text,
-                style = PrismType.SubheadlineEmphasized,
+                style = PrismType.BodyEmphasized,
                 color = if (enabled) contentColor ?: colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )

@@ -63,6 +63,7 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.squircle
 import io.github.prism.ui.PrismValueRow
+import io.github.prism.ui.prismGlassCapsule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -888,8 +889,9 @@ private fun StepButton(label: String, onClick: () -> Unit) {
     val colors = LocalPrismColors.current
     PrismPressSurface(
         shape = CircleShape,
-        modifier = Modifier.size(32.dp),
-        fill = colors.onSurface.copy(alpha = 0.08f),
+        modifier = Modifier
+            .size(32.dp)
+            .prismGlassCapsule(),
         delay = false,
         pressScale = 0.9f,
         onClick = onClick,

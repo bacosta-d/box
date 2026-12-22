@@ -995,10 +995,7 @@ fun FloatingReadBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        Box(
-                            Modifier.size(44.dp).clickable { onToggle() },
-                            contentAlignment = Alignment.Center,
-                        ) {
+                        PrismBarButton(onClick = onToggle) {
                             Icon(
                                 if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (state.playing) "暂停" else "播放",
@@ -1006,10 +1003,7 @@ fun FloatingReadBar(
                                 modifier = Modifier.size(26.dp),
                             )
                         }
-                        Box(
-                            Modifier.size(32.dp).clickable { onToggleExpanded() },
-                            contentAlignment = Alignment.Center,
-                        ) {
+                        PrismBarButton(onClick = onToggleExpanded) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "展开朗读底栏",

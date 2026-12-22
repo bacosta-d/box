@@ -30,6 +30,7 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
+import io.github.prism.ui.prismGlassCapsule
 import kotlin.math.max
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -128,8 +129,8 @@ private fun StepperHalf(
         shape = CircleShape,
         modifier = Modifier
             .size(width = StepperButtonWidth, height = StepperButtonHeight)
+            .prismGlassCapsule(alpha = if (enabled) 1f else 0.5f)
             .then(repeatModifier),
-        fill = if (enabled) colors.onSurface.copy(alpha = 0.08f) else colors.onSurface.copy(alpha = 0.04f),
         enabled = enabled,
         delay = false,
         pressScale = 1.06f,

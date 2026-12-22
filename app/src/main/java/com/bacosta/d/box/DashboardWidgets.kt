@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -46,15 +45,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
-import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
-import io.github.prism.ui.prismGlassCapsule
 
 /**
  * 本机页的小部件卡片。用户可以按需显示 / 隐藏（标题栏「管理卡片」→ 编辑模式），
@@ -214,56 +212,21 @@ fun EditableCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (canMoveUp) {
-                    EditIconButton(
-                        icon = Icons.Rounded.KeyboardArrowUp,
-                        desc = "上移${widget.title}",
-                        fill = colors.surfaceContainerHigh,
-                        tint = colors.onSurface,
-                        onClick = onMoveUp,
-                    )
+                    PrismBarButton(onClick = onMoveUp) {
+                        Icon(Icons.Rounded.KeyboardArrowUp, "上移${widget.title}", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                    }
                     Spacer(Modifier.width(4.dp))
                 }
                 if (canMoveDown) {
-                    EditIconButton(
-                        icon = Icons.Rounded.KeyboardArrowDown,
-                        desc = "下移${widget.title}",
-                        fill = colors.surfaceContainerHigh,
-                        tint = colors.onSurface,
-                        onClick = onMoveDown,
-                    )
+                    PrismBarButton(onClick = onMoveDown) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, "下移${widget.title}", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                    }
                     Spacer(Modifier.width(4.dp))
                 }
-                EditIconButton(
-                    icon = Icons.Rounded.Close,
-                    desc = "移除${widget.title}",
-                    fill = colors.error,
-                    tint = colors.onError,
-                    onClick = onRemove,
-                )
+                PrismBarButton(onClick = onRemove) {
+                    Icon(Icons.Rounded.Close, "移除${widget.title}", tint = colors.error, modifier = Modifier.size(20.dp))
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun EditIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    desc: String,
-    fill: androidx.compose.ui.graphics.Color,
-    tint: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-) {
-    PrismPressSurface(
-        shape = CircleShape,
-        modifier = Modifier
-            .size(26.dp)
-            .prismGlassCapsule(tint = fill),
-        delay = false,
-        pressScale = 0.88f,
-        onClick = onClick,
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -280,22 +243,13 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
         onClick = onAdd,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PrismPressSurface(
-                shape = CircleShape,
-                modifier = Modifier
-                    .size(34.dp)
-                    .prismGlassCapsule(tint = colors.primary),
-                delay = false,
-                onClick = onAdd,
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.Add,
-                        contentDescription = "添加${widget.title}",
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+            PrismBarButton(onClick = onAdd) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = "添加${widget.title}",
+                    tint = colors.primary,
+                    modifier = Modifier.size(22.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {

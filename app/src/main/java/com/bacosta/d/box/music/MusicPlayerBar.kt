@@ -1,7 +1,6 @@
 package com.bacosta.d.box.music
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -62,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
+import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismMeter
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSheetNote
@@ -393,19 +393,10 @@ fun MusicSearchHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MusicSource.entries.forEach { source ->
-                val on = source in sources
-                Text(
+                PrismChip(
                     text = source.label,
-                    style = if (on) PrismType.FootnoteEmphasized else PrismType.Footnote,
-                    color = if (on) colors.primary else colors.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (on) colors.primary.copy(alpha = 0.14f)
-                            else colors.onSurface.copy(alpha = 0.06f),
-                        )
-                        .clickable { onToggleSource(source) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    selected = source in sources,
+                    onClick = { onToggleSource(source) },
                 )
             }
             Spacer(Modifier.weight(1f))

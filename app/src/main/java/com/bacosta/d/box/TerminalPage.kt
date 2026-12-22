@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismListGroup
@@ -60,7 +59,6 @@ import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismSheetHeader
-import io.github.prism.ui.prismGlassCapsule
 import java.io.BufferedWriter
 import java.io.OutputStreamWriter
 
@@ -210,22 +208,13 @@ fun TerminalPage(onBack: () -> Unit) {
                     selected = "-1",
                     onPick = { input = history.getOrNull(it.toIntOrNull() ?: -1).orEmpty(); histOffset = 0 },
                 ) { onClick ->
-                    PrismPressSurface(
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .prismGlassCapsule(),
-                        delay = false,
-                        onClick = onClick,
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Rounded.History,
-                                contentDescription = "命令历史",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(21.dp),
-                            )
-                        }
+                    PrismBarButton(onClick = onClick) {
+                        Icon(
+                            Icons.Rounded.History,
+                            contentDescription = "命令历史",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp),
+                        )
                     }
                 }
                 Spacer(Modifier.width(4.dp))
