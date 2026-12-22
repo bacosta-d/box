@@ -525,7 +525,7 @@ private fun StatusCard(
     }
 }
 
-/** 状态卡的一格：小号灰标签 + 大号数值。 */
+/** 状态卡的一格：大号数值在上、小号灰标签在下。 */
 @Composable
 private fun StatusCell(
     label: String,
@@ -536,14 +536,6 @@ private fun StatusCell(
     val colors = LocalPrismColors.current
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = label,
-            // 卡片内标签：mochi 的 caption1 12/16。
-            style = PrismType.Caption1,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
             text = value,
             // 状态值：subhead 15/20 Medium，和面板其它卡片数值同级。
             style = PrismType.Subheadline,
@@ -552,6 +544,14 @@ private fun StatusCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = label,
+            // 卡片内标签：mochi 的 caption1 12/16。
+            style = PrismType.Caption1,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }
