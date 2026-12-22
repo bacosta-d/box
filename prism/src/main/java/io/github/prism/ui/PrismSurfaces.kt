@@ -1,6 +1,8 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
@@ -222,12 +224,8 @@ fun PrismDock(
     ) {
         val n = items.size
         val cellWidthDp = with(density) { cellPx.toDp() }
-        // 第 i 项的选中程度（mochi selectedness）。
-        fun selectedness(i: Int): Float {
-            val pos = lens.pos.coerceIn(0f, (n - 1).coerceAtLeast(0).toFloat())
-            return (1f - abs(pos - i)).coerceIn(0f, 1f)
-        }
         // 选中块胶囊：固定宽度的等宽格，只有位置随透镜平移（不改变任何格的布局）。
+        // 读 lens.pos 放在 graphicsLayer 里（延迟读取），避免每帧触发重组。
         Box(
             Modifier
                 .offset(x = with(density) { insetPx.toDp() })
@@ -235,7 +233,7 @@ fun PrismDock(
                 .fillMaxHeight()
                 // mochi 的选中块：上下各留 BarInset，左右铺满整格。
                 .padding(vertical = PrismMetrics.dockInset)
-                .graphicsLayer { translationX = lens.pos * cellPx }
+                .graphicsLayer { translationX = lens.pos.coerceIn(0f, (n - 1).coerceAtLeast(0).toFloat()) * cellPx }
                 .clip(CircleShape)
                 .background(
                     if (glass) {
@@ -253,6 +251,13 @@ fun PrismDock(
         ) {
             items.forEachIndexed { index, item ->
                 val on = index == selected
+                // 标签展开进度：临界阻尼弹簧，没有透镜果冻的过冲。
+                // 之前用 lens.pos 的选中程度来驱动态文本宽度/间距，弹簧过冲会让图标来回缩，表现为晃动。
+                val labelProgress by animateFloatAsState(
+                    targetValue = if (on) 1f else 0f,
+                    animationSpec = if (reduceMotion) snap() else PrismMotionTokens.Page,
+                    label = "dockLabel",
+                )
                 PrismPressSurface(
                     shape = CircleShape,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -261,7 +266,6 @@ fun PrismDock(
                     onClick = { onSelect(index) },
                 ) {
                     // 选中项：图标 + 右侧标签横排；未选中：图标居中（mochi InlineTabCell）。
-                    val sel = selectedness(index)
                     Row(
                         Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.Center,
@@ -275,10 +279,10 @@ fun PrismDock(
                                 item.icon(on)
                             }
                         }
-                        if (sel > 0.001f) {
+                        if (labelProgress > 0.001f) {
                             // mochi inlineLabelAlpha：选中程度过半才开始显形。
-                            val labelAlpha = smoothstep(0.55f, 1f, sel)
-                            Spacer(Modifier.width(6.dp * sel))
+                            val labelAlpha = smoothstep(0.55f, 1f, labelProgress)
+                            Spacer(Modifier.width(6.dp * labelProgress))
                             Text(
                                 text = item.label,
                                 style = labelStyle,
