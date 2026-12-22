@@ -44,9 +44,8 @@ import androidx.core.view.WindowCompat
  * A page: page-level fill, a 50 dp bar that content scrolls under (mochi 的 TitleBar 高度),
  * and the content starting right below that bar.
  *
- * The bar is opaque at page level and fades out over 16 dp underneath itself, so a
- * scrolled row leaves rather than cutting against a straight edge — the design never
- * lifts the bar by colour or shadow.
+ * The bar is opaque at page level with no fade or shadow underneath itself — a scrolled
+ * row leaves cleanly at the bar's edge.
  *
  * [content] gets the top padding to use as its own `contentPadding`; scrolling content
  * keeps that padding so rows travel under the bar.
@@ -107,18 +106,6 @@ fun PrismScaffold(
                         titleStyle = titleStyle,
                     )
                 }
-            }
-            if (!transparentBar) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(PrismMetrics.barFade)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(page.copy(alpha = 0.9f), Color.Transparent),
-                            ),
-                        ),
-                )
             }
         }
     }

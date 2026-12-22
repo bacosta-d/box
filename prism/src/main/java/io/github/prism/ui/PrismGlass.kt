@@ -32,34 +32,48 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /**
- * prism's liquid glass: the backdrop under the dock is blurred, its saturation and
- * brightness adjusted, then veiled, rimmed, and given a top highlight — using the
- * default parameters of the in-app Glass Dock tool (`GlassDockPage` -> `DockParams`).
+ * prism's liquid glass, aligned with mochi-compose's iOS 26 `MochiGlassStyle.Regular` recipe
+ * (`LiquidRecipe` + `LiquidShaders`): an 8 pt blur of the backdrop, the iOS glass face
+ * colour matrix (light / dark), refractive rim, edge highlight and soft drop shadow.
  *
  * Compose has no backdrop sampler, so the host draws the page into a layer the shader
  * can read (`RenderEffect.createRuntimeShaderEffect(…, "content")`): everything outside
  * the dock rect passes through untouched, everything under it is frosted with the same
- * look the wallpaper dock exports. Needs API 33; below that the glass falls back to a
- * tinted glass dock without the blur.
+ * look iOS 26 draws. Needs API 33; below that the glass falls back to mochi's tinted
+ * fallback colour without the blur.
  */
 private const val GLASS_AGSL = """
 uniform shader content;
 uniform float4 rect;        // x0, y0, x1, y1 in layer pixels
 uniform float radius;
-uniform float blurRadius;   // px, scaled like the wallpaper dock tool (10 at 1280 wide)
-uniform float veilTop;
-uniform float veilBot;
-uniform float darken;
-uniform float saturation;
-uniform float rim;
+uniform float blurRadius;   // px
+uniform float uFaceDark;    // 0 = light glass, 1 = dark glass
 uniform float rimWidth;     // px
-uniform float spec;
-uniform float shadow;       // 0..1 drop shadow strength (0.45 default)
-uniform float shadowBlur;   // px, blur of the drop shadow (26 at 1280 wide)
+uniform float shadow;       // 0..1 drop shadow strength
+uniform float shadowBlur;   // px
 
 float sdRoundRect(float2 p, float2 halfSize, float r) {
     float2 q = abs(p) - halfSize + float2(r);
     return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// mochi LiquidRecipe 的面色矩阵（FaceRegularLight / FaceRegularDark，Rec.709 亮度权重）
+float3 faceLight(float3 c) {
+    return clamp(float3(
+        dot(c, float3(0.86328, -0.32617, -0.03284)) + 0.52002,
+        dot(c, float3(-0.09692, 0.63379, -0.03296)) + 0.52002,
+        dot(c, float3(-0.09698, -0.32617, 0.92725)) + 0.52002
+    ), -0.75, 1.03106);
+}
+float3 faceDarkMat(float3 c) {
+    return clamp(float3(
+        dot(c, float3(1.23633, -0.2146, -0.02156)) + 0.125,
+        dot(c, float3(-0.06378, 1.08594, -0.02168)) + 0.125,
+        dot(c, float3(-0.06384, -0.21448, 1.27832)) + 0.125
+    ), -0.75, 1.12993);
+}
+float3 faceMatrix(float3 c) {
+    return mix(faceLight(c), faceDarkMat(c), uFaceDark);
 }
 
 half4 main(float2 fragCoord) {
@@ -68,7 +82,7 @@ half4 main(float2 fragCoord) {
     float2 halfSize = (rect.zw - rect.xy) * 0.5;
     float d = sdRoundRect(fragCoord - center, halfSize, radius);
 
-    // Drop shadow under the capsule (the tool's shadow: offset down, blurred).
+    // Drop shadow under the capsule (mochi ShadowOffsetY 8pt, soft erf falloff).
     float2 shadowCenter = center + float2(0.0, shadowBlur * 0.35);
     float shadowD = sdRoundRect(fragCoord - shadowCenter, halfSize, radius);
     float shadowMask = (1.0 - smoothstep(-shadowBlur * 0.2, shadowBlur, shadowD + shadowBlur * 0.8)) * shadow;
@@ -82,7 +96,7 @@ half4 main(float2 fragCoord) {
         return base;
     }
 
-    // 13-tap gaussian-ish blur of the backdrop behind the glass.
+    // 13-tap gaussian-ish blur of the backdrop behind the glass (8 pt.
     float r = max(blurRadius, 0.0);
     float2 dx = float2(r, 0.0);
     float2 dy = float2(0.0, r);
@@ -98,38 +112,47 @@ half4 main(float2 fragCoord) {
     acc += (content.eval(fragCoord + dx).rgb + content.eval(fragCoord - dx).rgb
           + content.eval(fragCoord + dy).rgb + content.eval(fragCoord - dy).rgb) * 0.025;
 
-    // saturate(saturation) then brightness(darken), same matrix as the tool.
-    float luma = dot(acc, float3(0.213, 0.715, 0.072));
-    float3 color = mix(float3(luma), acc, saturation) * darken;
+    // iOS glass face colour matrix.
+    float3 color = faceMatrix(clamp(acc, 0.0, 1.0));
 
+    // Stroke-like rim: lit from the top, fading down the sides (mochi highlight 描边).
     float fromTop = clamp((fragCoord.y - rect.y) / max(rect.w - rect.y, 1.0), 0.0, 1.0);
-    // Vertical white veil, top -> bottom.
-    color = mix(color, float3(1.0), mix(veilTop, veilBot, fromTop));
-
-    // Inner stroke: brighter at the top, fading to 22% at the bottom.
     float inner = max(-d, 0.0);
     float rimMask = 1.0 - smoothstep(0.0, max(rimWidth, 1.0), inner);
-    color = mix(color, float3(1.0), rim * mix(1.0, 0.22, fromTop) * rimMask);
+    float rimAlpha = mix(0.42, 0.12, fromTop) * rimMask;
+    color = mix(color, float3(1.0), rimAlpha * (1.0 - 0.35 * uFaceDark));
 
-    // Top highlight strip: 2.6% of the dock height, like the tool's specular bar.
-    float specHeight = max((rect.w - rect.y) * 0.026, 1.0);
-    float specMask = clamp(1.0 - (fragCoord.y - rect.y) / specHeight, 0.0, 1.0);
-    color = mix(color, float3(1.0), spec * specMask);
+    // Soft bottom inner shadow for a lifted capsule.
+    float bottomShade = smoothstep(0.65, 1.0, fromTop) * rimMask * 0.10;
+    color = mix(color, float3(0.0), bottomShade);
+
+    // Clamp with the mochi regular limit.
+    color = clamp(color, -0.75, mix(1.03106, 1.12993, uFaceDark));
 
     return half4(color * mask + base.rgb * (1.0 - mask), max(mask, base.a));
 }
 """
 
-/** 玻璃参数，对齐 mochi-compose 的 `MochiGlass`（Regular 8pt 模糊；fallback 色同源）。 */
+/** 玻璃参数，对齐 mochi-compose 的 `MochiGlassStyle.Regular`（iOS 26 液态玻璃）。 */
 object PrismGlassStyle {
+    /** 标准玻璃的模糊半径（8 pt）。 */
     const val blur = 8f
-    const val veilTop = 0.035f
-    const val veilBot = 0.020f
-    const val darken = 0.98f
-    const val saturation = 1.24f
-    const val rim = 0.18f
-    const val spec = 0.30f
-    const val shadow = 0.45f
+
+    /** 浅色 / 深色玻璃的面色矩阵（mochi `FaceRegularLight` / `FaceRegularDark`）。 */
+    val faceLight = floatArrayOf(
+        0.86328f, -0.32617f, -0.03284f, 0.52002f,
+        -0.09692f, 0.63379f, -0.03296f, 0.52002f,
+        -0.09698f, -0.32617f, 0.92725f, 0.52002f,
+    )
+    val faceDark = floatArrayOf(
+        1.23633f, -0.2146f, -0.02156f, 0.125f,
+        -0.06378f, 1.08594f, -0.02168f, 0.125f,
+        -0.06384f, -0.21448f, 1.27832f, 0.125f,
+    )
+
+    /** 选中指示块（玻璃栏）：浅色黑 10%、深色黑 30%（mochi 自适应指示色）。 */
+    fun indicatorOf(colors: PrismColors): Color =
+        if (colors.dark) Color.Black.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.10f)
 
     /** 不支持背景采样的玻璃面（朗读条等）沿用的 mochi fallback 色（无模糊时的玻璃观感）。 */
     fun tintOf(colors: PrismColors): Color = fallbackOf(colors)
@@ -148,9 +171,9 @@ val isGlassSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
- * A glass surface without backdrop sampling: tint, a 1 dp rim and a sheen. Use it where
- * the backdrop is not something the host can hand over as a layer (a dialog), or below
- * API 33. It reads as glass over busy content, it just does not blur it.
+ * A glass surface without backdrop sampling: mochi's fallback tint plus a 1 dp rim.
+ * Use it where the backdrop is not something the host can hand over as a layer (a
+ * dialog), or below API 33. It reads as glass over busy content, it just does not blur it.
  */
 @Composable
 fun PrismGlassSurface(
@@ -177,13 +200,13 @@ fun PrismGlassSurface(
 /**
  * A page with a liquid-glass [dock] floating over it.
  *
- * The page is drawn into a layer the shader reads, so what sits under the dock blurs,
- * saturates, and gets the Glass Dock tool's default veil/rim/highlight/shadow; the
- * dock's own glyphs and labels are drawn *after* that layer, so they stay crisp. The
- * dock's capsule rect is measured, not guessed.
+ * The page is drawn into a layer the shader reads, so what sits under the dock blurs
+ * with mochi's iOS Regular recipe (8 pt blur, face colour matrix, rim highlight and
+ * soft shadow); the dock's own glyphs and labels are drawn *after* that layer, so they
+ * stay crisp. The dock's capsule rect is measured, not guessed.
  *
- * Below API 33 this degrades to a tinted glass dock: the dock is still veiled and
- * rimmed, the page behind it just is not blurred.
+ * Below API 33 this degrades to a tinted fallback glass dock: the dock is still rimmed,
+ * the page behind it just is not blurred.
  */
 @Composable
 fun PrismGlassDockHost(
@@ -200,12 +223,13 @@ fun PrismGlassDockHost(
     var layerOrigin by remember { mutableStateOf(Offset.Zero) }
     var layerWidth by remember { mutableFloatStateOf(0f) }
     var dockRect by remember { mutableStateOf<RectF?>(null) }
+    val colors = LocalPrismColors.current
     val density = LocalDensity.current
     val shader = remember { if (isGlassSupported) RuntimeShader(GLASS_AGSL) else null }
 
-    // 每次 dockRect / 尺寸 / 密度变化时重设 uniform 并新建 effect；只改 uniform
+    // 每次 dockRect / 尺寸 / 密度 / 明暗变化时重设 uniform 并新建 effect；只改 uniform
     // 不换 effect 的话 graphicsLayer 不会重新记录绘制。
-    val effect = remember(shader, dockRect, layerWidth, density) {
+    val effect = remember(shader, dockRect, layerWidth, density, colors.dark) {
         val s = shader ?: return@remember null
         val rect = dockRect ?: return@remember null
         if (layerWidth <= 0f) return@remember null
@@ -213,19 +237,10 @@ fun PrismGlassDockHost(
         val rimWidthPx = with(density) { 1.5.dp.toPx() }
         s.setFloatUniform("rect", rect.left, rect.top, rect.right, rect.bottom)
         s.setFloatUniform("radius", rect.height() / 2f)
-        // 13-tap 核的等效 sigma≈0.37·r，乘 2.8 对齐工具里 1/4 缩放盒式模糊两遍的强度。
-        s.setFloatUniform(
-            "blurRadius",
-            (k * PrismGlassStyle.blur * 2.8f).coerceAtLeast(1f),
-        )
-        s.setFloatUniform("veilTop", PrismGlassStyle.veilTop)
-        s.setFloatUniform("veilBot", PrismGlassStyle.veilBot)
-        s.setFloatUniform("darken", PrismGlassStyle.darken)
-        s.setFloatUniform("saturation", PrismGlassStyle.saturation)
-        s.setFloatUniform("rim", PrismGlassStyle.rim)
+        s.setFloatUniform("blurRadius", (k * PrismGlassStyle.blur * 2.8f).coerceAtLeast(1f))
+        s.setFloatUniform("uFaceDark", if (colors.dark) 1f else 0f)
         s.setFloatUniform("rimWidth", rimWidthPx)
-        s.setFloatUniform("spec", PrismGlassStyle.spec)
-        s.setFloatUniform("shadow", PrismGlassStyle.shadow)
+        s.setFloatUniform("shadow", if (colors.dark) 0.30f else 0.16f)
         s.setFloatUniform("shadowBlur", (k * 26f).coerceAtLeast(1f))
         RenderEffect.createRuntimeShaderEffect(s, "content")
     }

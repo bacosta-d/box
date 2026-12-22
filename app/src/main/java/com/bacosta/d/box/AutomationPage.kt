@@ -56,7 +56,9 @@ import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
+import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -572,7 +574,7 @@ fun AutomationDashboardCard(
                 Box(
                     Modifier
                         .size(30.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(squircle(PrismCorners.md))
                         .background(Color.White.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -594,7 +596,7 @@ fun AutomationDashboardCard(
                     )
                     Text(
                         text = "${formatRunAt(rule.lastRunAt)} · ${rule.summary}",
-                        style = PrismType.Caption2,
+                        style = PrismType.Caption1,
                         color = Color.White.copy(alpha = 0.68f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

@@ -198,18 +198,18 @@ fun DashboardMusicCard(
                         .width(96.dp)
                         .clickable(onClick = openActive),
                     fill = true,
-                    corner = 14.dp,
+                    corner = 12.dp,
                 )
                 Column(
                     Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // 歌名与歌手同一行：歌名用半粗、歌手用常规，靠字重区分
+                    // 歌名与歌手同一行：歌名半粗、歌手常规，靠字重区分（mochi 的 body 17/22）。
                     Text(
                         text = buildAnnotatedString {
                             withStyle(
                                 SpanStyle(
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = colors.onSurface,
                                 ),
                             ) { append(title) }
@@ -225,7 +225,7 @@ fun DashboardMusicCard(
                                 }
                             }
                         },
-                        style = PrismType.Subheadline,
+                        style = PrismType.Body,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,

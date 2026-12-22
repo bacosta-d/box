@@ -896,11 +896,11 @@ private val dockItems: List<PrismDockItem>
 
 @Composable
 private fun DockGlyph(icon: ImageVector, on: Boolean) {
-    val colors = LocalPrismColors.current
+    // 选中色由 PrismDock 的 LocalContentColor 给出（玻璃栏 primary / 纯色栏 onSecondaryContainer）。
     Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = if (on) colors.onSecondaryContainer else colors.onSurfaceVariant,
-        modifier = Modifier.size(26.dp),
+        tint = androidx.compose.material3.LocalContentColor.current,
+        modifier = Modifier.size(22.dp),
     )
 }

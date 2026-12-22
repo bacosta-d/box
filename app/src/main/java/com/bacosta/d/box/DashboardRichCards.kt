@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,7 +95,8 @@ internal fun RichDashboardCard(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = subtitle,
-                                style = PrismType.Footnote,
+                                // 卡片副标题：mochi 的 subhead 15/20。
+                                style = PrismType.Subheadline,
                                 color = Color.White.copy(alpha = 0.78f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -150,7 +150,8 @@ internal fun RichIconTile(
     Box(
         modifier
             .size(size)
-            .clip(squircle(size * 0.30f))
+            // 44dp 图标块：mochi 内层 12dp 连续圆角。
+            .clip(squircle(PrismCorners.md))
             .background(
                 Brush.linearGradient(
                     listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.10f)),
@@ -169,21 +170,21 @@ internal fun RichIconTile(
     }
 }
 
-/** 卡片内容里的半透明条目块。 */
+/** 卡片内容里的半透明条目块：mochi 的内层 12dp 连续圆角。 */
 @Composable
 internal fun RichRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = squircle(PrismCorners.md)
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(Color.White.copy(alpha = 0.12f))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -199,14 +200,14 @@ internal fun RichStat(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(squircle(PrismCorners.md))
             .background(Color.White.copy(alpha = 0.10f))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Text(
             text = label,
-            style = PrismType.Caption2,
+            style = PrismType.Caption1,
             color = Color.White.copy(alpha = 0.68f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -214,7 +215,8 @@ internal fun RichStat(
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            style = PrismType.Subheadline.copy(fontWeight = FontWeight.Medium),
+            // 统计值：body 17/22 Medium。
+            style = PrismType.Body.copy(fontWeight = FontWeight.Medium),
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -256,7 +258,7 @@ internal fun RichHint(
         modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(squircle(PrismCorners.md))
             .background(Color.White.copy(alpha = 0.09f))
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

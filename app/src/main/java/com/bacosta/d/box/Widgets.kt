@@ -97,7 +97,8 @@ fun StatBlock(
     val fill = LocalPrismSurface.current.next.colorOf(colors)
     Column(
         modifier
-            .clip(squircle(PrismCorners.card))
+            // 卡片内数据块：mochi 的内层 12dp 连续圆角。
+            .clip(squircle(PrismCorners.md))
             .background(fill)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -114,7 +115,7 @@ fun StatBlock(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = caption,
-                style = PrismType.Caption2,
+                style = PrismType.Caption1,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -149,7 +150,7 @@ fun KeyValue(
     ) {
         Text(
             text = label,
-            style = PrismType.Caption2,
+            style = PrismType.Caption1,
             color = colors.onSurfaceVariant,
             textAlign = if (centered) TextAlign.Center else null,
         )

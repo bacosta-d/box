@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Description
@@ -44,7 +44,9 @@ import com.bacosta.d.box.rss.RssArticle
 import com.bacosta.d.box.rss.RssFeed
 import com.bacosta.d.box.rss.RssStore
 import com.bacosta.d.box.wall.WallpaperImageLoader
+import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -157,7 +159,7 @@ fun RssDashboardCard(
                             Box(
                                 Modifier
                                     .size(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .clip(CircleShape)
                                     .background(Color(0xFFFFD166)),
                             )
                             Spacer(Modifier.width(5.dp))
@@ -180,7 +182,7 @@ fun RssDashboardCard(
                         text = listOf(feed.title.ifBlank { "RSS" }, time)
                             .filter { it.isNotBlank() }
                             .joinToString(" · "),
-                        style = PrismType.Caption2,
+                        style = PrismType.Caption1,
                         color = Color.White.copy(alpha = 0.68f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -199,7 +201,7 @@ private fun RssThumb(feedTitle: String, bitmap: Bitmap?) {
             contentDescription = null,
             modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(11.dp)),
+                .clip(squircle(PrismCorners.md)),
             contentScale = ContentScale.Crop,
         )
         return
@@ -208,7 +210,7 @@ private fun RssThumb(feedTitle: String, bitmap: Bitmap?) {
     Box(
         Modifier
             .size(46.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .clip(squircle(PrismCorners.md))
             .background(
                 Brush.linearGradient(
                     listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.13f)),
@@ -304,7 +306,7 @@ fun NotesDashboardCard(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = note.preview,
-                        style = PrismType.Caption2,
+                        style = PrismType.Caption1,
                         color = Color.White.copy(alpha = 0.70f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -323,7 +325,7 @@ private fun NoteThumb(bitmap: Bitmap?) {
             contentDescription = null,
             modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(11.dp)),
+                .clip(squircle(PrismCorners.md)),
             contentScale = ContentScale.Crop,
         )
         return
@@ -331,7 +333,7 @@ private fun NoteThumb(bitmap: Bitmap?) {
     Box(
         Modifier
             .size(46.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .clip(squircle(PrismCorners.md))
             .background(
                 Brush.linearGradient(
                     listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.12f)),
@@ -384,7 +386,7 @@ fun ClipboardDashboardCard(
                 Box(
                     Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(squircle(10.dp))
                         .background(Color.White.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -407,7 +409,7 @@ fun ClipboardDashboardCard(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "复制",
-                    style = PrismType.Caption2,
+                    style = PrismType.Caption1,
                     color = Color.White.copy(alpha = 0.62f),
                 )
             }

@@ -23,9 +23,6 @@ object PrismMetrics {
     /** Where a page's content starts below its bar: 顶栏 50 后留 4，列表内容不再顶到栏底。 */
     val appBarContentGap = 4.dp
 
-    /** The fade under a bar, so scrolled content leaves instead of cutting. */
-    val barFade = 16.dp
-
     /** Between one grouped section and the next (mochi 的 SectionSpacing 28). */
     val listSectionGap = 28.dp
 
@@ -69,14 +66,21 @@ object PrismMetrics {
     /** A segmented control (mochi 的默认高度 36). */
     val segmentedHeight = 36.dp
 
-    /** The floating dock (an iOS 26 tab bar): 64 tall, one item 92 wide. */
-    val dockHeight = 64.dp
-    val dockItemWidth = 92.dp
+    /**
+     * The floating dock (an iOS 26 liquid-glass tab bar):
+     * 图标栏：52 高、每项 60 宽、图标 22、选中项在图标右侧展开 13/16 半粗标签（mochi 的
+     * `iconOnlyBehavior(selectedLabelOnly = true)`）。
+     */
+    val dockHeight = 52.dp
+    val dockItemWidth = 60.dp
     val dockEdgeMargin = 21.dp
-    val dockIcon = 28.dp
-    const val dockLabelSize = 11f
-    const val dockLabelLeading = 14f
+    val dockIcon = 22.dp
+    const val dockLabelSize = 13f
+    const val dockLabelLeading = 16f
     const val dockLensAlpha = 0.08f
+
+    /** 选中块与底栏边缘的距离（mochi 的 BarInset 4）。 */
+    val dockInset = 4.dp
 
     /** A search field: 36 (mochi 的 SearchBar 高度), docked to a page's bottom the same. */
     val searchField = 36.dp

@@ -45,6 +45,7 @@ import androidx.core.graphics.drawable.toBitmap
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
+import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -56,6 +57,7 @@ import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -470,14 +472,14 @@ fun PrivacyDashboardCard(
                         contentDescription = null,
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(RoundedCornerShape(9.dp)),
+                            .clip(squircle(PrismCorners.md)),
                         contentScale = ContentScale.Crop,
                     )
                 } else {
                     Box(
                         Modifier
                             .size(34.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(squircle(PrismCorners.md))
                             .background(Color.White.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -500,7 +502,7 @@ fun PrivacyDashboardCard(
                     )
                     Text(
                         text = app.packageName,
-                        style = PrismType.Caption2,
+                        style = PrismType.Caption1,
                         color = Color.White.copy(alpha = 0.65f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

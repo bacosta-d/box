@@ -303,7 +303,7 @@ fun BingCard(active: Boolean, onOpenGallery: () -> Unit) {
                         if (!sub.isNullOrBlank()) {
                             Text(
                                 text = sub,
-                                style = PrismType.Footnote,
+                                style = PrismType.Subheadline,
                                 color = Color.White.copy(alpha = 0.85f),
                             )
                         }

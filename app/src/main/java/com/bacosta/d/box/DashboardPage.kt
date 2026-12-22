@@ -537,15 +537,17 @@ private fun StatusCell(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
-            style = PrismType.Caption2,
+            // 卡片内标签：mochi 的 caption1 12/16。
+            style = PrismType.Caption1,
             color = colors.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            style = PrismType.Subheadline,
-            fontWeight = FontWeight.Normal,
+            // 状态值：body 17/22 Medium（mochi 强调数值）。
+            style = PrismType.Body,
+            fontWeight = FontWeight.Medium,
             color = valueColor ?: colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -582,7 +584,7 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
                     device.rooted -> "未读取到 CPU 频率数据"
                     else -> "读取 CPU 频率需要 root，请在 KernelSU / Magisk 里授权本应用"
                 },
-                style = PrismType.Footnote,
+                style = PrismType.Subheadline,
                 color = colors.onSurfaceVariant,
             )
         } else {
@@ -620,7 +622,7 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                 ) {
                     Text(
                         text = "${core.mhz} MHz",
-                        style = PrismType.Caption2.tabular(),
+                        style = PrismType.Caption1.tabular(),
                         color = colors.onSurface,
                         maxLines = 1,
                     )
@@ -675,7 +677,7 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                 ) {
                     Text(
                         text = "C${core.index}",
-                        style = PrismType.Caption2,
+                        style = PrismType.Caption1,
                         color = colors.onSurfaceVariant,
                     )
                 }

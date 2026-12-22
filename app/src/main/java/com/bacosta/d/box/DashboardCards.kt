@@ -143,7 +143,7 @@ fun ParseCard(
             value = input,
             onValueChange = { input = it },
             placeholder = "粘贴 GitHub / 视频 / 云盘链接，回车解析",
-            textStyle = PrismType.Subheadline,
+            textStyle = PrismType.Body,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { parse() }),
             // 底色跟随卡片本身：解析框与卡片融为一体，不再是一块更亮的独立输入框。
@@ -251,7 +251,7 @@ fun ToolShortcutGrid(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.Footnote,
+                                style = PrismType.Caption1,
                                 color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

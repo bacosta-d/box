@@ -314,7 +314,8 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
                 )
                 Text(
                     text = widget.summary,
-                    style = PrismType.Footnote,
+                    // 行副标题：mochi 的 subhead 15/20。
+                    style = PrismType.Subheadline,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
