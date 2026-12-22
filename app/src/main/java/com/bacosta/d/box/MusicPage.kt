@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
@@ -75,6 +76,7 @@ import com.bacosta.d.box.music.parseLrc
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
+import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
@@ -171,6 +173,7 @@ fun MusicPage(onBack: () -> Unit) {
     var playlistIndex by remember { mutableIntStateOf(0) }
     var showNewPlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var pendingDeletePlaylist by remember { mutableStateOf<MusicLibrary.Playlist?>(null) }
     var actionTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var showQueue by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
@@ -661,6 +664,18 @@ fun MusicPage(onBack: () -> Unit) {
                                 PrismSectionHeader(
                                     title = playlist?.name ?: "歌曲",
                                     caption = if (tracks.isEmpty()) "空歌单" else "${tracks.size} 首",
+                                    trailing = playlist?.let { pl ->
+                                        {
+                                            PrismBarButton(onClick = { pendingDeletePlaylist = pl }) {
+                                                Icon(
+                                                    Icons.Rounded.Delete,
+                                                    contentDescription = "删除歌单",
+                                                    tint = colors.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                        }
+                                    },
                                 )
                             }
                             if (tracks.isEmpty()) {
@@ -716,6 +731,22 @@ fun MusicPage(onBack: () -> Unit) {
             }
         }
         }
+    }
+
+    pendingDeletePlaylist?.let { playlist ->
+        PrismAlert(
+            title = "删除歌单",
+            message = "将删除「${playlist.name}」及其中的 ${playlist.tracks.size} 首歌，收藏不受影响。",
+            onDismiss = { pendingDeletePlaylist = null },
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                library.deletePlaylist(playlist.id)
+                pendingDeletePlaylist = null
+                reloadLibrary()
+                toast(context, "已删除「${playlist.name}」")
+            },
+        )
     }
 
     // 播放列表：当前队列，点一行直接跳过去；列表可滚动，每行右侧带下载
