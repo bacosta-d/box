@@ -172,6 +172,7 @@ fun MusicPage(onBack: () -> Unit) {
     var playlists by remember { mutableStateOf(library.playlists()) }
     var playlistIndex by remember { mutableIntStateOf(0) }
     var showNewPlaylist by remember { mutableStateOf(false) }
+    var newPlaylistMode by remember { mutableIntStateOf(0) }
     var newPlaylistName by remember { mutableStateOf("") }
     var pendingDeletePlaylist by remember { mutableStateOf<MusicLibrary.Playlist?>(null) }
     var actionTrack by remember { mutableStateOf<MusicTrack?>(null) }
@@ -607,6 +608,7 @@ fun MusicPage(onBack: () -> Unit) {
                                         text = "新建",
                                         enabled = !importing && !parsing,
                                         onClick = {
+                                            newPlaylistMode = 0
                                             newPlaylistName = ""
                                             shareText = ""
                                             parseNote = null
@@ -633,6 +635,7 @@ fun MusicPage(onBack: () -> Unit) {
                                             text = "新建",
                                             enabled = !importing && !parsing,
                                             onClick = {
+                                                newPlaylistMode = 0
                                                 newPlaylistName = ""
                                                 shareText = ""
                                                 parseNote = null
@@ -855,81 +858,92 @@ fun MusicPage(onBack: () -> Unit) {
                 subtitle = "自己建、导入本地文件，或解析分享链接",
             )
 
-            PrismSectionHeader("新建歌单", first = true)
-            PrismSearchField(
-                value = newPlaylistName,
-                onValueChange = { newPlaylistName = it },
-                placeholder = "歌单名",
-                enabled = !busy,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
-            )
-            Spacer(Modifier.height(4.dp))
-            PrismButton(
-                text = "创建空歌单",
-                enabled = !busy,
-                onClick = {
-                    library.createPlaylist(newPlaylistName)
-                    reloadLibrary()
-                    playlistIndex = playlists.lastIndex.coerceAtLeast(0)
-                    libraryTab = 1
-                    showNewPlaylist = false
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            PrismSegmentedControl(
+                options = listOf("新建", "本地导入", "歌单解析"),
+                selected = newPlaylistMode,
+                onSelect = { if (!busy) newPlaylistMode = it },
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
             )
 
-            Spacer(Modifier.height(20.dp))
-            PrismSectionHeader("本地导入")
-            PrismSheetNote(text = "选择之前导出的 JSON 文件，收藏与歌单会合并进来。")
-            Spacer(Modifier.height(4.dp))
-            PrismTonalButton(
-                text = if (importing) "导入中…" else "选择 JSON 文件",
-                enabled = !busy,
-                onClick = {
-                    // JSON 不是图片，限定类型省得选错
-                    importPicker.launch(
-                        arrayOf("application/json", "text/plain", "*/*"),
+            when (newPlaylistMode) {
+                0 -> {
+                    PrismSectionHeader("新建歌单", first = true)
+                    PrismSearchField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it },
+                        placeholder = "歌单名",
+                        enabled = !busy,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
                     )
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            )
-
-            Spacer(Modifier.height(20.dp))
-            PrismSectionHeader("歌单解析")
-            PrismSearchField(
-                value = shareText,
-                onValueChange = { shareText = it },
-                placeholder = "粘贴歌单分享链接或整段分享文案",
-                enabled = !busy,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
-            )
-            val note = parseNote
-            if (note != null) {
-                Text(
-                    text = note,
-                    style = PrismType.Footnote,
-                    color = colors.primary,
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
-                )
+                    Spacer(Modifier.height(4.dp))
+                    PrismButton(
+                        text = "创建空歌单",
+                        enabled = !busy,
+                        onClick = {
+                            library.createPlaylist(newPlaylistName)
+                            reloadLibrary()
+                            playlistIndex = playlists.lastIndex.coerceAtLeast(0)
+                            libraryTab = 1
+                            showNewPlaylist = false
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                    )
+                }
+                1 -> {
+                    PrismSectionHeader("本地导入", first = true)
+                    PrismSheetNote(text = "选择之前导出的 JSON 文件，收藏与歌单会合并进来。")
+                    Spacer(Modifier.height(4.dp))
+                    PrismTonalButton(
+                        text = if (importing) "导入中…" else "选择 JSON 文件",
+                        enabled = !busy,
+                        onClick = {
+                            // JSON 不是图片，限定类型省得选错
+                            importPicker.launch(
+                                arrayOf("application/json", "text/plain", "*/*"),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                    )
+                }
+                else -> {
+                    PrismSectionHeader("歌单解析", first = true)
+                    PrismSearchField(
+                        value = shareText,
+                        onValueChange = { shareText = it },
+                        placeholder = "粘贴歌单分享链接或整段分享文案",
+                        enabled = !busy,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp),
+                    )
+                    val note = parseNote
+                    if (note != null) {
+                        Text(
+                            text = note,
+                            style = PrismType.Footnote,
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
+                        )
+                    }
+                    if (parseProgress.isNotEmpty()) {
+                        Text(
+                            text = parseProgress,
+                            style = PrismType.Footnote,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    PrismButton(
+                        text = if (parsing) "解析中…" else "解析并创建歌单",
+                        enabled = !busy && shareText.isNotBlank(),
+                        onClick = { parseShare() },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                    )
+                    PrismSheetNote(
+                        text = "支持网易云、QQ 音乐、汽水音乐。解析只取歌名与歌手，" +
+                            "再由本工具去四个来源匹配，搜不到的歌自动跳过。",
+                    )
+                }
             }
-            if (parseProgress.isNotEmpty()) {
-                Text(
-                    text = parseProgress,
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            PrismButton(
-                text = if (parsing) "解析中…" else "解析并创建歌单",
-                enabled = !busy && shareText.isNotBlank(),
-                onClick = { parseShare() },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            )
-            PrismSheetNote(
-                text = "支持网易云、QQ 音乐、汽水音乐。解析只取歌名与歌手，" +
-                    "再由本工具去四个来源匹配，搜不到的歌自动跳过。",
-            )
         }
     }
 }
