@@ -262,7 +262,8 @@ fun PrismDock(
                     shape = CircleShape,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     delay = false,
-                    pressScale = 1.12f,
+                    // Dock 图标不随按压缩放：1.12 倍缩放会让点按瞬间图标放大再回弹，看起来像晃动。
+                    pressScale = 1f,
                     onClick = { onSelect(index) },
                 ) {
                     // 选中项：图标 + 右侧标签横排；未选中：图标居中（mochi InlineTabCell）。
@@ -279,9 +280,11 @@ fun PrismDock(
                                 item.icon(on)
                             }
                         }
-                        if (labelProgress > 0.001f) {
-                            // mochi inlineLabelAlpha：选中程度过半才开始显形。
-                            val labelAlpha = smoothstep(0.55f, 1f, labelProgress)
+                        // 标签占位宽度也随进度连续展开（mochi 的 extra × selectedness）：
+                        // 之前到进度 > 0 就按整段标签宽度占位，图标会先跳一下再回正，看起来像晃动。
+                        val labelAlpha = smoothstep(0.55f, 1f, labelProgress)
+                        val labelWidthPx = labelWidths.getOrElse(index) { 0 }
+                        if (labelWidthPx > 0) {
                             Spacer(Modifier.width(6.dp * labelProgress))
                             Text(
                                 text = item.label,
@@ -289,7 +292,12 @@ fun PrismDock(
                                 color = selectedInk,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.graphicsLayer { alpha = labelAlpha },
+                                modifier = Modifier
+                                    .width(with(density) { (labelWidthPx * labelProgress).toDp() })
+                                    .graphicsLayer {
+                                        alpha = labelAlpha
+                                        clip = true
+                                    },
                             )
                         }
                     }
