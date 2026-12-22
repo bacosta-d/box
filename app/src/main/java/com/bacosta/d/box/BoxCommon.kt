@@ -51,6 +51,7 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.prismGlassCapsule
 
 /**
  * box 页面共用的构件。
@@ -146,6 +147,7 @@ fun BoxCopyButton(text: String, label: String = "复制") {
     val context = LocalContext.current
     PrismPressSurface(
         shape = CircleShape,
+        modifier = Modifier.prismGlassCapsule(),
         delay = false,
         onClick = { copyText(context, text, label) },
     ) {
@@ -169,6 +171,7 @@ fun BoxInlineAction(text: String, onClick: () -> Unit) {
     val colors = LocalPrismColors.current
     PrismPressSurface(
         shape = CircleShape,
+        modifier = Modifier.prismGlassCapsule(),
         delay = false,
         onClick = onClick,
     ) {
@@ -276,8 +279,9 @@ fun BoxSelector(value: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val fill = LocalPrismSurface.current.next.colorOf(colors)
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier.height(PrismMetrics.buttonSection),
-        fill = fill,
+        modifier = modifier
+            .height(PrismMetrics.buttonSection)
+            .prismGlassCapsule(tint = fill),
         delay = false,
         onClick = onClick,
     ) {

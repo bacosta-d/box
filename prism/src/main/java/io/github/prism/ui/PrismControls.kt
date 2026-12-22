@@ -93,8 +93,12 @@ fun PrismButton(
     val colors = LocalPrismColors.current
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier.height(PrismMetrics.button),
-        fill = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f),
+        modifier = modifier
+            .height(PrismMetrics.button)
+            .prismGlassCapsule(
+                tint = if (enabled) colors.primary else null,
+                alpha = if (enabled) 1f else 0.55f,
+            ),
         enabled = enabled,
         delay = false,
         pressScale = 1.08f,
@@ -134,12 +138,20 @@ fun PrismTonalButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    /** 玻璃色调；默认 secondaryContainer，破坏性动作可传 error。 */
+    tint: Color? = null,
+    contentColor: Color? = null,
 ) {
     val colors = LocalPrismColors.current
+    val glassTint = tint ?: colors.secondaryContainer
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier.height(PrismMetrics.buttonSection),
-        fill = if (enabled) colors.secondaryContainer else colors.onSurface.copy(alpha = 0.12f),
+        modifier = modifier
+            .height(PrismMetrics.buttonSection)
+            .prismGlassCapsule(
+                tint = if (enabled) glassTint else null,
+                alpha = if (enabled) 1f else 0.55f,
+            ),
         enabled = enabled,
         delay = false,
         pressScale = 1.08f,
@@ -158,7 +170,7 @@ fun PrismTonalButton(
             Text(
                 text = text,
                 style = PrismType.SubheadlineEmphasized,
-                color = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f),
+                color = if (enabled) contentColor ?: colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )
         }
@@ -178,12 +190,12 @@ fun PrismChip(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
-    val fill = if (selected) colors.primary else LocalPrismSurface.current.next.colorOf(colors)
     val ink = if (selected) colors.onPrimary else colors.onSurface
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier.height(PrismMetrics.buttonSection),
-        fill = fill,
+        modifier = modifier
+            .height(PrismMetrics.buttonSection)
+            .prismGlassCapsule(tint = if (selected) colors.primary else null),
         delay = false,
         pressScale = 1.08f,
         onClick = onClick,

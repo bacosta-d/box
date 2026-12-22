@@ -32,6 +32,7 @@ import io.github.prism.ui.PrismDropdownList
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
+import io.github.prism.ui.prismGlassCapsule
 
 /**
  * 笔记编辑器的 markdown 格式工具栏（对齐常见在线 markdown 编辑器的工具栏），
@@ -105,7 +106,9 @@ private fun ToolButton(
     val colors = LocalPrismColors.current
     PrismPressSurface(
         shape = squircle(8.dp),
-        modifier = Modifier.size(36.dp),
+        modifier = Modifier
+            .size(36.dp)
+            .prismGlassCapsule(shape = squircle(8.dp)),
         delay = false,
         onClick = onClick,
     ) {

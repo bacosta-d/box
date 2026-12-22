@@ -54,6 +54,7 @@ import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
+import io.github.prism.ui.prismGlassCapsule
 
 /**
  * 本机页的小部件卡片。用户可以按需显示 / 隐藏（标题栏「管理卡片」→ 编辑模式），
@@ -254,8 +255,9 @@ private fun EditIconButton(
 ) {
     PrismPressSurface(
         shape = CircleShape,
-        modifier = Modifier.size(26.dp),
-        fill = fill,
+        modifier = Modifier
+            .size(26.dp)
+            .prismGlassCapsule(tint = fill),
         delay = false,
         pressScale = 0.88f,
         onClick = onClick,
@@ -280,8 +282,9 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PrismPressSurface(
                 shape = CircleShape,
-                modifier = Modifier.size(34.dp),
-                fill = colors.primary,
+                modifier = Modifier
+                    .size(34.dp)
+                    .prismGlassCapsule(tint = colors.primary),
                 delay = false,
                 onClick = onAdd,
             ) {

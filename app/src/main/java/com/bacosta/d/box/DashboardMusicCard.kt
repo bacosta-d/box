@@ -63,6 +63,7 @@ import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
+import io.github.prism.ui.prismGlassCapsule
 
 /**
  * 面板页的播放卡片：不进工具就能控制正在播放的内容。
@@ -408,8 +409,9 @@ private fun CardGlyph(
 ) {
     PrismPressSurface(
         shape = CircleShape,
-        modifier = Modifier.size(size),
-        fill = background,
+        modifier = Modifier
+            .size(size)
+            .prismGlassCapsule(tint = background.takeIf { it.alpha > 0f }),
         delay = false,
         pressScale = 0.9f,
         onClick = onClick,

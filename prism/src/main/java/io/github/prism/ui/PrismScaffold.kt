@@ -169,7 +169,9 @@ fun PrismBarButton(
     val colors = LocalPrismColors.current
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier.size(PrismMetrics.barButton),
+        modifier = modifier
+            .size(PrismMetrics.barButton)
+            .prismGlassCapsule(),
         delay = false,
         pressScale = 1.08f,
         onClick = onClick,

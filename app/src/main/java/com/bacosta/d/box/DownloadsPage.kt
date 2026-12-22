@@ -20,9 +20,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,6 +52,7 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismButton
+import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
@@ -93,6 +95,9 @@ fun DownloadsPage(
     // 已解析出的候选：由 ParseCard 通过 onResult 回传，用户勾选后才入队
     var picked by remember { mutableStateOf<UniversalParse.Result?>(null) }
     var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    /** 已完成列表长按进入多选，删除按钮统一放到卡片上方。 */
+    var finishedSelecting by remember { mutableStateOf(false) }
+    var finishedSelected by remember { mutableStateOf(setOf<Long>()) }
     var trail by remember { mutableStateOf<List<com.bacosta.d.box.parse.ShareFile>>(emptyList()) }
     /** 网盘逐级返回：每进一层就压入当前结果，返回时弹栈恢复，不重新联网解析。 */
     var resultStack by remember { mutableStateOf<List<UniversalParse.Result>>(emptyList()) }
@@ -139,8 +144,33 @@ fun DownloadsPage(
         }
     }
 
+    /** 退出已完成列表的多选态。 */
+    fun exitFinishedSelection() {
+        finishedSelecting = false
+        finishedSelected = emptySet()
+    }
+
+    /** 删除已勾选的已完成任务；删除入口统一在卡片上方，行内不再放删除按钮。 */
+    fun deleteFinishedSelected() {
+        if (finishedSelected.isEmpty()) return
+        val count = finishedSelected.size
+        DownloadStore.remove(finishedSelected, withFile = false)
+        toast(context, "已删除 $count 个任务")
+        exitFinishedSelection()
+    }
+
+    // 任务被其它入口删掉时同步收缩多选集合，空了就退出多选态。
+    val finishedIds = remember(finishedItems) { finishedItems.map { it.id }.toSet() }
+    LaunchedEffect(finishedIds) {
+        val still = finishedSelected intersect finishedIds
+        if (still != finishedSelected) finishedSelected = still
+        if (finishedSelecting && still.isEmpty()) finishedSelecting = false
+    }
+
     // 网盘分享目录的逐级返回：系统返回键先退目录，退到根再退出下载中心。
     BackHandler(enabled = trail.isNotEmpty()) { goUp() }
+    // 多选态下返回键先取消选择。
+    BackHandler(enabled = finishedSelecting) { exitFinishedSelection() }
 
     /** 把勾选的条目加入下载队列。 */
     fun enqueuePicked() {
@@ -295,12 +325,54 @@ fun DownloadsPage(
                 }
                 if (finishedItems.isNotEmpty()) {
                     item(key = "finished-header") {
-                        PrismSectionHeader("已完成 · ${finishedItems.size}")
+                        if (finishedSelecting) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PrismTonalButton(text = "取消", onClick = ::exitFinishedSelection)
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = "已选 ${finishedSelected.size}",
+                                    style = PrismType.Footnote,
+                                    color = colors.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                PrismButton(
+                                    text = if (finishedSelected.isEmpty()) "删除" else "删除 · ${finishedSelected.size}",
+                                    enabled = finishedSelected.isNotEmpty(),
+                                    onClick = ::deleteFinishedSelected,
+                                )
+                            }
+                        } else {
+                            PrismSectionHeader(
+                                "已完成 · ${finishedItems.size}",
+                                caption = "长按可多选",
+                            )
+                        }
                     }
                     item(key = "finished-list") {
                         PrismListGroup {
                             finishedItems.forEachIndexed { index, item ->
-                                TaskRow(item, showDivider = index != finishedItems.lastIndex)
+                                TaskRow(
+                                    item = item,
+                                    showDivider = index != finishedItems.lastIndex,
+                                    selecting = finishedSelecting,
+                                    selected = item.id in finishedSelected,
+                                    onLongClick = {
+                                        finishedSelecting = true
+                                        finishedSelected = setOf(item.id)
+                                    },
+                                    onToggleSelect = {
+                                        finishedSelected = if (item.id in finishedSelected) {
+                                            finishedSelected - item.id
+                                        } else {
+                                            finishedSelected + item.id
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
@@ -325,7 +397,14 @@ fun DownloadsPage(
 }
 
 @Composable
-private fun TaskRow(item: com.bacosta.d.box.dl.DownloadItem, showDivider: Boolean) {
+private fun TaskRow(
+    item: com.bacosta.d.box.dl.DownloadItem,
+    showDivider: Boolean,
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onToggleSelect: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
@@ -353,8 +432,24 @@ private fun TaskRow(item: com.bacosta.d.box.dl.DownloadItem, showDivider: Boolea
             } else {
                 null
             },
+            leading = if (selecting) {
+                {
+                    Icon(
+                        if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = if (selected) "已选择" else "未选择",
+                        tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            } else {
+                null
+            },
             showDivider = showDivider,
             onClick = {
+                if (selecting) {
+                    onToggleSelect?.invoke()
+                    return@PrismListRow
+                }
                 when (item.status) {
                     DownloadStatus.Finished -> {
                         if (!FileOpener.open(context, item)) {
@@ -365,26 +460,26 @@ private fun TaskRow(item: com.bacosta.d.box.dl.DownloadItem, showDivider: Boolea
                     else -> {}
                 }
             },
-            trailing = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    when (item.status) {
-                        DownloadStatus.Downloading, DownloadStatus.Queued -> RowIcon(
-                            Icons.Rounded.Pause, "暂停",
-                        ) { act(DownloadStore::stopDownload) }
-                        DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
-                            Icons.Rounded.PlayArrow, "继续",
-                        ) { act(DownloadStore::resumeDownload) }
-                        DownloadStatus.Finished -> RowIcon(
-                            Icons.Rounded.Replay, "重新下载",
-                        ) { act(DownloadStore::restart) }
-                        else -> {}
-                    }
-                    if (item.status != DownloadStatus.Downloading && item.status != DownloadStatus.Queued) {
-                        RowIcon(Icons.Rounded.Delete, "删除") {
-                            DownloadStore.remove(setOf(item.id), withFile = false)
+            onLongClick = onLongClick,
+            trailing = if (selecting) {
+                null
+            } else {
+                {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        when (item.status) {
+                            DownloadStatus.Downloading, DownloadStatus.Queued -> RowIcon(
+                                Icons.Rounded.Pause, "暂停",
+                            ) { act(DownloadStore::stopDownload) }
+                            DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
+                                Icons.Rounded.PlayArrow, "继续",
+                            ) { act(DownloadStore::resumeDownload) }
+                            DownloadStatus.Finished -> RowIcon(
+                                Icons.Rounded.Replay, "重新下载",
+                            ) { act(DownloadStore::restart) }
+                            else -> {}
                         }
                     }
                 }

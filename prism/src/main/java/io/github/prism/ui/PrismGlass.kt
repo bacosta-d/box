@@ -1,6 +1,8 @@
 package io.github.prism.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 
 /**
@@ -39,6 +42,33 @@ object PrismGlassStyle {
         } else {
             Color(if (thick) 0xF2F5F5F7 else 0xEBF5F5F7)
         }
+}
+
+/**
+ * iOS 玻璃胶囊外观：半透明 mochi 底色 + 顶部高光 + 1 dp 亮描边，不采样背景模糊
+ * （与 Dock 一致）。[tint] 不为空时按 iOS prominentGlass 用按钮底色染玻璃；
+ * [alpha] 用于禁用态压暗。
+ */
+@Composable
+fun Modifier.prismGlassCapsule(
+    shape: Shape = CircleShape,
+    tint: Color? = null,
+    alpha: Float = 1f,
+): Modifier {
+    val colors = LocalPrismColors.current
+    val glass = PrismGlassStyle.fallbackOf(colors)
+    val base = if (tint != null) {
+        tint.copy(alpha = 0.90f).compositeOver(glass)
+    } else {
+        glass
+    }
+    val sheen = Color.White.copy(alpha = if (colors.dark) 0.12f else 0.32f)
+    val rim = Color.White.copy(alpha = if (colors.dark) 0.14f else 0.38f)
+    return this
+        .clip(shape)
+        .background(if (alpha == 1f) base else base.copy(alpha = alpha))
+        .background(Brush.verticalGradient(listOf(sheen, Color.Transparent)))
+        .border(1.dp, rim, shape)
 }
 
 /**

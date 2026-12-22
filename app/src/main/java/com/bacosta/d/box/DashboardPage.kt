@@ -46,7 +46,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -525,7 +524,7 @@ private fun StatusCard(
     }
 }
 
-/** 状态卡的一格：大号数值在上、小号灰标签在下。 */
+/** 状态卡的一格：状态值在上、状态名在下，同用 caption1 字阶，不突出数值。 */
 @Composable
 private fun StatusCell(
     label: String,
@@ -537,18 +536,16 @@ private fun StatusCell(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            // 状态值：subhead 15/20 Medium，和面板其它卡片数值同级。
-            style = PrismType.Subheadline,
-            fontWeight = FontWeight.Medium,
+            // 状态值不是重要字体，与状态名同级 caption1 12/16，仅用颜色区分。
+            style = PrismType.Caption1,
             color = valueColor ?: colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             text = label,
-            // 卡片内标签：mochi 的 caption1 12/16。
             style = PrismType.Caption1,
             color = colors.onSurfaceVariant,
             maxLines = 1,

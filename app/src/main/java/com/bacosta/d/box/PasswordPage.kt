@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -681,7 +680,10 @@ private fun PasswordVaultScreen(
             title = { Text("删除这条密码？") },
             text = { Text("「${target.title.ifBlank { "未命名" }}」删除后无法恢复。") },
             confirmButton = {
-                TextButton(
+                PrismTonalButton(
+                    text = "删除",
+                    tint = colors.error,
+                    contentColor = colors.onError,
                     onClick = {
                         deleteTarget = null
                         scope.launch {
@@ -698,10 +700,10 @@ private fun PasswordVaultScreen(
                             }.onFailure { toast(context, "删除失败：${it.message ?: "未知错误"}") }
                         }
                     },
-                ) { Text("删除", color = colors.error) }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("取消") }
+                PrismTonalButton(text = "取消", onClick = { deleteTarget = null })
             },
         )
     }
@@ -717,15 +719,16 @@ private fun PasswordVaultScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                PrismTonalButton(
+                    text = "仍然导出",
                     onClick = {
                         exportConfirm = false
                         doExport()
                     },
-                ) { Text("仍然导出") }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { exportConfirm = false }) { Text("取消") }
+                PrismTonalButton(text = "取消", onClick = { exportConfirm = false })
             },
         )
     }
@@ -740,15 +743,18 @@ private fun PasswordVaultScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                PrismTonalButton(
+                    text = "清空全部",
+                    tint = colors.error,
+                    contentColor = colors.onError,
                     onClick = {
                         resetConfirm = false
                         resetVault()
                     },
-                ) { Text("清空全部", color = colors.error) }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { resetConfirm = false }) { Text("取消") }
+                PrismTonalButton(text = "取消", onClick = { resetConfirm = false })
             },
         )
     }

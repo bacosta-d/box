@@ -60,6 +60,7 @@ import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismSheetHeader
+import io.github.prism.ui.prismGlassCapsule
 import java.io.BufferedWriter
 import java.io.OutputStreamWriter
 
@@ -211,7 +212,9 @@ fun TerminalPage(onBack: () -> Unit) {
                 ) { onClick ->
                     PrismPressSurface(
                         shape = CircleShape,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .prismGlassCapsule(),
                         delay = false,
                         onClick = onClick,
                     ) {

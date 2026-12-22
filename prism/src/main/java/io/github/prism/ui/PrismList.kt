@@ -120,6 +120,7 @@ fun PrismListRow(
     titleStyle: TextStyle? = null,
     subtitleStyle: TextStyle? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
     val leadingInset = ListInset.leading()
@@ -185,6 +186,7 @@ fun PrismListRow(
             modifier = modifier.fillMaxWidth(),
             enabled = enabled,
             onClick = onClick,
+            onLongClick = onLongClick,
         ) {
             Column(Modifier.fillMaxWidth(), content = body)
         }
