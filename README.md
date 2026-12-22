@@ -76,7 +76,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) | 资源索引「adblock规则」分类的 AdGuard / DNS / hosts 合并规则（GPL-3.0） |
 | [zerahchu/rsslist](https://github.com/zerahchu/rsslist) | 资源索引「RSS订阅」分类的中英文 / 社交平台 OPML 订阅源合集，版权归各源作者 |
 | [chen08209/prism_ui](https://github.com/chen08209/prism_ui) | 界面与配色规范（FlClash 的 Android 设计系统，GPL-3.0），`prism` 模块是 Compose 复刻 |
-| [feice11/mochi-compose](https://github.com/feice11/mochi-compose) | 动效参数来源（Apache-2.0）：Motion Tokens 分档弹簧、Dock 透镜跟手 / 果冻落点与页面推入取值按它重构 |
+| [feice11/mochi-compose](https://github.com/feice11/mochi-compose) | 动效与手势参数来源（Apache-2.0）：Motion Tokens 分档弹簧、Dock 透镜跟手 / 果冻落点、分段选择器拖尾与拖选、开关跟手弹簧 / 橡皮筋 / 果冻形变按它重构 |
 | [CYQawa/YunX](https://github.com/CYQawa/YunX) | 云盘解析与视频解析（AGPL-3.0），10 个网盘与 6 个视频平台的解析链路按该项目移植 |
 | [bacosta-d/adm-prism](https://github.com/bacosta-d/adm-prism) | 内建下载器引擎（ADM-COUI），分片下载、断点续传、进度与通知的移植来源 |
 | [bacosta-d/Mosend](https://github.com/bacosta-d/Mosend) | 局域网会话的协议层与内容布局 |
