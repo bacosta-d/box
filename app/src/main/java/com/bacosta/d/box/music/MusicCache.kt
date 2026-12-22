@@ -41,6 +41,9 @@ object MusicCache {
      */
     private const val DETAILS_TTL_MS = 6L * 60 * 60 * 1000
 
+    /** 发现页榜单缓存：榜单几小时才变一次，24 小时内重新打开直接用。 */
+    private const val CHARTS_TTL_MS = 24L * 60 * 60 * 1000
+
     @Volatile
     private var appContext: Context? = null
 
@@ -58,6 +61,7 @@ object MusicCache {
      */
     private const val AUDIO_DIR = "music-audio-v2"
     private const val DETAILS_DIR = "music-details-v2"
+    private const val CHARTS_DIR = "music-charts-v1"
 
     /** 必须先调一次；重复调用无副作用。 */
     fun init(context: Context) {
@@ -90,6 +94,31 @@ object MusicCache {
 
     /** 音频缓存已占用字节；缓存不可用时返回 0。 */
     fun audioBytes(): Long = runCatching { audio?.cacheSpace ?: 0L }.getOrDefault(0L)
+
+    // ------------------------------------------------------------ 发现页榜单
+
+    private fun chartsDir(): File =
+        File(context().filesDir, CHARTS_DIR).apply { mkdirs() }
+
+    private fun chartsFile(key: String): File = File(chartsDir(), hash(key) + ".json")
+
+    /** 读榜单缓存；过期或读失败返回 null（调用方照常走网络）。 */
+    fun readCharts(key: String): String? {
+        val file = chartsFile(key)
+        if (!file.isFile) return null
+        val age = System.currentTimeMillis() - file.lastModified()
+        if (age > CHARTS_TTL_MS) {
+            runCatching { file.delete() }
+            return null
+        }
+        return runCatching { file.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    fun writeCharts(key: String, json: String) {
+        if (json.isBlank()) return
+        runCatching { chartsFile(key).writeText(json) }
+            .onFailure { Log.w(TAG, "写榜单缓存失败", it) }
+    }
 
     // ------------------------------------------------------------ 详情
 
@@ -183,6 +212,9 @@ object MusicCache {
             detailsDir().listFiles()?.forEach { it.delete() }
             synchronized(detailsLock) { detailsTotalBytes = 0L }
         }.onFailure { Log.w(TAG, "清空详情缓存失败", it) }
+        runCatching {
+            chartsDir().listFiles()?.forEach { it.delete() }
+        }.onFailure { Log.w(TAG, "清空榜单缓存失败", it) }
     }
 
     private fun hash(key: String): String {

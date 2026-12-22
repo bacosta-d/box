@@ -81,11 +81,23 @@ object MusicApi {
      * 榜单详情自带封面（album.picUrl）、歌手、专辑与时长，不用再走 song/detail 补封面；
      * 直链和歌词仍由 [ensureDetails] 在播放时按 songId 解析（neteaseDetails 只用 songId）。
      */
-    suspend fun topChart(chartId: String, limit: Int = 200): List<MusicTrack> =
+    suspend fun topChart(chartId: String, limit: Int = 200, force: Boolean = false): List<MusicTrack> =
         withContext(Dispatchers.IO) {
+            if (!force) {
+                runCatching { MusicCache.readCharts(chartId) }.getOrNull()?.let { raw ->
+                    runCatching {
+                        val array = JSONArray(raw)
+                        (0 until array.length()).mapNotNull { i ->
+                            array.optJSONObject(i)?.let(::chartTrackFromJson)
+                        }
+                    }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { cached ->
+                        return@withContext cached.take(limit)
+                    }
+                }
+            }
             val songs = getJson("https://music.163.com/api/playlist/detail?id=$chartId")
                 ?.optJSONObject("result")?.optJSONArray("tracks") ?: return@withContext emptyList()
-            (0 until minOf(songs.length(), limit)).mapNotNull { i ->
+            val tracks = (0 until minOf(songs.length(), limit)).mapNotNull { i ->
                 val song = songs.optJSONObject(i) ?: return@mapNotNull null
                 val id = song.optLong("id", 0L)
                 if (id == 0L) return@mapNotNull null
@@ -107,6 +119,12 @@ object MusicApi {
                     index = i + 1,
                 )
             }
+            if (tracks.isNotEmpty()) {
+                val array = JSONArray()
+                tracks.forEach { array.put(trackToJson(it)) }
+                MusicCache.writeCharts(chartId, array.toString())
+            }
+            tracks
         }
 
     // ---------------------------------------------------------------- 搜索
@@ -463,6 +481,29 @@ object MusicApi {
             pageUrl = json.optString("pageUrl").takeIf { it.isNotBlank() },
             badge = json.optString("badge").takeIf { it.isNotBlank() },
             loaded = true,
+        )
+    }
+
+    /** 榜单曲目不带直链，读榜单缓存时不要求 audioUrl 非空。 */
+    private fun chartTrackFromJson(json: JSONObject): MusicTrack {
+        val source = MusicSource.of(json.optString("source"))
+            ?: throw IllegalArgumentException("缓存里的来源认不出")
+        val uid = json.optString("uid")
+        if (uid.isBlank()) throw IllegalArgumentException("缓存里缺少歌曲 id")
+        return MusicTrack(
+            uid = uid,
+            source = source,
+            songId = json.optString("songId"),
+            title = json.optString("title"),
+            artist = json.optString("artist"),
+            album = json.optString("album"),
+            cover = json.optString("cover").takeIf { it.isNotBlank() },
+            durationSec = json.optLong("durationSec", 0L),
+            keyword = json.optString("keyword"),
+            index = json.optInt("index", 0),
+            quality = json.optString("quality").takeIf { it.isNotBlank() },
+            pageUrl = json.optString("pageUrl").takeIf { it.isNotBlank() },
+            badge = json.optString("badge").takeIf { it.isNotBlank() },
         )
     }
 

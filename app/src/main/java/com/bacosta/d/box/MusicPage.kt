@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Search
@@ -965,8 +964,8 @@ private data class ChartSection(
 /**
  * 音乐发现页：默认是五个网易云榜单卡片，可切到搜索（四平台并发 + 两列封面网格）。
  *
- * - 榜单走网易云官方榜（[MusicApi.topChart]），五个榜并行拉取，每张卡片一列：
- *   行首是排名数字、右侧是播放图标，点哪行就从哪首开始播整榜；
+ * - 榜单走网易云官方榜（[MusicApi.topChart]），五个榜并行拉取，每张卡片两列：
+ *   每格是排名 + 封面 + 歌名/歌手，点哪首就从那首开始播整榜，榜单结果带本地缓存；
  * - 搜索走四平台并发（[MusicApi.search] / [MusicApi.searchMore]），按页追加去重；
  * - 点卡片 / 整批搜索结果直接播放，并回到播放器。
  */
@@ -1096,7 +1095,7 @@ private fun MusicDiscover(
                                 if (it.id == section.id) it.copy(loading = true, failed = false) else it
                             }
                             val tracks = withContext(Dispatchers.IO) {
-                                runCatching { MusicApi.topChart(section.id, CHART_PREVIEW) }
+                                runCatching { MusicApi.topChart(section.id, CHART_PREVIEW, force = true) }
                                     .getOrDefault(emptyList())
                             }
                             charts = charts.map {
@@ -1213,7 +1212,7 @@ private fun MusicDiscover(
     }
 }
 
-/** 一张榜单卡片：标题 + 排名歌曲列表（行首排名数字，右侧播放图标）。 */
+/** 一张榜单卡片：标题 + 两列排布的排名歌曲，整格可点，没有独立播放按钮。 */
 @Composable
 private fun ChartCard(
     section: ChartSection,
@@ -1253,24 +1252,38 @@ private fun ChartCard(
         when {
             section.loading -> BoxLoadingHint("读取${section.name}…")
             section.failed -> BoxEmptyState(title = "读取失败", message = "检查网络后再试")
-            else -> section.tracks.forEachIndexed { index, track ->
-                ChartRow(
-                    rank = index + 1,
-                    track = track,
-                    showDivider = index != section.tracks.lastIndex,
-                    onPlay = { onPlay(section.tracks, index) },
-                )
+            else -> {
+                val rows = section.tracks.chunked(2)
+                rows.forEachIndexed { rowIndex, pair ->
+                    Row(Modifier.fillMaxWidth()) {
+                        pair.forEachIndexed { colIndex, track ->
+                            val index = rowIndex * 2 + colIndex
+                            Box(Modifier.weight(1f)) {
+                                ChartCell(
+                                    rank = index + 1,
+                                    track = track,
+                                    onPlay = { onPlay(section.tracks, index) },
+                                )
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    if (rowIndex != rows.lastIndex) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                            PrismHairline()
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-/** 榜单卡片里的一行：排名数字 + 封面 + 歌名/歌手 + 右侧播放图标。 */
+/** 榜单卡片里的一格：排名数字 + 封面 + 歌名/歌手（两列排布，无独立播放按钮）。 */
 @Composable
-private fun ChartRow(
+private fun ChartCell(
     rank: Int,
     track: MusicTrack,
-    showDivider: Boolean,
     onPlay: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
@@ -1279,51 +1292,36 @@ private fun ChartRow(
         modifier = Modifier.fillMaxWidth(),
         onClick = onPlay,
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = rank.toString(),
+                style = PrismType.Headline,
+                color = if (rank <= 3) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.width(22.dp),
+            )
+            MusicCover(url = track.cover, size = 36.dp, corner = 8.dp)
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = rank.toString(),
-                    style = PrismType.Headline,
-                    color = if (rank <= 3) colors.primary else colors.onSurfaceVariant,
-                    modifier = Modifier.width(28.dp),
+                    text = track.displayTitle,
+                    style = PrismType.Body,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                MusicCover(url = track.cover, size = 40.dp, corner = 8.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = track.displayTitle,
-                        style = PrismType.Body,
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = track.displayArtist,
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                PrismBarButton(onClick = onPlay) {
-                    Icon(
-                        Icons.Rounded.PlayArrow,
-                        contentDescription = "播放",
-                        tint = colors.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-            if (showDivider) {
-                Box(Modifier.fillMaxWidth().padding(start = 98.dp, end = 14.dp)) {
-                    PrismHairline()
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = track.displayArtist,
+                    style = PrismType.Footnote,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
