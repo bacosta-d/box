@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 /**
- * A page: page-level fill, a 72 dp bar that content scrolls under, and the content
- * starting 12 dp below that bar.
+ * A page: page-level fill, a 50 dp bar that content scrolls under (mochi 的 TitleBar 高度),
+ * and the content starting right below that bar.
  *
  * The bar is opaque at page level and fades out over 16 dp underneath itself, so a
  * scrolled row leaves rather than cutting against a straight edge — the design never
@@ -124,7 +124,7 @@ fun PrismScaffold(
     }
 }
 
-/** The bar alone: 72 dp, no elevation, no border, the page's own fill behind it. */
+/** The bar alone: 50 dp, no elevation, no border, the page's own fill behind it. */
 @Composable
 fun PrismTopBar(
     title: String,
@@ -172,7 +172,7 @@ fun PrismTopBar(
     }
 }
 
-/** A bar button: 44 × 44, a 24 dp glyph in `onSurface`. */
+/** A bar button: 44 × 44, a 24 dp glyph in `onSurface`; pressed it grows like mochi 的栏按钮. */
 @Composable
 fun PrismBarButton(
     onClick: () -> Unit,
@@ -184,7 +184,7 @@ fun PrismBarButton(
         shape = CircleShape,
         modifier = modifier.size(PrismMetrics.barButton),
         delay = false,
-        pressScale = 0.96f,
+        pressScale = 1.08f,
         onClick = onClick,
     ) {
         CompositionLocalProvider(LocalPrismColors provides colors) {
@@ -207,8 +207,8 @@ fun PrismSurfaceBox(
 }
 
 /**
- * A search field: a pill one level up from what holds it, a 20 dp glyph 12 in, and a
- * clear glyph at its end. 44 dp in a bar, 48 when it is docked to a page's bottom.
+ * A search field, mochi 的 SearchBar：36 dp pill, `onSurface` 8% fill, an 18 dp
+ * magnifier leading, and an 18 dp circular clear button in a 32 dp slot at its end.
  */
 @Composable
 fun PrismSearchField(
@@ -222,22 +222,24 @@ fun PrismSearchField(
     textStyle: TextStyle = PrismType.Body,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    /** 显式底色；为空时沿用「上一层」的填充（默认行为，其它搜索框不受影响）。 */
+    /** 显式底色；为空时用 `onSurface` 8%（mochi 的字段填充）。 */
     fill: Color? = null,
 ) {
     val colors = LocalPrismColors.current
-    val fieldFill = fill ?: LocalPrismSurface.current.next.colorOf(colors)
+    val fieldFill = fill ?: colors.onSurface.copy(alpha = 0.08f)
+    // 放大镜与胶囊左缘的间距随高度收缩：(height − 18) / 2，36 高时是 9。
+    val glyphPad = (height - 18.dp) / 2
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
             .clip(CircleShape)
             .background(fieldFill)
-            .padding(horizontal = 12.dp),
+            .padding(start = glyphPad, end = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PrismGlyphs.Search(color = colors.onSurfaceVariant, size = 20.dp)
+            PrismGlyphs.Search(color = colors.onSurfaceVariant, size = 18.dp)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
@@ -261,8 +263,19 @@ fun PrismSearchField(
                 )
             }
             if (value.isNotEmpty()) {
-                PrismBarButton(onClick = { onValueChange("") }) {
-                    PrismGlyphs.Close(color = colors.onSurfaceVariant, size = 16.dp)
+                // 清除按钮：32 dp 槽位里一枚 18 dp 圆（iOS 的 clear button）。
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    PrismPressSurface(
+                        shape = CircleShape,
+                        modifier = Modifier.size(18.dp),
+                        fill = colors.onSurface.copy(alpha = 0.25f),
+                        delay = false,
+                        onClick = { onValueChange("") },
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            PrismGlyphs.Close(color = Color.White, size = 10.dp)
+                        }
+                    }
                 }
             }
         }

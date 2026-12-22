@@ -78,7 +78,7 @@ fun DashboardCard(
     PrismCard(
         modifier = modifier,
         padding = if (fullBleed) PaddingValues(0.dp) else padding,
-        radius = PrismCorners.md,
+        radius = PrismCorners.card,
     ) {
         content()
     }
@@ -97,7 +97,7 @@ fun StatBlock(
     val fill = LocalPrismSurface.current.next.colorOf(colors)
     Column(
         modifier
-            .clip(squircle(PrismCorners.lg))
+            .clip(squircle(PrismCorners.card))
             .background(fill)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

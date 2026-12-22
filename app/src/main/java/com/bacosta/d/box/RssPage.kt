@@ -506,7 +506,7 @@ private fun ArticleCard(
     val colors = LocalPrismColors.current
     val fill = LocalPrismSurface.current.next.colorOf(colors)
     PrismPressSurface(
-        shape = squircle(PrismCorners.lg),
+        shape = squircle(PrismCorners.card),
         modifier = Modifier.fillMaxWidth(),
         fill = fill,
         onLongClick = onLongClick,

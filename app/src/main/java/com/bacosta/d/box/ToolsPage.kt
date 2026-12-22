@@ -722,7 +722,7 @@ private fun ToolGroupCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(squircle(PrismCorners.lg))
+            .clip(squircle(PrismCorners.card))
             .background(bg)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {

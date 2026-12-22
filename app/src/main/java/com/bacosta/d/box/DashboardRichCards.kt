@@ -75,7 +75,7 @@ internal fun RichDashboardCard(
         PrismCard(
             modifier = modifier.padding(horizontal = 16.dp),
             padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            radius = PrismCorners.md,
+            radius = PrismCorners.card,
             brush = brush,
             onClick = onClick,
         ) {

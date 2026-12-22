@@ -180,7 +180,7 @@ fun DashboardMusicCard(
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
         padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        radius = PrismCorners.md,
+        radius = PrismCorners.card,
         brush = cardBrush,
     ) {
         // ---- 第一行：左封面；右侧歌名 / 歌手 + 控制按钮

@@ -51,8 +51,8 @@ fun <T> prismSpring(
  * 同一次变化里的参与者用同一档（页面推入全走 [Page]，按压全走 Press 两档）。
  */
 object PrismMotionTokens {
-    /** 页面级：推入、tab 切换、进度值。临界阻尼，420 ms。 */
-    val Page: SpringSpec<Float> = prismSpring(420, visibilityThreshold = 0.0005f)
+    /** 页面级：推入、tab 切换、进度值。临界阻尼，400 ms（mochi 的 IosCover）。 */
+    val Page: SpringSpec<Float> = prismSpring(400, visibilityThreshold = 0.0005f)
 
     /** 浮层出现：面板升起、弹层。420 ms，阻尼比 0.86（约 1% 的过冲）。 */
     val Present: SpringSpec<Float> = prismSpring(420, 0.14, visibilityThreshold = 0.0005f)
@@ -102,7 +102,7 @@ object PrismMotion {
     const val pagePushMs = 400
 
     /** Tab 切换时长：页面弹簧一档，淡出更快。 */
-    const val tabEnterMs = 420
+    const val tabEnterMs = 400
     const val tabExitMs = 120
     const val tabFadeMs = 120
 
@@ -124,6 +124,10 @@ object PrismMotion {
 
     /**
      * 一处壳子的一句话说明：这是页面推入，还是返回。
+     *
+     * 几何按 mochi 的 `IosPush`：新页从侧边 30% 屏宽处滑入覆盖（mochi 的
+     * `SlideUnderShift = 0.3`），被覆盖的旧页同步向反方向退让 30% 屏宽并更快淡出，
+     * 避免两层文字叠在一起。滑块用 IosCover 一档的 400ms 临界阻尼弹簧。
      * [reduceMotion] 为 true 时全部直接到位（跟随系统的「减弱动态效果」）。
      */
     fun <S> AnimatedContentTransitionScope<S>.prismPagePush(
@@ -138,7 +142,7 @@ object PrismMotion {
             ((full * fraction).toInt()) * if (forward) 1 else -1
         } + fadeIn(pageFadeIn)
         val exit = slideOutHorizontally(pageSlide) { full ->
-            ((full * fraction * 0.5f).toInt()) * if (forward) -1 else 1
+            ((full * fraction).toInt()) * if (forward) -1 else 1
         } + fadeOut(pageFadeOut)
         return enter togetherWith exit
     }

@@ -274,7 +274,7 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
         padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        radius = PrismCorners.md,
+        radius = PrismCorners.card,
         onClick = onAdd,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

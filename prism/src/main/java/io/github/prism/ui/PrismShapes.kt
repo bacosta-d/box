@@ -6,7 +6,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * prism's corner scale (`prism_ui/lib/shape.dart` -> `AppCorner`).
+ * prism's corner scale, aligned with mochi-compose's `MochiShapes` (a G2 continuous
+ * scale: 4 / 8 / 12 / 16 / 20 / 28 / 32 / 48 + capsule, cards and grouped lists at 26,
+ * carousel pages at 28).
  *
  * Every corner in the design is a *continuous* corner (a rounded superellipse), not a
  * circular arc. Compose has no superellipse border, so [squircle] scales a circular
@@ -18,14 +20,20 @@ object PrismCorners {
     val xs = 4.dp
     val sm = 8.dp
 
-    /** The default corner of a card. */
-    val md = 16.dp
-    val lg = 20.dp
-    val xl = 24.dp
+    /** The default corner of a small tile. */
+    val md = 12.dp
+    val lg = 16.dp
+    val xl = 20.dp
     val xxl = 28.dp
 
-    /** An inset grouped list's section, as iOS 27 rounds it. */
+    /** A card's corner: mochi 的列表分组 / 卡片统一 26。 */
+    val card = 26.dp
+
+    /** An inset grouped list's section, as iOS rounds it. */
     val listGroup = 26.dp
+
+    /** A carousel page's corner. */
+    val carousel = 28.dp
 
     /** A UIAlertController's corner: rounder than a sheet's. */
     val alert = 34.dp
@@ -55,7 +63,7 @@ object PrismShapes {
         small = squircle(PrismCorners.sm),
         medium = squircle(PrismCorners.md),
         large = squircle(PrismCorners.lg),
-        extraLarge = squircle(PrismCorners.xxl),
+        extraLarge = squircle(PrismCorners.card),
     )
 }
 

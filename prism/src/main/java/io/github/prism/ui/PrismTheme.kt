@@ -67,7 +67,9 @@ data class PrismColors(
     val onWarningContainer: Color,
     /** iOS 27's systemRed, the color of a destructive alert action (not `error`). */
     val destructive: Color,
-    /** Black at 20% in light and 48% in dark: iOS dims harder behind an alert. */
+    /** iOS 的系统绿（light #34C759 / dark #30D158）：开关的 on 轨道永远用它，不跟强调色。 */
+    val green: Color = Color.Unspecified,
+    /** Black at 30% in light and 50% in dark: iOS dims harder behind a modal. */
     val scrim: Color,
 )
 
@@ -112,9 +114,11 @@ enum class PrismSurface {
     Inset;
 
     fun colorOf(colors: PrismColors): Color = when (this) {
-        // Light alternates gray page / near-white card; dark only ever lightens.
+        // iOS 分组规则（mochi 的 iosColorScheme）：
+        // 浅色 底 = groupedBackground（surfaceContainer）、卡片 = secondaryGroupedBackground（surfaceContainerLowest）；
+        // 深色 底 = background（surface，纯黑时 #000）、卡片 = secondaryGroupedBackground（surfaceContainer）。
         Page -> if (colors.dark) colors.surface else colors.surfaceContainer
-        Card -> if (colors.dark) colors.surfaceContainer else colors.surfaceBright
+        Card -> if (colors.dark) colors.surfaceContainer else colors.surfaceContainerLowest
         Block -> if (colors.dark) colors.surfaceContainerHigh else colors.surfaceContainer
         Inset -> colors.surfaceContainerHighest
     }

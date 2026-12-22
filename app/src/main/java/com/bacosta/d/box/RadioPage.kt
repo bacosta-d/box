@@ -291,7 +291,7 @@ fun RadioPage(onBack: () -> Unit) {
                 PrismCard(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    radius = PrismCorners.lg,
+                    radius = PrismCorners.card,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MusicCover(

@@ -900,7 +900,7 @@ private fun DockGlyph(icon: ImageVector, on: Boolean) {
     Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = if (on) colors.onSurface else colors.onSurfaceVariant,
+        tint = if (on) colors.onSecondaryContainer else colors.onSurfaceVariant,
         modifier = Modifier.size(26.dp),
     )
 }

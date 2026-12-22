@@ -207,7 +207,8 @@ internal object PrismScheme {
             warningContainer = Color(warningContainerPalette.get(if (dark) 30.0 else 90.0)),
             onWarningContainer = Color(warningPalette.get(if (dark) 90.0 else 30.0)),
             destructive = Color(if (dark) 0xFFFF4245.toInt() else 0xFFFF383C.toInt()),
-            scrim = Color(if (dark) 0x7A000000.toInt() else 0x33000000.toInt()),
+            green = Color(if (dark) 0xFF30D158.toInt() else 0xFF34C759.toInt()),
+            scrim = Color(if (dark) 0x80000000.toInt() else 0x4D000000.toInt()),
         )
         return if (dark && pureBlack) toPureBlack(colours) else colours
     }

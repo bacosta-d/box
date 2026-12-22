@@ -60,15 +60,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 
 /**
- * A card: the next surface level up from what it sits on, 16 dp corners, no border,
- * with a soft elevation shadow for depth. Selecting one is a mark on it, never a filled
- * background; pressing one shows ink, not a ripple.
+ * A card: the next surface level up from what it sits on, 26 dp continuous corners
+ * (mochi 的卡片 / 列表分组), no border and no shadow — 正文卡片不投影，按压时整体缩到
+ * 0.97。Selecting one is a mark on it, never a filled background; pressing one shows
+ * ink, not a ripple.
  */
 @Composable
 fun PrismCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    radius: Dp = PrismCorners.md,
+    radius: Dp = PrismCorners.card,
     /** 显式卡片底色；为空时仍按当前 surface 层级自动推导。 */
     fill: Color? = null,
     /** 渐变卡片底色；设置后优先于 [fill]。 */
@@ -80,17 +81,13 @@ fun PrismCard(
     val colors = LocalPrismColors.current
     val level = LocalPrismSurface.current.next
     val shape = squircle(radius)
-    // 阴影画在裁剪之外：先 shadow 再交给 PrismPressSurface 去 clip/填色。
-    val shadowColor = Color.Black.copy(alpha = if (colors.dark) 0.42f else 0.14f)
     PrismPressSurface(
         shape = shape,
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(elevation = 8.dp, shape = shape, ambientColor = shadowColor, spotColor = shadowColor),
+        modifier = modifier.fillMaxWidth(),
         fill = fill ?: level.colorOf(colors),
         brush = brush,
         delay = false,
-        pressScale = 0.98f,
+        pressScale = 0.97f,
         onClick = onClick,
         onLongClick = onLongClick,
     ) {
@@ -107,9 +104,9 @@ class PrismDockItem(
 )
 
 /**
- * The floating dock: a capsule 62 dp tall and 21 off the page's edges, floating at the
- * float level (so a shadow is allowed — it floats) with a lens of `onSurface` at 8%
- * sliding under the selected item on a spring.
+ * The floating dock: a capsule 64 dp tall (mochi 的 TabBar 高度) with 92-wide items,
+ * floating 21 off the page's edges at the float level (so a shadow is allowed — it
+ * floats) with a lens of `onSurface` at 8% sliding under the selected item on a spring.
  *
  * The lens runs the mochi TabBarState choreography (see [DockLensState]): while the
  * pager is dragged ([dragging]) a tight spring keeps it on the finger's progress; on
@@ -140,11 +137,12 @@ fun PrismDock(
     val fill = when {
         transparent -> Color.Transparent
         glass -> PrismGlassStyle.tintOf(colors)
-        else -> colors.floating
+        // mochi 的 TabBar 底色：浅色 surfaceContainerLowest / 深色 surfaceContainerHigh。
+        else -> if (colors.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     }
-    // The bar is as wide as its destinations need (86 dp each plus 16) and never wider
-    // than 440: an iOS 26 tab bar hugs its items rather than spanning the screen.
-    val barWidth = minOf(86.dp * items.size + 16.dp, 440.dp)
+    // The bar is as wide as its destinations need (92 dp each plus 16, mochi 的项宽) and
+    // never wider than 440: an iOS 26 tab bar hugs its items rather than spanning the screen.
+    val barWidth = minOf(PrismMetrics.dockItemWidth * items.size + 16.dp, 440.dp)
     Box(
         modifier
             .padding(
@@ -211,7 +209,8 @@ fun PrismDock(
                     if (glass) {
                         colors.onSurface.copy(alpha = 0.14f)
                     } else {
-                        colors.onSurface.copy(alpha = PrismMetrics.dockLensAlpha)
+                        // mochi 的选中指示器：secondaryContainer 胶囊。
+                        colors.secondaryContainer
                     },
                 ),
         )
@@ -222,6 +221,7 @@ fun PrismDock(
                     shape = CircleShape,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     delay = false,
+                    pressScale = 1.08f,
                     onClick = { onSelect(index) },
                 ) {
                     Column(
@@ -239,7 +239,12 @@ fun PrismDock(
                                 leading = PrismMetrics.dockLabelLeading.toInt(),
                                 weight = FontWeight.Medium,
                             ),
-                            color = if (on) colors.onSurface else colors.onSurfaceVariant,
+                            color = when {
+                                // 玻璃底栏的选中项用 primary（mochi selectedContent(glass = true)）。
+                                on && glass -> colors.primary
+                                on -> colors.onSecondaryContainer
+                                else -> colors.onSurfaceVariant
+                            },
                             maxLines = 1,
                         )
                     }
@@ -252,8 +257,7 @@ fun PrismDock(
 
 /**
  * A sheet's surface: page level (so a section looks the same in a sheet as on a page),
- * top corners at 38 before the display's own corner clamps them, and a 28 × 4 grab
- * handle 6 dp down.
+ * top corners at 32 (mochi 的 sheet fallback), and a 28 × 4 grab handle 6 dp down.
  */
 @Composable
 fun PrismSheetSurface(
@@ -266,8 +270,9 @@ fun PrismSheetSurface(
             .fillMaxWidth()
             .clip(
                 RoundedCornerShape(
-                    topStart = PrismCorners.sheet * 1.15f,
-                    topEnd = PrismCorners.sheet * 1.15f,
+                    // mochi sheet 顶角 fallback 32dp（上限 48），按连续圆角近似出来。
+                    topStart = PrismCorners.xxl * 1.15f,
+                    topEnd = PrismCorners.xxl * 1.15f,
                 ),
             )
             .background(PrismSurface.Page.colorOf(colors))
@@ -352,8 +357,7 @@ fun PrismDropdownList(
                 modifier
                     .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 320.dp))
                     .heightIn(max = 360.dp)
-                    .shadow(8.dp, squircle(PrismCorners.md))
-                    .clip(squircle(PrismCorners.md))
+                    .clip(squircle(PrismCorners.card))
                     .background(colors.floating),
             ) {
                 LazyColumn {

@@ -15,11 +15,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * 底部 sheet 的头部：标题 [PrismType.PageTitle]、可选副标题与右侧动作。
+ * 底部 sheet 的头部：标题 [PrismType.Title2]、可选副标题与右侧动作。
  *
  * 以前每个 sheet 自己摆一行 `Text(title, PageTitle)`，内边距在 12 处各不相同
  * （`start 20/22`、`bottom 10/12/14`，还有一处用了 Title3）。统一成这一处后，
- * 标题永远是 24/30 w600、左右 22、上下 4/10；需要说明的加 [subtitle]，
+ * 标题永远是 22/28 SemiBold、左右 22、上下 4/10；需要说明的加 [subtitle]，
  * 需要动作的传 [trailing]。
  */
 @Composable
@@ -51,7 +51,7 @@ fun PrismSheetHeader(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = PrismType.PageTitle,
+                style = PrismType.Title2,
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

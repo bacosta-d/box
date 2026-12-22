@@ -176,7 +176,7 @@ fun FlashPage(onBack: () -> Unit) {
                     PrismCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         padding = PaddingValues(18.dp),
-                        radius = PrismCorners.md,
+                        radius = PrismCorners.card,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -215,7 +215,7 @@ fun FlashPage(onBack: () -> Unit) {
                     PrismCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         padding = PaddingValues(18.dp),
-                        radius = PrismCorners.md,
+                        radius = PrismCorners.card,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {

@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The hairline that separates what sits on one surface: one device pixel, onSurface 14%. */
+/** The hairline that separates what sits on one surface: one device pixel, iOS 的 separator. */
 @Composable
 fun PrismHairline(modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
@@ -30,11 +30,11 @@ fun PrismHairline(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .height(hairline())
-            .background(colors.onSurface.copy(alpha = 0.14f)),
+            .background(colors.onSurface.copy(alpha = if (colors.dark) 0.13f else 0.12f)),
     )
 }
 
-/** A section's title, 35 above its rows and 6 under, in `headline` / `onSurfaceVariant`. */
+/** A section's title, 28 above its rows and 10 under, 17/22 SemiBold 次要色（mochi 的分组小标题）. */
 @Composable
 fun PrismSectionHeader(
     title: String,
@@ -59,8 +59,8 @@ fun PrismSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            // 分组标题比行标题小一号：footnote 13/18 w600。
-            // 行标题已经是 headline 17/22 w600，两者不能同级。
+            // 分组标题：17/22 SemiBold 次要色（mochi 的 MochiListSectionHeader 用 navTitle）。
+            // 行标题是 body 17/22 常规，靠字重与颜色区分层级。
             Text(
                 text = title,
                 style = titleStyle ?: PrismType.SectionTitle,
@@ -98,9 +98,9 @@ fun PrismListGroup(
 }
 
 /**
- * A row: 44 dp at the least — 53 with one line, 62 with two — a 24 dp leading slot, the
- * title 16 past it, and the separator drawn from where the title starts to the row's
- * trailing inset.
+ * A row: 52 dp at the least — a 28 dp leading slot, the title 15 past it, and the
+ * separator drawn from where the title starts to the row's trailing inset. The title is
+ * body 17/22 and the subtitle subhead 15/20, mochi 的行字阶.
  *
  * A disabled row dims its trailing mark, not its text (that is the design's rule; the
  * text stays readable for the reader who is looking at why it is off).
@@ -116,7 +116,7 @@ fun PrismListRow(
     showDivider: Boolean = false,
     dividerStart: Dp? = null,
     dividerEnd: Dp? = null,
-    /** 覆盖标题/副标题字阶；null 表示沿用 prism 默认（17 常规 / 15 常规）。 */
+    /** 覆盖标题/副标题字阶；null 表示沿用 prism 默认（body 17 常规 / subhead 15 常规）。 */
     titleStyle: TextStyle? = null,
     subtitleStyle: TextStyle? = null,
     onClick: (() -> Unit)? = null,
@@ -147,7 +147,7 @@ fun PrismListRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = titleStyle ?: PrismType.Headline,
+                    style = titleStyle ?: PrismType.Body,
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -155,7 +155,7 @@ fun PrismListRow(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = subtitleStyle ?: PrismType.Footnote,
+                        style = subtitleStyle ?: PrismType.Subheadline,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -220,13 +220,14 @@ fun PrismValueRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = value,
-                    style = PrismType.Footnote,
+                    style = PrismType.Subheadline,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                 )
                 Spacer(Modifier.width(PrismMetrics.chevronInset))
                 PrismGlyphs.Chevron(
-                    color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
+                    // mochi 的 chevron：次要色再淡一档（secondary 70%）。
+                    color = colors.onSurfaceVariant.copy(alpha = if (enabled) 0.7f else 0.38f),
                     size = 16.dp,
                 )
             }
@@ -268,7 +269,7 @@ fun PrismToggleRow(
     )
 }
 
-/** A section's footnote: 13/18 `onSurfaceVariant`, 6.5 under its group. */
+/** A section's footnote: 13/18 `onSurfaceVariant`, 8 under its group (mochi 的 FooterGap). */
 @Composable
 fun PrismListFooter(text: String, modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
@@ -281,7 +282,7 @@ fun PrismListFooter(text: String, modifier: Modifier = Modifier) {
             .padding(
                 start = ListInset.leading(),
                 end = ListInset.trailing(),
-                top = 6.5.dp,
+                top = 8.dp,
             ),
     )
 }

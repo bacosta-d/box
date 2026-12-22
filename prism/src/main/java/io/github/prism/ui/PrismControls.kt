@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -76,9 +77,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
- * The one action a screen is for: a pill 40 dp tall, 15/20 semibold, 24 dp of side
- * padding (16/24 with an icon), the icon 18 and 8 off the text. Disabled takes
- * `onSurface` at 12% fill and 38% ink.
+ * The one action a screen is for: a pill 48 dp tall (mochi 的 Height), 17/22 medium,
+ * 24 dp of side padding (16/24 with an icon), the icon 18 and 8 off the text. Pressed
+ * it grows to 1.08 like mochi's buttons; disabled takes `onSurface` at 12% fill and 38%
+ * ink.
  */
 @Composable
 fun PrismButton(
@@ -95,7 +97,7 @@ fun PrismButton(
         fill = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f),
         enabled = enabled,
         delay = false,
-        pressScale = 0.972f,
+        pressScale = 1.08f,
         onClick = onClick,
     ) {
         Row(
@@ -112,7 +114,7 @@ fun PrismButton(
             }
             Text(
                 text = text,
-                style = PrismType.SubheadlineEmphasized,
+                style = PrismType.BodyEmphasized,
                 color = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )
@@ -121,8 +123,9 @@ fun PrismButton(
 }
 
 /**
- * A secondary action: the same pill, filled with `onSurface` at 8% and no accent — a
- * filled button is the screen's one action, so the rest stay quiet.
+ * A secondary action: the same pill at 36, filled with `secondaryContainer` and no
+ * accent — a filled button is the screen's one action, so the rest stay quiet (mochi 的
+ * Tonal：secondaryContainer / onSecondaryContainer).
  */
 @Composable
 fun PrismTonalButton(
@@ -136,10 +139,10 @@ fun PrismTonalButton(
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier.height(PrismMetrics.buttonSection),
-        fill = colors.onSurface.copy(alpha = if (enabled) 0.08f else 0.06f),
+        fill = if (enabled) colors.secondaryContainer else colors.onSurface.copy(alpha = 0.12f),
         enabled = enabled,
         delay = false,
-        pressScale = 0.972f,
+        pressScale = 1.08f,
         onClick = onClick,
     ) {
         Row(
@@ -155,7 +158,7 @@ fun PrismTonalButton(
             Text(
                 text = text,
                 style = PrismType.SubheadlineEmphasized,
-                color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                color = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )
         }
@@ -163,7 +166,7 @@ fun PrismTonalButton(
 }
 
 /**
- * A chip: 36 dp pill, 15/20 semibold, a 16 dp trailing glyph 6 from the text. A chosen
+ * A chip: 36 dp pill, 15/20 medium, a 16 dp trailing glyph 6 from the text. A chosen
  * chip fills `primary` — one of the few places colour fills a whole control.
  */
 @Composable
@@ -182,7 +185,7 @@ fun PrismChip(
         modifier = modifier.height(PrismMetrics.buttonSection),
         fill = fill,
         delay = false,
-        pressScale = 0.972f,
+        pressScale = 1.08f,
         onClick = onClick,
     ) {
         Row(
@@ -201,13 +204,16 @@ fun PrismChip(
 }
 
 /**
- * A segmented control on a `block` track; only one segment can be chosen.
+ * A segmented control on a fill track; only one segment can be chosen.
  *
- * 交互与动效按 mochi-compose 的 MochiSegmentedControl 重构，视觉仍沿用 prism 配色：
- * - 选中块是一枚跟手滑动的胶囊：点选时滑向目标，后沿慢半拍形成单胶囊拖尾；
- * - 按住选中块可横向拖选，经过每一段轻震，拖出两端被橡皮筋拉住，轨道也被带着微移；
+ * 交互与动效按 mochi-compose 的 MochiSegmentedControl 重构，视觉对齐 mochi iOS：
+ * - 默认高 36，轨道是填充色（浅色 `onSurface` 12% / 深色 24%），选中块是一枚
+ *   跟手滑动的浅色胶囊（浅色 `surfaceContainerLowest` / 深色 `surfaceBright`）；
+ * - 文案 13/18，选中加粗（iOS：13pt，选中 Semibold），选中与未选中同用主文字色；
+ * - 点选时滑向目标，后沿慢半拍形成单胶囊拖尾；按住选中块可横向拖选，
+ *   经过每一段轻震，拖出两端被橡皮筋拉住，轨道也被带着微移；
  * - 按住时选中块放大并胀出轨道，松手回弹；按别的段会先压暗文字，松手再滑过去；
- * - 文案粗细与颜色随选中块位置连续交叉过渡，减弱动态效果时全部直接到位。
+ * - 减弱动态效果时全部直接到位。
  */
 @Composable
 fun PrismSegmentedControl(
@@ -215,12 +221,13 @@ fun PrismSegmentedControl(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = PrismMetrics.buttonBar,
+    height: Dp = PrismMetrics.segmentedHeight,
 ) {
     val n = options.size
     if (n == 0) return
     val colors = LocalPrismColors.current
-    val trackColor = LocalPrismSurface.current.next.colorOf(colors)
+    val trackColor = colors.onSurface.copy(alpha = if (colors.dark) 0.24f else 0.12f)
+    val thumbColor = if (colors.dark) colors.surfaceBright else colors.surfaceContainerLowest
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reduceMotion = prismReduceMotion()
@@ -243,8 +250,9 @@ fun PrismSegmentedControl(
             state.held || abs(state.pos - current) > 0.001f || abs(state.vel) > 0.01f
         }
     }
-    val style = PrismType.Subheadline
-    val selectedStyle = PrismType.SubheadlineEmphasized
+    val style = PrismType.Footnote
+    // iOS 的分段：13pt，选中 Semibold，选中与未选中同用主文字色。
+    val selectedStyle = PrismType.Footnote.copy(fontWeight = FontWeight.SemiBold)
 
     LaunchedEffect(state, current) { state.wake() }
     LaunchedEffect(state, n, hPx, haptics) {
@@ -396,7 +404,7 @@ fun PrismSegmentedControl(
                     cornerRadius = CornerRadius(track.height / 2f, track.height / 2f),
                 )
                 drawRoundRect(
-                    color = colors.primary,
+                    color = thumbColor,
                     topLeft = ind.topLeft,
                     size = ind.size,
                     cornerRadius = CornerRadius(ind.height / 2f, ind.height / 2f),
@@ -436,7 +444,7 @@ fun PrismSegmentedControl(
                         Text(
                             text = option,
                             style = if (isSelected) selectedStyle else style,
-                            color = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
+                            color = colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
@@ -446,7 +454,7 @@ fun PrismSegmentedControl(
                         Text(
                             text = option,
                             style = style,
-                            color = colors.onSurfaceVariant,
+                            color = colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
@@ -459,7 +467,7 @@ fun PrismSegmentedControl(
                         Text(
                             text = option,
                             style = selectedStyle,
-                            color = colors.onPrimary,
+                            color = colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
@@ -652,8 +660,9 @@ private class SegmentedState(initial: Float) {
 }
 
 /**
- * A switch the way iOS 27 draws one: a 51 × 31 capsule and a 27 dp knob that slides,
- * not Material's 52 × 32 with a ring. Off is `onSurface` at 16%, on is `primary`.
+ * A switch the way iOS draws one: a 51 × 31 capsule and a 27 dp knob that slides,
+ * not Material's 52 × 32 with a ring. Off is `onSurface` at 16%, on is the system
+ * green (`colors.green`), never the accent.
  *
  * 交互按 mochi-compose 的 MochiSwitch 重构：
  * - 点一下：旋钮带初速度滑向对侧，沿运动方向果冻拉伸，轨道颜色随位置连续插值；
@@ -691,8 +700,10 @@ fun PrismSwitch(
     val thumbWPx = with(density) { SwitchThumbWidth.toPx() }
     val thumbHPx = with(density) { SwitchThumbHeight.toPx() }
     val travelPx = with(density) { SwitchTravel.toPx() }
-    val uncheckedTrack = colors.onSurface.copy(alpha = 0.16f)
-    val checkedTrack = colors.primary
+    // 关轨道：mochi 的 fill 色（浅色 onSurface 12% / 深色 24%）。
+    val uncheckedTrack = colors.onSurface.copy(alpha = if (colors.dark) 0.24f else 0.12f)
+    // 开关的 on 轨道永远用 iOS 系统绿（mochi 同款），不跟强调色。
+    val checkedTrack = colors.green
 
     Box(
         modifier
@@ -1016,7 +1027,8 @@ fun PrismCheckbox(
                 } else {
                     Modifier.border(
                         width = 1.5.dp,
-                        color = colors.outline.copy(alpha = if (enabled) 1f else 0.38f),
+                        // mochi 的未选中勾选圈：次要文字色 45%。
+                        color = colors.onSurfaceVariant.copy(alpha = if (enabled) 0.45f else 0.25f),
                         shape = CircleShape,
                     )
                 },

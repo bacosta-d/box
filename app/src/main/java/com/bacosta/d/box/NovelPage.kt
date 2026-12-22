@@ -681,7 +681,7 @@ private fun LazyListScope.searchTab(
                     .padding(horizontal = 16.dp, vertical = 4.dp)
                     .combinedClickable(onClick = { onOpen(book) }),
                 padding = PaddingValues(16.dp),
-                radius = PrismCorners.md,
+                radius = PrismCorners.card,
             ) {
                 Text(book.name, style = PrismType.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
@@ -750,7 +750,7 @@ private fun LazyListScope.sourcesTab(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 padding = PaddingValues(14.dp),
-                radius = PrismCorners.md,
+                radius = PrismCorners.card,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -791,7 +791,7 @@ private fun ShelfCard(item: ShelfBook, onOpen: () -> Unit, onLongClick: () -> Un
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .combinedClickable(onClick = onOpen, onLongClick = onLongClick),
         padding = PaddingValues(16.dp),
-        radius = PrismCorners.md,
+        radius = PrismCorners.card,
     ) {
         Text(item.book.name, style = PrismType.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))

@@ -1223,7 +1223,7 @@ private fun ChartCard(
     PrismCard(
         modifier = Modifier.fillMaxWidth(),
         padding = PaddingValues(vertical = 6.dp),
-        radius = PrismCorners.lg,
+        radius = PrismCorners.card,
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),

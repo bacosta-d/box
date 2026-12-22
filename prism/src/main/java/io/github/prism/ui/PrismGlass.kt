@@ -120,9 +120,9 @@ half4 main(float2 fragCoord) {
 }
 """
 
-/** 玻璃 Dock 的默认参数，与「玻璃 Dock」工具里 DockParams 的默认值一致（1280 宽基准）。 */
+/** 玻璃参数，对齐 mochi-compose 的 `MochiGlass`（Regular 8pt 模糊；fallback 色同源）。 */
 object PrismGlassStyle {
-    const val blur = 10f
+    const val blur = 8f
     const val veilTop = 0.035f
     const val veilBot = 0.020f
     const val darken = 0.98f
@@ -131,9 +131,16 @@ object PrismGlassStyle {
     const val spec = 0.30f
     const val shadow = 0.45f
 
-    /** 不支持背景采样的玻璃面（朗读条等）沿用的半透明 surface 色。 */
-    fun tintOf(colors: PrismColors): Color =
-        if (colors.dark) colors.surface.copy(alpha = 0.52f) else colors.surfaceBright.copy(alpha = 0.34f)
+    /** 不支持背景采样的玻璃面（朗读条等）沿用的 mochi fallback 色（无模糊时的玻璃观感）。 */
+    fun tintOf(colors: PrismColors): Color = fallbackOf(colors)
+
+    /** mochi 的 fallback：Regular 深色 #E62C2C2E / 浅色 #EBF5F5F7，Thick 再浓一档。 */
+    fun fallbackOf(colors: PrismColors, thick: Boolean = false): Color =
+        if (colors.dark) {
+            Color(if (thick) 0xF02C2C2E else 0xE62C2C2E)
+        } else {
+            Color(if (thick) 0xF2F5F5F7 else 0xEBF5F5F7)
+        }
 }
 
 /** True where the refraction shader can run (API 33+). */

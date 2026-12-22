@@ -6,25 +6,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Every dp the design measures with, from `prism_ui/lib/metrics.dart`,
- * `navigation_dock.dart`, `sheet_header.dart` and `list_row.dart`.
+ * Every dp the design measures with. The values follow mochi-compose's defaults
+ * (`MochiDefaults`、`MochiButtonDefaults`、`MochiListDefaults`、`MochiTabBarDefaults`、
+ * `MochiSearchBarDefaults`、`MochiTitleBarDefaults`): buttons 48, bar buttons 44,
+ * segmented 36, search 36, rows 52 with 15 vertical padding, sections 28 apart,
+ * the dock 64 tall with 92-wide items.
  */
 object PrismMetrics {
-    /** A page's bar, below the status bar. Content scrolls under it. */
-    val pageToolbarHeight = 72.dp
+    /** A page's bar, below the status bar (mochi TitleBar 的 50)。Content scrolls under it. */
+    val pageToolbarHeight = 50.dp
 
     /** Inside a sheet the bar shrinks; the whole sheet header beside the handle is 68. */
     val sheetToolbarHeight = 48.dp
     val sheetAppBarHeight = 68.dp
 
-    /** Where a page's content starts below its bar. */
-    val appBarContentGap = 12.dp
+    /** Where a page's content starts below its bar: 顶栏 50 后留 4，列表内容不再顶到栏底。 */
+    val appBarContentGap = 4.dp
 
     /** The fade under a bar, so scrolled content leaves instead of cutting. */
     val barFade = 16.dp
 
-    /** Between one grouped section and the next. */
-    val listSectionGap = 35.dp
+    /** Between one grouped section and the next (mochi 的 SectionSpacing 28). */
+    val listSectionGap = 28.dp
 
     /**
      * 相邻两张独立列表卡之间的间距。
@@ -36,44 +39,48 @@ object PrismMetrics {
      */
     val listCardGap = 12.dp
 
-    /** Below a section's header, above its first row. */
-    val listHeaderGap = 6.dp
+    /** Below a section's header, above its first row (mochi 的 HeaderGap 10). */
+    val listHeaderGap = 10.dp
 
-    /** The least a row is tall, under any text size. */
-    val listRowMinHeight = 44.dp
+    /** The least a row is tall, under any text size (mochi 的 RowMinHeight 52). */
+    val listRowMinHeight = 52.dp
 
-    /** One line pads 15.5 top and bottom (53 dp), two lines 10 (62 dp). */
-    val listRowPadding = 15.5.dp
-    val listTwoLinePadding = 10.dp
+    /** One line pads 15 top and bottom (mochi 的 RowVerticalPadding), two lines 12. */
+    val listRowPadding = 15.dp
+    val listTwoLinePadding = 12.dp
 
-    /** A row's leading glyph slot; the title starts one gap past it. */
-    val listLeadingSlot = 24.dp
-    val listTitleGap = 16.dp
+    /** A row's leading glyph slot; the title starts one gap past it (mochi 28 + 15). */
+    val listLeadingSlot = 28.dp
+    val listTitleGap = 15.dp
 
-    /** A trailing chevron sits 6 in from the row's own inset. */
-    val chevronInset = 6.dp
+    /** A trailing chevron sits 8 in from the row's own inset. */
+    val chevronInset = 8.dp
 
     /** A bar button, and the glyph it draws. */
     val barButton = 44.dp
     val barGlyph = 24.dp
 
-    /** Buttons: 40 tall in a page, 44 in a bar, 36 in a section header. */
-    val button = 40.dp
+    /** Buttons: 48 tall in a page (mochi 的 Height), 44 in a bar, 36 in a section header. */
+    val button = 48.dp
     val buttonBar = 44.dp
     val buttonSection = 36.dp
     val buttonGlyph = 18.dp
 
-    /** The floating dock (an iOS 26 tab bar). */
-    val dockHeight = 62.dp
+    /** A segmented control (mochi 的默认高度 36). */
+    val segmentedHeight = 36.dp
+
+    /** The floating dock (an iOS 26 tab bar): 64 tall, one item 92 wide. */
+    val dockHeight = 64.dp
+    val dockItemWidth = 92.dp
     val dockEdgeMargin = 21.dp
     val dockIcon = 28.dp
     const val dockLabelSize = 11f
     const val dockLabelLeading = 14f
     const val dockLensAlpha = 0.08f
 
-    /** A search field: 44 in a bar, 48 docked to the bottom of a page. */
-    val searchField = 44.dp
-    val searchFieldDocked = 48.dp
+    /** A search field: 36 (mochi 的 SearchBar 高度), docked to a page's bottom the same. */
+    val searchField = 36.dp
+    val searchFieldDocked = 36.dp
 
     /** Empty states: 160 on a phone, 120 when the window is short. */
     val emptyIllustration = 160.dp

@@ -460,7 +460,7 @@ private fun StatusCard(
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
         padding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
-        radius = PrismCorners.md,
+        radius = PrismCorners.card,
     ) {
         Column(Modifier.fillMaxWidth()) {
             // 分段按钮放到卡片顶部，不显示文字标题。
