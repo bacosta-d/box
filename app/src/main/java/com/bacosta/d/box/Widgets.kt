@@ -205,57 +205,50 @@ fun toast(context: Context, text: String) {
 }
 
 /**
- * 悬浮 toast：圆角胶囊底色 + 正文，位置在悬浮 Dock 上方 10dp。
- *
- * 底部偏移 = 导航栏高度 + Dock 下边距(21dp) + Dock 高度(62dp) + 10dp；
- * 系统 toast 在底部重力下的 y 偏移是相对底部的向上位移。
+ * 顶部胶囊 toast，样式与位置按 mochi 的 MochiToast（iOS 顶部胶囊提示）：
+ * - 位置：状态栏下方 8dp、水平居中；
+ * - 样式：反色高对比胶囊（onSurface 底 + surface 字，浅色模式黑底白字、深色模式白底黑字），
+ *   无描边，胶囊圆角，14sp SemiBold，左右 20dp / 上下 10dp，最小高 48dp，柔和投影；
+ * - 最多两行，超出省略。
  */
 private fun showToast(context: Context, text: String) {
     val density = context.resources.displayMetrics.density
-    val navBar = runCatching {
+    val colors = themeColors(context)
+    val statusBar = runCatching {
         val res = context.resources
-        val id = res.getIdentifier("navigation_bar_height", "dimen", "android")
+        val id = res.getIdentifier("status_bar_height", "dimen", "android")
         if (id > 0) res.getDimensionPixelSize(id) else 0
     }.getOrDefault(0)
+    val container = colors.onSurface.toArgb()
+    val content = colors.surface.toArgb()
     val bg = GradientDrawable().apply {
-        setColor(themeFloatingColor(context))
-        cornerRadius = 20f * density
-        setStroke((1f * density).toInt().coerceAtLeast(1), themeStrokeColor(context))
+        setColor(container)
+        cornerRadius = 100f * density
     }
     val view = TextView(context).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-        setTextColor(themeOnSurfaceColor(context))
+        setTextColor(content)
         background = bg
-        elevation = 6f * density
-        typeface = Typeface.DEFAULT
-        val padH = (14f * density).toInt()
-        val padV = (8f * density).toInt()
+        elevation = 10f * density
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        gravity = Gravity.CENTER
+        val padH = (20f * density).toInt()
+        val padV = (10f * density).toInt()
         setPadding(padH, padV, padH, padV)
-        maxLines = 3
+        minimumHeight = (48f * density).toInt()
+        minWidth = (72f * density).toInt()
+        maxWidth = (340f * density).toInt()
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
     }
-    val offset = (navBar + (21 + 62 + 10) * density).toInt()
+    val offset = statusBar + (8f * density).toInt()
     Toast(context).apply {
         this.view = view
         duration = Toast.LENGTH_SHORT
-        setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, offset)
+        setGravity(Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, offset)
         show()
     }
-}
-
-/** 按当前主题取浮层底色（与 prism 的 floating 表面一致），供非 Compose 场景使用。 */
-private fun themeFloatingColor(context: Context): Int {
-    val colors = themeColors(context)
-    return (if (colors.dark) colors.surfaceContainerHigh else colors.surfaceBright).toArgb()
-}
-
-/** 按当前主题取描边色（onSurface 14%），供非 Compose 场景使用。 */
-private fun themeStrokeColor(context: Context): Int =
-    themeColors(context).onSurface.copy(alpha = 0.14f).toArgb()
-
-/** 按当前设置算出主题的正文色（onSurface），供非 Compose 场景使用。 */
-private fun themeOnSurfaceColor(context: Context): Int {
-    return themeColors(context).onSurface.toArgb()
 }
 
 /** 按当前设置算出主题配色，供非 Compose 场景使用。 */
