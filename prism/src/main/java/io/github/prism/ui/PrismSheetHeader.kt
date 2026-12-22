@@ -5,22 +5,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * 底部 sheet 的头部：标题 [PrismType.Title2]、可选副标题与右侧动作。
+ * iOS sheet 头部：居中的导航标题 [PrismType.Headline]（17/22 SemiBold，mochi 的
+ * `navTitle`），左右各放 44dp 栏按钮 / 静态图标，可选副标题居于标题下方。
  *
- * 以前每个 sheet 自己摆一行 `Text(title, PageTitle)`，内边距在 12 处各不相同
- * （`start 20/22`、`bottom 10/12/14`，还有一处用了 Title3）。统一成这一处后，
- * 标题永远是 22/28 SemiBold、左右 22、上下 4/10；需要说明的加 [subtitle]，
- * 需要动作的传 [trailing]。
+ * 与 [PrismSheetSurface] 的悬浮抓条配合：抓条只浮在 y=6dp，不占布局高度，
+ * 头部按钮与 32dp 顶角同心。
  */
 @Composable
 fun PrismSheetHeader(
@@ -35,44 +37,61 @@ fun PrismSheetHeader(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (leading != null) {
-            PrismBarButton(onClick = { onLeadingClick?.invoke() }) { leading() }
-        }
-        if (leadingSlot != null) {
-            leadingSlot()
-        }
-        Column(Modifier.weight(1f)) {
+    val hasSide = leading != null || leadingSlot != null || trailing != null
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(PrismMetrics.button)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (leading != null || leadingSlot != null) {
+                Row(
+                    Modifier.align(Alignment.CenterStart),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (leading != null) {
+                        PrismBarButton(onClick = { onLeadingClick?.invoke() }) { leading() }
+                    }
+                    if (leadingSlot != null) {
+                        leadingSlot()
+                    }
+                }
+            }
             Text(
                 text = title,
-                style = PrismType.Title2,
+                style = PrismType.Headline,
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = if (hasSide) 72.dp else 0.dp),
             )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            if (trailing != null) {
+                Row(
+                    Modifier.align(Alignment.CenterEnd),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = trailing,
                 )
             }
         }
-        if (trailing != null) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                content = trailing,
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = PrismType.Footnote,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             )
         }
+        Spacer(Modifier.height(10.dp))
     }
 }
 

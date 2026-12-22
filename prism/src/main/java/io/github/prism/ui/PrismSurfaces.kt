@@ -45,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -321,42 +325,39 @@ fun PrismSheetSurface(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(
-                RoundedCornerShape(
-                    // mochi sheet 顶角 fallback 32dp（上限 48），按连续圆角近似出来。
-                    topStart = PrismCorners.xxl * 1.15f,
-                    topEnd = PrismCorners.xxl * 1.15f,
-                ),
-            )
-            .background(PrismSurface.Page.colorOf(colors))
-            .padding(bottom = 16.dp),
+            // iOS / mochi sheet 顶角 32dp（上限 48）。
+            .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+            // iOS sheet 底色：浅色 surfaceContainer、深色 surfaceContainerLow（mochi sheetBackground）。
+            .background(if (colors.dark) colors.surfaceContainerLow else colors.surfaceContainer)
+            // 抓条浮在顶部中间、不占布局高度，头部按钮才能与圆角同心（mochi MochiSheet）。
+            .drawWithContent {
+                drawContent()
+                val w = 36.dp.toPx()
+                val h = 5.dp.toPx()
+                drawRoundRect(
+                    color = colors.onSurfaceVariant.copy(alpha = 0.35f),
+                    topLeft = Offset((size.width - w) / 2f, 6.dp.toPx()),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(h / 2f),
+                )
+            }
+            .padding(top = 12.dp, bottom = 16.dp),
     ) {
-        Box(
-            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .size(width = 28.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(colors.onSurfaceVariant),
-            )
-        }
         CompositionLocalProvider(LocalPrismSurface provides PrismSurface.Page) { content() }
     }
 }
 
 /**
- * A modal sheet: prism's surface inside the platform's shell. The scrim only dims —
- * 20% in light and 48% in dark — and never blurs what it covers.
+ * A modal sheet: iOS / mochi bottom sheet — 32dp top corners, floating grabber,
+ * centered navigation title, grouped background and a dim-only scrim (30% light / 50% dark).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrismModalSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 表单这类高内容直接整屏铺开，不要 Material 默认的「半展开」停靠点。 */
-    skipPartiallyExpanded: Boolean = false,
+    /** iOS 面板直接按内容高度展开，不停在 Material 默认的半屏档。 */
+    skipPartiallyExpanded: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalPrismColors.current
@@ -365,6 +366,7 @@ fun PrismModalSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         modifier = modifier,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = Color.Transparent,
         scrimColor = colors.scrim,
         tonalElevation = 0.dp,
