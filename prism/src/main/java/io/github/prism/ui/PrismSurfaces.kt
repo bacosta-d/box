@@ -162,32 +162,22 @@ fun PrismDock(
         leading = PrismMetrics.dockLabelLeading.toInt(),
         weight = FontWeight.SemiBold,
     )
-    // 标签文字宽度逐项量出来（mochi 的 extras）：选中项在图标右侧展开标签时整格跟着变宽。
+    // 标签文字宽度逐项量出来：取最长的一枚来定每格固定宽度，
+    // 这样切换选中项时整条宽度与各格宽度都不变，只有指示块移动，其它按钮不会被挤得晃动。
     val measurer = rememberTextMeasurer()
     val labelWidths = remember(items, labelStyle, measurer) {
         items.map { measurer.measure(it.label, labelStyle, maxLines = 1, softWrap = false).size.width }
     }
-    // 选中项标签前的间距（mochi InlineLabelGap 6）。
     val density = LocalDensity.current
     val labelGapPx = with(density) { 6.dp.toPx() }
+    val iconPx = with(density) { PrismMetrics.dockIcon.toPx() }
     val insetPx = with(density) { PrismMetrics.dockInset.toPx() }
-    val baseDockPx = with(density) {
-        (PrismMetrics.dockItemWidth * items.size + PrismMetrics.dockInset * 2).toPx()
-    }.coerceAtMost(with(density) { 440.dp.toPx() })
-    // 单元格总宽（不含左右 inset）：选中项扩宽的部分就从这里长出。
-    val tabAreaPx = with(density) {
-        (PrismMetrics.dockItemWidth * items.size).toPx()
-    }
-    // 展开时的整条宽度 = 每项基础宽 + 选中项标签宽，随选中位置连续变化（mochi barW）。
-    val fullBarWidth = { posRaw: Float ->
-        val pos = posRaw.coerceIn(0f, (items.size - 1).coerceAtLeast(0).toFloat())
-        var extra = 0f
-        items.indices.forEach { i ->
-            val sel = (1f - abs(pos - i)).coerceIn(0f, 1f)
-            extra += (labelWidths.getOrElse(i) { 0 } + labelGapPx) * sel
-        }
-        baseDockPx + extra
-    }
+    val maxLabelPx = labelWidths.maxOrNull() ?: 0
+    val minCellPx = with(density) { PrismMetrics.dockItemWidth.toPx() }
+    // 每格固定宽度：至少 60dp，并保证最长的「图标 + 间距 + 标签」放得下。
+    val cellPx = maxOf(minCellPx, iconPx + labelGapPx + maxLabelPx + with(density) { 8.dp.toPx() })
+    val barWidthPx = (cellPx * items.size + insetPx * 2f)
+        .coerceAtMost(with(density) { 440.dp.toPx() })
     Box(
         modifier
             .padding(
@@ -208,7 +198,7 @@ fun PrismDock(
                     Modifier
                 },
             )
-            .width(width = with(density) { fullBarWidth(lens.pos).toDp() })
+            .width(width = with(density) { barWidthPx.toDp() })
             .height(PrismMetrics.dockHeight)
             .clip(CircleShape)
             .background(fill)
@@ -230,44 +220,22 @@ fun PrismDock(
                 },
             ),
     ) {
-        val barPx = with(density) { maxWidth.toPx() }
         val n = items.size
-        val baseW = tabAreaPx
-        val extraSpan = (barPx - insetPx * 2f - baseW).coerceAtLeast(0f)
+        val cellWidthDp = with(density) { cellPx.toDp() }
         // 第 i 项的选中程度（mochi selectedness）。
         fun selectedness(i: Int): Float {
             val pos = lens.pos.coerceIn(0f, (n - 1).coerceAtLeast(0).toFloat())
             return (1f - abs(pos - i)).coerceIn(0f, 1f)
         }
-        // 第 i 格宽度 = 等分格 + 选中程度 × 额外宽度（mochi cellWidth / extras）。
-        fun cellWidth(i: Int): Float {
-            val extraI = (labelWidths.getOrElse(i) { 0 } + labelGapPx)
-            val sum = items.indices.sumOf { (labelWidths.getOrElse(it) { 0 } + labelGapPx).toDouble() * selectedness(it) }
-            val unit = if (sum > 0.0) extraSpan / sum.toFloat() else 0f
-            return (baseW / n) + extraI * selectedness(i) * unit
-        }
-        fun cellLeft(i: Int): Float {
-            var x = 0f
-            for (j in 0 until i) x += cellWidth(j)
-            return x
-        }
-        // 选中块胶囊位置：随透镜位置在格子间插值（mochi slot）。
-        val posRaw = lens.pos
-        val k = if (posRaw < 0f) 0 else posRaw.toInt().coerceAtMost(n - 1)
-        val f = (posRaw - k).coerceIn(-1f, 1f)
-        val kNext = (k + 1).coerceAtMost(n - 1)
-        val sLeft = if (k == kNext || f == 0f) cellLeft(k) else
-            cellLeft(k) + (cellLeft(kNext) - cellLeft(k)) * f.coerceIn(0f, 1f)
-        val sWidth = cellWidth(k) + (cellWidth(kNext) - cellWidth(k)) * f.coerceIn(0f, 1f)
-        val sLeftDp = with(density) { (insetPx + sLeft).toDp() }
-        val sWidthDp = with(density) { sWidth.toDp() }
+        // 选中块胶囊：固定宽度的等宽格，只有位置随透镜平移（不改变任何格的布局）。
         Box(
             Modifier
-                .offset(x = sLeftDp)
-                .width(sWidthDp)
+                .offset(x = with(density) { insetPx.toDp() })
+                .width(cellWidthDp)
                 .fillMaxHeight()
                 // mochi 的选中块：上下各留 BarInset，左右铺满整格。
                 .padding(vertical = PrismMetrics.dockInset)
+                .graphicsLayer { translationX = lens.pos * cellPx }
                 .clip(CircleShape)
                 .background(
                     if (glass) {
@@ -285,16 +253,15 @@ fun PrismDock(
         ) {
             items.forEachIndexed { index, item ->
                 val on = index == selected
-                val sel = selectedness(index)
-                val wDp = with(density) { cellWidth(index).toDp() }
                 PrismPressSurface(
                     shape = CircleShape,
-                    modifier = Modifier.width(wDp).fillMaxHeight(),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     delay = false,
                     pressScale = 1.12f,
                     onClick = { onSelect(index) },
                 ) {
                     // 选中项：图标 + 右侧标签横排；未选中：图标居中（mochi InlineTabCell）。
+                    val sel = selectedness(index)
                     Row(
                         Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.Center,
