@@ -245,11 +245,11 @@ fun SettingsPage(
                 PrismListGroup {
                     BoxDropdownRow(
                         title = "下载线程数",
-                        subtitle = "每任务并发连接，1–16",
+                        subtitle = "每任务并发连接，8–128（步进 8）",
                         leading = { BoxLeadingGlyph(Icons.Rounded.CallSplit) },
                         showDivider = true,
                         value = "$downloadThreads",
-                        options = (1..16).map { it.toString() to "${it} 条连接" },
+                        options = (8..128 step 8).map { it.toString() to "${it} 条连接" },
                         selected = downloadThreads.toString(),
                         onPick = { onDownloadThreads(it.toInt()) },
                     )

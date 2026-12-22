@@ -209,7 +209,7 @@ class DownloadService : Service() {
         }
 
         val wantedThreads = if (item.threads > 0) item.threads else prefs.downloadThreads
-        val threadCount = if (probe.ranges) wantedThreads.coerceIn(1, 16) else 1
+        val threadCount = if (probe.ranges) wantedThreads.coerceIn(1, 128) else 1
         val workers = min(threadCount, chunkCount).coerceAtLeast(1)
 
         DownloadStore.update(id) {

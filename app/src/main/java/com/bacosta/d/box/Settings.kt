@@ -140,10 +140,10 @@ class BoxPrefs(context: Context) {
         get() = sp.getString("app_store_source", AppSource.TENCENT.id) ?: AppSource.TENCENT.id
         set(value) = sp.edit().putString("app_store_source", value).apply()
 
-    /** 下载器：单任务下载线程数（1–16）。 */
+    /** 下载器：单任务下载线程数（8–128，步进 8）。 */
     var downloadThreads: Int
-        get() = sp.getInt("download_threads", 8).coerceIn(1, 16)
-        set(value) = sp.edit().putInt("download_threads", value.coerceIn(1, 16)).apply()
+        get() = normalizeDownloadThreads(sp.getInt("download_threads", 8))
+        set(value) = sp.edit().putInt("download_threads", normalizeDownloadThreads(value)).apply()
 
     /** 下载器：分片大小（字节，1–64 MiB，步进 1 MiB）。 */
     var downloadChunkBytes: Long
@@ -155,6 +155,9 @@ class BoxPrefs(context: Context) {
             "download_chunk_bytes",
             value.coerceIn(1L * 1024 * 1024, 64L * 1024 * 1024),
         ).apply()
+
+    private fun normalizeDownloadThreads(value: Int): Int =
+        (((value.coerceIn(8, 128) + 4) / 8) * 8).coerceIn(8, 128)
 
     /** 工具使用次数：key 是工具名，用来给工具箱排「常用在前」。 */
     fun toolOpens(): Map<String, Int> {

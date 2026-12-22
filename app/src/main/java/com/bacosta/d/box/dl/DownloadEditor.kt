@@ -189,7 +189,11 @@ fun DownloadEditor(
                         FieldLabelCompat("下载线程数")
                         BoxField(
                             value = if (threads > 0) threads.toString() else "",
-                            onValueChange = { threads = it.trim().toIntOrNull()?.coerceIn(1, 16) ?: 0 },
+                            onValueChange = {
+                                threads = it.trim().toIntOrNull()?.let { n ->
+                                    (((n.coerceIn(8, 128) + 4) / 8) * 8).coerceIn(8, 128)
+                                } ?: 0
+                            },
                             placeholder = "跟随全局设置",
                         )
                         Spacer(Modifier.height(12.dp))
