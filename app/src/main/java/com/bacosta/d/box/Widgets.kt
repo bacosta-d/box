@@ -222,9 +222,9 @@ private fun showToast(context: Context, text: String) {
         if (id > 0) res.getDimensionPixelSize(id) else 0
     }.getOrDefault(0)
     // 半透明玻璃底色，与 prism 的 Dock / 按钮胶囊一致；文字跟随主题正文色。
-    val glass = io.github.prism.ui.PrismGlassStyle.fallbackOf(prismColors).copy(alpha = 0.86f)
-    val sheen = Color.White.copy(alpha = if (prismColors.dark) 0.10f else 0.30f)
-    val rim = Color.White.copy(alpha = if (prismColors.dark) 0.14f else 0.38f)
+    val glass = io.github.prism.ui.PrismGlassStyle.fallbackOf(prismColors).copy(alpha = 0.55f)
+    val sheen = Color.White.copy(alpha = if (prismColors.dark) 0.06f else 0.18f)
+    val rim = Color.White.copy(alpha = if (prismColors.dark) 0.10f else 0.26f)
     val bg = GradientDrawable().apply {
         orientation = GradientDrawable.Orientation.TOP_BOTTOM
         colors = intArrayOf(
