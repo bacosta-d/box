@@ -1,9 +1,9 @@
 package io.github.prism.ui
 
 import android.graphics.RectF
-import android.os.Build
-import android.graphics.RuntimeShader
 import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,32 +25,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /**
- * prism's liquid glass, the way `prism_ui/lib/liquid_glass.dart` does it with an AGSL
- * fragment shader: the backdrop is **refracted** at the glass's edge, blurred a little,
- * its saturation lifted, then tinted and given a specular rim and a hairline.
+ * prism's liquid glass: the backdrop under the dock is blurred, its saturation and
+ * brightness adjusted, then veiled, rimmed, and given a top highlight — using the
+ * default parameters of the in-app Glass Dock tool (`GlassDockPage` -> `DockParams`).
  *
  * Compose has no backdrop sampler, so the host draws the page into a layer the shader
  * can read (`RenderEffect.createRuntimeShaderEffect(…, "content")`): everything outside
- * the glass rect passes through untouched, everything under it is bent toward the rim
- * the way a thick lens does. Needs API 33; below that the glass falls back to
- * [PrismGlassSurface]'s tint + rim, which is the same look without the refraction.
+ * the dock rect passes through untouched, everything under it is frosted with the same
+ * look the wallpaper dock exports. Needs API 33; below that the glass falls back to a
+ * tinted glass dock without the blur.
  */
 private const val GLASS_AGSL = """
 uniform shader content;
 uniform float4 rect;        // x0, y0, x1, y1 in layer pixels
 uniform float radius;
-uniform float refraction;   // edge displacement, px
-uniform float bevel;        // width of the lensing band, px
-uniform float blurAmount;   // px
-uniform float4 tint;        // rgba 0..1
+uniform float blurRadius;   // px, scaled like the wallpaper dock tool (10 at 1280 wide)
+uniform float veilTop;
+uniform float veilBot;
+uniform float darken;
 uniform float saturation;
 uniform float rim;
-uniform float hairline;
+uniform float rimWidth;     // px
+uniform float spec;
+uniform float shadow;       // 0..1 drop shadow strength (0.45 default)
+uniform float shadowBlur;   // px, blur of the drop shadow (26 at 1280 wide)
 
 float sdRoundRect(float2 p, float2 halfSize, float r) {
     float2 q = abs(p) - halfSize + float2(r);
@@ -62,43 +67,71 @@ half4 main(float2 fragCoord) {
     float2 center = (rect.xy + rect.zw) * 0.5;
     float2 halfSize = (rect.zw - rect.xy) * 0.5;
     float d = sdRoundRect(fragCoord - center, halfSize, radius);
+
+    // Drop shadow under the capsule (the tool's shadow: offset down, blurred).
+    float2 shadowCenter = center + float2(0.0, shadowBlur * 0.35);
+    float shadowD = sdRoundRect(fragCoord - shadowCenter, halfSize, radius);
+    float shadowMask = (1.0 - smoothstep(-shadowBlur * 0.2, shadowBlur, shadowD + shadowBlur * 0.8)) * shadow;
+    base.rgb *= (1.0 - shadowMask);
+
     if (d > 1.5) {
         return base;
     }
-    // Inside the glass: bend the backdrop toward the rim, the way a beveled lens does.
-    float2 dir = normalize(fragCoord - center + float2(0.0001));
-    float band = smoothstep(0.0, bevel, -d);          // 1 at the rim, 0 well inside
-    float2 shift = dir * refraction * (1.0 - band) * step(d, 0.0);
-    float3 acc = float3(0.0);
-    acc += content.eval(fragCoord + shift).rgb;
-    acc += content.eval(fragCoord + shift + float2(blurAmount, 0.0)).rgb;
-    acc += content.eval(fragCoord + shift - float2(blurAmount, 0.0)).rgb;
-    acc += content.eval(fragCoord + shift + float2(0.0, blurAmount)).rgb;
-    acc += content.eval(fragCoord + shift - float2(0.0, blurAmount)).rgb;
-    acc /= 5.0;
-    // Liquid glass keeps the colours behind it vivid.
-    float luma = dot(acc, float3(0.2126, 0.7152, 0.0722));
-    acc = mix(float3(luma), acc, saturation);
-    acc = mix(acc, tint.rgb, tint.a);
-    // A specular line along the top rim, and a hairline around the whole shape.
-    float fromTop = clamp((fragCoord.y - rect.y) / max(halfSize.y, 1.0), 0.0, 1.0);
-    acc += rim * (1.0 - band) * (1.0 - fromTop) * 0.6;
-    float edge = 1.0 - smoothstep(0.0, 1.5, abs(d));
-    acc = mix(acc, float3(1.0), hairline * edge * 0.6);
-    float a = smoothstep(1.5, -1.5, d);
-    return half4(acc * a + base.rgb * (1.0 - a), max(a, base.a));
+    float mask = smoothstep(1.5, -1.5, d);
+    if (mask <= 0.0) {
+        return base;
+    }
+
+    // 13-tap gaussian-ish blur of the backdrop behind the glass.
+    float r = max(blurRadius, 0.0);
+    float2 dx = float2(r, 0.0);
+    float2 dy = float2(0.0, r);
+    float2 hd = float2(r * 0.5, 0.0);
+    float2 vd = float2(0.0, r * 0.5);
+    float2 dd = float2(r * 0.353553, r * 0.353553);
+    float3 acc = content.eval(fragCoord).rgb * 0.180;
+    acc += (content.eval(fragCoord + hd).rgb + content.eval(fragCoord - hd).rgb
+          + content.eval(fragCoord + vd).rgb + content.eval(fragCoord - vd).rgb) * 0.112;
+    acc += (content.eval(fragCoord + dd).rgb + content.eval(fragCoord - dd).rgb
+          + content.eval(fragCoord + float2(dd.x, -dd.y)).rgb
+          + content.eval(fragCoord + float2(-dd.x, dd.y)).rgb) * 0.068;
+    acc += (content.eval(fragCoord + dx).rgb + content.eval(fragCoord - dx).rgb
+          + content.eval(fragCoord + dy).rgb + content.eval(fragCoord - dy).rgb) * 0.025;
+
+    // saturate(saturation) then brightness(darken), same matrix as the tool.
+    float luma = dot(acc, float3(0.213, 0.715, 0.072));
+    float3 color = mix(float3(luma), acc, saturation) * darken;
+
+    float fromTop = clamp((fragCoord.y - rect.y) / max(rect.w - rect.y, 1.0), 0.0, 1.0);
+    // Vertical white veil, top -> bottom.
+    color = mix(color, float3(1.0), mix(veilTop, veilBot, fromTop));
+
+    // Inner stroke: brighter at the top, fading to 22% at the bottom.
+    float inner = max(-d, 0.0);
+    float rimMask = 1.0 - smoothstep(0.0, max(rimWidth, 1.0), inner);
+    color = mix(color, float3(1.0), rim * mix(1.0, 0.22, fromTop) * rimMask);
+
+    // Top highlight strip: 2.6% of the dock height, like the tool's specular bar.
+    float specHeight = max((rect.w - rect.y) * 0.026, 1.0);
+    float specMask = clamp(1.0 - (fragCoord.y - rect.y) / specHeight, 0.0, 1.0);
+    color = mix(color, float3(1.0), spec * specMask);
+
+    return half4(color * mask + base.rgb * (1.0 - mask), max(mask, base.a));
 }
 """
 
-/** The numbers FlClash's glass is fitted with, in dp where a length. */
+/** 玻璃 Dock 的默认参数，与「玻璃 Dock」工具里 DockParams 的默认值一致（1280 宽基准）。 */
 object PrismGlassStyle {
-    val refraction = 14.dp
-    val bevel = 14.dp
-    const val blurAmount = 1.6f
-    const val saturation = 1.8f
-    const val rim = 0.32f
-    const val hairline = 0.30f
+    const val blur = 10f
+    const val veilTop = 0.035f
+    const val veilBot = 0.020f
+    const val darken = 0.98f
+    const val saturation = 1.24f
+    const val rim = 0.18f
+    const val spec = 0.30f
+    const val shadow = 0.45f
 
+    /** 不支持背景采样的玻璃面（朗读条等）沿用的半透明 surface 色。 */
     fun tintOf(colors: PrismColors): Color =
         if (colors.dark) colors.surface.copy(alpha = 0.52f) else colors.surfaceBright.copy(alpha = 0.34f)
 }
@@ -108,9 +141,9 @@ val isGlassSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /**
- * A glass surface without refraction: tint, a 1 dp rim and a sheen. Use it where the
- * backdrop is not something the host can hand over as a layer (a dialog), or below
- * API 33. It reads as glass over busy content, it just does not bend it.
+ * A glass surface without backdrop sampling: tint, a 1 dp rim and a sheen. Use it where
+ * the backdrop is not something the host can hand over as a layer (a dialog), or below
+ * API 33. It reads as glass over busy content, it just does not blur it.
  */
 @Composable
 fun PrismGlassSurface(
@@ -137,12 +170,13 @@ fun PrismGlassSurface(
 /**
  * A page with a liquid-glass [dock] floating over it.
  *
- * The page is drawn into a layer the shader reads, so what sits under the dock bends
- * and blurs at its rim; the dock's own glyphs and labels are drawn *after* that layer,
- * so they stay crisp. The dock's rect is measured, not guessed.
+ * The page is drawn into a layer the shader reads, so what sits under the dock blurs,
+ * saturates, and gets the Glass Dock tool's default veil/rim/highlight/shadow; the
+ * dock's own glyphs and labels are drawn *after* that layer, so they stay crisp. The
+ * dock's capsule rect is measured, not guessed.
  *
- * Below API 33 this degrades to [PrismGlassSurface]: the dock is still tinted glass, the
- * page behind it just is not refracted.
+ * Below API 33 this degrades to a tinted glass dock: the dock is still veiled and
+ * rimmed, the page behind it just is not blurred.
  */
 @Composable
 fun PrismGlassDockHost(
@@ -150,67 +184,116 @@ fun PrismGlassDockHost(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** 透镜位置（以「第几页」为单位）；用 lambda 传入，把读取分页偏移的重组限制在 Dock 自己。 */
+    lensProgress: (() -> Float)? = null,
+    /** 手指是否正拖在分页上，透传给 [PrismDock]。 */
+    dragging: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colors = LocalPrismColors.current
     var layerOrigin by remember { mutableStateOf(Offset.Zero) }
+    var layerWidth by remember { mutableFloatStateOf(0f) }
     var dockRect by remember { mutableStateOf<RectF?>(null) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
     val shader = remember { if (isGlassSupported) RuntimeShader(GLASS_AGSL) else null }
-    val effect = remember { mutableStateOf<android.graphics.RenderEffect?>(null) }
 
-    SideEffect {
-        val s = shader ?: return@SideEffect
-        val rect = dockRect ?: return@SideEffect
+    // 每次 dockRect / 尺寸 / 密度变化时重设 uniform 并新建 effect；只改 uniform
+    // 不换 effect 的话 graphicsLayer 不会重新记录绘制。
+    val effect = remember(shader, dockRect, layerWidth, density) {
+        val s = shader ?: return@remember null
+        val rect = dockRect ?: return@remember null
+        if (layerWidth <= 0f) return@remember null
+        val k = layerWidth / 1280f
+        val rimWidthPx = with(density) { 1.5.dp.toPx() }
         s.setFloatUniform("rect", rect.left, rect.top, rect.right, rect.bottom)
         s.setFloatUniform("radius", rect.height() / 2f)
-        s.setFloatUniform("refraction", with(density) { PrismGlassStyle.refraction.toPx() })
-        s.setFloatUniform("bevel", with(density) { PrismGlassStyle.bevel.toPx() })
-        s.setFloatUniform("blurAmount", PrismGlassStyle.blurAmount)
-        val tint = PrismGlassStyle.tintOf(colors)
+        // 13-tap 核的等效 sigma≈0.37·r，乘 2.8 对齐工具里 1/4 缩放盒式模糊两遍的强度。
         s.setFloatUniform(
-            "tint",
-            tint.red,
-            tint.green,
-            tint.blue,
-            tint.alpha,
+            "blurRadius",
+            (k * PrismGlassStyle.blur * 2.8f).coerceAtLeast(1f),
         )
+        s.setFloatUniform("veilTop", PrismGlassStyle.veilTop)
+        s.setFloatUniform("veilBot", PrismGlassStyle.veilBot)
+        s.setFloatUniform("darken", PrismGlassStyle.darken)
         s.setFloatUniform("saturation", PrismGlassStyle.saturation)
         s.setFloatUniform("rim", PrismGlassStyle.rim)
-        s.setFloatUniform("hairline", PrismGlassStyle.hairline)
-        effect.value = RenderEffect.createRuntimeShaderEffect(s, "content")
+        s.setFloatUniform("rimWidth", rimWidthPx)
+        s.setFloatUniform("spec", PrismGlassStyle.spec)
+        s.setFloatUniform("shadow", PrismGlassStyle.shadow)
+        s.setFloatUniform("shadowBlur", (k * 26f).coerceAtLeast(1f))
+        RenderEffect.createRuntimeShaderEffect(s, "content")
+    }
+
+    val shaderActive = shader != null
+    val onDockBounds: ((LayoutCoordinates) -> Unit)? = if (!shaderActive) {
+        null
+    } else {
+        { coords ->
+            val root = coords.positionInRoot()
+            val left = root.x - layerOrigin.x
+            val top = root.y - layerOrigin.y
+            val right = left + coords.size.width
+            val bottom = top + coords.size.height
+            val prev = dockRect
+            if (prev == null || prev.left != left || prev.top != top || prev.right != right || prev.bottom != bottom) {
+                dockRect = RectF(left, top, right, bottom)
+            }
+        }
     }
 
     Box(modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { layerOrigin = it.positionInRoot() }
+                .onGloballyPositioned {
+                    layerOrigin = it.positionInRoot()
+                    layerWidth = it.size.width.toFloat()
+                }
                 .graphicsLayer {
-                    val e = effect.value
-                    if (e != null) renderEffect = e.asComposeRenderEffect()
+                    if (effect != null) {
+                        renderEffect = effect.asComposeRenderEffect()
+                    }
                 },
         ) {
             content()
         }
-        PrismDock(
+        GlassDockLayer(
             items = items,
             selected = selected,
             onSelect = onSelect,
-            glass = true,
-            transparent = false,
+            lensProgress = lensProgress,
+            dragging = dragging,
+            transparent = shaderActive,
+            onDockBounds = onDockBounds,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .onGloballyPositioned { coords ->
-                    val root = coords.positionInRoot()
-                    dockRect = RectF(
-                        root.x - layerOrigin.x,
-                        root.y - layerOrigin.y,
-                        root.x - layerOrigin.x + coords.size.width,
-                        root.y - layerOrigin.y + coords.size.height,
-                    )
-                },
+                .windowInsetsPadding(WindowInsets.navigationBars),
         )
     }
+}
+
+/**
+ * 单独一层读取分页进度：拖动分页时只重组这一小段 Dock，不带着整个分页树逐帧重组。
+ */
+@Composable
+private fun GlassDockLayer(
+    items: List<PrismDockItem>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    lensProgress: (() -> Float)?,
+    dragging: Boolean,
+    transparent: Boolean,
+    onDockBounds: ((LayoutCoordinates) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    PrismDock(
+        items = items,
+        selected = selected,
+        onSelect = onSelect,
+        glass = true,
+        transparent = transparent,
+        lensProgress = lensProgress,
+        dragging = dragging,
+        onDockBounds = onDockBounds,
+        modifier = modifier,
+    )
 }

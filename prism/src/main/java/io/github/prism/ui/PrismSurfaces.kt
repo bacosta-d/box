@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -129,9 +130,11 @@ fun PrismDock(
      * 分页容器拖动时传 `currentPage + currentPageOffsetFraction`，透镜就跟着手指走；
      * 不传则只按 [selected] 弹。
      */
-    lensProgress: Float? = null,
+    lensProgress: (() -> Float)? = null,
     /** 手指是否正拖在分页上：true 时透镜用紧弹簧贴住 [lensProgress]，松手接速度。 */
     dragging: Boolean = false,
+    /** 胶囊本体（不含外层留白）的布局位置回调，供液体玻璃宿主对齐模糊区域。 */
+    onDockBounds: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
     val fill = when {
@@ -155,6 +158,13 @@ fun PrismDock(
     ) {
     BoxWithConstraints(
         Modifier
+            .then(
+                if (onDockBounds != null) {
+                    Modifier.onGloballyPositioned(onDockBounds)
+                } else {
+                    Modifier
+                },
+            )
             .widthIn(max = barWidth)
             .height(PrismMetrics.dockHeight)
             .clip(CircleShape)
@@ -181,10 +191,11 @@ fun PrismDock(
         // 松手带末速度进果冻弹簧落点；减弱动态效果时直接到位。
         val reduceMotion = prismReduceMotion()
         val lens = remember { DockLensState(selected.toFloat()) }
+        val progress = lensProgress?.invoke()
         lens.feed(
-            raw = lensProgress ?: selected.toFloat(),
+            raw = progress ?: selected.toFloat(),
             target = selected.toFloat(),
-            tracking = dragging && lensProgress != null,
+            tracking = dragging && progress != null,
             reduceMotion = reduceMotion,
         )
         LaunchedEffect(lens) { lens.run() }

@@ -57,6 +57,7 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
+import io.github.prism.ui.PrismGlassDockHost
 import io.github.prism.ui.PrismMotion
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismColorStyle
@@ -396,7 +397,7 @@ fun BoxApp() {
             ) { r ->
             when (r) {
                 Route.Tabs -> {
-                    Box(Modifier.fillMaxSize()) {
+                    val tabsContent: @Composable () -> Unit = {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize(),
@@ -501,16 +502,35 @@ fun BoxApp() {
                             )
                         }
                         }
-                        TabsDock(
-                            pagerState = pagerState,
+                    }
+                    if (glassDock) {
+                        // 玻璃 Dock：用「玻璃 Dock」工具的默认参数（模糊 / 饱和 / 明暗 /
+                        // 白色蒙版 / 内描边 / 顶部高光）对底栏背后的内容做液体玻璃处理。
+                        PrismGlassDockHost(
+                            items = dockItems,
                             selected = tab,
                             onSelect = { tab = it },
-                            glass = glassDock,
+                            modifier = Modifier.fillMaxSize(),
+                            lensProgress = {
+                                pagerState.currentPage + pagerState.currentPageOffsetFraction
+                            },
                             dragging = dockDragging,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars),
-                        )
+                        ) {
+                            tabsContent()
+                        }
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            tabsContent()
+                            TabsDock(
+                                pagerState = pagerState,
+                                selected = tab,
+                                onSelect = { tab = it },
+                                dragging = dockDragging,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.navigationBars),
+                            )
+                        }
                     }
                 }
 
@@ -842,18 +862,16 @@ private fun TabsDock(
     pagerState: androidx.compose.foundation.pager.PagerState,
     selected: Int,
     onSelect: (Int) -> Unit,
-    glass: Boolean,
     dragging: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val lensProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
     PrismDock(
         items = dockItems,
         selected = selected,
         onSelect = onSelect,
-        glass = glass,
+        glass = false,
         dragging = dragging,
-        lensProgress = lensProgress,
+        lensProgress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
         modifier = modifier,
     )
 }
