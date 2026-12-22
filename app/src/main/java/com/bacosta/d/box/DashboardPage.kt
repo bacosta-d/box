@@ -545,8 +545,8 @@ private fun StatusCell(
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            // 状态值：body 17/22 Medium（mochi 强调数值）。
-            style = PrismType.Body,
+            // 状态值：subhead 15/20 Medium，和面板其它卡片数值同级。
+            style = PrismType.Subheadline,
             fontWeight = FontWeight.Medium,
             color = valueColor ?: colors.onSurface,
             maxLines = 1,
@@ -584,7 +584,7 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
                     device.rooted -> "未读取到 CPU 频率数据"
                     else -> "读取 CPU 频率需要 root，请在 KernelSU / Magisk 里授权本应用"
                 },
-                style = PrismType.Subheadline,
+                style = PrismType.Footnote,
                 color = colors.onSurfaceVariant,
             )
         } else {

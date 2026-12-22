@@ -95,8 +95,8 @@ internal fun RichDashboardCard(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = subtitle,
-                                // 卡片副标题：mochi 的 subhead 15/20。
-                                style = PrismType.Subheadline,
+                                // 卡片副标题：footnote 13/18，和面板其它卡片副标题统一。
+                                style = PrismType.Footnote,
                                 color = Color.White.copy(alpha = 0.78f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -215,8 +215,8 @@ internal fun RichStat(
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            // 统计值：body 17/22 Medium。
-            style = PrismType.Body.copy(fontWeight = FontWeight.Medium),
+            // 统计值：subhead 15/20 Medium，和状态卡数值同级。
+            style = PrismType.Subheadline.copy(fontWeight = FontWeight.Medium),
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

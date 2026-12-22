@@ -143,7 +143,7 @@ fun ParseCard(
             value = input,
             onValueChange = { input = it },
             placeholder = "粘贴 GitHub / 视频 / 云盘链接，回车解析",
-            textStyle = PrismType.Body,
+            textStyle = PrismType.Subheadline,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { parse() }),
             // 底色跟随卡片本身：解析框与卡片融为一体，不再是一块更亮的独立输入框。

@@ -204,12 +204,12 @@ fun DashboardMusicCard(
                     Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // 歌名与歌手同一行：歌名半粗、歌手常规，靠字重区分（mochi 的 body 17/22）。
+                    // 歌名与歌手同一行：subhead 15/20，歌名 Medium、歌手常规，靠字重区分。
                     Text(
                         text = buildAnnotatedString {
                             withStyle(
                                 SpanStyle(
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
                                     color = colors.onSurface,
                                 ),
                             ) { append(title) }
@@ -225,7 +225,7 @@ fun DashboardMusicCard(
                                 }
                             }
                         },
-                        style = PrismType.Body,
+                        style = PrismType.Subheadline,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,

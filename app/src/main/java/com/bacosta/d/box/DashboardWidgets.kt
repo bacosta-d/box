@@ -307,7 +307,7 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = widget.title,
-                    style = PrismType.Headline,
+                    style = PrismType.Body,
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
