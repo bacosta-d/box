@@ -89,7 +89,8 @@ object AppUpdate {
             versionName = remoteName,
             sizeBytes = apk.optLong("size"),
             notes = release.optString("body"),
-            apkUrl = apk.optString("browser_download_url"),
+            // GitHub 直链在国内经常超时：和 GitHub 工具 / 商店一样改走加速镜像
+            apkUrl = GitHub.mirrored(apk.optString("browser_download_url")),
             releaseUrl = release.optString("html_url"),
         )
     }
@@ -98,7 +99,7 @@ object AppUpdate {
      * 把 APK 链接交给系统下载器（存到 公共下载/box/）。
      */
     fun openDownload(context: Context, apkUrl: String) {
-        SystemDownload.file(context, apkUrl, subDir = SystemDownload.Sub.UPDATE)
+        SystemDownload.file(context, GitHub.mirrored(apkUrl), subDir = SystemDownload.Sub.UPDATE)
     }
 
     /** 打开 release 页面。 */
