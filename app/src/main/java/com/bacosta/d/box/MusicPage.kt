@@ -380,7 +380,8 @@ fun MusicPage(onBack: () -> Unit) {
                     )
                 }
             }
-            if (view != MusicView.DISCOVER) {
+            // 播放器页右上角只保留「歌单与收藏」，不显示发现与搜索。
+            if (view != MusicView.PLAYER && view != MusicView.DISCOVER) {
                 PrismBarButton(onClick = { view = MusicView.DISCOVER }) {
                     Icon(
                         Icons.Rounded.Explore,
@@ -390,7 +391,7 @@ fun MusicPage(onBack: () -> Unit) {
                     )
                 }
             }
-            if (view != MusicView.SEARCH) {
+            if (view != MusicView.PLAYER && view != MusicView.SEARCH) {
                 PrismBarButton(onClick = { view = MusicView.SEARCH }) {
                     Icon(
                         Icons.Rounded.Search,
