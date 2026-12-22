@@ -674,8 +674,8 @@ private class SegmentedState(initial: Float) {
 
 /**
  * A switch the way iOS draws one: a 51 × 31 capsule and a 27 dp knob that slides,
- * not Material's 52 × 32 with a ring. Off is `onSurface` at 16%, on is the system
- * green (`colors.green`), never the accent.
+ * not Material's 52 × 32 with a ring. Off is `onSurface` at 16%, on is the theme's
+ * accent (`colors.primary`), following the current color style.
  *
  * 交互按 mochi-compose 的 MochiSwitch 重构：
  * - 点一下：旋钮带初速度滑向对侧，沿运动方向果冻拉伸，轨道颜色随位置连续插值；
@@ -715,8 +715,8 @@ fun PrismSwitch(
     val travelPx = with(density) { SwitchTravel.toPx() }
     // 关轨道：mochi 的 fill 色（浅色 onSurface 12% / 深色 24%）。
     val uncheckedTrack = colors.onSurface.copy(alpha = if (colors.dark) 0.24f else 0.12f)
-    // 开关的 on 轨道永远用 iOS 系统绿（mochi 同款），不跟强调色。
-    val checkedTrack = colors.green
+    // 开关的 on 轨道用主题强调色（跟随当前强调色预设，浅色/深色各自适配）。
+    val checkedTrack = colors.primary
 
     Box(
         modifier
