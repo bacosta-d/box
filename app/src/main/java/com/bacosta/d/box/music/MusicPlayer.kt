@@ -375,18 +375,12 @@ object MusicPlayer {
         playCurrent()
     }
 
-    /** 解析一首歌：有直链就只从缓存补歌词，没直链才联网解析（含换源兜底）。 */
-    private suspend fun resolveTrack(track: MusicTrack): MusicTrack {
-        if (!track.audioUrl.isNullOrBlank()) {
-            val cached = runCatching { MusicApi.cachedDetails(track) }.getOrNull()
-            return if (track.lrc.isNullOrBlank() && cached?.lrc != null) {
-                track.copy(lrc = cached.lrc)
-            } else {
-                track
-            }
-        }
-        return runCatching { MusicApi.ensureDetails(track) }.getOrDefault(track)
-    }
+    /**
+     * 解析一首歌：已有直链也要先探测，失效的（恢复队列里的旧链接 / 网易云 404 HTML / 酷我 410）
+     * 强制重解析并换源，避免把坏链接交给 ExoPlayer 报容器解析错误；直链有效时只补歌词。
+     */
+    private suspend fun resolveTrack(track: MusicTrack): MusicTrack =
+        runCatching { MusicApi.ensurePlayable(track) }.getOrDefault(track)
 
     private fun playCurrent() {
         val player = controller
@@ -450,7 +444,11 @@ object MusicPlayer {
                 val all = coroutineScope {
                     queue.mapIndexed { i, track ->
                         async {
-                            if (i == startAt) resolvedTarget else resolveTrack(track)
+                            when {
+                                i == startAt -> resolvedTarget
+                                !track.audioUrl.isNullOrBlank() && track.loaded -> track
+                                else -> resolveTrack(track)
+                            }
                         }
                     }.awaitAll()
                 }
@@ -478,9 +476,12 @@ object MusicPlayer {
             }
             _track.value = resolvedTarget
 
-            val allResolved = queue.all { !it.audioUrl.isNullOrBlank() }
+            // 恢复回来的曲目只带着旧直链（loaded=false），必须逐首探测过才算解析完成：
+            // 否则 allResolved 会把整队旧链接直接塞给播放器，失效的网易云 404 页到播时
+            // 才炸成 UnrecognizedInputFormatException。
+            val allResolved = queue.all { !it.audioUrl.isNullOrBlank() && it.loaded }
             if (allResolved) {
-                // 队列里每首都有直链（例如恢复上次播放或已经预取过）：整队一次提交
+                // 队列里每首都有已校验的可播直链（例如已经预取过）：整队一次提交
                 val idx = targetIndex.coerceIn(0, queue.lastIndex)
                 player.setMediaItems(queue.map { it.toMediaItem() }, idx, seekMs)
                 pendingSeekMs = 0L
@@ -508,9 +509,14 @@ object MusicPlayer {
 
             // 3) 后台解析其余曲目，补齐后再把队列无感插进播放器
             val snapshot = queue
-            val pending = snapshot.map { it.audioUrl.isNullOrBlank() }
+            val pending = snapshot.map { it.audioUrl.isNullOrBlank() || !it.loaded }
             val resolved = coroutineScope {
-                snapshot.map { track -> async { resolveTrack(track) } }.awaitAll()
+                snapshot.map { track ->
+                    async {
+                        // 已经校验过的曲目（例如刚解析好的当前曲）不用再探测一遍
+                        if (!track.audioUrl.isNullOrBlank() && track.loaded) track else resolveTrack(track)
+                    }
+                }.awaitAll()
             }
             if (generation != playGeneration) return@launch
             val merged = queue.mapIndexed { i, cur ->

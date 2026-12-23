@@ -403,6 +403,46 @@ object MusicApi {
         }
 
     /**
+     * 播放前确认曲目有可播直链。
+     *
+     * 恢复到队列里的曲目带着上次保存的旧直链，可能已经失效（例如网易云下架后
+     * 外链会 302 到 `/404` 并返回 HTML，ExoPlayer 会报
+     * `UnrecognizedInputFormatException` / `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED`）。
+     *
+     * - 已有直链且真实探测可播：直接复用，只从缓存补歌词；
+     * - 直链缺失或探测失效：强制走网络重解析（拿新签名），当前源不行自动换其它来源；
+     * - 仍拿不到可播直链：返回 `audioUrl = null`，让调用方跳过这首歌。
+     */
+    suspend fun ensurePlayable(track: MusicTrack): MusicTrack = withContext(Dispatchers.IO) {
+        if (!track.audioUrl.isNullOrBlank() && isPlayableUrl(track.audioUrl)) {
+            if (track.lrc.isNullOrBlank()) {
+                val cached = runCatching { cachedDetails(track) }.getOrNull()
+                return@withContext if (cached?.lrc != null) {
+                    track.copy(lrc = cached.lrc, loaded = true)
+                } else {
+                    track.copy(loaded = true)
+                }
+            }
+            return@withContext track.copy(loaded = true)
+        }
+        val previous = runCatching { cachedDetails(track) }.getOrNull()
+        val resolved = runCatching {
+            ensureDetails(track.copy(audioUrl = null, loaded = false), force = true)
+        }.getOrNull()
+        if (resolved != null && !resolved.audioUrl.isNullOrBlank() &&
+            isPlayableUrl(resolved.audioUrl)
+        ) {
+            if (resolved.lrc.isNullOrBlank() && previous?.lrc != null) {
+                resolved.copy(lrc = previous.lrc)
+            } else {
+                resolved
+            }
+        } else {
+            track.copy(audioUrl = null, loaded = false)
+        }
+    }
+
+    /**
      * 只读本地详情缓存，不联网。
      *
      * 恢复上次播放的队列时用：曲目已经带着上次的直链，缺的是歌词；

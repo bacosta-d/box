@@ -12,8 +12,8 @@ import org.json.JSONObject
 /**
  * 上次播放的持久化快照（音乐与播客共用一份，只记当时占用播放器的那一方）。
  *
- * 只存「能重建队列」的持久字段：音乐存 audioUrl（直链会过期，但恢复后先直接用，
- * 报错再强制重解析，省掉每次开工具都联网一遍），不存 lrc（体积大且会重解析）；
+ * 只存「能重建队列」的持久字段：音乐存 audioUrl（直链会过期，恢复后开播前会先探测，
+ * 有效就直接复用，失效再强制重解析 / 换源），不存 lrc（体积大且会重解析）；
  * 播客存 enclosure 直链（稳定）与所属订阅 origin（回写续播位置用）。
  * 恢复时停在暂停态、定位到上次的进度，由用户点一下才播。
  */
@@ -88,8 +88,8 @@ object PlaybackMemory {
                                 .put("keyword", t.keyword)
                                 .put("index", t.index)
                                 // 直链会过期，但刚升级重开时往往还能用；
-                                // 存下来让恢复后的队列直接开播，不用再联网解析一遍。
-                                // 真过期时播放器报错，MusicPlayer 会强制重解析换新签名。
+                                // 存下来让恢复后的队列复用，开播前会逐首探测：
+                                // 有效直接用，失效由 MusicPlayer 强制重解析 / 换源。
                                 .put("audioUrl", t.audioUrl.orEmpty())
                                 .put("quality", t.quality.orEmpty())
                                 .put("pageUrl", t.pageUrl.orEmpty())
@@ -155,8 +155,9 @@ object PlaybackMemory {
                         keyword = o.optString("keyword", ""),
                         index = o.optInt("index", 0),
                         audioUrl = audioUrl,
-                        // 有直链就当作已解析，恢复后可以直接播放
-                        loaded = audioUrl != null,
+                        // 旧直链可能已失效（网易云下架变 404 HTML 等），恢复后不能当作已校验：
+                        // 开播时 ensurePlayable 会先探测，失效就强制重解析 / 换源。
+                        loaded = false,
                         quality = o.optString("quality", "").ifBlank { null },
                         pageUrl = o.optString("pageUrl", "").ifBlank { null },
                         badge = o.optString("badge", "").ifBlank { null },
