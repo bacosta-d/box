@@ -1,12 +1,22 @@
 package com.bacosta.d.box.index
 
+import com.bacosta.d.box.core.BoxAgents
+import com.bacosta.d.box.core.BoxHttp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+
 /**
  * 网络资源索引的静态条目。
  *
  * 分类数据来自 liufuyou/read、Lin-arm/GKD_subscription、Adpro-Team/GKD_THS_List、
- * skxingyu/lx_music-、zhiyuan1i/adblock_list、217heidai/adblockfilters 和
- * zerahchu/rsslist 的公开页面；只收录入口、订阅地址与说明，
+ * skxingyu/lx_music-、pdone/lx-music-source、zhiyuan1i/adblock_list、
+ * 217heidai/adblockfilters 和 zerahchu/rsslist 的公开页面；只收录入口、订阅地址与说明，
  * 不内置规则 / 音源。
+ *
+ * 洛雪在线音源的「可用」状态来自 pdone 仓库的健康检查文件，进页时由 [refreshLxHealth]
+ * 拉取最新结果覆盖静态标注（拉不到就沿用静态值）。
  * 这些资源可能执行 JS 或请求第三方接口，使用前请只选择可信来源。
  */
 
@@ -41,6 +51,15 @@ data class IndexEntry(
     val isImportable: Boolean get() = importUrls.isNotEmpty()
     val openUrl: String get() = pageUrl ?: url
 }
+
+private const val LX_REPO_PAGE = "https://github.com/pdone/lx-music-source"
+private const val LX_REPO_RAW = "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/"
+
+private const val LX_ONLINE_WARNING = "在线源可能随上游失效；索引会尽量显示最新健康状态，优先选择标「可用」的。"
+
+/** pdone 仓库的健康检查结果：sources 里是 音源名 → 可用 / 异常 / 失效。 */
+private const val LX_HEALTH_URL =
+    "https://raw.githubusercontent.com/pdone/lx-music-source/health-status/health-state.json"
 
 object ResourceIndex {
     val entries: List<IndexEntry> = listOf(
@@ -242,52 +261,192 @@ object ResourceIndex {
             download = true,
         ),
         IndexEntry(
-            id = "lx-huibq",
+            id = "lx-qingliang",
             category = IndexCategory.LX_SOURCES,
-            title = "Huibq 在线音源",
-            summary = "Huibq/keep-alive 的 LX Music 音源；在 LX Music 音源导入里选择在线导入并粘贴地址。",
-            url = "https://ghproxy.net/raw.githubusercontent.com/pdone/lx-music-source/main/huibq/latest.js",
-            pageUrl = "https://github.com/pdone/lx-music-source",
+            title = "清凉音源 · QingLiang",
+            summary = "pdone/lx-music-source 的单文件在线音源；在 LX Music 的音源导入里选在线导入并粘贴地址。",
+            url = LX_REPO_RAW + "qingliang/latest.js",
+            pageUrl = LX_REPO_PAGE,
             count = "在线源",
+            size = "26 KB",
             badge = "音源",
             copyPrimary = true,
-            warning = "在线源可能随上游失效；优先尝试本地整合包。",
+            warning = LX_ONLINE_WARNING,
         ),
         IndexEntry(
             id = "lx-changqing",
             category = IndexCategory.LX_SOURCES,
-            title = "长青 SVIP 音源",
-            summary = "长青 SVIP 在线音源，经 ghproxy 加速；适合直接在线导入 LX Music。",
-            url = "https://ghproxy.net/raw.githubusercontent.com/pdone/lx-music-source/main/changqing/latest.js",
-            pageUrl = "https://github.com/pdone/lx-music-source",
+            title = "长青 SVIP 音源 · ChangQing",
+            summary = "长青 SVIP 在线音源，覆盖 QQ / 网易云 / 酷我 / 酷狗等平台；直接在线导入 LX Music。",
+            url = LX_REPO_RAW + "changqing/latest.js",
+            pageUrl = LX_REPO_PAGE,
             count = "在线源",
+            size = "27 KB",
             badge = "音源",
             copyPrimary = true,
-            warning = "在线源可能随上游失效；优先尝试本地整合包。",
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-doubao",
+            category = IndexCategory.LX_SOURCES,
+            title = "豆包音源 · DouBao",
+            summary = "体积较大的在线音源，内置网易云官方、GD Studio 等多个接口，覆盖面广。",
+            url = LX_REPO_RAW + "doubao/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "60 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-suyin",
+            category = IndexCategory.LX_SOURCES,
+            title = "溯音音源 · SuYin",
+            summary = "溯音在线音源，包含 QQ、网易云、酷我音乐三个接口。",
+            url = LX_REPO_RAW + "suyin/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "17 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
         ),
         IndexEntry(
             id = "lx-huanyin",
             category = IndexCategory.LX_SOURCES,
-            title = "幻音音源",
-            summary = "幻音在线音源，当前地址可用；在 LX Music 的在线导入里粘贴地址。",
-            url = "https://ghproxy.net/raw.githubusercontent.com/pdone/lx-music-source/main/huanyin/latest.js",
-            pageUrl = "https://github.com/pdone/lx-music-source",
+            title = "幻音音源 · HuanYin",
+            summary = "幻音在线音源，体积小、加载快；在 LX Music 的在线导入里粘贴地址。",
+            url = LX_REPO_RAW + "huanyin/latest.js",
+            pageUrl = LX_REPO_PAGE,
             count = "在线源",
+            size = "7 KB",
             badge = "音源",
             copyPrimary = true,
-            warning = "在线源可能随上游失效；优先尝试本地整合包。",
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-helloworld",
+            category = IndexCategory.LX_SOURCES,
+            title = "HelloWorld 音源",
+            summary = "按平台拆成酷我、酷狗、QQ 等多个接口的在线音源，适合只想要某一平台的场景。",
+            url = LX_REPO_RAW + "helloworld/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "21 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
         ),
         IndexEntry(
             id = "lx-xinghai",
             category = IndexCategory.LX_SOURCES,
-            title = "星海音乐源",
-            summary = "星海音乐源在线地址，当前可用；导入后按需在 LX Music 里启用。",
-            url = "https://ghproxy.net/raw.githubusercontent.com/pdone/lx-music-source/main/xinghai/latest.js",
-            pageUrl = "https://github.com/pdone/lx-music-source",
+            title = "星海音乐源 · XingHai",
+            summary = "星海音乐源在线地址；导入后按需在 LX Music 里启用。",
+            url = LX_REPO_RAW + "xinghai/latest.js",
+            pageUrl = LX_REPO_PAGE,
             count = "在线源",
+            size = "25 KB",
             badge = "音源",
             copyPrimary = true,
-            warning = "在线源可能随上游失效；优先尝试本地整合包。",
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-qdy",
+            category = IndexCategory.LX_SOURCES,
+            title = "QDY 音源",
+            summary = "以星海主 / 备与溯音为主的聚合在线音源，QQ 接口较多。",
+            url = LX_REPO_RAW + "qdy/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "30 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-fish",
+            category = IndexCategory.LX_SOURCES,
+            title = "Fish 音源",
+            summary = "接口最多的在线音源，但单文件约 600 KB，在线导入和首次加载都偏慢。",
+            url = LX_REPO_RAW + "fish/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "600 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = "文件较大，导入与解析都慢；网络差时建议改用体积小的音源。",
+        ),
+        IndexEntry(
+            id = "lx-hyw",
+            category = IndexCategory.LX_SOURCES,
+            title = "HYW 音源",
+            summary = "HYW 在线音源，带版本号与更新检查。",
+            url = LX_REPO_RAW + "hyw/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "24 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-jiexiang",
+            category = IndexCategory.LX_SOURCES,
+            title = "解响音源 · JieXiang",
+            summary = "解响在线音源，提供单 / 双 songmid、空 uin 等 QQ 接口变体。",
+            url = LX_REPO_RAW + "jiexiang/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "83 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-xinglan",
+            category = IndexCategory.LX_SOURCES,
+            title = "星岚音源 · XingLan",
+            summary = "聚合落月 QQ、云记 QQ、HYWmusic 等多个 QQ 接口的在线音源，文件较大。",
+            url = LX_REPO_RAW + "xinglan/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "74 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = LX_ONLINE_WARNING,
+        ),
+        IndexEntry(
+            id = "lx-yuningxi",
+            category = IndexCategory.LX_SOURCES,
+            title = "雨凝溪音源 · YuNingXi",
+            summary = "大体积聚合音源，接口多；在线导入和加载都偏慢。",
+            url = LX_REPO_RAW + "yuningxi/latest.js",
+            pageUrl = LX_REPO_PAGE,
+            count = "在线源",
+            size = "140 KB",
+            badge = "音源",
+            copyPrimary = true,
+            warning = "文件较大，加载偏慢；网络差时建议改用体积小的音源。",
+        ),
+        IndexEntry(
+            id = "lx-site",
+            category = IndexCategory.LX_SOURCES,
+            title = "洛雪音源站 · lx-ms",
+            summary = "pdone/lx-music-source 的网页版，按「本站链接」在线导入；站点托管在 Cloudflare Pages 等三处。",
+            url = "https://lx-ms.pages.dev",
+            pageUrl = "https://lx-ms.vercel.app",
+            count = "在线站",
+            badge = "站点",
+            warning = "页面上的本站链接随仓库更新；打不开时换 vercel / netlify 镜像。",
+        ),
+        IndexEntry(
+            id = "lx-pdone-repo",
+            category = IndexCategory.LX_SOURCES,
+            title = "洛雪音源仓库 · pdone",
+            summary = "上面所有在线音源的来源仓库，含原始 GitHub 地址、加速地址与更新说明。",
+            url = LX_REPO_PAGE,
+            badge = "来源",
         ),
         IndexEntry(
             id = "lx-repo",
@@ -513,4 +672,103 @@ object ResourceIndex {
     ) + FeedIndex.entries
 
     val categories: List<IndexCategory> = IndexCategory.entries
+
+    /**
+     * 当前列表：静态条目 + 在线音源的健康状态。
+     *
+     * 洛雪在线音源的条目地址统一是 [LX_REPO_RAW] + `音源名/latest.js`，
+     * 从地址就能取回音源名去查 [health]；健康检查里出现、静态条目还没收录的音源
+     * 会补一条合成条目，badge 直接显示 可用 / 异常 / 失效。
+     */
+    @Volatile
+    var current: List<IndexEntry> = applyHealth(entries)
+        private set
+
+    /** 最近一次成功拉取健康检查的时间说明；没拉到就是 null。 */
+    @Volatile
+    var healthNote: String? = null
+        private set
+
+    /**
+     * 拉取 pdone 仓库的在线音源健康检查结果（每次进页调一次）。
+     *
+     * 失败静默返回 false，[current] 保持上一次的结果，绝不因为网络问题把列表清空。
+     */
+    suspend fun refreshLxHealth(): Boolean = withContext(Dispatchers.IO) {
+        val text = runCatching {
+            val request = Request.Builder()
+                .url(LX_HEALTH_URL)
+                .header("User-Agent", BoxAgents.CHROME_DESKTOP)
+                .build()
+            BoxHttp.withTimeouts(connectMs = 8_000, readMs = 8_000).newCall(request)
+                .execute().use { response ->
+                    if (!response.isSuccessful) return@use ""
+                    response.body?.string().orEmpty()
+                }
+        }.getOrDefault("")
+        if (text.isBlank()) return@withContext false
+        val root = runCatching { JSONObject(text) }.getOrNull() ?: return@withContext false
+        val sources = root.optJSONObject("sources") ?: return@withContext false
+        val map = mutableMapOf<String, String>()
+        val keys = sources.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val status = sources.optString(key)
+            if (status.isNotBlank()) map[key] = status
+        }
+        if (map.isEmpty()) return@withContext false
+        val extra = (map.keys - entries.mapNotNull { it.lxSlug() }.toSet()).sorted().map { slug ->
+            IndexEntry(
+                id = "lx-health-$slug",
+                category = IndexCategory.LX_SOURCES,
+                title = "$slug 在线音源",
+                summary = "健康检查文件里新出现的音源（$slug），已自动加入索引；在 LX Music 的在线导入里粘贴地址。",
+                url = LX_REPO_RAW + "$slug/latest.js",
+                pageUrl = LX_REPO_PAGE,
+                count = "在线源",
+                badge = "音源",
+                copyPrimary = true,
+                warning = LX_ONLINE_WARNING,
+            )
+        }
+        current = applyHealth(entries + extra, map)
+        healthNote = root.optString("updated_at").takeIf { it.isNotBlank() }
+        true
+    }
+
+    /** 静态默认状态：以 pdone 仓库 2026-12-22 的健康检查为准，拉不到在线结果时用它。 */
+    private val LX_HEALTH_DEFAULT = mapOf(
+        "changqing" to "可用",
+        "doubao" to "可用",
+        "feichangdao" to "可用",
+        "fish" to "可用",
+        "flower" to "异常",
+        "grass" to "异常",
+        "helloworld" to "可用",
+        "huanyin" to "可用",
+        "huibq" to "失效",
+        "hyw" to "可用",
+        "jiexiang" to "可用",
+        "juhe" to "异常",
+        "qdy" to "可用",
+        "qingliang" to "可用",
+        "suyin" to "可用",
+        "xinghai" to "可用",
+        "xinglan" to "可用",
+        "yuningxi" to "可用",
+    )
+
+    private fun applyHealth(
+        base: List<IndexEntry>,
+        health: Map<String, String> = LX_HEALTH_DEFAULT,
+    ): List<IndexEntry> = base.map { entry ->
+        val slug = entry.lxSlug() ?: return@map entry
+        val status = health[slug] ?: return@map entry
+        entry.copy(badge = status, summary = "${entry.summary}（健康检查：$status）")
+    }
+
+    /** 在线音源条目的地址 → 音源名；不是本仓库的在线音源返回 null。 */
+    private fun IndexEntry.lxSlug(): String? =
+        url.removePrefix(LX_REPO_RAW).takeIf { it != url }
+            ?.substringBefore("/latest.js")?.takeIf { it.isNotBlank() }
 }

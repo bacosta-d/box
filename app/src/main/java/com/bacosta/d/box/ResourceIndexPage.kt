@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,7 +95,11 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
     var pendingImport by remember { mutableStateOf<IndexEntry?>(null) }
     var importing by remember { mutableStateOf<IndexEntry?>(null) }
 
-    val all = ResourceIndex.entries
+    // 列表跟着健康检查结果走：进页时后台拉一次在线音源状态，拉到就整体替换
+    var all by remember { mutableStateOf(ResourceIndex.current) }
+    LaunchedEffect(Unit) {
+        if (ResourceIndex.refreshLxHealth()) all = ResourceIndex.current
+    }
     val counts = remember(all) { all.groupingBy { it.category }.eachCount() }
     val categoryChips = remember(counts) {
         listOf("all" to all.size) + ResourceIndex.categories.map { it.key to (counts[it] ?: 0) }
@@ -419,6 +424,8 @@ private fun ResourceIndexDetail(
                             "复制任一地址，到 GKD 订阅界面的右下角 + 号粘贴导入。"
                         entry.category == IndexCategory.LX_SOURCES && entry.download ->
                             "复制地址到浏览器下载；解压后把 .js 文件导入 LX Music 的本地音源。"
+                        entry.category == IndexCategory.LX_SOURCES ->
+                            "复制地址，到 LX Music 的音源导入里选在线导入并粘贴；badge 是仓库健康检查的最新结果。"
                         entry.category == IndexCategory.ADBLOCK ->
                             "复制地址后到 AdGuard 等广告拦截器的订阅/规则导入处添加。"
                         entry.category == IndexCategory.FEED ->
