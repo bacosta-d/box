@@ -110,7 +110,7 @@ import kotlinx.coroutines.withContext
  * 这里把同一套功能搬进 box：
  *
  * - 默认页就是**发现页**（榜单 + 搜索），播放器 / 收藏 / 歌单是二级页；
- * - 搜索 / 详情走 [MusicApi]（四个平台并发 + 交错合并）；
+ * - 搜索 / 详情走 [MusicApi]（五个平台并发 + 交错合并）；
  * - 播放走 ExoPlayer + MediaSession（后台可播、通知栏可控）；
  * - 下载交给 box 自己的下载器（`SystemDownload`），落到公共下载目录；
  * - 界面按 box 的 prism 规范重写（上游是皮卡丘霓虹主题，这里不沿用）。
@@ -272,7 +272,7 @@ fun MusicPage(onBack: () -> Unit) {
     }
 
     /**
-     * 歌单解析：粘贴的分享链接 → 歌名 + 歌手 → 去四个来源搜 → 建成歌单。
+     * 歌单解析：粘贴的分享链接 → 歌名 + 歌手 → 去五个来源搜 → 建成歌单。
      *
      * 搜不到的歌直接跳过（用户要求不用完全匹配），最后在歌单页说明跳过了几首。
      */
@@ -356,7 +356,7 @@ fun MusicPage(onBack: () -> Unit) {
     val subtitle = when (view) {
         MusicView.PLAYER -> currentTrack?.let { "${it.displayTitle} · ${it.displayArtist}" }
             ?: "搜索、播放与下载"
-        MusicView.DISCOVER -> "网易云榜单 · 四平台搜索"
+        MusicView.DISCOVER -> "网易云榜单 · 五平台搜索"
         MusicView.SEARCH -> if (results.isEmpty()) "网易云、QQ、酷我、JOOX" else "${results.size} 首结果"
         MusicView.LIBRARY -> "${favorites.size} 首收藏 · ${playlists.size} 个歌单"
     }
@@ -478,7 +478,7 @@ fun MusicPage(onBack: () -> Unit) {
 
                     val errorText = error
                     if (searching) {
-                        item(key = "searching") { BoxLoadingHint("正在搜索四个平台…") }
+                        item(key = "searching") { BoxLoadingHint("正在搜索五个平台…") }
                     } else if (errorText != null) {
                         item(key = "error") {
                             PrismEmptyState(
@@ -936,7 +936,7 @@ fun MusicPage(onBack: () -> Unit) {
                     )
                     PrismSheetNote(
                         text = "支持网易云、QQ 音乐、汽水音乐。解析只取歌名与歌手，" +
-                            "再由本工具去四个来源匹配，搜不到的歌自动跳过。",
+                            "再由本工具去五个来源匹配，搜不到的歌自动跳过。",
                     )
                 }
             }
@@ -959,11 +959,11 @@ private data class ChartSection(
 )
 
 /**
- * 音乐发现页：默认是五个网易云榜单卡片，可切到搜索（四平台并发 + 两列封面网格）。
+ * 音乐发现页：默认是五个网易云榜单卡片，可切到搜索（五平台并发 + 两列封面网格）。
  *
  * - 榜单走网易云官方榜（[MusicApi.topChart]），五个榜并行拉取，每张卡片两列：
  *   每格是排名 + 封面 + 歌名/歌手，点哪首就从那首开始播整榜，榜单结果带本地缓存；
- * - 搜索走四平台并发（[MusicApi.search] / [MusicApi.searchMore]），按页追加去重；
+ * - 搜索走五平台并发（[MusicApi.search] / [MusicApi.searchMore]），按页追加去重；
  * - 点卡片 / 整批搜索结果直接播放，并回到播放器。
  */
 @Composable
@@ -1141,7 +1141,7 @@ private fun MusicDiscover(
             Text(
                 text = buildString {
                     append(if (loading) "读取中…" else "已显示 ${results.size} 首")
-                    append(" · 四平台搜索")
+                    append(" · 五平台搜索")
                 },
                 style = PrismType.Caption2,
                 color = colors.onSurfaceVariant,
@@ -1151,7 +1151,7 @@ private fun MusicDiscover(
 
         when {
             loading && results.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                BoxLoadingHint("正在搜索四个平台…")
+                BoxLoadingHint("正在搜索五个平台…")
             }
             results.isEmpty() && searched -> item(span = { GridItemSpan(maxLineSpan) }) {
                 PrismEmptyState(title = "没有结果", message = "换个榜单或关键词试试")

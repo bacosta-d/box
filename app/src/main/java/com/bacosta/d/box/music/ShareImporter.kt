@@ -8,12 +8,12 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
- * 把分享链接解析出的「歌名 + 歌手」逐首拿到四个来源里匹配。
+ * 把分享链接解析出的「歌名 + 歌手」逐首拿到五个来源里匹配。
  *
  * 用户的要求是**不用完全匹配**：能搜到就进歌单，搜不到就忽略。
  * 所以这里不做精确校验，只做三件保证可用性的事：
  *
- * 1. 四个来源并发搜，取第一个有结果的（优先级见 [SOURCE_ORDER]）；
+ * 1. 五个来源并发搜，取第一个有结果的（优先级见 [SOURCE_ORDER]）；
  * 2. 歌名归一化后要能对上——各平台标题会带 `(Live)` / `feat.` 之类后缀，
  *    完全对不上就说明搜到的是别的歌，宁可跳过（否则歌单里全是错的）；
  * 3. 并发度限到 [CONCURRENCY]：91 首 × 4 个来源 = 364 次请求，
@@ -21,12 +21,13 @@ import kotlinx.coroutines.withContext
  */
 object ShareImporter {
 
-    /** 匹配顺序：网易云与 QQ 曲库最全，酷我次之，JOOX 覆盖港台但大陆歌少。 */
+    /** 匹配顺序：网易云与 QQ 曲库最全，酷我次之，JOOX 覆盖港台但大陆歌少，汽水兜底。 */
     private val SOURCE_ORDER = listOf(
         MusicSource.NETEASE,
         MusicSource.QQ,
         MusicSource.KUWO,
         MusicSource.JOOX,
+        MusicSource.QISHUI,
     )
 
     private const val CONCURRENCY = 4
@@ -73,7 +74,7 @@ object ShareImporter {
         )
     }
 
-    /** 按优先级在四个来源里搜，返回第一首「歌名对得上」的；都搜不到返回 null。 */
+    /** 按优先级在五个来源里搜，返回第一首「歌名对得上」的；都搜不到返回 null。 */
     private suspend fun match(item: SharePlaylistParser.Item): MusicTrack? {
         val wanted = normalize(item.title)
         if (wanted.isBlank()) return null

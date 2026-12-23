@@ -7,12 +7,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
+import kotlin.random.Random
 
 /**
- * 四个平台的搜索与详情。
+ * 五个平台的搜索与详情。
  *
  * 接口与字段按 CharlesPikachu/musicsquare 的 index.html 搬过来，
  * 但有两处与上游不同，都是实测后改的：
@@ -29,6 +33,10 @@ import org.json.JSONObject
  *    并在候选里按 rid 匹配，匹配上才用（见 [kuwoDetails]）。
  * 3. **JOOX**：上游对每个候选直链先 HEAD 再 Range GET 探测可用性（11 个候选 × 2 次请求），
  *    慢且容易被 CDN 拒；这里直接按音质优先级取第一个可用的，不再逐个探测。
+ * 4. **汽水音乐**：公开车机搜索接口 `open.douyin.com/api/luna/v1/platform/search/`
+ *    （POST，带车机公共参数与 UA），详情走 `beta-luna.douyin.com/luna/h5/seo_track`，
+ *    直链在 `track_player.video_model` 的 `main_url`（audio/mp4），免登录可用。
+ *    歌词是 QRC 时间轴 `[开始,时长]<...>`，按 [qishuiLrc] 转成普通 LRC。
  */
 object MusicApi {
 
@@ -57,6 +65,7 @@ object MusicApi {
     private const val FALLBACK_TRIES = 3
 
     private val client = BoxHttp.withTimeouts(connectMs = 10_000, readMs = 20_000)
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     // 音质优先级：同样优先标准档，无损只作最后选择
     private val QQ_QUALITY = listOf(
@@ -139,7 +148,7 @@ object MusicApi {
     // ---------------------------------------------------------------- 搜索
 
     /**
-     * 并发搜四个来源，再按上游 getInterleavedSearchList 的方式交错合并
+     * 并发搜五个来源，再按上游 getInterleavedSearchList 的方式交错合并
      * （网易云、QQ、酷我、JOOX 各出一条轮着排），而不是把某个平台的结果全堆在前面。
      */
     suspend fun search(keyword: String, sources: Set<MusicSource>): List<MusicTrack> =
@@ -218,6 +227,7 @@ object MusicApi {
             MusicSource.QQ -> searchQQ(keyword, page)
             MusicSource.KUWO -> searchKuwo(keyword, page)
             MusicSource.JOOX -> searchJoox(keyword, page)
+            MusicSource.QISHUI -> searchQishui(keyword, page)
         }
 
     /**
@@ -344,6 +354,85 @@ object MusicApi {
         return all.drop(from).take(PAGE_SIZE)
     }
 
+    /**
+     * 汽水音乐搜索：车机公开接口，免登录。
+     *
+     * 必须保留路径末尾的 `/search/`（不是 `/search/track`），搜索类型放在 JSON body 的
+     * `search_type=track`；同时带上查询串里的车机公共参数与小程序 UA / x-luna-* 头，
+     * 否则会被重定向到开放平台 HTML 页。游标就是数字偏移量，指向下一批结果的起始条数。
+     */
+    private fun searchQishui(keyword: String, page: Int): List<MusicTrack> {
+        val offset = (page - 1).coerceAtLeast(0) * PAGE_SIZE
+        val query = listOf(
+            "aid" to "765213",
+            "app_id" to "765213",
+            "app_name" to "luna_music_car",
+            "version_code" to "101035",
+            "version_name" to "1.1.35",
+            "channel" to "byd",
+            "sdk_aid" to "753999",
+            "caller_name" to "luna_open_sdk",
+            "luna_sdk_version_code" to "101033",
+            "sdk_version_name" to "1.1.33",
+            "sdk_channel" to "byd",
+            "device_platform" to "android",
+            "_timestamp" to (System.currentTimeMillis() / 1000L).toString(),
+            "_nonce" to Random.nextInt(65536).toString(),
+        ).joinToString("&") { "${it.first}=${BoxFormat.urlEncode(it.second)}" }
+        val payload = JSONObject()
+            .put("common_params", JSONObject().put("user_id", ""))
+            .put("q", keyword)
+            .put("search_type", "track")
+            .put("cursor", offset.toString())
+            .put("search_method", "input")
+            .put("search_id", UUID.randomUUID().toString())
+            .put("from_search_id", "")
+            .put("search_scene", "main")
+            .put("scene_name", "search")
+        val body = postJson(
+            "https://open.douyin.com/api/luna/v1/platform/search/?$query",
+            payload.toString(),
+            mapOf(
+                "User-Agent" to "com.luna.music.car/1.1.33",
+                "x-luna-teen-mode" to "0",
+                "x-luna-is-background-req" to "0",
+                "x-luna-background-type" to "0",
+            ),
+        ) ?: return emptyList()
+        if (body.optInt("err_no", -1) != 0) return emptyList()
+        val groups = body.optJSONObject("data")?.optJSONArray("result_groups") ?: return emptyList()
+        val tracks = mutableListOf<MusicTrack>()
+        for (g in 0 until groups.length()) {
+            val items = groups.optJSONObject(g)?.optJSONArray("data") ?: continue
+            for (i in 0 until items.length()) {
+                val track = items.optJSONObject(i)?.optJSONObject("entity")
+                    ?.optJSONObject("track") ?: continue
+                val base = track.optJSONObject("base_info") ?: continue
+                val id = base.optString("id")
+                if (id.isBlank()) continue
+                val related = track.optJSONObject("related_info")
+                val links = related?.optJSONArray("artist_links")
+                val artist = (0 until (links?.length() ?: 0))
+                    .mapNotNull { k -> links?.optJSONObject(k)?.optString("name")?.takeIf { it.isNotBlank() } }
+                    .joinToString(" / ")
+                tracks += MusicTrack(
+                    uid = "qishui-$id",
+                    source = MusicSource.QISHUI,
+                    songId = id,
+                    title = base.optString("name"),
+                    artist = artist,
+                    album = related?.optJSONObject("album_link")?.optString("name").orEmpty(),
+                    // 封面 URL 需要签名（拼接地址实测 400），先留空
+                    cover = null,
+                    durationSec = base.optLong("duration_ms", 0L) / 1000L,
+                    keyword = keyword,
+                    index = offset + tracks.size + 1,
+                )
+            }
+        }
+        return tracks.take(PAGE_SIZE)
+    }
+
     // ---------------------------------------------------------------- 详情
 
     /**
@@ -382,6 +471,7 @@ object MusicApi {
                     MusicSource.KUWO -> kuwoDetails(track)
                     MusicSource.JOOX -> jooxDetails(track)
                     MusicSource.QQ -> qqDetails(track)
+                    MusicSource.QISHUI -> qishuiDetails(track)
                 }
             }.getOrDefault(track)
 
@@ -482,7 +572,7 @@ object MusicApi {
      *
      * 播放器报错时由 MusicPlayer 调用：每失败一次就把当前来源加进已失败集合，
      * 直到所有来源都试过仍没有可播直链，返回 null（调用方据此跳到下一首）。
-     * 顺序按可用性排：JOOX、酷我、网易云，最后才是已下线的 QQ。
+     * 顺序按可用性排：汽水、JOOX、酷我、网易云，最后才是已下线的 QQ。
      */
     suspend fun fallbackFromOtherSources(
         track: MusicTrack,
@@ -490,8 +580,13 @@ object MusicApi {
     ): MusicTrack? = withContext(Dispatchers.IO) {
         val keyword = "${track.title} ${track.artist}".trim().ifBlank { track.keyword }
         if (keyword.isBlank()) return@withContext null
-        val order = listOf(MusicSource.JOOX, MusicSource.KUWO, MusicSource.NETEASE, MusicSource.QQ)
-            .filter { it !in triedSources }
+        val order = listOf(
+            MusicSource.QISHUI,
+            MusicSource.JOOX,
+            MusicSource.KUWO,
+            MusicSource.NETEASE,
+            MusicSource.QQ,
+        ).filter { it !in triedSources }
         for (source in order) {
             val candidates = runCatching { search(keyword, setOf(source)) }.getOrDefault(emptyList())
             for (candidate in candidates.take(FALLBACK_TRIES)) {
@@ -502,6 +597,7 @@ object MusicApi {
                         MusicSource.KUWO -> kuwoDetails(candidate)
                         MusicSource.JOOX -> jooxDetails(candidate)
                         MusicSource.NETEASE -> neteaseDetails(candidate)
+                        MusicSource.QISHUI -> qishuiDetails(candidate)
                     }
                 }.getOrNull() ?: continue
                 if (isPlayableUrl(full.audioUrl)) return@withContext full
@@ -714,7 +810,105 @@ object MusicApi {
         )
     }
 
+    /**
+     * 汽水详情：公开 H5 元数据接口同时给出曲目信息、歌词与播放直链。
+     *
+     * `track_player.video_model` 是 JSON 字符串，里面 `video_list[0].main_url`
+     * 就是可播的 M4A 直链（失败时用 backup_url）。VIP / 受限曲目可能没有直链，
+     * 这里直接抛异常，让 [ensureDetails] 走换源兜底。
+     */
+    private fun qishuiDetails(track: MusicTrack): MusicTrack {
+        val data = getJson(
+            "https://beta-luna.douyin.com/luna/h5/seo_track?track_id=${BoxFormat.urlEncode(track.songId)}" +
+                "&device_platform=web",
+        ) ?: throw IllegalStateException("汽水详情接口无响应")
+        val info = data.optJSONObject("seo_track")?.optJSONObject("track")
+            ?: throw IllegalStateException("汽水详情接口缺少曲目信息")
+        val id = info.optString("id")
+        if (id.isNotBlank() && id != track.songId) throw IllegalStateException("汽水详情曲目 id 不匹配")
+        val videoModel = data.optJSONObject("track_player")?.optString("video_model").orEmpty()
+        val play = if (videoModel.isBlank()) {
+            null
+        } else {
+            runCatching {
+                JSONObject(videoModel).optJSONArray("video_list")?.optJSONObject(0)
+            }.getOrNull()
+        }
+        val audio = play?.optString("main_url").orEmpty().ifBlank {
+            play?.optString("backup_url").orEmpty()
+        }
+        if (audio.isBlank()) throw IllegalStateException("汽水没有可播直链")
+        val artists = info.optJSONArray("artists")
+        val artist = (0 until (artists?.length() ?: 0))
+            .mapNotNull { i -> artists?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() } }
+            .joinToString(" / ")
+        val rawLrc = data.optJSONObject("lyric")?.optString("content").orEmpty()
+        val durationMs = info.optLong("duration", 0L)
+        return track.copy(
+            title = info.optString("name").ifBlank { track.title },
+            artist = artist.ifBlank { track.artist },
+            album = info.optJSONObject("album")?.optString("name").orEmpty().ifBlank { track.album },
+            durationSec = if (durationMs > 0) durationMs / 1000L else track.durationSec,
+            audioUrl = audio,
+            lrc = qishuiLrc(rawLrc),
+            quality = "M4A",
+            loaded = true,
+        )
+    }
+
+    private val QISHUI_LINE = Regex("""^\[(\d+),(\d+)](.*)$""")
+    private val QISHUI_WORD = Regex("""<\d+,\d+(?:,\d+)?>""")
+    private val QISHUI_META = Regex("""^(作词|作曲|编曲|制作人|监制|混音|母带|录音|演唱|歌手|艺人)[:：]""")
+
+    /**
+     * 汽水歌词转换。
+     *
+     * 汽水返回 QRC 风格：`[开始毫秒,时长毫秒]<相对毫秒,时长,?>字...`；
+     * 这里去掉逐字标签合成整行，按普通 LRC `[mm:ss.SSS]` 输出，供现有 [parseLrc] 解析。
+     * 没有 QRC 行（已是 LRC 或纯文本）就原样返回。
+     */
+    private fun qishuiLrc(raw: String): String? {
+        if (raw.isBlank()) return null
+        val rows = mutableListOf<Pair<Long, String>>()
+        var timed = false
+        raw.lineSequence().forEach { line ->
+            val m = QISHUI_LINE.matchEntire(line.trim()) ?: return@forEach
+            timed = true
+            val startMs = m.groupValues[1].toLongOrNull() ?: return@forEach
+            val text = QISHUI_WORD.replace(m.groupValues[3], "").trim()
+            if (text.isBlank() || QISHUI_META.containsMatchIn(text)) return@forEach
+            rows += startMs to text
+        }
+        if (!timed) return raw.trim().takeIf { it.isNotBlank() }
+        if (rows.isEmpty()) return null
+        return rows.sortedBy { it.first }.joinToString("\n") { (ms, text) ->
+            val stamp = "%02d:%02d.%03d".format(
+                ms / 60000,
+                (ms % 60000) / 1000,
+                ms % 1000,
+            )
+            "[$stamp]$text"
+        }
+    }
+
     // ---------------------------------------------------------------- HTTP
+
+    private fun postJson(url: String, body: String, headers: Map<String, String>): JSONObject? {
+        val builder = Request.Builder()
+            .url(url)
+            .post(body.toRequestBody(jsonType))
+            .header("User-Agent", BoxAgents.CHROME_DESKTOP)
+            .header("Accept", "application/json, text/plain, */*")
+        headers.forEach { (key, value) -> builder.header(key, value) }
+        return runCatching {
+            client.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val text = response.body?.string().orEmpty()
+                if (text.isBlank() || !text.trimStart().startsWith("{")) return@use null
+                JSONObject(text)
+            }
+        }.getOrNull()
+    }
 
     private fun getText(url: String): String {
         val request = Request.Builder()

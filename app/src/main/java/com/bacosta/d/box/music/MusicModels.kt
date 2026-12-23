@@ -8,13 +8,15 @@ import androidx.media3.common.MediaMetadata
  *
  * 来源：CharlesPikachu/musicsquare（单页 Web 站）。上游把四个平台（网易云 / QQ /
  * 酷我 / JOOX）的搜索与详情都写在 index.html 里，这里按同样的接口与字段搬成 Kotlin，
+ * 另外补了免登录可播的汽水音乐（QISHUI）。
  * 播放与下载改走 box 自己的 ExoPlayer 与下载器。
  */
 enum class MusicSource(val id: String, val label: String) {
     NETEASE("netease", "网易云"),
     QQ("qq", "QQ 音乐"),
     KUWO("kuwo", "酷我"),
-    JOOX("joox", "JOOX");
+    JOOX("joox", "JOOX"),
+    QISHUI("qishui", "汽水音乐");
 
     companion object {
         fun of(id: String?): MusicSource? = entries.firstOrNull { it.id == id }
@@ -69,6 +71,10 @@ data class MusicTrack(
  */
 private fun audioMime(url: String?): String? {
     if (url.isNullOrBlank()) return null
+    val lower = url.lowercase()
+    // 汽水直链 /video/tos/.../?...&mime_type=audio_mp4 没有扩展名，靠 URL 标记 MIME
+    if (lower.contains("mime_type=audio_mp4") || lower.contains("mime_type=audio_m4a")) return "audio/mp4"
+    if (lower.contains("mime_type=audio_mp3")) return "audio/mpeg"
     val path = url.substringBefore('?').substringBefore('#').lowercase()
     return when {
         path.endsWith(".flac") -> "audio/flac"
