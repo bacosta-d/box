@@ -100,8 +100,6 @@ fun PrismCard(
     fill: Color? = null,
     /** 渐变卡片底色；设置后优先于 [fill]。 */
     brush: Brush? = null,
-    /** 高度由外部约束时让内层 Column 撑满（离屏渲染小部件用）。 */
-    fillHeight: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -119,7 +117,7 @@ fun PrismCard(
         onClick = onClick,
         onLongClick = onLongClick,
     ) {
-        Column((if (fillHeight) Modifier.fillMaxHeight() else Modifier).fillMaxWidth().padding(padding)) {
+        Column(Modifier.fillMaxWidth().padding(padding)) {
             CompositionLocalProvider(LocalPrismSurface provides level) { content() }
         }
     }

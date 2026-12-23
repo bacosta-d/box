@@ -120,20 +120,6 @@ class MainActivity : FragmentActivity() {
      */
     private fun handleMusicIntent(intent: Intent?) {
         if (intent?.action == ACTION_OPEN_MUSIC) pendingOpenMusic = true
-        handleWidgetIntent(intent)
-    }
-
-    /** 桌面小部件点击：记录要直达的工具名，交给 BoxApp 轮询消费。 */
-    private fun handleWidgetIntent(intent: Intent?) {
-        if (intent == null) return
-        val tool = intent.getStringExtra(com.bacosta.d.box.widget.HomeWidgetProvider.EXTRA_OPEN_TOOL)
-        if (tool != null) {
-            pendingOpenTool = tool
-            pendingOpenParse = intent.getBooleanExtra(
-                com.bacosta.d.box.widget.HomeWidgetProvider.EXTRA_OPEN_PARSE,
-                false,
-            )
-        }
     }
 
     /**
@@ -176,10 +162,6 @@ class MainActivity : FragmentActivity() {
 
         /** 媒体通知栏点回来的请求，由 BoxApp 消费后打开音乐/播客播放器页。 */
         var pendingOpenMusic: Boolean = false
-
-        /** 桌面小部件点击要打开的工具标题（空串表示打开面板页 / 解析卡）。 */
-        var pendingOpenTool: String? = null
-        var pendingOpenParse: Boolean = false
 
         /** 音乐与播客共用通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
         const val ACTION_OPEN_MUSIC = "com.bacosta.d.box.action.OPEN_MUSIC"
@@ -233,7 +215,6 @@ sealed interface Route {
     data object Battery : Route
     data object Privacy : Route
     data object Automation : Route
-    data object Widgets : Route
 }
 
 @Composable
@@ -277,32 +258,6 @@ fun BoxApp() {
                     MainActivity.pendingEditorUrl = null
                     tab = 2
                     route = Route.Tabs
-                }
-                MainActivity.pendingOpenTool?.let { wanted ->
-                    MainActivity.pendingOpenTool = null
-                    val parse = MainActivity.pendingOpenParse
-                    MainActivity.pendingOpenParse = false
-                    if (wanted.isNotBlank()) {
-                        // 从工具箱路由打开对应工具
-                        tab = 1
-                        route = Route.Tabs
-                        mainScrollWanted.value = wanted
-                    } else if (parse) {
-                        // 万能解析卡：切到下载中心，并把剪贴板里的链接预填进编辑器
-                        val clip = runCatching {
-                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                            cm?.primaryClip?.takeIf { it.itemCount > 0 }
-                                ?.getItemAt(0)?.coerceToText(context)?.toString()
-                        }.getOrNull()?.trim().orEmpty()
-                        if (clip.startsWith("http://") || clip.startsWith("https://")) {
-                            editorPrefill = clip
-                        }
-                        tab = 2
-                        route = Route.Tabs
-                    } else {
-                        tab = 0
-                        route = Route.Tabs
-                    }
                 }
                 if (MainActivity.pendingOpenMusic) {
                     MainActivity.pendingOpenMusic = false
@@ -412,14 +367,6 @@ fun BoxApp() {
         LaunchedEffect(pagerState) {
             snapshotFlow { pagerState.settledPage }.collectLatest { settled ->
                 if (switchingTab == 0 && tab != settled) tab = settled
-                // 回到面板页 / 切 tab 时顺手刷新桌面小部件，让状态与卡片数据保持同步
-                com.bacosta.d.box.widget.HomeWidgetStore.refreshAll(context)
-            }
-        }
-        // 从工具页返回面板页时也刷新一次
-        LaunchedEffect(route) {
-            if (route == Route.Tabs) {
-                com.bacosta.d.box.widget.HomeWidgetStore.refreshAll(context)
             }
         }
 
@@ -509,7 +456,6 @@ fun BoxApp() {
                             downloadChunkBytes = downloadChunkBytes,
                             onDownloadChunk = { downloadChunkBytes = it },
                             onOpenUpdateDownload = { openUpdateDownload(it) },
-                            onOpenWidgets = { route = Route.Widgets },
                         )
                     }
                     if (glassDock) {
@@ -541,11 +487,6 @@ fun BoxApp() {
                             )
                         }
                     }
-                }
-
-                Route.Widgets -> {
-                    BackHandler { route = Route.Tabs }
-                    WidgetPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.DefaultApps -> {
@@ -873,7 +814,6 @@ private fun TabsPagerBody(
     downloadChunkBytes: Long,
     onDownloadChunk: (Long) -> Unit,
     onOpenUpdateDownload: (String) -> Unit,
-    onOpenWidgets: () -> Unit,
 ) {
     HorizontalPager(
         state = pagerState,
@@ -950,7 +890,6 @@ private fun TabsPagerBody(
                         onOpenBattery = { onRoute(Route.Battery) },
                         onOpenPrivacy = { onRoute(Route.Privacy) },
                         onOpenAutomation = { onRoute(Route.Automation) },
-                        onOpenWidgets = onOpenWidgets,
                     )
                     2 -> DownloadsPage(
                         listState = downloadsScroll,

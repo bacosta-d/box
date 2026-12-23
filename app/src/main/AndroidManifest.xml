@@ -97,52 +97,6 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <!-- 桌面小部件：面板卡片（液态玻璃），支持自定义尺寸与内容 -->
-        <receiver
-            android:name=".widget.HomeWidgetProvider"
-            android:exported="true"
-            android:label="面板卡片">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="com.bacosta.d.box.widget.RENDER_DONE" />
-                <action android:name="com.bacosta.d.box.widget.OPEN" />
-                <action android:name="com.bacosta.d.box.widget.OPEN_TOOL" />
-                <action android:name="com.bacosta.d.box.widget.CONFIG" />
-                <action android:name="com.bacosta.d.box.widget.PREV" />
-                <action android:name="com.bacosta.d.box.widget.PLAY" />
-                <action android:name="com.bacosta.d.box.widget.NEXT" />
-                <action android:name="com.bacosta.d.box.widget.COPY" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/home_widget_info" />
-        </receiver>
-
-        <!-- 添加 / 编辑小部件配置页：启动器从桌面添加时调用 -->
-        <activity
-            android:name=".HomeWidgetConfigActivity"
-            android:exported="true"
-            android:label="桌面小部件"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Box"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <!-- 无悬浮窗权限时承载离屏渲染的透明 1px 宿主 -->
-        <activity
-            android:name=".widget.WidgetRenderHostActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
         <!-- 打开接收到的文件时用的 FileProvider -->
         <provider
             android:name="androidx.core.content.FileProvider"

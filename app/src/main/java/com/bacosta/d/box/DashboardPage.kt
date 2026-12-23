@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -96,7 +95,6 @@ fun DashboardPage(
     onOpenClipText: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenAutomation: () -> Unit = {},
-    onOpenWidgets: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
@@ -287,14 +285,6 @@ fun DashboardPage(
                 Icon(
                     if (editing) Icons.Rounded.Check else Icons.Rounded.DashboardCustomize,
                     contentDescription = if (editing) "完成" else "管理卡片",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            PrismBarButton(onClick = onOpenWidgets) {
-                Icon(
-                    Icons.Rounded.Widgets,
-                    contentDescription = "桌面小部件",
                     tint = colors.onSurface,
                     modifier = Modifier.size(22.dp),
                 )
