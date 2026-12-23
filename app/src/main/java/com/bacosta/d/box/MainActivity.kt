@@ -59,8 +59,8 @@ import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
 import io.github.prism.ui.PrismGlassDockHost
 import io.github.prism.ui.PrismMotion
-import io.github.prism.ui.prismCardLiftClip
-import io.github.prism.ui.prismCardLiftScrim
+import io.github.prism.ui.prismHorizontalPushClip
+import io.github.prism.ui.prismHorizontalPushScrim
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismPalettes
@@ -389,7 +389,7 @@ fun BoxApp() {
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     with(PrismMotion) {
-                        prismCardLift(
+                        prismHorizontalPush(
                             forward = depthOf(targetState) >= depthOf(initialState),
                             reduceMotion = reduceMotion,
                         )
@@ -398,8 +398,8 @@ fun BoxApp() {
                 label = "route",
             ) { r ->
             val scope = this
-            Box(Modifier.fillMaxSize().prismCardLiftScrim(scope)) {
-            Box(Modifier.fillMaxSize().prismCardLiftClip(scope)) {
+            Box(Modifier.fillMaxSize().prismHorizontalPushScrim(scope)) {
+            Box(Modifier.fillMaxSize().prismHorizontalPushClip(scope)) {
             when (r) {
                 Route.Tabs -> {
                     val tabsContent: @Composable () -> Unit = {

@@ -1,6 +1,7 @@
 package io.github.prism.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -8,6 +9,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +26,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,9 +39,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,7 +46,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,13 +60,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
@@ -351,29 +361,93 @@ fun PrismSheetSurface(
 /**
  * A modal sheet: iOS / mochi bottom sheet — 32dp top corners, floating grabber,
  * centered navigation title, grouped background and a dim-only scrim (30% light / 50% dark).
+ * 进出场走 mochi `MochiBottomPush`：整幅自底边上推，400ms 临界阻尼弹簧；
+ * 点抓条下滑可收起，返回键与点击遮罩同样先播退场再回调 [onDismissRequest]。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrismModalSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    /** iOS 面板直接按内容高度展开，不停在 Material 默认的半屏档。 */
+    /** 保留参数兼容；iOS 面板始终按内容高度展开，不停在半屏档。 */
     skipPartiallyExpanded: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalPrismColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        modifier = modifier,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = Color.Transparent,
-        scrimColor = colors.scrim,
-        tonalElevation = 0.dp,
-        dragHandle = null,
+    val reduceMotion = prismReduceMotion()
+    val dismissed by rememberUpdatedState(onDismissRequest)
+    val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
+    val dismiss = { visibleState.targetState = false }
+    LaunchedEffect(visibleState) {
+        snapshotFlow { visibleState.isIdle && !visibleState.currentState }
+            .first { it }
+        dismissed()
+    }
+    Dialog(
+        onDismissRequest = dismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+        ),
     ) {
-        PrismSheetSurface { content() }
+        Box(Modifier.fillMaxSize()) {
+            val scrimAlpha by animateFloatAsState(
+                targetValue = if (visibleState.currentState) 1f else 0f,
+                animationSpec = if (reduceMotion) tween(0) else tween(180, easing = PrismEasing.Out),
+                label = "sheetScrim",
+            )
+            if (scrimAlpha > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(colors.scrim.copy(alpha = colors.scrim.alpha * scrimAlpha))
+                        .clickable(interactionSource = null, indication = null, onClick = dismiss),
+                )
+            }
+            AnimatedVisibility(
+                visibleState = visibleState,
+                enter = prismBottomPushEnter(reduceMotion),
+                exit = prismBottomPushExit(reduceMotion),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Column(
+                        modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .prismSheetDragDismiss(onDismiss = dismiss),
+                    ) {
+                        PrismSheetSurface { content() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 只在顶部抓条区域响应下拉收起，不干扰面板内部的列表滚动。 */
+@Composable
+private fun Modifier.prismSheetDragDismiss(onDismiss: () -> Unit): Modifier {
+    val density = LocalDensity.current
+    val handleHeight = with(density) { 28.dp.toPx() }
+    val dismissDistance = with(density) { 80.dp.toPx() }
+    return this.pointerInput(onDismiss, handleHeight, dismissDistance) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.position.y > handleHeight) return@awaitEachGesture
+            var maxY = down.position.y
+            verticalDrag(down.id) { change ->
+                maxY = maxOf(maxY, change.position.y)
+                change.consume()
+            }
+            if (maxY - down.position.y > dismissDistance) onDismiss()
+        }
     }
 }
 

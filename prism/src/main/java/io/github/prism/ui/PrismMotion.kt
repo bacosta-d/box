@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -203,51 +205,124 @@ object PrismMotion {
         return (if (forward) liftEnter else recedeEnter) togetherWith
             (if (forward) recedeExit else liftExit)
     }
+
+    /**
+     * 页面切换的横向侧推（mochi `IosPush` / `MochiDepthPush`）：
+     * 新页自尾端全幅推入，底层页以 30% 视差反向退让并微缩到 0.95×、渐显圆角；
+     * 返回时对称恢复。圆角与压暗由 [Modifier.prismHorizontalPushClip] /
+     * [Modifier.prismHorizontalPushScrim] 同步动画。
+     */
+    fun <S> AnimatedContentTransitionScope<S>.prismHorizontalPush(
+        forward: Boolean,
+        reduceMotion: Boolean = false,
+    ): ContentTransform {
+        if (reduceMotion) {
+            return fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+        }
+        val slide: FiniteAnimationSpec<IntOffset> = prismSpring(400)
+        val scale: FiniteAnimationSpec<Float> = prismSpring(400)
+        val pushEnter = slideInHorizontally(slide) { full -> full } +
+            fadeIn(PrismMotionTokens.Fade)
+        val pushExit = slideOutHorizontally(slide) { full -> full } +
+            fadeOut(PrismMotionTokens.FadeOut)
+        val recedeEnter = scaleIn(
+            animationSpec = scale,
+            initialScale = 0.95f,
+            transformOrigin = TransformOrigin(0.5f, 0.5f),
+        ) + slideInHorizontally(slide) { full -> (-full * 0.3f).roundToInt() }
+        val recedeExit = scaleOut(
+            animationSpec = scale,
+            targetScale = 0.95f,
+            transformOrigin = TransformOrigin(0.5f, 0.5f),
+        ) + slideOutHorizontally(slide) { full -> (-full * 0.3f).roundToInt() }
+        return (if (forward) pushEnter else recedeEnter) togetherWith
+            (if (forward) recedeExit else pushExit)
+    }
 }
 
-/**
- * 卡片抬升时给页面加连续圆角：抬升页从 [radius] 收到 0，
- * 底层页从 0 展开到 [radius] * 0.65（mochi 的 28dp / 18dp）。
- * 进度读在 [graphicsLayer] 里，不触发内容重组；转场结束后自动去掉裁切。
- */
+/** 横向侧推时给页面加连续圆角：推入页从 26dp 收到 0，底层页从 0 展开到 18dp。 */
+@Composable
+fun Modifier.prismHorizontalPushClip(
+    scope: AnimatedVisibilityScope,
+    radius: Dp = 26.dp,
+): Modifier = prismPageCornerClip(scope, radius, radius * 0.7f)
+
+/** 横向侧推时新页背后的压暗层，让底层页退成有纵深的卡片。 */
+@Composable
+fun Modifier.prismHorizontalPushScrim(
+    scope: AnimatedVisibilityScope,
+    alpha: Float = 0.28f,
+): Modifier = prismPageScrim(scope, alpha)
+
+/** 卡片抬升时给页面加连续圆角：抬升页从 [radius] 收到 0，底层页从 0 展开到 18dp。 */
 @Composable
 fun Modifier.prismCardLiftClip(
     scope: AnimatedVisibilityScope,
     radius: Dp = 28.dp,
+): Modifier = prismPageCornerClip(scope, radius, radius * 0.65f)
+
+/** 卡片抬升时铺在新页背后的压暗层：底层页退缩成卡片，四周露出暗底。 */
+@Composable
+fun Modifier.prismCardLiftScrim(scope: AnimatedVisibilityScope): Modifier = prismPageScrim(scope, 0.34f)
+
+/** 底部上推（mochi `MochiBottomPush`）：面板 / 页面整幅自底边推入，400ms 临界阻尼弹簧。 */
+@Composable
+fun prismBottomPushEnter(reduceMotion: Boolean = prismReduceMotion()): EnterTransition =
+    if (reduceMotion) {
+        fadeIn(tween(0))
+    } else {
+        val slide: FiniteAnimationSpec<IntOffset> = prismSpring(400)
+        slideInVertically(slide) { full -> full } + fadeIn(tween(120, easing = FastOutSlowInEasing))
+    }
+
+@Composable
+fun prismBottomPushExit(reduceMotion: Boolean = prismReduceMotion()): ExitTransition =
+    if (reduceMotion) {
+        fadeOut(tween(0))
+    } else {
+        val slide: FiniteAnimationSpec<IntOffset> = prismSpring(400)
+        slideOutVertically(slide) { full -> full } + fadeOut(tween(100, easing = FastOutLinearInEasing))
+    }
+
+/** 页面转场共用的连续圆角：目标页 [enterRadius] → 0，退场页 0 → [exitRadius]。 */
+@Composable
+private fun Modifier.prismPageCornerClip(
+    scope: AnimatedVisibilityScope,
+    enterRadius: Dp,
+    exitRadius: Dp,
 ): Modifier {
     val reduceMotion = prismReduceMotion()
     val progress = scope.transition.animateFloat(
         transitionSpec = { if (reduceMotion) tween(0) else PrismMotionTokens.Present },
-        label = "cardLiftClip",
+        label = "pageCornerClip",
     ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
     val isTarget = scope.transition.targetState == EnterExitState.Visible
-    val maxRadius = if (isTarget) radius else radius * 0.65f
+    val maxRadius = if (isTarget) enterRadius else exitRadius
     return this.graphicsLayer {
         val r = (1f - progress.value).coerceIn(0f, 1f) * maxRadius.toPx()
-        applyCardLiftCorner(r)
+        if (r > 0.5f) {
+            clip = true
+            shape = RoundedCornerShape(r)
+        } else {
+            clip = false
+        }
     }
 }
 
-/** 卡片抬升时铺在新页背后的压暗层：底层页退缩成卡片，四周露出暗底。 */
+/** 页面转场共用的压暗层：随目标页进场淡入，铺在底层页之上。 */
 @Composable
-fun Modifier.prismCardLiftScrim(scope: AnimatedVisibilityScope): Modifier {
+private fun Modifier.prismPageScrim(
+    scope: AnimatedVisibilityScope,
+    alpha: Float,
+): Modifier {
     val reduceMotion = prismReduceMotion()
     val progress = scope.transition.animateFloat(
         transitionSpec = { if (reduceMotion) tween(0) else PrismMotionTokens.Present },
-        label = "cardLiftScrim",
+        label = "pageScrim",
     ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
     val isTarget = scope.transition.targetState == EnterExitState.Visible
-    val alpha = if (isTarget) 0.34f * progress.value.coerceIn(0f, 1f) else 0f
-    return this.background(Color.Black.copy(alpha = alpha))
-}
-
-private fun GraphicsLayerScope.applyCardLiftCorner(radiusPx: Float) {
-    if (radiusPx > 0.5f) {
-        clip = true
-        shape = RoundedCornerShape(radiusPx)
-    } else {
-        clip = false
-    }
+    val a = if (isTarget) alpha * progress.value.coerceIn(0f, 1f) else 0f
+    return this.background(Color.Black.copy(alpha = a))
 }
 
 /** 系统把动画缩放关成 0（开发者选项「减弱动态效果」）时，prism 的动效直接到位。 */
