@@ -217,7 +217,7 @@ fun GlassDockPage(onBack: () -> Unit) {
                         Icon(
                             Icons.Rounded.Wallpaper,
                             contentDescription = null,
-                            tint = colors.onSurface,
+                            tint = colors.primary,
                             modifier = Modifier.size(18.dp),
                         )
                     },

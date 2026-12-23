@@ -202,7 +202,7 @@ fun FlashPage(onBack: () -> Unit) {
                                     Icon(
                                         Icons.Rounded.FolderOpen,
                                         contentDescription = null,
-                                        tint = colors.onSurface,
+                                        tint = colors.primary,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -243,7 +243,7 @@ fun FlashPage(onBack: () -> Unit) {
                                     Icon(
                                         Icons.Rounded.FolderOpen,
                                         contentDescription = null,
-                                        tint = colors.onSurface,
+                                        tint = colors.primary,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
