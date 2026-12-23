@@ -392,9 +392,12 @@ fun PrismModalSheet(
         ),
     ) {
         Box(Modifier.fillMaxSize()) {
+            // 必须跟 targetState 而非 currentState：currentState 要等 AnimatedVisibility
+            // 退场播完才翻回 false，绑它会让遮罩在面板滑走之后才淡出、滞留一拍。
+            // 用与 prismBottomPushEnter / Exit 相同的 400ms 弹簧，两者同帧起止。
             val scrimAlpha by animateFloatAsState(
-                targetValue = if (visibleState.currentState) 1f else 0f,
-                animationSpec = if (reduceMotion) tween(0) else tween(180, easing = PrismEasing.Out),
+                targetValue = if (visibleState.targetState) 1f else 0f,
+                animationSpec = if (reduceMotion) tween(0) else prismSpring(400),
                 label = "sheetScrim",
             )
             if (scrimAlpha > 0f) {
