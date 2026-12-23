@@ -16,7 +16,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="6dp"
+        android:alpha="0.85"
         android:orientation="horizontal">
 
         <ImageButton
@@ -47,14 +48,11 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <ImageButton
+    <View
         android:id="@+id/widget_edit"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:layout_gravity="top|end"
-        android:layout_margin="6dp"
         android:background="@android:color/transparent"
-        android:src="@android:drawable/ic_menu_edit"
-        android:alpha="0.55"
         android:contentDescription="编辑小部件" />
 </FrameLayout>

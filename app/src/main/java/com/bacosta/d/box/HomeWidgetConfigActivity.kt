@@ -164,7 +164,6 @@ private fun HomeWidgetConfigScreen(
                     config = HomeWidgetConfig(card, cols, rows, glass, radius),
                     widthPx = (cols * 70 * context.resources.displayMetrics.density).toInt(),
                     heightPx = (rows * 56 * context.resources.displayMetrics.density).toInt(),
-                    interactive = false,
                 )
             }
 

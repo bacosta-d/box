@@ -81,8 +81,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
             ACTION_PLAY -> dispatchMedia(context, intent, "play", goAsync())
             ACTION_NEXT -> dispatchMedia(context, intent, "next", goAsync())
             ACTION_COPY -> dispatchCopy(context, intent)
-            ACTION_OPEN -> openApp(context, intent)
-            ACTION_OPEN_TOOL -> openApp(context, intent)
+            ACTION_OPEN, ACTION_OPEN_TOOL -> openApp(context, intent)
             ACTION_CONFIG -> {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -93,8 +92,12 @@ class HomeWidgetProvider : AppWidgetProvider() {
                     context.startActivity(i)
                 }
             }
+            else -> {
+                super.onReceive(context, intent)
+                return
+            }
         }
-        super.onReceive(context, intent)
+        // 自己处理过的广播直接返回，不再交给 AppWidgetProvider 默认分支
     }
 
     companion object {
@@ -173,28 +176,51 @@ object HomeWidgetRenderer {
     fun render(context: Context, manager: AppWidgetManager, id: Int) {
         val config = HomeWidgetStore.load(context, id)
         val size = measureSize(context, manager, id, config)
-        val apply = {
-            val bitmap = renderBitmap(context, config, size.first, size.second)
-            val views = buildViews(context, id, config, bitmap)
-            runCatching { manager.updateAppWidget(id, views) }
-        }
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            apply()
+            scheduleRender(context, manager, id, config, size.first, size.second)
         } else {
             // ComposeView 必须在主线程创建与组合
-            val latch = java.util.concurrent.CountDownLatch(1)
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                try {
-                    apply()
-                } finally {
-                    latch.countDown()
-                }
-            }
-            runCatching { latch.await(3, java.util.concurrent.TimeUnit.SECONDS) }
+            main.post { scheduleRender(context, manager, id, config, size.first, size.second) }
         }
     }
 
-    /** 小部件在桌面上的实际尺寸（像素），取不到时按 4×2 的常用格子估算。 */
+    /**
+     * 离屏 ComposeView 的组合在第一帧才跑完，所以先 measure/layout 触发组合，
+     * 在 Choreographer 帧回调里再画到位图并更新 RemoteViews（不阻塞主线程）。
+     */
+    private fun scheduleRender(
+        context: Context,
+        manager: AppWidgetManager,
+        id: Int,
+        config: HomeWidgetConfig,
+        w: Int,
+        h: Int,
+    ) {
+        val view = buildComposeView(context, config, w, h)
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+        view.measure(widthSpec, heightSpec)
+        view.layout(0, 0, w, h)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+        android.view.Choreographer.getInstance().postFrameCallback {
+            runCatching {
+                view.measure(widthSpec, heightSpec)
+                view.layout(0, 0, w, h)
+                bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+                view.draw(android.graphics.Canvas(bitmap))
+                val views = buildViews(context, id, config, bitmap)
+                manager.updateAppWidget(id, views)
+            }
+        }
+    }
+
+    /**
+     * 小部件在桌面上的实际尺寸（像素）。
+     * 配置里写了 cols/rows（4×2 等）时按它换算；启动器给的实际格子更大/更小时，
+     * 优先尊重桌面真实尺寸（用户长按拖动改大小时能自适应）。
+     */
     private fun measureSize(
         context: Context,
         manager: AppWidgetManager,
@@ -204,15 +230,22 @@ object HomeWidgetRenderer {
         val opts = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
         val minW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
         val minH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        val maxW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
+        val maxH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
         val density = context.resources.displayMetrics.density
-        // 优先用桌面给的像素尺寸；没有就按配置的列 / 行换算（1 列≈70dp，1 行≈56dp）
-        val w = if (minW > 0) minW else (config.cols * 70)
-        val h = if (minH > 0) minH else (config.rows * 56)
-        return (w * density).toInt().coerceAtLeast(1) to (h * density).toInt().coerceAtLeast(1)
+        // 启动器给的是 dp；取不到就按配置的列 / 行换算（1 列≈70dp，1 行≈56dp）
+        val wDp = (if (minW > 0) minW else maxW).takeIf { it > 0 } ?: (config.cols * 70)
+        val hDp = (if (minH > 0) minH else maxH).takeIf { it > 0 } ?: (config.rows * 56)
+        return (wDp * density).toInt().coerceAtLeast(1) to (hDp * density).toInt().coerceAtLeast(1)
     }
 
-    /** 在离屏 ComposeView 里渲染卡片；必须在主线程调用。 */
-    private fun renderBitmap(context: Context, config: HomeWidgetConfig, w: Int, h: Int): Bitmap {
+    /** 按当前主题构建离屏 ComposeView（卡片内容就是面板页卡片本身）。 */
+    private fun buildComposeView(
+        context: Context,
+        config: HomeWidgetConfig,
+        w: Int,
+        h: Int,
+    ): ComposeView {
         val prefs = BoxPrefs(context)
         val dark = when (prefs.themeMode) {
             ThemeMode.System -> isDark(context)
@@ -238,34 +271,7 @@ object HomeWidgetRenderer {
                 )
             }
         }
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
-        val heightSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        renderNow(view, widthSpec, heightSpec, w, h, bitmap)
-        return bitmap
-    }
-
-    private fun renderNow(
-        view: ComposeView,
-        widthSpec: Int,
-        heightSpec: Int,
-        w: Int,
-        h: Int,
-        bitmap: Bitmap,
-    ) {
-        // 首次组合在下一帧：排一次帧回调，等它跑完再测量并绘制。
-        view.measure(widthSpec, heightSpec)
-        view.layout(0, 0, w, h)
-        val frame = java.util.concurrent.CountDownLatch(1)
-        android.view.Choreographer.getInstance().postFrameCallback {
-            runCatching {
-                view.measure(widthSpec, heightSpec)
-                view.layout(0, 0, w, h)
-                view.draw(android.graphics.Canvas(bitmap))
-            }
-            frame.countDown()
-        }
-        runCatching { frame.await(120, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        return view
     }
 
     private fun isDark(context: Context): Boolean =
@@ -296,6 +302,7 @@ object HomeWidgetRenderer {
             ),
         )
 
+        // 编辑角标不画在卡片上（不遮挡内容），保留右上角一小块透明区域用于打开配置
         val configIntent = Intent(context, HomeWidgetProvider::class.java).apply {
             action = HomeWidgetProvider.ACTION_CONFIG
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
