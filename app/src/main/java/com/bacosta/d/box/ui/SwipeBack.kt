@@ -65,6 +65,8 @@ fun SwipeBackContainer(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     reduceMotion: Boolean = false,
+    /** 滑过阈值、松手触发返回前调用（路由层据此跳过推入动画）。 */
+    onSwipedBack: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val offsetX = state.offsetX
@@ -138,6 +140,7 @@ fun SwipeBackContainer(
                         val commit = progress >= 0.5f ||
                             (velocityX > fling * 1.2f && progress > 0.08f)
                         if (commit) {
+                            onSwipedBack?.invoke()
                             if (!reduceMotion) {
                                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                     offsetX.animateTo(
