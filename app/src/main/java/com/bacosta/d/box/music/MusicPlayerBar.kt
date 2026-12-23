@@ -365,17 +365,14 @@ private fun MusicTag(text: String) {
     )
 }
 
-/** 搜索框 + 来源开关，搜索页顶部用。 */
+/** 搜索框，搜索页顶部用。 */
 @Composable
 fun MusicSearchHeader(
     keyword: String,
     onKeyword: (String) -> Unit,
     onSearch: () -> Unit,
-    sources: Set<MusicSource>,
-    onToggleSource: (MusicSource) -> Unit,
     searching: Boolean,
 ) {
-    val colors = LocalPrismColors.current
     Column(Modifier.fillMaxWidth()) {
         PrismSearchField(
             value = keyword,
@@ -385,21 +382,13 @@ fun MusicSearchHeader(
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-        Spacer(Modifier.height(6.dp))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MusicSource.entries.forEach { source ->
-                PrismChip(
-                    text = source.label,
-                    selected = source in sources,
-                    onClick = { onToggleSource(source) },
-                )
+        if (searching) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                PrismSpinner(diameter = 18.dp)
             }
-            Spacer(Modifier.weight(1f))
-            if (searching) PrismSpinner(diameter = 18.dp)
         }
     }
 }

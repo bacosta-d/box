@@ -471,10 +471,6 @@ fun MusicPage(onBack: () -> Unit) {
                                 keyword = keyword,
                                 onKeyword = { keyword = it },
                                 onSearch = { search(reset = true) },
-                                sources = sources,
-                                onToggleSource = { source ->
-                                    sources = if (source in sources) sources - source else sources + source
-                                },
                                 searching = searching,
                             )
                         }
@@ -1138,25 +1134,6 @@ private fun MusicDiscover(
                 placeholder = "搜索歌名或歌手，回车搜索",
                 onSearch = { scope.launch { runSearch() } },
             )
-        }
-
-        // 来源开关
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(MusicSource.entries.toList()) { _, source ->
-                    val selected = source in sources
-                    PrismChip(
-                        text = source.label,
-                        selected = selected,
-                        onClick = {
-                            sources = if (selected) {
-                                if (sources.size == 1) sources else sources - source
-                            } else sources + source
-                            if (query.isNotBlank()) scope.launch { runSearch() }
-                        },
-                    )
-                }
-            }
         }
 
         // 计数 / 数据源说明

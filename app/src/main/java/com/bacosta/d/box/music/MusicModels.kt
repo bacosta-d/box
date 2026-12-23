@@ -72,11 +72,16 @@ private fun audioMime(url: String?): String? {
     val path = url.substringBefore('?').substringBefore('#').lowercase()
     return when {
         path.endsWith(".flac") -> "audio/flac"
-        path.endsWith(".m4a") -> "audio/mp4"
+        path.endsWith(".m4a") || path.endsWith(".mp4") -> "audio/mp4"
         path.endsWith(".mp3") -> "audio/mpeg"
         path.endsWith(".ogg") -> "audio/ogg"
-        path.endsWith(".aac") -> "audio/aac"
+        path.endsWith(".opus") -> "audio/opus"
+        // ★ ADTS AAC 的 MIME 必须是 audio/mp4a-latm：Media3 的 MimeTypes 里没有
+        // audio/aac，写成 audio/aac 会被当成不支持的容器，播放时报
+        // ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED（酷我标准档的 .aac 直链实测必现）。
+        path.endsWith(".aac") -> "audio/mp4a-latm"
         path.endsWith(".wav") -> "audio/wav"
+        path.endsWith(".webm") -> "audio/webm"
         else -> null
     }
 }
