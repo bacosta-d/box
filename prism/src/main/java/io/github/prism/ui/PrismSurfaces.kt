@@ -172,6 +172,7 @@ fun PrismDock(
     val selectedInk = if (glass) colors.primary else colors.onSecondaryContainer
     val contentInk = if (glass) colors.onSurface else colors.onSurfaceVariant
     val reduceMotion = prismReduceMotion()
+    val glassState = remember { PrismLiquidGlassState() }
     val lens = remember { DockLensState(selected.toFloat()) }
     val progress = lensProgress?.invoke()
     lens.feed(
@@ -224,23 +225,30 @@ fun PrismDock(
             )
             .width(width = with(density) { barWidthPx.toDp() })
             .height(PrismMetrics.dockHeight)
-            .clip(CircleShape)
-            .background(fill)
             .then(
-                if (glass && !transparent) {
-                    // 无着色器时的玻璃 fallback：只留一点顶部高光和内描边。
-                    Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (colors.dark) 0.10f else 0.28f),
-                                    Color.Transparent,
-                                ),
-                            ),
+                if (glass) {
+                    // 玻璃 Dock 本体：mochi Regular 液态玻璃（8 pt 模糊 / 折射 / 渗色 / 高光 / 投影）。
+                    val backdrop = LocalPrismBackdrop.current
+                    if (prismLiquidGlassSupported && backdrop != null) {
+                        Modifier.prismLiquidGlass(
+                            state = glassState,
+                            style = PrismGlassStyle.Regular,
+                            darkAmount = { if (colors.dark) 1f else 0f },
+                            tint = { null },
+                            alpha = { 1f },
+                            shape = CircleShape,
+                            source = backdrop,
+                            fallback = { PrismGlassStyle.tintOf(colors) },
                         )
-                        .border(1.dp, Color.White.copy(alpha = if (colors.dark) 0.12f else 0.30f), CircleShape)
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(PrismGlassStyle.tintOf(colors))
+                    }
                 } else {
                     Modifier
+                        .clip(CircleShape)
+                        .background(fill)
                 },
             ),
     ) {
@@ -533,21 +541,30 @@ fun PrismDropdownList(
                 transformOrigin = TransformOrigin(0f, 0f),
             ),
         ) {
+            val menuShape = squircle(32.dp)
+            // 菜单本体：mochi 的 Thick 液态玻璃（16 pt 模糊、更不透明）；没有页面来源时退回 fallback 色。
+            val backdrop = LocalPrismBackdrop.current
+            val glassModifier = if (prismLiquidGlassSupported && backdrop != null) {
+                Modifier.prismLiquidGlass(
+                    state = remember { PrismLiquidGlassState() },
+                    style = PrismGlassStyle.Thick,
+                    darkAmount = { if (colors.dark) 1f else 0f },
+                    tint = { null },
+                    alpha = { 1f },
+                    shape = menuShape,
+                    source = backdrop,
+                    fallback = { PrismGlassStyle.fallbackOf(colors, thick = true) },
+                )
+            } else {
+                Modifier
+                    .clip(menuShape)
+                    .background(PrismGlassStyle.fallbackOf(colors, thick = true))
+            }
             Column(
                 modifier
                     .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 250.dp))
                     .heightIn(max = 360.dp)
-                    .clip(squircle(32.dp))
-                    .background(PrismGlassStyle.fallbackOf(colors).copy(alpha = 0.94f))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (colors.dark) 0.08f else 0.24f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .border(1.dp, Color.White.copy(alpha = if (colors.dark) 0.14f else 0.34f), squircle(32.dp))
+                    .then(glassModifier)
                     .padding(10.dp),
             ) {
                 LazyColumn {
