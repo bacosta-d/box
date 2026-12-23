@@ -12,10 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.unit.dp
 
 /**
@@ -45,8 +51,10 @@ object PrismGlassStyle {
 }
 
 /**
- * iOS 玻璃胶囊外观：通透的 mochi 底色 + 柔和顶部高光 + 1 dp 亮描边，不采样背景模糊。
- * 底色透明度压到 ~42%，叠在彩色卡片（如音乐卡）上能透出卡片本身，不会像实心圆片；
+ * iOS 玻璃胶囊外观（无背景模糊时的清晰近似）：中等通透的 mochi 底色 +
+ * **双层锐利胶囊轮廓**（外圈发丝线勾勒边界 + 内圈亮高光），叠在彩色卡片上能透出底图，
+ * 但轮廓始终清楚，不会糊成一片。
+ *
  * [tint] 只取色调做低透明度染色，**不改变明暗**：浅色模式始终是浅色玻璃、深色模式
  * 始终是深色玻璃，不会把按钮染反。文字一律用 [PrismColors.onSurface] 保证对比度。
  * [alpha] 用于禁用态压暗。
@@ -58,20 +66,40 @@ fun Modifier.prismGlassCapsule(
     alpha: Float = 1f,
 ): Modifier {
     val colors = LocalPrismColors.current
-    val glass = PrismGlassStyle.fallbackOf(colors).copy(alpha = if (colors.dark) 0.24f else 0.26f)
+    val glass = PrismGlassStyle.fallbackOf(colors).copy(alpha = if (colors.dark) 0.52f else 0.56f)
     val base = if (tint != null) {
-        val tintAlpha = if (colors.dark) 0.12f else 0.09f
+        val tintAlpha = if (colors.dark) 0.18f else 0.14f
         tint.copy(alpha = tintAlpha).compositeOver(glass)
     } else {
         glass
     }
-    val sheen = Color.White.copy(alpha = if (colors.dark) 0.04f else 0.12f)
-    val rim = Color.White.copy(alpha = if (colors.dark) 0.08f else 0.18f)
+    val sheen = Color.White.copy(alpha = if (colors.dark) 0.12f else 0.34f)
+    // 浅色底上白色描边会消失，需要一圈暗发丝线把胶囊边界勾出来；深色底反过来用亮边。
+    val outerRim = if (colors.dark) Color.White.copy(alpha = 0.26f) else Color.Black.copy(alpha = 0.14f)
+    val innerRim = Color.White.copy(alpha = if (colors.dark) 0.30f else 0.78f)
     return this
         .clip(shape)
         .background(if (alpha == 1f) base else base.copy(alpha = alpha))
         .background(Brush.verticalGradient(listOf(sheen, Color.Transparent)))
-        .border(1.dp, rim, shape)
+        .drawWithContent {
+            drawContent()
+            drawOutline(
+                shape.createOutline(size, layoutDirection, this),
+                outerRim,
+                style = Stroke(width = 1.5.dp.toPx()),
+            )
+            if (shape == CircleShape) {
+                val inset = 2.dp.toPx()
+                val inner = Size(size.width - inset * 2, size.height - inset * 2)
+                drawRoundRect(
+                    color = innerRim,
+                    topLeft = Offset(inset, inset),
+                    size = inner,
+                    cornerRadius = CornerRadius(inner.height / 2f),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }
 }
 
 /**
