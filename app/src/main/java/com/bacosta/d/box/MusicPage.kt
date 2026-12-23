@@ -1404,7 +1404,7 @@ private fun QueueRow(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${track.displayArtist} · ${track.source.label}",
+                        text = track.displayArtist,
                         style = PrismType.Footnote,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
@@ -1445,7 +1445,6 @@ private fun TrackRow(
         subtitle = buildString {
             append(track.displayArtist)
             if (track.album.isNotBlank()) append(" · ").append(track.album)
-            append(" · ").append(track.source.label)
         },
         titleStyle = if (playing) PrismType.Headline else PrismType.Body,
         leading = { MusicCover(track.cover, size = 40.dp, corner = 8.dp) },

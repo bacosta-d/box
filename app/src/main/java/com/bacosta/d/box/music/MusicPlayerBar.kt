@@ -294,10 +294,9 @@ private fun TrackPage(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Spacer(Modifier.width(10.dp))
-                MusicTag(text = track.source.label)
+                // 不显示平台名称：音源只是播放来源，对听歌没有意义
                 track.quality?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(10.dp))
                     MusicTag(text = it)
                 }
             }

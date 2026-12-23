@@ -151,7 +151,7 @@ object MusicApi {
                     async { runCatching { searchSource(source, kw) }.getOrDefault(emptyList()) }
                 }.mapValues { (_, deferred) -> deferred.await() }
             }
-            interleave(grouped)
+            mergeSameSong(interleave(grouped))
         }
 
     /** 加载更多：上游的做法是各来源把 limit 加大后重搜；这里改成按页取。 */
@@ -164,7 +164,7 @@ object MusicApi {
                     async { runCatching { searchSource(source, kw, page) }.getOrDefault(emptyList()) }
                 }.mapValues { (_, deferred) -> deferred.await() }
             }
-            interleave(grouped)
+            mergeSameSong(interleave(grouped))
         }
 
     private fun interleave(grouped: Map<MusicSource, List<MusicTrack>>): List<MusicTrack> {
@@ -186,6 +186,31 @@ object MusicApi {
         }
         return out
     }
+
+    /**
+     * 同歌合并：同一个「歌名 + 歌手」在多个平台搜出来时只留排在最前面的那一条。
+     *
+     * 交错合并后同一首歌往往紧挨着（网易云、QQ、酷我、JOOX 各一条），
+     * 逐个平台各显示一次既重复，点哪条效果都一样。比对用归一化后的歌名与歌手：
+     * 去掉括号 / 破折号里的版本说明、标点与空格，忽略大小写（简繁不转换）。
+     * 保留第一条：各平台已按交错顺序排好，先出现的就是用户搜索时先看到的那个源。
+     */
+    private fun mergeSameSong(tracks: List<MusicTrack>): List<MusicTrack> {
+        val seen = HashSet<String>(tracks.size * 2)
+        return tracks.filter { seen.add(songKey(it.title, it.artist)) }
+    }
+
+    private fun songKey(title: String, artist: String): String =
+        "${normalizeSongText(title)}|${normalizeSongText(artist)}"
+
+    /** 括号与破折号里的版本说明：`(Live)`、`（女声版）`、`- 原唱：周杰伦` 这类。 */
+    private val VERSION_NOTE = Regex("""[(\\[【（][^)\\]】）]*[)\\]】）]|\\s-\\s[^-]*$""")
+    private val NON_WORD = Regex("""[\\p{Punct}\\s·・、]+""")
+
+    private fun normalizeSongText(raw: String): String =
+        raw.replace(VERSION_NOTE, " ")
+            .replace(NON_WORD, "")
+            .lowercase()
 
     private suspend fun searchSource(source: MusicSource, keyword: String, page: Int = 1): List<MusicTrack> =
         when (source) {
