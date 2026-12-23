@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -376,7 +377,11 @@ fun PrismModalSheet(
     }
 }
 
-/** A compact anchored option list; it does not open a modal bottom sheet. */
+/**
+ * iOS / mochi 锚定选择列表：32 dp 圆角半透明玻璃面板、10 dp 内缩、42 dp 行高、
+ * 左侧固定对勾槽位、圆角按压高亮，无 Android 式分隔线（mochi `LiquidMenu`）。
+ * 文字一律跟随主题正文色，选中项只由左侧强调色对勾标出。
+ */
 @Composable
 fun PrismDropdownList(
     expanded: Boolean,
@@ -391,6 +396,7 @@ fun PrismDropdownList(
     if (!expanded) return
     val colors = LocalPrismColors.current
     val offsetY = with(LocalDensity.current) { yOffset.roundToPx() }
+    val hasSelection = selected.isNotEmpty()
     Popup(
         alignment = Alignment.TopStart,
         offset = IntOffset(0, offsetY),
@@ -399,7 +405,7 @@ fun PrismDropdownList(
     ) {
         var shown by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shown = true }
-        // Popover enters from its trigger edge, scale from 0.95 (not 0), 150ms ease-out.
+        // iOS 菜单从触发点弹出：150ms ease-out，0.95 缩放。
         AnimatedVisibility(
             visible = shown,
             enter = fadeIn(tween(150, easing = PrismEasing.Out)) + scaleIn(
@@ -410,16 +416,27 @@ fun PrismDropdownList(
         ) {
             Column(
                 modifier
-                    .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 320.dp))
+                    .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 250.dp))
                     .heightIn(max = 360.dp)
-                    .clip(squircle(PrismCorners.card))
-                    .background(colors.floating),
+                    .clip(squircle(32.dp))
+                    .background(PrismGlassStyle.fallbackOf(colors).copy(alpha = 0.94f))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (colors.dark) 0.08f else 0.24f),
+                                Color.Transparent,
+                            ),
+                        ),
+                    )
+                    .border(1.dp, Color.White.copy(alpha = if (colors.dark) 0.14f else 0.34f), squircle(32.dp))
+                    .padding(10.dp),
             ) {
                 LazyColumn {
-                    itemsIndexed(options) { index, option ->
+                    itemsIndexed(options) { _, option ->
                         val (value, label) = option
+                        val isSelected = value == selected
                         PrismPressSurface(
-                            shape = RoundedCornerShape(0.dp),
+                            shape = squircle(22.dp),
                             modifier = Modifier.fillMaxWidth(),
                             delay = false,
                             onClick = {
@@ -428,18 +445,27 @@ fun PrismDropdownList(
                             },
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(42.dp)
+                                    .padding(start = if (hasSelection) 12.dp else 14.dp, end = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                if (hasSelection) {
+                                    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                        if (isSelected) PrismGlyphs.Check(colors.primary, size = 18.dp)
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                }
                                 Text(
                                     text = label,
                                     style = PrismType.Body,
-                                    color = if (value == selected) colors.primary else colors.onSurface,
+                                    color = colors.onSurface,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
-                        if (index != options.lastIndex) PrismHairline(Modifier.padding(horizontal = 12.dp))
                     }
                 }
             }
