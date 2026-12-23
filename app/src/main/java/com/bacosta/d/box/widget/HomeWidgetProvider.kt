@@ -45,6 +45,8 @@ class HomeWidgetProvider : AppWidgetProvider() {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, HomeWidgetProvider::class.java))
         ids.forEach { id -> applyPresetIfAny(context, id) }
+        // 首次添加时部分启动器只发 onEnabled 不立刻发 onUpdate，这里补一次渲染
+        ids.forEach { id -> HomeWidgetRenderer.render(context, manager, id) }
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -57,9 +59,11 @@ class HomeWidgetProvider : AppWidgetProvider() {
     private fun applyPresetIfAny(context: Context, id: Int) {
         val prefs = context.applicationContext.getSharedPreferences("box_widgets", Context.MODE_PRIVATE)
         if (!prefs.contains("widget_${com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID}")) return
+        // 预设只是「这次新建」用的模板：目标 id 已有自己的配置时不覆盖；
+        // 预设保留，方便连续添加多个小部件时都能套用。
+        if (prefs.contains("widget_$id")) return
         val preset = HomeWidgetStore.load(context, com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID)
         HomeWidgetStore.save(context, id, preset)
-        prefs.edit().remove("widget_${com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID}").apply()
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -194,12 +198,11 @@ object HomeWidgetRenderer {
     }
 
     /**
-     * 离屏渲染小部件位图。
+     * 离屏渲染小部件位图：交给 [WidgetRenderHostActivity] 这个透明 1px 宿主完成。
      *
-     * ComposeView 没挂到窗口上时拿不到 WindowRecomposer（Compose 1.12 会直接抛
-     * IllegalStateException: Cannot locate windowRecomposer），所以这里自己挂一个
-     * 临时 host（FrameLayout + 透明小窗口）把 ComposeView attach 上去，再用
-     * 1px 的浮层窗口让组合真正跑起来；渲染完立刻撤掉窗口和 host，避免泄漏。
+     * ComposeView 必须挂到带 LifecycleOwner 的窗口上才能拿到 WindowRecomposer
+     * （Compose 1.12 否则会抛 IllegalStateException: Cannot locate windowRecomposer
+     * 或 ViewTreeLifecycleOwner not found），宿主 Activity 天然满足这些条件。
      */
     private fun scheduleRender(
         context: Context,
@@ -209,103 +212,14 @@ object HomeWidgetRenderer {
         w: Int,
         h: Int,
     ) {
-        val app = context.applicationContext
-        val host = android.widget.FrameLayout(app)
-        val view = buildComposeView(app, config, w, h)
-        host.addView(view)
-
-        var overlay: android.view.View? = null
-        var windowManager: android.view.WindowManager? = null
-        fun cleanupWindow() {
-            runCatching { windowManager?.removeView(overlay) }
-            runCatching { (host.parent as? android.view.ViewGroup)?.removeView(host) }
-        }
-        val added = runCatching {
-            val wm = app.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
-            windowManager = wm
-            val params = android.view.WindowManager.LayoutParams(
-                1,
-                1,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                else
-                    @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_TOAST,
-                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                android.graphics.PixelFormat.TRANSPARENT,
-            )
-            params.gravity = android.view.Gravity.TOP or android.view.Gravity.START
-            params.x = 0
-            params.y = 0
-            params.alpha = 0f
-            val panel = android.widget.FrameLayout(app)
-            panel.addView(host)
-            wm.addView(panel, params)
-            overlay = panel
-        }.isSuccess
-        if (!added || !host.isAttachedToWindow) {
-            // 没有悬浮窗权限（MIUI 默认关闭）时 addView 会抛 BadTokenException 或窗口被吞：
-            // 改为挂到临时 Activity 的窗口上，不依赖悬浮窗权限。
-            runCatching { windowManager?.removeView(overlay) }
-            runCatching { (host.parent as? android.view.ViewGroup)?.removeView(host) }
-            renderWithHostActivity(app, manager, id, config, w, h)
-            return
-        }
-        // addView 同步走完但 attach 可能在下一帧：等 attach 回调后再 measure，避免 ComposeView 没挂上窗口
-        if (host.windowToken == null) {
-            renderWithHostActivity(app, manager, id, config, w, h)
-            cleanupWindow()
-            return
-        }
-
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
-        val heightSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
-        var attempts = 0
-
-        fun cleanup() {
-            runCatching { windowManager?.removeView(overlay) }
-            runCatching { (host.parent as? android.view.ViewGroup)?.removeView(host) }
-        }
-
-        fun finishRender() {
-            runCatching {
-                view.measure(widthSpec, heightSpec)
-                view.layout(0, 0, w, h)
-                bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
-                view.draw(android.graphics.Canvas(bitmap))
-                manager.updateAppWidget(id, buildViews(context, id, config, bitmap))
-            }.onFailure { e ->
-                android.util.Log.e("HomeWidget", "render failed", e)
-            }
-            cleanup()
-        }
-
-        val frameCallback = object : android.view.Choreographer.FrameCallback {
-            override fun doFrame(frameTimeNanos: Long) {
-                runCatching {
-                    view.measure(widthSpec, heightSpec)
-                    view.layout(0, 0, w, h)
-                }
-                // Compose 组合在第一帧跑完，等子 View 出现后再画；最多等 3 帧
-                if (view.childCount > 0 || attempts >= 2) {
-                    finishRender()
-                } else {
-                    attempts++
-                    android.view.Choreographer.getInstance().postFrameCallback(this)
-                }
-            }
-        }
-        android.view.Choreographer.getInstance().postFrameCallback(frameCallback)
+        // 悬浮窗在 MIUI 默认没有权限，浮层方案走不通；统一用临时透明 Activity 当宿主：
+        // 它自带完整的 LifecycleOwner / SavedStateRegistryOwner / WindowRecomposer，
+        // 也不受后台启动 Activity 限制（启动器回调属于前台可见状态）。
+        renderWithHostActivity(context.applicationContext, manager, id, config, w, h)
     }
 
-    /**
-     * 悬浮窗不可用时的兜底：起一个透明 1px 的 Activity 作为宿主窗口，
-     * 把离屏 ComposeView 挂进去渲染，画完立即 finish。
-     */
+    private val pendingHostIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+
     private fun renderWithHostActivity(
         app: Context,
         manager: AppWidgetManager,
@@ -314,6 +228,7 @@ object HomeWidgetRenderer {
         w: Int,
         h: Int,
     ) {
+        if (!pendingHostIds.add(id)) return
         val intent = Intent(app, WidgetRenderHostActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
             putExtra(WidgetRenderHostActivity.EXTRA_ID, id)
@@ -326,8 +241,13 @@ object HomeWidgetRenderer {
             putExtra(WidgetRenderHostActivity.EXTRA_RADIUS, config.radiusDp)
         }
         runCatching { app.startActivity(intent) }.onFailure { e ->
+            pendingHostIds.remove(id)
             android.util.Log.e("HomeWidget", "host activity failed", e)
         }
+    }
+
+    internal fun clearPendingHost(id: Int) {
+        pendingHostIds.remove(id)
     }
 
     internal fun renderInto(view: ComposeView, manager: AppWidgetManager, context: Context, id: Int, config: HomeWidgetConfig, w: Int, h: Int, onDone: () -> Unit) {

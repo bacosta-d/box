@@ -61,6 +61,9 @@ class HomeWidgetConfigActivity : FragmentActivity() {
     companion object {
         /** 工具页「新建」时保存的预设配置，启动器绑定新 id 后自动套用。 */
         const val PRESET_ID = -1
+
+        /** 工具页「添加小部件」进入时置 true：每次都从默认配置开始。 */
+        const val EXTRA_NEW = "new_widget"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,23 +108,26 @@ class HomeWidgetConfigActivity : FragmentActivity() {
 
     private fun finishWithConfig(config: HomeWidgetConfig, id: Int) {
         val manager = android.appwidget.AppWidgetManager.getInstance(this)
-        val targetId = if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            // 从工具页「新建」进入没有启动器分配的 id：按配置存一份「预设」，
-            // 启动器随后绑定新 id 时由 HomeWidgetProvider.onEnabled/onUpdate 套用。
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            // 从工具页「新建」进入：没有启动器分配的 id。
+            // 保存预设并走系统标准的置顶请求，启动器弹确认框后新 id 会回调 onEnabled/onUpdate。
             HomeWidgetStore.save(this, PRESET_ID, config)
+            val pinned = HomeWidgetStore.requestPin(this, config)
+            if (!pinned) {
+                toast(this, "当前桌面不支持直接添加，请在桌面长按空白处 → 小部件 里添加「面板卡片」")
+            }
             setResult(Activity.RESULT_CANCELED)
             finish()
             return
-        } else {
-            id
         }
-        if (targetId == 0) {
+        if (id == 0) {
             finish()
             return
         }
-        HomeWidgetStore.save(this, targetId, config)
-        com.bacosta.d.box.widget.HomeWidgetRenderer.render(this, manager, targetId)
-        val result = Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, targetId)
+        // 启动器「添加小部件」进入：已经分配了 id，直接保存并渲染，再返回 RESULT_OK。
+        HomeWidgetStore.save(this, id, config)
+        com.bacosta.d.box.widget.HomeWidgetRenderer.render(this, manager, id)
+        val result = Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         setResult(Activity.RESULT_OK, result)
         finish()
     }
@@ -136,10 +142,10 @@ private fun HomeWidgetConfigScreen(
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
     val existing = remember {
-        if (initialId != android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) {
-            HomeWidgetStore.load(context, initialId)
-        } else {
-            HomeWidgetConfig()
+        when {
+            initialId != android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID ->
+                HomeWidgetStore.load(context, initialId)
+            else -> HomeWidgetConfig()
         }
     }
     var card by remember { mutableStateOf(existing.card) }

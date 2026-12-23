@@ -71,6 +71,25 @@ object HomeWidgetStore {
         return manager.getAppWidgetIds(ComponentName(context, HomeWidgetProvider::class.java)).toList()
     }
 
+    /** 移除指定小部件：调用系统 AppWidgetService 把它从桌面撤掉，并清掉它的配置。 */
+    fun remove(context: Context, id: Int) {
+        runCatching {
+            val sm = Class.forName("android.os.ServiceManager")
+            val binder = sm.getMethod("getService", String::class.java)
+                .invoke(null, "appwidget") as? android.os.IBinder
+            if (binder != null) {
+                val service = Class.forName("android.appwidget.IAppWidgetService\$Stub")
+                    .getMethod("asInterface", android.os.IBinder::class.java)
+                    .invoke(null, binder)
+                service?.javaClass?.getMethod("removeAppWidget", Int::class.javaPrimitiveType)
+                    ?.invoke(service, id)
+            }
+        }.onFailure { e ->
+            android.util.Log.w("HomeWidget", "removeAppWidget failed", e)
+        }
+        delete(context, id)
+    }
+
     /** 通知启动器刷新所有小部件。 */
     fun refreshAll(context: Context) {
         val ids = ids(context)
@@ -89,6 +108,25 @@ object HomeWidgetStore {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id))
         }
         context.sendBroadcast(intent)
+    }
+
+    /**
+     * 添加桌面小部件：走系统标准的置顶请求，由启动器弹出确认框；
+     * 确认后启动器会回调 onEnabled/onUpdate，新 id 套用 HomeWidgetConfigActivity.PRESET_ID 预设并渲染。
+     * 支持重复调用，每次添加一个小部件（各自独立的 appWidgetId）。
+     */
+    fun isPinSupported(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            manager.isRequestPinAppWidgetSupported
+    }
+
+    fun requestPin(context: Context, config: HomeWidgetConfig): Boolean {
+        if (!isPinSupported(context)) return false
+        save(context, com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID, config)
+        val manager = AppWidgetManager.getInstance(context)
+        val provider = ComponentName(context, HomeWidgetProvider::class.java)
+        return runCatching { manager.requestPinAppWidget(provider, null, null) }.getOrDefault(false)
     }
 
     /** 卡片标题（设置页 / 桌面预览用）。 */

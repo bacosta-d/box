@@ -17,8 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,10 +51,36 @@ fun WidgetPage(onBack: () -> Unit) {
     val colors = LocalPrismColors.current
     var ids by remember { mutableStateOf(HomeWidgetStore.ids(context)) }
     var editingId by remember { mutableStateOf<Int?>(null) }
+    var deletingId by remember { mutableStateOf<Int?>(null) }
+    var tick by remember { mutableIntStateOf(0) }
 
-    // 每次回到本页时重新读取已放置的小部件列表
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    // 回到本页、或从桌面确认添加后，重新读取已放置的小部件列表
+    androidx.compose.runtime.LaunchedEffect(tick) {
         ids = HomeWidgetStore.ids(context)
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (deletingId != null) {
+        val id = deletingId!!
+        io.github.prism.ui.PrismAlert(
+            title = "移除此小部件？",
+            message = "会从桌面移除这个 ${HomeWidgetStore.load(context, id).card.title} 小部件。",
+            onDismiss = { deletingId = null },
+            confirmText = "移除",
+            destructive = true,
+            onConfirm = {
+                HomeWidgetStore.remove(context, id)
+                deletingId = null
+                ids = HomeWidgetStore.ids(context)
+            },
+        )
     }
 
     if (editingId != null) {
@@ -72,6 +101,8 @@ fun WidgetPage(onBack: () -> Unit) {
             io.github.prism.ui.PrismBarButton(onClick = {
                 val intent = android.content.Intent(context, HomeWidgetConfigActivity::class.java).apply {
                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // 每次「新建」都从默认配置开始，不带上一次的预设
+                    putExtra(HomeWidgetConfigActivity.EXTRA_NEW, true)
                 }
                 context.startActivity(intent)
             }) {
@@ -102,6 +133,18 @@ fun WidgetPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(12.dp))
                     PrismTonalButton(
+                        text = "添加小部件",
+                        onClick = {
+                            val intent = android.content.Intent(context, HomeWidgetConfigActivity::class.java).apply {
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                putExtra(HomeWidgetConfigActivity.EXTRA_NEW, true)
+                            }
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PrismTonalButton(
                         text = "刷新全部",
                         onClick = {
                             HomeWidgetStore.refreshAll(context)
@@ -127,20 +170,30 @@ fun WidgetPage(onBack: () -> Unit) {
                                 title = cfg.card.title,
                                 subtitle = "${cols}×${rows} · ${if (cfg.glass) "液态玻璃" else "标准"} · 圆角 ${cfg.radiusDp}dp",
                                 showDivider = index < ids.lastIndex,
+                                trailing = {
+                                    io.github.prism.ui.PrismBarButton(onClick = { deletingId = id }) {
+                                        androidx.compose.material3.Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = "移除小部件",
+                                            tint = colors.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                },
                                 onClick = { editingId = id },
                             )
                         }
                     }
                 }
                 item(key = "placed-footer") {
-                    PrismListFooter("点一行可修改内容 / 尺寸 / 样式；在桌面长按小部件也能调整大小或移除。")
+                    PrismListFooter("点一行可修改内容 / 尺寸 / 样式，右侧按钮可移除；在桌面长按小部件也能调整大小或移除。")
                 }
             } else {
                 item(key = "empty") {
                     PrismSectionHeader(title = "还没有放置小部件")
                 }
                 item(key = "empty-footer") {
-                    PrismListFooter("在桌面长按空白处 → 小部件 → 自用工具箱里添加「面板卡片」，添加时会弹出配置页选择内容和尺寸。")
+                    PrismListFooter("点上方「添加小部件」选好卡片和尺寸后确认，桌面会弹出添加框；确认后这里会显示已添加的小部件。也可以从桌面长按空白处 → 小部件 → 自用工具箱里添加「面板卡片」。")
                 }
             }
 

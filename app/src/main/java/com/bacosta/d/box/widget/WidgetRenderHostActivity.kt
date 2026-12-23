@@ -16,6 +16,11 @@ import com.bacosta.d.box.DashboardWidget
  */
 class WidgetRenderHostActivity : Activity() {
 
+    override fun onDestroy() {
+        HomeWidgetRenderer.clearPendingHost(intent?.getIntExtra(EXTRA_ID, AppWidgetManager.INVALID_APPWIDGET_ID) ?: AppWidgetManager.INVALID_APPWIDGET_ID)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window?.apply {
@@ -27,6 +32,7 @@ class WidgetRenderHostActivity : Activity() {
         val w = intent.getIntExtra(EXTRA_W, 0)
         val h = intent.getIntExtra(EXTRA_H, 0)
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID || w <= 0 || h <= 0) {
+            HomeWidgetRenderer.clearPendingHost(id)
             finish()
             return
         }
@@ -50,13 +56,28 @@ class WidgetRenderHostActivity : Activity() {
             override fun onWindowAttached() {
                 root.viewTreeObserver.removeOnWindowAttachListener(this)
                 root.post {
-                    HomeWidgetRenderer.renderInto(view, manager, ctx, id, config, w, h) {
+                    runCatching {
+                        HomeWidgetRenderer.renderInto(view, manager, ctx, id, config, w, h) {
+                            HomeWidgetRenderer.clearPendingHost(id)
+                            runCatching { finish() }
+                        }
+                    }.onFailure { e ->
+                        android.util.Log.e("HomeWidget", "host render failed", e)
+                        HomeWidgetRenderer.clearPendingHost(id)
                         runCatching { finish() }
                     }
                 }
             }
             override fun onWindowDetached() = Unit
         })
+        // 保险：3 秒内没画完也强制结束，避免透明宿主滞留
+        root.postDelayed({
+            if (!isFinishing) {
+                android.util.Log.w("HomeWidget", "host activity timeout")
+                HomeWidgetRenderer.clearPendingHost(id)
+                runCatching { finish() }
+            }
+        }, 3000)
     }
 
     companion object {
