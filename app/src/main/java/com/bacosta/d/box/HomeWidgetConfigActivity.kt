@@ -65,33 +65,41 @@ class HomeWidgetConfigActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 配置页没确认就退出时必须回 RESULT_CANCELED，否则启动器会一直等结果
+        setResult(Activity.RESULT_CANCELED)
         enableEdgeToEdge()
         val initialId = intent?.getIntExtra(
             android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,
             android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
-        setContent {
-            val prefs = remember { BoxPrefs(applicationContext) }
-            val dark = when (prefs.themeMode) {
-                ThemeMode.System -> isSystemInDarkThemeCompat()
-                ThemeMode.Light -> false
-                ThemeMode.Dark -> true
+        runCatching {
+            setContent {
+                val prefs = remember { BoxPrefs(applicationContext) }
+                val dark = when (prefs.themeMode) {
+                    ThemeMode.System -> isSystemInDarkThemeCompat()
+                    ThemeMode.Light -> false
+                    ThemeMode.Dark -> true
+                }
+                PrismTheme(
+                    palette = PrismPalettes.all[prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)],
+                    dark = dark,
+                    pureBlack = prefs.pureBlack,
+                    seed = prefs.customSeed.takeIf { it != 0 }?.let { androidx.compose.ui.graphics.Color(it) },
+                    style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)],
+                ) {
+                    HomeWidgetConfigScreen(
+                        initialId = initialId,
+                        onDone = { config, id ->
+                            finishWithConfig(config, id)
+                        },
+                        onCancel = { finish() },
+                    )
+                }
             }
-            PrismTheme(
-                palette = PrismPalettes.all[prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)],
-                dark = dark,
-                pureBlack = prefs.pureBlack,
-                seed = prefs.customSeed.takeIf { it != 0 }?.let { androidx.compose.ui.graphics.Color(it) },
-                style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)],
-            ) {
-                HomeWidgetConfigScreen(
-                    initialId = initialId,
-                    onDone = { config, id ->
-                        finishWithConfig(config, id)
-                    },
-                    onCancel = { finish() },
-                )
-            }
+        }.onFailure { e ->
+            android.util.Log.e("HomeWidget", "config screen failed", e)
+            toast(this, "配置页加载失败：${e.message ?: e.javaClass.simpleName}")
+            finish()
         }
     }
 
@@ -153,17 +161,18 @@ private fun HomeWidgetConfigScreen(
                 .padding(top = padding.calculateTopPadding())
                 .padding(horizontal = 16.dp),
         ) {
-            // 实时预览
+            // 实时预览：高度按 4×2 的卡片比例展示，宽度始终铺满
+            val previewHeight = (cols * 56f / 70f * 66f).dp.coerceIn(112.dp, 260.dp)
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height((rows * 56).dp.coerceIn(112.dp, 320.dp))
+                    .height(previewHeight + 16.dp)
                     .padding(vertical = 8.dp),
             ) {
                 WidgetCardContent(
                     config = HomeWidgetConfig(card, cols, rows, glass, radius),
                     widthPx = (cols * 70 * context.resources.displayMetrics.density).toInt(),
-                    heightPx = (rows * 56 * context.resources.displayMetrics.density).toInt(),
+                    heightPx = (cols * 56 * context.resources.displayMetrics.density).toInt(),
                 )
             }
 

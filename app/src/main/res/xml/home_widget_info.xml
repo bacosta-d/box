@@ -10,5 +10,4 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
-    android:description="@string/home_widget_description"
-    android:previewLayout="@layout/home_widget" />
+    android:description="@string/home_widget_description" />

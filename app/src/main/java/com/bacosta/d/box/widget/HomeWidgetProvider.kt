@@ -76,6 +76,14 @@ class HomeWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        try {
+            handleReceive(context, intent)
+        } catch (e: Throwable) {
+            android.util.Log.e("HomeWidget", "onReceive failed: ${intent.action}", e)
+        }
+    }
+
+    private fun handleReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_PREV -> dispatchMedia(context, intent, "prev", goAsync())
             ACTION_PLAY -> dispatchMedia(context, intent, "play", goAsync())
@@ -205,13 +213,22 @@ object HomeWidgetRenderer {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
         android.view.Choreographer.getInstance().postFrameCallback {
-            runCatching {
+            val ok = runCatching {
                 view.measure(widthSpec, heightSpec)
                 view.layout(0, 0, w, h)
                 bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
                 view.draw(android.graphics.Canvas(bitmap))
                 val views = buildViews(context, id, config, bitmap)
                 manager.updateAppWidget(id, views)
+            }.onFailure { e ->
+                android.util.Log.e("HomeWidget", "render failed", e)
+            }.isSuccess
+            if (!ok) {
+                // 渲染失败兜底：至少下发一个带点击事件的基础布局，别让启动器报「加载小部件时出现问题」
+                runCatching {
+                    val fallback = RemoteViews(context.packageName, R.layout.home_widget)
+                    manager.updateAppWidget(id, buildViews(context, id, config, bitmap, fallback))
+                }
             }
         }
     }
@@ -283,8 +300,8 @@ object HomeWidgetRenderer {
         id: Int,
         config: HomeWidgetConfig,
         bitmap: Bitmap,
+        views: RemoteViews = RemoteViews(context.packageName, R.layout.home_widget),
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.home_widget)
         views.setImageViewBitmap(R.id.widget_image, bitmap)
 
         val openIntent = Intent(context, HomeWidgetProvider::class.java).apply {
