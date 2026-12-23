@@ -59,6 +59,8 @@ import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
 import io.github.prism.ui.PrismGlassDockHost
 import io.github.prism.ui.PrismMotion
+import io.github.prism.ui.prismCardLiftClip
+import io.github.prism.ui.prismCardLiftScrim
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismPalettes
@@ -387,7 +389,7 @@ fun BoxApp() {
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     with(PrismMotion) {
-                        prismPagePush(
+                        prismCardLift(
                             forward = depthOf(targetState) >= depthOf(initialState),
                             reduceMotion = reduceMotion,
                         )
@@ -395,6 +397,9 @@ fun BoxApp() {
                 },
                 label = "route",
             ) { r ->
+            val scope = this
+            Box(Modifier.fillMaxSize().prismCardLiftScrim(scope)) {
+            Box(Modifier.fillMaxSize().prismCardLiftClip(scope)) {
             when (r) {
                 Route.Tabs -> {
                     val tabsContent: @Composable () -> Unit = {
@@ -770,6 +775,8 @@ fun BoxApp() {
                         onOpenNovel = { route = Route.Novel },
                     )
                 }
+            }
+            }
             }
             }
 

@@ -3,25 +3,42 @@ package io.github.prism.ui
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.roundToInt
 
 /**
  * 动效参数按 mochi-compose（github.com/feice11/mochi-compose，Apache-2.0）的
@@ -145,6 +162,91 @@ object PrismMotion {
             ((full * fraction).toInt()) * if (forward) -1 else 1
         } + fadeOut(pageFadeOut)
         return enter togetherWith exit
+    }
+
+    /**
+     * 二级页面的卡片抬升（mochi `MochiCardLift`）：
+     * 进入时新页作为带圆角的实体卡片自下方 +8% 屏高、0.92× 轻盈抬升铺满窗口，
+     * 底层页退缩到 0.95× 并压暗；返回时对称收拢。圆角由 [Modifier.prismCardLiftClip]
+     * 在页面内容上同步动画（28dp → 0）。
+     */
+    fun <S> AnimatedContentTransitionScope<S>.prismCardLift(
+        forward: Boolean,
+        reduceMotion: Boolean = false,
+    ): ContentTransform {
+        if (reduceMotion) {
+            return fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+        }
+        val slide: FiniteAnimationSpec<IntOffset> = prismSpring(420, 0.14)
+        val liftEnter = scaleIn(
+            animationSpec = PrismMotionTokens.Present,
+            initialScale = 0.92f,
+            transformOrigin = TransformOrigin(0.5f, 0.85f),
+        ) + slideInVertically(slide) { full -> (full * 0.08f).roundToInt() } +
+            fadeIn(PrismMotionTokens.Fade)
+        val liftExit = scaleOut(
+            animationSpec = PrismMotionTokens.Present,
+            targetScale = 0.92f,
+            transformOrigin = TransformOrigin(0.5f, 0.85f),
+        ) + slideOutVertically(slide) { full -> (full * 0.08f).roundToInt() } +
+            fadeOut(PrismMotionTokens.FadeOut)
+        val recedeEnter = scaleIn(
+            animationSpec = PrismMotionTokens.Present,
+            initialScale = 0.95f,
+            transformOrigin = TransformOrigin(0.5f, 0f),
+        ) + slideInVertically(slide) { full -> (full * 0.012f).roundToInt() }
+        val recedeExit = scaleOut(
+            animationSpec = PrismMotionTokens.Present,
+            targetScale = 0.95f,
+            transformOrigin = TransformOrigin(0.5f, 0f),
+        ) + slideOutVertically(slide) { full -> (full * 0.012f).roundToInt() }
+        return (if (forward) liftEnter else recedeEnter) togetherWith
+            (if (forward) recedeExit else liftExit)
+    }
+}
+
+/**
+ * 卡片抬升时给页面加连续圆角：抬升页从 [radius] 收到 0，
+ * 底层页从 0 展开到 [radius] * 0.65（mochi 的 28dp / 18dp）。
+ * 进度读在 [graphicsLayer] 里，不触发内容重组；转场结束后自动去掉裁切。
+ */
+@Composable
+fun Modifier.prismCardLiftClip(
+    scope: AnimatedVisibilityScope,
+    radius: Dp = 28.dp,
+): Modifier {
+    val reduceMotion = prismReduceMotion()
+    val progress = scope.transition.animateFloat(
+        transitionSpec = { if (reduceMotion) tween(0) else PrismMotionTokens.Present },
+        label = "cardLiftClip",
+    ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
+    val isTarget = scope.transition.targetState == EnterExitState.Visible
+    val maxRadius = if (isTarget) radius else radius * 0.65f
+    return this.graphicsLayer {
+        val r = (1f - progress.value).coerceIn(0f, 1f) * maxRadius.toPx()
+        applyCardLiftCorner(r)
+    }
+}
+
+/** 卡片抬升时铺在新页背后的压暗层：底层页退缩成卡片，四周露出暗底。 */
+@Composable
+fun Modifier.prismCardLiftScrim(scope: AnimatedVisibilityScope): Modifier {
+    val reduceMotion = prismReduceMotion()
+    val progress = scope.transition.animateFloat(
+        transitionSpec = { if (reduceMotion) tween(0) else PrismMotionTokens.Present },
+        label = "cardLiftScrim",
+    ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
+    val isTarget = scope.transition.targetState == EnterExitState.Visible
+    val alpha = if (isTarget) 0.34f * progress.value.coerceIn(0f, 1f) else 0f
+    return this.background(Color.Black.copy(alpha = alpha))
+}
+
+private fun GraphicsLayerScope.applyCardLiftCorner(radiusPx: Float) {
+    if (radiusPx > 0.5f) {
+        clip = true
+        shape = RoundedCornerShape(radiusPx)
+    } else {
+        clip = false
     }
 }
 
