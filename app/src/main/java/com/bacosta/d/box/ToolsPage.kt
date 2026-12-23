@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
@@ -278,6 +279,7 @@ fun ToolsPage(
     onOpenBattery: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAutomation: () -> Unit,
+    onOpenWidgets: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -285,7 +287,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation, onOpenWidgets) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -356,6 +358,13 @@ fun ToolsPage(
                 category = "系统",
                 icon = Icons.Rounded.AutoMode,
                 onClick = onOpenAutomation,
+            ),
+            ToolItem(
+                title = "桌面小部件",
+                subtitle = "把面板卡片以液态玻璃样式放到桌面，可自定义尺寸与内容",
+                category = "系统",
+                icon = Icons.Rounded.Widgets,
+                onClick = onOpenWidgets,
             ),
             ToolItem(
                 title = "CPU 调度",

@@ -1,0 +1,362 @@
+package com.bacosta.d.box.widget
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver.PendingResult
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import com.bacosta.d.box.BoxPrefs
+import com.bacosta.d.box.DashboardWidget
+import com.bacosta.d.box.MainActivity
+import com.bacosta.d.box.R
+import com.bacosta.d.box.ThemeMode
+import io.github.prism.ui.PrismColorStyle
+import io.github.prism.ui.PrismPalettes
+import io.github.prism.ui.PrismTheme
+import io.github.prism.ui.isSystemInDarkThemeCompat
+import androidx.compose.ui.graphics.Color
+
+/**
+ * 桌面小部件入口（4×2 起的液态玻璃卡片）。
+ *
+ * 桌面宿主只能放 RemoteViews 或列表，不能直接承载任意 Compose 视图；
+ * 这里用「隐藏的 ComposeView 渲染成位图 → ImageView RemoteViews」的方式，
+ * 保证小部件和面板页卡片是同一套 prism 组件与主题。
+ *
+ * 操作：
+ * - 点击整张卡片 → 打开工具箱对应工具；
+ * - 卡片右上角按钮 → 打开 [HomeWidgetConfigActivity] 重新选择内容 / 尺寸 / 样式；
+ * - 媒体 / 剪贴板类卡片带独立按钮（上一首 / 播放 / 下一首 / 复制）。
+ */
+class HomeWidgetProvider : AppWidgetProvider() {
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        // 启动器绑定第一个小部件时：若配置页是通过工具页「新建」保存的预设，套用到新 id 上
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, HomeWidgetProvider::class.java))
+        ids.forEach { id -> applyPresetIfAny(context, id) }
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { id ->
+            applyPresetIfAny(context, id)
+            HomeWidgetRenderer.render(context, manager, id)
+        }
+    }
+
+    private fun applyPresetIfAny(context: Context, id: Int) {
+        val prefs = context.applicationContext.getSharedPreferences("box_widgets", Context.MODE_PRIVATE)
+        if (!prefs.contains("widget_${com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID}")) return
+        val preset = HomeWidgetStore.load(context, com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID)
+        HomeWidgetStore.save(context, id, preset)
+        prefs.edit().remove("widget_${com.bacosta.d.box.HomeWidgetConfigActivity.PRESET_ID}").apply()
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        HomeWidgetRenderer.render(context, manager, appWidgetId)
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        ids.forEach { HomeWidgetStore.delete(context, it) }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_PREV -> dispatchMedia(context, intent, "prev", goAsync())
+            ACTION_PLAY -> dispatchMedia(context, intent, "play", goAsync())
+            ACTION_NEXT -> dispatchMedia(context, intent, "next", goAsync())
+            ACTION_COPY -> dispatchCopy(context, intent)
+            ACTION_OPEN -> openApp(context, intent)
+            ACTION_OPEN_TOOL -> openApp(context, intent)
+            ACTION_CONFIG -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    val i = Intent(context, com.bacosta.d.box.HomeWidgetConfigActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    }
+                    context.startActivity(i)
+                }
+            }
+        }
+        super.onReceive(context, intent)
+    }
+
+    companion object {
+        const val ACTION_OPEN = "com.bacosta.d.box.widget.OPEN"
+        const val ACTION_OPEN_TOOL = "com.bacosta.d.box.widget.OPEN_TOOL"
+        const val ACTION_CONFIG = "com.bacosta.d.box.widget.CONFIG"
+        const val ACTION_PREV = "com.bacosta.d.box.widget.PREV"
+        const val ACTION_PLAY = "com.bacosta.d.box.widget.PLAY"
+        const val ACTION_NEXT = "com.bacosta.d.box.widget.NEXT"
+        const val ACTION_COPY = "com.bacosta.d.box.widget.COPY"
+
+        /** 整张卡片点开时进入的工具名（工具箱里按标题打开）；null 表示只打开面板页。 */
+        fun toolOf(card: DashboardWidget): String? = when (card) {
+            DashboardWidget.STATUS, DashboardWidget.CPU -> null
+            DashboardWidget.PARSE -> null
+            DashboardWidget.FAVORITES -> null
+            DashboardWidget.BING -> "壁纸图库"
+            DashboardWidget.MUSIC -> "音乐"
+            DashboardWidget.RSS -> "rss订阅"
+            DashboardWidget.NOTES -> "Markdown 笔记"
+            DashboardWidget.CLIP -> "剪贴板与文本"
+            DashboardWidget.PRIVACY -> "权限与 AppOps"
+            DashboardWidget.AUTOMATION -> "自动化规则"
+        }
+
+        private fun openApp(context: Context, intent: Intent) {
+            val card = intent.getStringExtra(EXTRA_CARD)?.let { DashboardWidget.fromId(it) }
+            val target = toolOf(card ?: DashboardWidget.STATUS)
+            val i = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                if (target != null) {
+                    putExtra(EXTRA_OPEN_TOOL, target)
+                } else {
+                    putExtra(EXTRA_OPEN_TOOL, "")
+                    putExtra(EXTRA_OPEN_PARSE, card == DashboardWidget.PARSE)
+                }
+            }
+            context.startActivity(i)
+        }
+
+        private fun dispatchMedia(
+            context: Context,
+            intent: Intent,
+            op: String,
+            pending: PendingResult,
+        ) {
+            Thread {
+                try {
+                    com.bacosta.d.box.widget.HomeWidgetActions.media(context, op)
+                } catch (_: Throwable) {
+                } finally {
+                    pending.finish()
+                }
+            }.start()
+        }
+
+        private fun dispatchCopy(context: Context, intent: Intent) {
+            val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
+            if (text.isNotEmpty()) {
+                runCatching {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("box", text))
+                }
+            }
+        }
+
+        const val EXTRA_CARD = "card"
+        const val EXTRA_TEXT = "text"
+        const val EXTRA_OPEN_TOOL = "open_tool"
+        const val EXTRA_OPEN_PARSE = "open_parse"
+    }
+}
+
+object HomeWidgetRenderer {
+
+    fun render(context: Context, manager: AppWidgetManager, id: Int) {
+        val config = HomeWidgetStore.load(context, id)
+        val size = measureSize(context, manager, id, config)
+        val apply = {
+            val bitmap = renderBitmap(context, config, size.first, size.second)
+            val views = buildViews(context, id, config, bitmap)
+            runCatching { manager.updateAppWidget(id, views) }
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            apply()
+        } else {
+            // ComposeView 必须在主线程创建与组合
+            val latch = java.util.concurrent.CountDownLatch(1)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    apply()
+                } finally {
+                    latch.countDown()
+                }
+            }
+            runCatching { latch.await(3, java.util.concurrent.TimeUnit.SECONDS) }
+        }
+    }
+
+    /** 小部件在桌面上的实际尺寸（像素），取不到时按 4×2 的常用格子估算。 */
+    private fun measureSize(
+        context: Context,
+        manager: AppWidgetManager,
+        id: Int,
+        config: HomeWidgetConfig,
+    ): Pair<Int, Int> {
+        val opts = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
+        val minW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        val minH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        val density = context.resources.displayMetrics.density
+        // 优先用桌面给的像素尺寸；没有就按配置的列 / 行换算（1 列≈70dp，1 行≈56dp）
+        val w = if (minW > 0) minW else (config.cols * 70)
+        val h = if (minH > 0) minH else (config.rows * 56)
+        return (w * density).toInt().coerceAtLeast(1) to (h * density).toInt().coerceAtLeast(1)
+    }
+
+    /** 在离屏 ComposeView 里渲染卡片；必须在主线程调用。 */
+    private fun renderBitmap(context: Context, config: HomeWidgetConfig, w: Int, h: Int): Bitmap {
+        val prefs = BoxPrefs(context)
+        val dark = when (prefs.themeMode) {
+            ThemeMode.System -> isDark(context)
+            ThemeMode.Light -> false
+            ThemeMode.Dark -> true
+        }
+        val palette = PrismPalettes.all[prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)]
+        val seed = prefs.customSeed.takeIf { it != 0 }?.let { Color(it) }
+        val style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)]
+        val view = ComposeView(context)
+        view.setContent {
+            PrismTheme(
+                palette = palette,
+                dark = dark,
+                pureBlack = prefs.pureBlack,
+                seed = seed,
+                style = style,
+            ) {
+                WidgetCardContent(
+                    config = config,
+                    widthPx = w,
+                    heightPx = h,
+                )
+            }
+        }
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        renderNow(view, widthSpec, heightSpec, w, h, bitmap)
+        return bitmap
+    }
+
+    private fun renderNow(
+        view: ComposeView,
+        widthSpec: Int,
+        heightSpec: Int,
+        w: Int,
+        h: Int,
+        bitmap: Bitmap,
+    ) {
+        // 首次组合在下一帧：排一次帧回调，等它跑完再测量并绘制。
+        view.measure(widthSpec, heightSpec)
+        view.layout(0, 0, w, h)
+        val frame = java.util.concurrent.CountDownLatch(1)
+        android.view.Choreographer.getInstance().postFrameCallback {
+            runCatching {
+                view.measure(widthSpec, heightSpec)
+                view.layout(0, 0, w, h)
+                view.draw(android.graphics.Canvas(bitmap))
+            }
+            frame.countDown()
+        }
+        runCatching { frame.await(120, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+
+    private fun isDark(context: Context): Boolean =
+        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    private fun buildViews(
+        context: Context,
+        id: Int,
+        config: HomeWidgetConfig,
+        bitmap: Bitmap,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.home_widget)
+        views.setImageViewBitmap(R.id.widget_image, bitmap)
+
+        val openIntent = Intent(context, HomeWidgetProvider::class.java).apply {
+            action = HomeWidgetProvider.ACTION_OPEN
+            putExtra(HomeWidgetProvider.EXTRA_CARD, config.card.id)
+            data = android.net.Uri.parse("boxwidget://open/$id")
+        }
+        views.setOnClickPendingIntent(
+            R.id.widget_image,
+            PendingIntent.getBroadcast(
+                context,
+                id,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+
+        val configIntent = Intent(context, HomeWidgetProvider::class.java).apply {
+            action = HomeWidgetProvider.ACTION_CONFIG
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            data = android.net.Uri.parse("boxwidget://config/$id")
+        }
+        views.setOnClickPendingIntent(
+            R.id.widget_edit,
+            PendingIntent.getBroadcast(
+                context,
+                id + 1000,
+                configIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+
+        // 媒体卡片的三个控制按钮
+        val showControls = config.card == DashboardWidget.MUSIC
+        val controlIds = listOf(R.id.widget_prev, R.id.widget_play, R.id.widget_next)
+        controlIds.forEach { viewId ->
+            views.setViewVisibility(viewId, if (showControls) View.VISIBLE else View.GONE)
+        }
+        if (showControls) {
+            val prev = Intent(context, HomeWidgetProvider::class.java).apply {
+                action = HomeWidgetProvider.ACTION_PREV
+                data = android.net.Uri.parse("boxwidget://prev/$id")
+            }
+            val play = Intent(context, HomeWidgetProvider::class.java).apply {
+                action = HomeWidgetProvider.ACTION_PLAY
+                data = android.net.Uri.parse("boxwidget://play/$id")
+            }
+            val next = Intent(context, HomeWidgetProvider::class.java).apply {
+                action = HomeWidgetProvider.ACTION_NEXT
+                data = android.net.Uri.parse("boxwidget://next/$id")
+            }
+            views.setOnClickPendingIntent(
+                R.id.widget_prev,
+                PendingIntent.getBroadcast(context, id + 2000, prev, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_play,
+                PendingIntent.getBroadcast(context, id + 3000, play, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_next,
+                PendingIntent.getBroadcast(context, id + 4000, next, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
+        }
+        return views
+    }
+}
+
+/** 后台执行小部件按钮对应的播放器 / 剪贴板动作。 */
+object HomeWidgetActions {
+    fun media(context: Context, op: String) {
+        com.bacosta.d.box.music.MusicPlayer.init(context)
+        com.bacosta.d.box.podcast.PodcastPlayer.init(context)
+        com.bacosta.d.box.radio.RadioPlayer.init(context)
+        when (op) {
+            "play" -> com.bacosta.d.box.AppPlayer.togglePlayPause()
+            "next" -> com.bacosta.d.box.AppPlayer.next()
+            "prev" -> com.bacosta.d.box.AppPlayer.previous()
+        }
+    }
+}
