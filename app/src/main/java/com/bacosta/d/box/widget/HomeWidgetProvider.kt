@@ -52,6 +52,9 @@ class HomeWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id ->
             applyPresetIfAny(context, id)
+            // 先用上次渲染好的缓存位图立即下发（远程进程也能直接读，不依赖主进程存活），
+            // 再异步重新渲染最新内容，避免添加瞬间空白、也避免渲染失败时永久空白。
+            HomeWidgetRenderer.applyCached(context, manager, id)
             HomeWidgetRenderer.render(context, manager, id)
         }
     }
@@ -76,7 +79,10 @@ class HomeWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        ids.forEach { HomeWidgetStore.delete(context, it) }
+        ids.forEach {
+            HomeWidgetStore.delete(context, it)
+            runCatching { java.io.File(java.io.File(context.applicationContext.filesDir, "widget-cache"), "widget_$it.png").delete() }
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -93,6 +99,12 @@ class HomeWidgetProvider : AppWidgetProvider() {
             ACTION_PLAY -> dispatchMedia(context, intent, "play", goAsync())
             ACTION_NEXT -> dispatchMedia(context, intent, "next", goAsync())
             ACTION_COPY -> dispatchCopy(context, intent)
+            ACTION_RENDER_DONE -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    HomeWidgetRenderer.applyCached(context, AppWidgetManager.getInstance(context), id)
+                }
+            }
             ACTION_OPEN, ACTION_OPEN_TOOL -> openApp(context, intent)
             ACTION_CONFIG -> {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -120,6 +132,9 @@ class HomeWidgetProvider : AppWidgetProvider() {
         const val ACTION_PLAY = "com.bacosta.d.box.widget.PLAY"
         const val ACTION_NEXT = "com.bacosta.d.box.widget.NEXT"
         const val ACTION_COPY = "com.bacosta.d.box.widget.COPY"
+
+        /** 渲染完成的位图落盘后发出的广播：通知已放置的小部件更新。 */
+        const val ACTION_RENDER_DONE = "com.bacosta.d.box.widget.RENDER_DONE"
 
         /** 整张卡片点开时进入的工具名（工具箱里按标题打开）；null 表示只打开面板页。 */
         fun toolOf(card: DashboardWidget): String? = when (card) {
@@ -230,7 +245,12 @@ object HomeWidgetRenderer {
     ) {
         if (!pendingHostIds.add(id)) return
         val intent = Intent(app, WidgetRenderHostActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
+                    Intent.FLAG_ACTIVITY_MULTIPLE_TASK,
+            )
             putExtra(WidgetRenderHostActivity.EXTRA_ID, id)
             putExtra(WidgetRenderHostActivity.EXTRA_W, w)
             putExtra(WidgetRenderHostActivity.EXTRA_H, h)
@@ -250,6 +270,24 @@ object HomeWidgetRenderer {
         pendingHostIds.remove(id)
     }
 
+    /** 小部件位图缓存文件：放应用 files 目录，桌面远程进程（同一 uid）可直接读。 */
+    private fun cacheFile(context: Context, id: Int): java.io.File {
+        val dir = java.io.File(context.applicationContext.filesDir, "widget-cache").apply { mkdirs() }
+        return java.io.File(dir, "widget_$id.png")
+    }
+
+    /** 用缓存位图更新小部件；缓存不存在返回 false。 */
+    fun applyCached(context: Context, manager: AppWidgetManager, id: Int): Boolean {
+        val file = cacheFile(context, id)
+        if (!file.isFile) return false
+        return runCatching {
+            val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: return false
+            val config = HomeWidgetStore.load(context, id)
+            manager.updateAppWidget(id, buildViews(context, id, config, bitmap))
+            true
+        }.getOrDefault(false)
+    }
+
     internal fun renderInto(view: ComposeView, manager: AppWidgetManager, context: Context, id: Int, config: HomeWidgetConfig, w: Int, h: Int, onDone: () -> Unit) {
         val widthSpec = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
         val heightSpec = View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
@@ -266,7 +304,21 @@ object HomeWidgetRenderer {
                     runCatching {
                         bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
                         view.draw(android.graphics.Canvas(bitmap))
+                        // 先落盘缓存（远程进程可直接读），再本地更新 + 通知其他进程
+                        runCatching {
+                            java.io.FileOutputStream(cacheFile(context, id)).use { out ->
+                                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                            }
+                        }
                         manager.updateAppWidget(id, buildViews(context, id, config, bitmap))
+                        runCatching {
+                            context.sendBroadcast(
+                                Intent(context, HomeWidgetProvider::class.java).apply {
+                                    action = HomeWidgetProvider.ACTION_RENDER_DONE
+                                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                                },
+                            )
+                        }
                     }.onFailure { e -> android.util.Log.e("HomeWidget", "render failed", e) }
                     onDone()
                 } else {

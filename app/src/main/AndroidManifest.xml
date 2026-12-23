@@ -104,6 +104,9 @@
             android:label="面板卡片">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.bacosta.d.box.widget.RENDER_DONE" />
                 <action android:name="com.bacosta.d.box.widget.OPEN" />
                 <action android:name="com.bacosta.d.box.widget.OPEN_TOOL" />
                 <action android:name="com.bacosta.d.box.widget.CONFIG" />

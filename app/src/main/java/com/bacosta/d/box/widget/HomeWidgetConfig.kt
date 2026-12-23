@@ -63,6 +63,7 @@ object HomeWidgetStore {
 
     fun delete(context: Context, id: Int) {
         prefs(context).edit().remove(key(id)).apply()
+        runCatching { java.io.File(java.io.File(context.applicationContext.filesDir, "widget-cache"), "widget_$id.png").delete() }
     }
 
     /** 所有已放置的小部件 id。 */
