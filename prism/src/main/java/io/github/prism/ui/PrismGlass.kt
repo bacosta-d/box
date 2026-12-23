@@ -45,16 +45,36 @@ object PrismGlassStyle {
 }
 
 /**
- * 按钮不再绘制独立玻璃底/描边，只保留按压态（[PrismPressSurface] 的 ink）。
- * 保留此 modifier 及参数是为了兼容所有调用点，按钮直接融入所在卡片/页面底色，
- * 在彩色卡片与深浅色模式下都不会有突兀的胶囊块。
+ * 文字按钮的 iOS 玻璃胶囊外观：半透明 mochi 底色 + 顶部高光 + 1 dp 亮描边，
+ * 不采样背景模糊（与 Dock 一致）。纯图标按钮（[PrismBarButton]）不加此底，
+ * 只保留按压态。
+ *
+ * [tint] 只取色调做低透明度染色，**不改变明暗**：浅色模式始终是浅色玻璃、
+ * 深色模式始终是深色玻璃，不会因为 primary / error 在深浅色下的亮度差异而把按钮染反。
+ * [alpha] 用于禁用态压暗。
  */
 @Composable
 fun Modifier.prismGlassCapsule(
     shape: Shape = CircleShape,
     tint: Color? = null,
     alpha: Float = 1f,
-): Modifier = this
+): Modifier {
+    val colors = LocalPrismColors.current
+    val glass = PrismGlassStyle.fallbackOf(colors)
+    val base = if (tint != null) {
+        val tintAlpha = if (colors.dark) 0.24f else 0.16f
+        tint.copy(alpha = tintAlpha).compositeOver(glass)
+    } else {
+        glass
+    }
+    val sheen = Color.White.copy(alpha = if (colors.dark) 0.10f else 0.30f)
+    val rim = Color.White.copy(alpha = if (colors.dark) 0.14f else 0.38f)
+    return this
+        .clip(shape)
+        .background(if (alpha == 1f) base else base.copy(alpha = alpha))
+        .background(Brush.verticalGradient(listOf(sheen, Color.Transparent)))
+        .border(1.dp, rim, shape)
+}
 
 /**
  * A glass surface without backdrop sampling: mochi's fallback tint plus a 1 dp rim.

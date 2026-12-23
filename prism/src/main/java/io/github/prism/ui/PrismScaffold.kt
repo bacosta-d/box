@@ -172,8 +172,7 @@ fun PrismBarButton(
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier
-            .size(PrismMetrics.barButton)
-            .prismGlassCapsule(),
+            .size(PrismMetrics.barButton),
         delay = false,
         pressScale = 1.08f,
         onClick = onClick,
