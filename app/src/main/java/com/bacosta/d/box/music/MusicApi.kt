@@ -38,30 +38,39 @@ object MusicApi {
     /** 每页条数；酷我 limit=4 实测会「歌曲搜索失败」，10 稳定。 */
     private const val PAGE_SIZE = 10
 
-    /** 酷我详情按 rid 匹配时最多往后看几条。 */
-    private const val KUWO_DETAIL_SCAN = 6
+    /** 酷我详情按 rid 匹配时最多往后看几条（每轮会依次试下面的音质档）。 */
+    private const val KUWO_DETAIL_SCAN = 4
 
     /** 酷我搜索一次拉多少条（本地再分页）。 */
     private const val KUWO_FETCH = 30
+
+    /**
+     * 酷我详情按这个顺序试音质档。
+     *
+     * 优先标准档：无损直链体积是标准档的 5~10 倍，手机上加载明显更慢，
+     * 而且实测（2026-12）oiapi 的 br=1（flac）大量 410 Gone，标准档反而稳定。
+     * 每档都要真实探测直链，能播才用。
+     */
+    private val KUWO_QUALITY = listOf(0, 2, 1)
 
     /** 换源兜底时，每个来源最多试几首候选（探测要发网络请求，不能无限试）。 */
     private const val FALLBACK_TRIES = 3
 
     private val client = BoxHttp.withTimeouts(connectMs = 10_000, readMs = 20_000)
 
-    // 音质优先级（上游 pickBestPlayUrl / pickJooxPlayUrl 的顺序）
+    // 音质优先级：同样优先标准档，无损只作最后选择
     private val QQ_QUALITY = listOf(
+        Triple("song_play_url_standard", "STD", "STD"),
+        Triple("song_play_url_hq", "HQ", "HQ"),
+        Triple("song_play_url_accom", "ACCOM", "HQ"),
         Triple("song_play_url_sq", "SQ", "LOSSLESS"),
         Triple("song_play_url_pq", "PQ", "LOSSLESS"),
-        Triple("song_play_url_accom", "ACCOM", "HQ"),
-        Triple("song_play_url_hq", "HQ", "HQ"),
-        Triple("song_play_url_standard", "STD", "STD"),
         Triple("song_play_url_fq", "FQ", "LOW"),
     )
 
     private val JOOX_QUALITY = listOf(
-        "母带无损", "无损FLAC", "Hi-Res无损", "Atmos全景声",
-        "OGG 320", "MP3 320", "AAC 192", "OGG 192", "MP3 128", "AAC 96", "AAC 48",
+        "MP3 320", "OGG 320", "AAC 192", "OGG 192", "MP3 128", "AAC 96", "AAC 48",
+        "无损FLAC", "Hi-Res无损", "母带无损", "Atmos全景声",
     )
 
     // ---------------------------------------------------------------- 榜单（发现页）
@@ -186,32 +195,43 @@ object MusicApi {
             MusicSource.JOOX -> searchJoox(keyword, page)
         }
 
+    /**
+     * 网易云搜索。
+     *
+     * ★ `/api/search/get/web` 现在恒返回 `{"code":405,"操作频繁，请稍候再试"}`（2026-12 实测，
+     * 换 HTTP / Cookie / Referer 都一样），换成新版 `/api/cloudsearch/pc`：
+     * 字段基本兼容（songs[].ar 为歌手数组、al 为专辑），翻页也是 limit + offset。
+     */
     private fun searchNetease(keyword: String, page: Int): List<MusicTrack> {
         val offset = (page - 1) * PAGE_SIZE
-        val url = "https://music.163.com/api/search/get/web?s=${BoxFormat.urlEncode(keyword)}" +
+        val url = "https://music.163.com/api/cloudsearch/pc?s=${BoxFormat.urlEncode(keyword)}" +
             "&type=1&limit=$PAGE_SIZE&offset=$offset"
         val songs = getJson(url)?.optJSONObject("result")?.optJSONArray("songs") ?: return emptyList()
         val list = (0 until songs.length()).mapNotNull { i ->
             val it = songs.optJSONObject(i) ?: return@mapNotNull null
             val id = it.optLong("id", 0L)
             if (id == 0L) return@mapNotNull null
-            val artists = it.optJSONArray("artists")
+            // cloudsearch 用 ar / al，旧接口用 artists / album；两种都认
+            val artists = it.optJSONArray("ar") ?: it.optJSONArray("artists")
             val artist = (0 until (artists?.length() ?: 0))
-                .mapNotNull { artists?.optJSONObject(it)?.optString("name") }
+                .mapNotNull { k -> artists?.optJSONObject(k)?.optString("name") }
                 .filter { it.isNotBlank() }
                 .joinToString(" / ")
+            val album = it.optJSONObject("al") ?: it.optJSONObject("album")
+            val durationMs = it.optLong("dt", 0L).takeIf { ms -> ms > 0L }
+                ?: it.optLong("duration", 0L)
             MusicTrack(
                 uid = "netease-$id",
                 source = MusicSource.NETEASE,
                 songId = id.toString(),
                 title = it.optString("name"),
                 artist = artist,
-                album = it.optJSONObject("album")?.optString("name").orEmpty(),
+                album = album?.optString("name").orEmpty(),
                 // 搜索结果不带封面（album.picUrl 为空），放进列表前用 song/detail 批量补
                 cover = null,
-                durationSec = it.optLong("duration", 0L) / 1000L,
+                durationSec = durationMs / 1000L,
                 keyword = keyword,
-                index = i + 1,
+                index = offset + i + 1,
             )
         }
         return withCovers(list)
@@ -232,35 +252,16 @@ object MusicApi {
         return list.map { track -> covers[track.songId]?.let { track.copy(cover = it) } ?: track }
     }
 
-    private fun searchQQ(keyword: String, page: Int): List<MusicTrack> {
-        val url = "https://tang.api.s01s.cn/music_open_api.php" +
-            "?msg=${BoxFormat.urlEncode(keyword)}&type=json"
-        val body = getText(url)
-        if (body.isBlank()) return emptyList()
-        // 有的部署直接返回数组，有的包一层 {data:[...]}
-        val data = runCatching {
-            if (body.trimStart().startsWith("[")) JSONArray(body)
-            else JSONObject(body).optJSONArray("data") ?: JSONArray()
-        }.getOrDefault(JSONArray())
-        val all = (0 until data.length()).mapNotNull { i ->
-            val it = data.optJSONObject(i) ?: return@mapNotNull null
-            val mid = it.optString("song_mid")
-            if (mid.isBlank()) return@mapNotNull null
-            MusicTrack(
-                uid = "qq-$mid",
-                source = MusicSource.QQ,
-                songId = mid,
-                title = it.optString("song_title"),
-                artist = it.optString("singer_name"),
-                keyword = keyword,
-                index = i + 1,
-                badge = it.optString("pay").takeIf { p -> p.isNotBlank() },
-            )
-        }
-        // 该接口不分页，一页返回全部；上游按 limit 截断，这里按页切
-        val from = (page - 1) * PAGE_SIZE
-        return all.drop(from).take(PAGE_SIZE)
-    }
+    /**
+     * QQ 音乐搜索：接口暂时下线。
+     *
+     * 原来的 `tang.api.s01s.cn/music_open_api.php` 已经整站不通（2026-12 实测 http/https
+     * 都连接超时，该站改版成 api.s01s.cn，新接口要付费 API Key）。搜索与详情一起摘掉，
+     * 免得每次换源兜底都先在这里空等 10~30 秒；换源顺序也跳过了 QQ。
+     * 恢复接口后把这里与 [qqDetails]、[fallbackSource] 的列表改回来即可。
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private fun searchQQ(keyword: String, page: Int): List<MusicTrack> = emptyList()
 
     /**
      * 酷我搜索：一次拉 [KUWO_FETCH] 条，在本地按页切。
@@ -420,7 +421,8 @@ object MusicApi {
     private suspend fun fallbackSource(track: MusicTrack): MusicTrack? {
         val keyword = "${track.title} ${track.artist}".trim().ifBlank { track.keyword }
         if (keyword.isBlank()) return null
-        for (source in listOf(MusicSource.QQ, MusicSource.KUWO, MusicSource.JOOX)) {
+        // QQ 接口下线（见 [searchQQ]），换源只用仍在线的酷我 / JOOX
+        for (source in listOf(MusicSource.KUWO, MusicSource.JOOX)) {
             val candidates = runCatching { search(keyword, setOf(source)) }.getOrDefault(emptyList())
             for (candidate in candidates.take(FALLBACK_TRIES)) {
                 // 直接调详情函数，不要再走 ensureDetails（避免重复探测与递归兜底）
@@ -551,6 +553,7 @@ object MusicApi {
      *
      * 这里用「歌名 + 歌手」重新查，从 n=1 起逐条比对 rid：
      * 命中就取它（保证是搜索结果里那一首），一直找不到才退回第一页首条。
+     * 每条候选依次试 [KUWO_QUALITY] 里的音质档（标准档优先），直链必须真实探测能播。
      */
     private fun kuwoDetails(track: MusicTrack): MusicTrack {
         // 导入的曲目 keyword 为空，本来就是用「歌名 + 歌手」重查，所以不受影响
@@ -559,22 +562,30 @@ object MusicApi {
         val wanted = track.songId
         var fallback: JSONObject? = null
         for (n in 1..KUWO_DETAIL_SCAN) {
-            val data = kuwoDetail(keyword, n) ?: continue
-            if (fallback == null) fallback = data
-            if (data.optString("rid") == wanted) return mergeKuwo(track, data)
-            // 接口对同一首歌可能只有前几条有直链，后面全是同名的其它版本
-            if (data.optString("url").isBlank()) continue
+            for (br in KUWO_QUALITY) {
+                val data = kuwoDetail(keyword, n, br) ?: continue
+                if (data.optString("url").isBlank()) continue
+                if (fallback == null) fallback = data
+                if (data.optString("rid") == wanted && isPlayableUrl(data.optString("url"))) {
+                    return mergeKuwo(track, data)
+                }
+                // 同一首只试一个音质档：标准档不行再换更高档，换完就换下一首候选
+                break
+            }
         }
         // 没匹配上 rid：宁可用「歌名 + 歌手」搜出来的首条，也不用搜索序号（会取到别的歌）
         return fallback?.let { mergeKuwo(track, it) }
             ?: throw IllegalStateException("酷我详情接口无数据")
     }
 
-    private fun kuwoDetail(keyword: String, n: Int): JSONObject? {
-        // br=1（flac）与 br=0（ogg/aac）哪档可播上游会变：2026-12 实测 br=0 的
-        // kw-er.kuwo.cn 直链大面积 410 Gone，br=1 反而稳定 206（audio/x-flac）。
-        // 这里改回 br=1；ensureDetails 仍会对直链做可用性探测，万一再失效可兜底换源。
-        val url = "https://oiapi.net/api/Kuwo?msg=${BoxFormat.urlEncode(keyword)}&n=$n&br=1"
+    /**
+     * 酷我直链。
+     *
+     * [br] 对应 oiapi 的 `br`：0 = 标准（mp3/ogg），2 = 高品质 ogg，1 = 无损 flac。
+     * 2026-12 实测 br=1 的 flac 大面积 410 Gone，br=0 基本都能 206。
+     */
+    private fun kuwoDetail(keyword: String, n: Int, br: Int): JSONObject? {
+        val url = "https://oiapi.net/api/Kuwo?msg=${BoxFormat.urlEncode(keyword)}&n=$n&br=$br"
         val data = getJson(url)?.optJSONObject("data") ?: return null
         return data.takeIf { it.optString("song").isNotBlank() }
     }
