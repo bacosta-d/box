@@ -432,12 +432,14 @@ fun PrismModalSheet(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(colors.scrim)
+                    // graphicsLayer 必须包在 background 外层：写在 background 之后只会
+                    // 作用于内部内容，遮罩底色不会跟着进度变淡，回收时就会一直黑到窗口销毁。
                     .graphicsLayer {
                         // 平方曲线让遮罩在下滑前半段就明显退去，但仍与面板同一进度、零延迟。
                         val shown = (1f - progress.value).coerceIn(0f, 1f)
                         alpha = shown * shown
                     }
+                    .background(colors.scrim)
                     .clickable(interactionSource = null, indication = null, onClick = dismiss),
             )
             Box(
