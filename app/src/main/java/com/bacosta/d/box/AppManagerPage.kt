@@ -64,6 +64,7 @@ import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.core.BoxShell
 import java.io.File
 import java.security.MessageDigest
+import com.bacosta.d.box.ui.SwipeExemptRow
 
 /** 一次渲染多少行；「显示更多」每次再加这么多。 */
 private const val PAGE = 100
@@ -185,11 +186,8 @@ fun AppManagerPage(onBack: () -> Unit) {
                 }
             }
             item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                SwipeExemptRow(
+                    modifier = Modifier .fillMaxWidth() .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     filters.forEachIndexed { index, name ->

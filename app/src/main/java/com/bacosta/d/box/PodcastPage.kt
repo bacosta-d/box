@@ -98,6 +98,7 @@ import io.github.prism.ui.squircle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bacosta.d.box.ui.swipeBackExempt
 
 /**
  * 播客工具。
@@ -985,6 +986,7 @@ private fun Discover(onPreview: (PodcastPreview) -> Unit) {
         }
         // 分类横排 chip（参考小米壁纸）；切换即按该分类重新拉取
         item(span = { GridItemSpan(maxLineSpan) }) {
+            swipeBackExempt {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(PodcastApi.genres) { _, entry ->
                     val (id, label) = entry
@@ -998,6 +1000,7 @@ private fun Discover(onPreview: (PodcastPreview) -> Unit) {
                         },
                     )
                 }
+            }
             }
         }
         // 计数 / 数据源说明

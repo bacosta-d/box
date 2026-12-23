@@ -77,6 +77,8 @@ import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismType
 import java.util.Locale
+import com.bacosta.d.box.ui.swipeBackExempt
+import com.bacosta.d.box.ui.SwipeExemptRow
 
 /**
  * 阅读页（Legado 风格的单页阅读器）。
@@ -194,6 +196,8 @@ fun NovelReaderPage(
                 if (loading && text.isBlank()) ReaderLoading() else content(0, text)
             }
         } else {
+            // 翻页模式下左右拖动是翻页，不让整页返回手势抢走
+            swipeBackExempt {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -235,6 +239,7 @@ fun NovelReaderPage(
                         content(page?.start ?: 0, page?.text.orEmpty())
                     }
                 }
+            }
             }
         }
 
@@ -405,14 +410,14 @@ private fun ReaderSettings(
             Slider(value = lineSpacing, onValueChange = onSpacing, valueRange = 1.1f..2.4f, steps = 13, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
             Text("主题背景", style = PrismType.Subheadline, color = colors.onSurface)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SwipeExemptRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("白", "黑", "深灰", "浅灰", "护眼").forEachIndexed { i, name ->
                     PrismChip(text = name, selected = theme == i, onClick = { onTheme(i) })
                 }
             }
             Spacer(Modifier.height(14.dp))
             Text("翻页模式", style = PrismType.Subheadline, color = colors.onSurface)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SwipeExemptRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("滑动", "翻页", "滚动", "仿真").forEachIndexed { i, name ->
                     PrismChip(text = name, selected = pageMode == i, onClick = { onPageMode(i) })
                 }

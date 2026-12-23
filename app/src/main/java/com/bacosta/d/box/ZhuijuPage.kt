@@ -69,6 +69,7 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.bacosta.d.box.ui.SwipeExemptRow
 
 /**
  * 影视资源导航：读取 awesome-zhuiju-free 的 136 条精选数据，
@@ -182,10 +183,8 @@ fun ZhuijuPage(onBack: () -> Unit) {
                         placeholder = "搜资源名、简介或标签",
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                    SwipeExemptRow(
+                        modifier = Modifier .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         categoryChips.forEach { (key, count) ->
@@ -200,10 +199,8 @@ fun ZhuijuPage(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                    SwipeExemptRow(
+                        modifier = Modifier .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         PrismChip(

@@ -136,6 +136,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.io.File
 import kotlin.math.abs
+import com.bacosta.d.box.ui.SwipeExemptRow
 
 /**
  * 「小说」：书源驱动的小说阅读器。
@@ -1124,8 +1125,8 @@ private fun EngineSheet(
     PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         PrismSheetHeader(title = "朗读引擎", subtitle = "填入 API Key 即可用内置 MiMoTTS / SeedTTS 朗读，密钥只存在本机")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            SwipeExemptRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf("系统", "MiMoTTS", "SeedTTS").forEachIndexed { i, name ->

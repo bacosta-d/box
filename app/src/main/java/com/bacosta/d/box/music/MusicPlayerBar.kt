@@ -67,6 +67,7 @@ import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSheetNote
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
+import com.bacosta.d.box.ui.swipeBackExempt
 
 /**
  * 播放器主界面（音乐工具的默认页）。
@@ -424,6 +425,8 @@ private fun SeekableProgressBar(
     }
 
     Column(modifier.fillMaxWidth()) {
+        // 进度条横向拖动归自己，不触发整页返回
+        swipeBackExempt {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -475,6 +478,7 @@ private fun SeekableProgressBar(
                         .background(colors.primary),
                 )
             }
+        }
         }
         Spacer(Modifier.height(4.dp))
         Row(

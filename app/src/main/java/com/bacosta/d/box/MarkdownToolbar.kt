@@ -31,6 +31,7 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismDropdownList
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismType
+import com.bacosta.d.box.ui.SwipeExemptRow
 
 /**
  * 笔记编辑器的 markdown 格式工具栏（对齐常见在线 markdown 编辑器的工具栏），
@@ -47,11 +48,8 @@ fun MarkdownToolbar(
     val colors = LocalPrismColors.current
     var moreOpen by remember { mutableStateOf(false) }
 
-    Row(
-        modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+    SwipeExemptRow(
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

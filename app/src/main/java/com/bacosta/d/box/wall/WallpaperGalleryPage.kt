@@ -62,6 +62,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.bacosta.d.box.ui.swipeBackExempt
 
 /** 进入列表时预热的缩略图数量（约两屏）。 */
 private const val PREFETCH_COUNT = 12
@@ -310,6 +311,7 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                     )
                     if (categories.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
+                        swipeBackExempt {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listItems(categories.toList()) { category ->
                                 PrismChip(
@@ -318,6 +320,7 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                                     onClick = { selectedCategory = category },
                                 )
                             }
+                        }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
