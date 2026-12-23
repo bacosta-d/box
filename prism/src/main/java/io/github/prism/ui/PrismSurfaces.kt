@@ -1,5 +1,6 @@
 package io.github.prism.ui
 
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -44,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -75,6 +78,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.IntOffset
@@ -387,6 +391,22 @@ fun PrismModalSheet(
             dismissOnClickOutside = false,
         ),
     ) {
+        // FloatingDialogWindowTheme 默认 backgroundDimEnabled=true，窗口自带一层
+        // 不受 Compose 进度控制的系统压暗，要等 Dialog 销毁才消失，表现为「遮罩滞留」。
+        // 关掉它，只保留下面由 progress 驱动的 scrim。
+        val view = LocalView.current
+        DisposableEffect(view) {
+            var parent: android.view.ViewParent? = view.parent
+            while (parent != null) {
+                if (parent is DialogWindowProvider) {
+                    parent.window.setDimAmount(0f)
+                    parent.window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    break
+                }
+                parent = parent.parent
+            }
+            onDispose { }
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val scope = rememberCoroutineScope()
             // 0 = 完全展开，1 = 完全收回；面板 translationY 与遮罩 alpha 都由它驱动。
@@ -414,7 +434,9 @@ fun PrismModalSheet(
                     .fillMaxSize()
                     .background(colors.scrim)
                     .graphicsLayer {
-                        alpha = (1f - progress.value).coerceIn(0f, 1f)
+                        // 平方曲线让遮罩在下滑前半段就明显退去，但仍与面板同一进度、零延迟。
+                        val shown = (1f - progress.value).coerceIn(0f, 1f)
+                        alpha = shown * shown
                     }
                     .clickable(interactionSource = null, indication = null, onClick = dismiss),
             )
