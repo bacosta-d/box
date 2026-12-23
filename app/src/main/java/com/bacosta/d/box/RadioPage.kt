@@ -196,37 +196,22 @@ fun RadioPage(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
 
             if (mode == 1) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text("搜索国内电台名称") },
-                            singleLine = true,
-                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                                onSearch = {
-                                    submittedQuery = query.trim()
-                                    searchStamp++
-                                },
-                            ),
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                imeAction = ImeAction.Search,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    PrismTonalButton(
-                        text = "搜索",
-                        onClick = {
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("搜索国内电台名称，回车搜索") },
+                    singleLine = true,
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSearch = {
                             submittedQuery = query.trim()
                             searchStamp++
                         },
-                    )
-                }
+                    ),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = ImeAction.Search,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
                 Spacer(Modifier.height(8.dp))
             }
 

@@ -975,20 +975,12 @@ private fun Discover(onPreview: (PodcastPreview) -> Unit) {
         // 搜索框（仅搜索模式）
         if (mode == 0) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        PrismSearchField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = "搜索播客节目",
-                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                                onSearch = { scope.launch { runSearch() } },
-                            ),
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
-                        )
-                    }
-                    PrismTonalButton(text = "搜索", onClick = { scope.launch { runSearch() } })
-                }
+                PrismSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "搜索播客节目，回车搜索",
+                    onSearch = { scope.launch { runSearch() } },
+                )
             }
         }
         // 分类横排 chip（参考小米壁纸）；切换即按该分类重新拉取

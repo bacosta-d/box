@@ -655,17 +655,9 @@ private fun LazyListScope.searchTab(
         PrismSearchField(
             value = query,
             onValueChange = onQuery,
-            placeholder = "输入书名或作者，搜索所有启用的书源",
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            placeholder = "输入书名或作者，回车搜索所有启用的书源",
+            onSearch = { if (query.isNotBlank() && !searching) onSearch() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-        Spacer(Modifier.height(4.dp))
-        PrismButton(
-            text = if (searching) "搜索中…" else "搜索书源",
-            enabled = query.isNotBlank() && !searching,
-            onClick = onSearch,
-            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         )
     }
     if (searching) {

@@ -126,21 +126,13 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         ) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    // 搜索框 + 右侧搜索按钮
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PrismSearchField(
-                            value = keyword,
-                            onValueChange = { keyword = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = if (kind == ThemeMarket.KIND_THEME) "主题关键词 / 分享链接" else "字体关键词 / 分享链接",
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        PrismButton(
-                            text = if (loading) "…" else "搜索",
-                            enabled = !loading,
-                            onClick = { runSearch(0) },
-                        )
-                    }
+                    // 回车直接搜索
+                    PrismSearchField(
+                        value = keyword,
+                        onValueChange = { keyword = it },
+                        placeholder = if (kind == ThemeMarket.KIND_THEME) "主题关键词 / 分享链接，回车搜索" else "字体关键词 / 分享链接，回车搜索",
+                        onSearch = { if (!loading) runSearch(0) },
+                    )
                     Spacer(Modifier.height(10.dp))
                     // 三个下拉选框：类型 / 区服 / 版本
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

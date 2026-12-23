@@ -33,7 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -209,12 +211,20 @@ fun PrismSearchField(
     enabled: Boolean = true,
     /** 输入框与占位文字的字形；默认正文，需要更轻时可传 [PrismType.BodyLight]。 */
     textStyle: TextStyle = PrismType.Body,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** 回车（IME 搜索键）触发的动作；不传时回车收起键盘（实时筛选型搜索框）。 */
+    onSearch: (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    keyboardActions: KeyboardActions? = null,
     /** 显式底色；为空时用 `onSurface` 8%（mochi 的字段填充）。 */
     fill: Color? = null,
 ) {
     val colors = LocalPrismColors.current
+    val focusManager = LocalFocusManager.current
+    val actions = keyboardActions ?: KeyboardActions(
+        onSearch = {
+            if (onSearch != null) onSearch() else focusManager.clearFocus()
+        },
+    )
     val fieldFill = fill ?: colors.onSurface.copy(alpha = 0.08f)
     // 放大镜与胶囊左缘的间距随高度收缩：(height − 18) / 2，36 高时是 9。
     val glyphPad = (height - 18.dp) / 2
@@ -247,7 +257,7 @@ fun PrismSearchField(
                     textStyle = textStyle.copy(color = colors.onSurface),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
+                    keyboardActions = actions,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

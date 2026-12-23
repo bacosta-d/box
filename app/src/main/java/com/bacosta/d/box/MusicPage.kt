@@ -1132,22 +1132,12 @@ private fun MusicDiscover(
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    PrismSearchField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = "搜索歌名或歌手",
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                            onSearch = { scope.launch { runSearch() } },
-                        ),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = ImeAction.Search,
-                        ),
-                    )
-                }
-                PrismTonalButton(text = "搜索", onClick = { scope.launch { runSearch() } })
-            }
+            PrismSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "搜索歌名或歌手，回车搜索",
+                onSearch = { scope.launch { runSearch() } },
+            )
         }
 
         // 来源开关
