@@ -150,26 +150,6 @@ fun SettingsPage(
             contentPadding = withDockBottom(padding),
         ) {
             item {
-                RichDashboardCard(
-                    seed = RichCardSeeds.GitHub,
-                    icon = Icons.Rounded.Star,
-                    title = "给 GitHub 点个星",
-                    subtitle = "觉得好用就去仓库点个 Star 支持一下",
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/bacosta-d/box"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    },
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-
-            item {
                 PrismSectionHeader("外观", first = true)
                 PrismListGroup {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -302,7 +282,27 @@ fun SettingsPage(
                         onClick = onOpenSources,
                     )
                 }
-                Spacer(Modifier.height(40.dp))
+            }
+
+            item {
+                Spacer(Modifier.height(12.dp))
+                RichDashboardCard(
+                    seed = RichCardSeeds.GitHub,
+                    icon = Icons.Rounded.Star,
+                    title = "给 GitHub 点个星",
+                    subtitle = "觉得好用就去仓库点个 Star 支持一下",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/bacosta-d/box"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                )
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
