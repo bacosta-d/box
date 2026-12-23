@@ -1,7 +1,9 @@
 package io.github.prism.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -43,12 +45,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +71,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
@@ -362,7 +365,7 @@ fun PrismSheetSurface(
  * A modal sheet: iOS / mochi bottom sheet — 32dp top corners, floating grabber,
  * centered navigation title, grouped background and a dim-only scrim (30% light / 50% dark).
  * 进出场走 mochi `MochiBottomPush`：整幅自底边上推，400ms 临界阻尼弹簧；
- * 点抓条下滑可收起，返回键与点击遮罩同样先播退场再回调 [onDismissRequest]。
+ * 面板位移与遮罩透明度共用同一个进度值，下拉跟手，回收时同帧退去、零延迟。
  */
 @Composable
 fun PrismModalSheet(
@@ -375,81 +378,96 @@ fun PrismModalSheet(
     val colors = LocalPrismColors.current
     val reduceMotion = prismReduceMotion()
     val dismissed by rememberUpdatedState(onDismissRequest)
-    val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
-    val dismiss = { visibleState.targetState = false }
-    LaunchedEffect(visibleState) {
-        snapshotFlow { visibleState.isIdle && !visibleState.currentState }
-            .first { it }
-        dismissed()
-    }
     Dialog(
-        onDismissRequest = dismiss,
+        onDismissRequest = { /* 由 dismiss() 播完退场后回调 dismissed */ },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
+            dismissOnBackPress = false,
             dismissOnClickOutside = false,
         ),
     ) {
-        Box(Modifier.fillMaxSize()) {
-            // 必须跟 targetState 而非 currentState：currentState 要等 AnimatedVisibility
-            // 退场播完才翻回 false，绑它会让遮罩在面板滑走之后才淡出、滞留一拍。
-            // 用与 prismBottomPushEnter / Exit 相同的 400ms 弹簧，两者同帧起止。
-            val scrimAlpha by animateFloatAsState(
-                targetValue = if (visibleState.targetState) 1f else 0f,
-                animationSpec = if (reduceMotion) tween(0) else prismSpring(400),
-                label = "sheetScrim",
-            )
-            if (scrimAlpha > 0f) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(colors.scrim.copy(alpha = colors.scrim.alpha * scrimAlpha))
-                        .clickable(interactionSource = null, indication = null, onClick = dismiss),
-                )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val scope = rememberCoroutineScope()
+            // 0 = 完全展开，1 = 完全收回；面板 translationY 与遮罩 alpha 都由它驱动。
+            val progress = remember { Animatable(1f) }
+            var closing by remember { mutableStateOf(false) }
+            val fullHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+            LaunchedEffect(Unit) {
+                if (reduceMotion) progress.snapTo(0f)
+                else progress.animateTo(0f, prismSpring(400))
             }
-            AnimatedVisibility(
-                visibleState = visibleState,
-                enter = prismBottomPushEnter(reduceMotion),
-                exit = prismBottomPushExit(reduceMotion),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding(),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Column(
-                        modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .prismSheetDragDismiss(onDismiss = dismiss),
-                    ) {
-                        PrismSheetSurface { content() }
+            val dismiss = {
+                if (!closing) {
+                    closing = true
+                    scope.launch {
+                        if (reduceMotion) progress.snapTo(1f)
+                        else progress.animateTo(1f, prismSpring(400))
+                        dismissed()
                     }
+                }
+            }
+            BackHandler(enabled = !closing, onBack = dismiss)
+
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(colors.scrim)
+                    .graphicsLayer {
+                        alpha = (1f - progress.value).coerceIn(0f, 1f)
+                    }
+                    .clickable(interactionSource = null, indication = null, onClick = dismiss),
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Column(
+                    modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .graphicsLayer { translationY = progress.value * fullHeight }
+                        .prismSheetDragDismiss(
+                            progress = progress,
+                            fullHeight = fullHeight,
+                            enabled = !closing,
+                            scope = scope,
+                            onDismiss = dismiss,
+                        ),
+                ) {
+                    PrismSheetSurface { content() }
                 }
             }
         }
     }
 }
 
-/** 只在顶部抓条区域响应下拉收起，不干扰面板内部的列表滚动。 */
+/** 只在顶部抓条区域跟手下拉，不干扰面板内部的列表滚动。 */
 @Composable
-private fun Modifier.prismSheetDragDismiss(onDismiss: () -> Unit): Modifier {
+private fun Modifier.prismSheetDragDismiss(
+    progress: Animatable<Float, AnimationVector1D>,
+    fullHeight: Float,
+    enabled: Boolean,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+): Modifier {
     val density = LocalDensity.current
     val handleHeight = with(density) { 28.dp.toPx() }
-    val dismissDistance = with(density) { 80.dp.toPx() }
-    return this.pointerInput(onDismiss, handleHeight, dismissDistance) {
+    val dismissDistance = with(density) { 96.dp.toPx() }
+    return this.pointerInput(progress, fullHeight, handleHeight, dismissDistance, enabled, onDismiss) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (down.position.y > handleHeight) return@awaitEachGesture
-            var maxY = down.position.y
             verticalDrag(down.id) { change ->
-                maxY = maxOf(maxY, change.position.y)
+                val dy = (change.position.y - down.position.y).coerceAtLeast(0f)
                 change.consume()
+                scope.launch { progress.snapTo((dy / fullHeight).coerceIn(0f, 1f)) }
             }
-            if (maxY - down.position.y > dismissDistance) onDismiss()
+            if (progress.value * fullHeight > dismissDistance) onDismiss()
+            else scope.launch { progress.animateTo(0f, prismSpring(400)) }
         }
     }
 }
