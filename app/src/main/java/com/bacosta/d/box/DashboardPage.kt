@@ -3,8 +3,10 @@ package com.bacosta.d.box
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -141,6 +143,7 @@ fun DashboardPage(
     var battery by remember { mutableStateOf<ChargePower.Reading?>(null) }
     var cpuPreset by remember { mutableStateOf(-1) }
     var cpuPresetBusy by remember { mutableStateOf(false) }
+    var rootChecking by remember { mutableStateOf(false) }
 
     val coreCount = remember { Runtime.getRuntime().availableProcessors() }
 
@@ -208,6 +211,23 @@ fun DashboardPage(
     }
 
     LaunchedEffect(Unit) { refresh() }
+
+    /** 点状态卡「Root 状态」单独重测 Root，不重读整份设备快照。 */
+    fun refreshRoot() {
+        if (rootChecking) return
+        rootChecking = true
+        scope.launch {
+            val rooted = withContext(Dispatchers.IO) { DeviceInfo.rootOnly() }
+            val current = snapshot
+            if (current != null) {
+                snapshot = current.copy(rooted = rooted)
+            } else {
+                snapshot = runCatching { withContext(Dispatchers.IO) { DeviceInfo.load(context) } }.getOrNull()
+            }
+            rootChecking = false
+            toast(context, "Root 状态已刷新")
+        }
+    }
 
     // 状态卡片的分段按钮：进入面板、或从 CPU 调度页切回来时重新对齐当前预设。
     LaunchedEffect(isCurrent) {
@@ -304,6 +324,8 @@ fun DashboardPage(
                                 cpuPreset = cpuPreset,
                                 cpuPresetBusy = cpuPresetBusy,
                                 onCpuPreset = ::applyCpuPreset,
+                                rootChecking = rootChecking,
+                                onRefreshRoot = ::refreshRoot,
                             )
                             DashboardWidget.CPU -> CpuCard(device = d, cores = cpuFreqs)
                             DashboardWidget.PARSE -> ParseCard(
@@ -453,6 +475,8 @@ private fun StatusCard(
     cpuPreset: Int,
     cpuPresetBusy: Boolean,
     onCpuPreset: (Int) -> Unit,
+    rootChecking: Boolean = false,
+    onRefreshRoot: () -> Unit = {},
 ) {
     val colors = LocalPrismColors.current
     val rooted = device?.rooted == true
@@ -476,16 +500,19 @@ private fun StatusCard(
                 StatusCell(
                     label = "Root 状态",
                     value = when {
+                        rootChecking -> "检测中…"
                         device == null -> "—"
                         device.rooted -> "已授权"
                         else -> "无 Root"
                     },
                     modifier = Modifier.weight(1f),
                     valueColor = when {
-                        device == null -> null
+                        rootChecking || device == null -> null
                         rooted -> colors.success
                         else -> colors.error
                     },
+                    onClick = onRefreshRoot,
+                    enabled = !rootChecking,
                 )
                 StatusRule()
                 StatusCell(
@@ -531,25 +558,40 @@ private fun StatusCell(
     value: String,
     modifier: Modifier = Modifier,
     valueColor: Color? = null,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val colors = LocalPrismColors.current
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            // 状态值不是重要字体，与状态名同级 caption1 12/16，仅用颜色区分。
-            style = PrismType.Caption1,
-            color = valueColor ?: colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+    val content: @Composable BoxScope.() -> Unit = {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = value,
+                // 状态值不是重要字体，与状态名同级 caption1 12/16，仅用颜色区分。
+                style = PrismType.Caption1,
+                color = valueColor ?: colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = PrismType.Caption1,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+    if (onClick != null) {
+        PrismPressSurface(
+            shape = RoundedCornerShape(10.dp),
+            modifier = modifier,
+            enabled = enabled,
+            onClick = onClick,
+            content = content,
         )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = PrismType.Caption1,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-        )
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center, content = content)
     }
 }
 
