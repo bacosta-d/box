@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -255,27 +254,26 @@ fun BoxSelector(value: String, onClick: () -> Unit, modifier: Modifier = Modifie
         delay = false,
         onClick = onClick,
     ) {
-        Box(
+        Row(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = value,
                 style = PrismType.BodyEmphasized,
                 color = colors.onSurface,
                 maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(4.dp))
             PrismGlyphs.Chevron(
                 color = colors.onSurfaceVariant,
                 size = 12.dp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .rotate(90f),
+                modifier = Modifier.rotate(90f),
             )
         }
     }
