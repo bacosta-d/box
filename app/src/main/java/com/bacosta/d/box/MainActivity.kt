@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
@@ -68,6 +69,7 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTheme
 import io.github.prism.ui.isSystemInDarkThemeCompat
 import io.github.prism.ui.prismReduceMotion
+import com.bacosta.d.box.ui.SwipeBackContainer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import com.bacosta.d.box.novel.NovelReadPlayer
@@ -366,6 +368,9 @@ fun BoxApp() {
             }
         }
 
+        SwipeBackContainer(
+            dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher,
+        ) {
         Box(Modifier.fillMaxSize()) {
             // 启动检查到的新版本提示（覆盖在页面上）
             bootUpdate?.let { update ->
@@ -421,7 +426,11 @@ fun BoxApp() {
                                     if (title == null) tab = 1 else mainScrollWanted.value = title
                                 },
                                 tools = ToolsRegistry.tools,
-                                onOpenMusic = { route = Route.Music },
+                                onOpenMusic = {
+                                    // 面板音乐卡片点进来直接落在播放器页
+                                    com.bacosta.d.box.music.MusicPlayer.requestOpenPlayer()
+                                    route = Route.Music
+                                },
                                 onOpenPodcast = { route = Route.Podcast },
                                 onOpenRadio = { route = Route.Radio },
                                 onOpenRss = { route = Route.Rss },
@@ -824,6 +833,7 @@ fun BoxApp() {
             ) {
                 SplashLayer()
             }
+        }
         }
     }
 }

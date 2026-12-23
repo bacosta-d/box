@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -57,6 +58,7 @@ import com.bacosta.d.box.share.SharePayload
 import com.bacosta.d.box.share.SharePayloadReader
 import com.bacosta.d.box.share.ShareSaveEngine
 import com.bacosta.d.box.share.ShareSaveStore
+import com.bacosta.d.box.ui.SwipeBackContainer
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
@@ -108,20 +110,23 @@ class ShareSaveActivity : ComponentActivity() {
                 seed = prefs.customSeed.takeIf { it != 0 }?.let { Color(it) },
                 style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, 3)],
             ) {
-                ShareSaveScreen(
-                    payload = payload,
-                    hasStorageAccess = hasStorageAccess,
-                    onClose = { finish() },
-                    onRequestAccess = { ShareSaveEngine.requestStorageAccess(this) },
-                    onOpenDownloads = ::openDownloads,
-                    onSaved = {
-                        setResult(RESULT_OK)
-                        finish()
-                    },
-                    onStorageAccessChanged = {
-                        hasStorageAccess = ShareSaveEngine.hasStorageAccess(this)
-                    },
-                )
+                BackHandler { finish() }
+                SwipeBackContainer(dispatcher = onBackPressedDispatcher) {
+                    ShareSaveScreen(
+                        payload = payload,
+                        hasStorageAccess = hasStorageAccess,
+                        onClose = { finish() },
+                        onRequestAccess = { ShareSaveEngine.requestStorageAccess(this) },
+                        onOpenDownloads = ::openDownloads,
+                        onSaved = {
+                            setResult(RESULT_OK)
+                            finish()
+                        },
+                        onStorageAccessChanged = {
+                            hasStorageAccess = ShareSaveEngine.hasStorageAccess(this)
+                        },
+                    )
+                }
             }
         }
     }
