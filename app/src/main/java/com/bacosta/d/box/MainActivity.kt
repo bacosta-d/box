@@ -370,6 +370,8 @@ fun BoxApp() {
 
         SwipeBackContainer(
             dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher,
+            enabled = route != Route.Tabs,
+            reduceMotion = reduceMotion,
         ) {
         Box(Modifier.fillMaxSize()) {
             // 启动检查到的新版本提示（覆盖在页面上）

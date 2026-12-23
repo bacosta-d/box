@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.prism.ui.prismReduceMotion
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +112,10 @@ class ShareSaveActivity : ComponentActivity() {
                 style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, 3)],
             ) {
                 BackHandler { finish() }
-                SwipeBackContainer(dispatcher = onBackPressedDispatcher) {
+                SwipeBackContainer(
+                    dispatcher = onBackPressedDispatcher,
+                    reduceMotion = prismReduceMotion(),
+                ) {
                     ShareSaveScreen(
                         payload = payload,
                         hasStorageAccess = hasStorageAccess,
