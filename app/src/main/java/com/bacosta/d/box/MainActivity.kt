@@ -69,7 +69,6 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTheme
 import io.github.prism.ui.isSystemInDarkThemeCompat
 import io.github.prism.ui.prismReduceMotion
-import com.bacosta.d.box.ui.SwipeBackContainer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import com.bacosta.d.box.novel.NovelReadPlayer
@@ -232,8 +231,6 @@ fun BoxApp() {
     val downloadsScroll = remember { LazyListState() }
     val settingsScroll = remember { LazyListState() }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
-    // 滑返回：页面已经跟手滑出屏幕，路由层不再播推入 / 退出动画
-    var swipeReturn by remember { mutableStateOf(false) }
     var audioBarExpanded by remember { mutableStateOf(true) }
     val audioState by NovelReadPlayer.state.collectAsStateWithLifecycle()
     // 启动检查更新：发现新版本时弹层；用户点「以后」记入 prefs，之后不再提示
@@ -370,12 +367,6 @@ fun BoxApp() {
             }
         }
 
-        SwipeBackContainer(
-            dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher,
-            enabled = route != Route.Tabs,
-            reduceMotion = reduceMotion,
-            onSwipedBack = { swipeReturn = true },
-        ) {
         Box(Modifier.fillMaxSize()) {
             // 启动检查到的新版本提示（覆盖在页面上）
             bootUpdate?.let { update ->
@@ -398,22 +389,11 @@ fun BoxApp() {
                 targetState = route,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    if (swipeReturn) {
-                        // 滑返回时页面已被手势滑出，下面直接是新页面，不再播推入
-                        swipeReturn = false
-                        with(PrismMotion) {
-                            prismHorizontalPush(
-                                forward = false,
-                                reduceMotion = true,
-                            )
-                        }
-                    } else {
-                        with(PrismMotion) {
-                            prismHorizontalPush(
-                                forward = depthOf(targetState) >= depthOf(initialState),
-                                reduceMotion = reduceMotion,
-                            )
-                        }
+                    with(PrismMotion) {
+                        prismHorizontalPush(
+                            forward = depthOf(targetState) >= depthOf(initialState),
+                            reduceMotion = reduceMotion,
+                        )
                     }
                 },
                 label = "route",
@@ -424,39 +404,114 @@ fun BoxApp() {
             when (r) {
                 Route.Tabs -> {
                     val tabsContent: @Composable () -> Unit = {
-                        TabsPagerBody(
-                            pagerState = pagerState,
-                            tab = tab,
-                            onTab = { tab = it },
-                            dashboardScroll = dashboardScroll,
-                            toolsScroll = toolsScroll,
-                            downloadsScroll = downloadsScroll,
-                            settingsScroll = settingsScroll,
-                            mainScrollWanted = mainScrollWanted,
-                            editorPrefill = editorPrefill,
-                            onEditorConsumed = { editorPrefill = null },
-                            onRoute = { route = it },
-                            prefs = prefs,
-                            themeMode = themeMode,
-                            onThemeMode = { themeMode = it },
-                            paletteIndex = paletteIndex,
-                            onPalette = { paletteIndex = it },
-                            colorStyle = colorStyle,
-                            onColorStyle = { colorStyle = it },
-                            customSeed = customSeed,
-                            onCustomSeed = { customSeed = it },
-                            pureBlack = pureBlack,
-                            onPureBlack = { pureBlack = it },
-                            glassDock = glassDock,
-                            onGlassDock = { glassDock = it },
-                            outputDir = outputDir,
-                            onOutputDir = { outputDir = it },
-                            downloadThreads = downloadThreads,
-                            onDownloadThreads = { downloadThreads = it },
-                            downloadChunkBytes = downloadChunkBytes,
-                            onDownloadChunk = { downloadChunkBytes = it },
-                            onOpenUpdateDownload = { openUpdateDownload(it) },
-                        )
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            // 相邻页预组成：首帧切页时目标页已完成组合与测量，
+                            // 不再在同一次滑动里现组目录（18 张卡片）而掉帧。
+                            beyondViewportPageCount = 1,
+                        ) { page ->
+                        when (page) {
+                            0 -> DashboardPage(
+                                isCurrent = pagerState.settledPage == 0,
+                                listState = dashboardScroll,
+                                onOpenDownloads = { route = Route.Downloads },
+                                onOpenWallpaperGallery = { route = Route.WallpaperGallery },
+                                onOpenTool = { title ->
+                                    // 收藏卡点了具体工具就直达；null 只是切到工具箱
+                                    if (title == null) tab = 1 else mainScrollWanted.value = title
+                                },
+                                tools = ToolsRegistry.tools,
+                                onOpenMusic = {
+                                    // 面板音乐卡片点进来直接落在播放器页
+                                    com.bacosta.d.box.music.MusicPlayer.requestOpenPlayer()
+                                    route = Route.Music
+                                },
+                                onOpenPodcast = { route = Route.Podcast },
+                                onOpenRadio = { route = Route.Radio },
+                                onOpenRss = { route = Route.Rss },
+                                onOpenNotes = { route = Route.Notes },
+                                onOpenClipText = { route = Route.ClipText },
+                                onOpenPrivacy = { route = Route.Privacy },
+                                onOpenAutomation = { route = Route.Automation },
+                            )
+                            1 -> ToolsPage(
+                                listState = toolsScroll,
+                                openTool = mainScrollWanted.value,
+                                onOpenToolConsumed = { mainScrollWanted.value = null },
+                                onOpenDefaultApps = { route = Route.DefaultApps },
+                                onOpenCrashLogs = { route = Route.CrashLogs },
+                                onOpenGlassDock = { route = Route.GlassDock },
+                                onOpenTerminal = { route = Route.Terminal },
+                                onOpenAppManager = { route = Route.AppManager },
+                                onOpenStorage = { route = Route.Storage },
+                                onOpenClipText = { route = Route.ClipText },
+                                onOpenNetworkDiag = { route = Route.NetworkDiag },
+                                onOpenGithub = { route = Route.Github },
+                                onOpenGithubStore = { route = Route.GithubStore },
+                                onOpenSpeed = { route = Route.Speed },
+                                onOpenActivityProcess = { route = Route.ActivityProcess },
+                                onOpenFlash = { route = Route.Flash },
+                                onOpenTheme = { route = Route.Theme },
+                                onOpenAppStore = { route = Route.AppStore },
+                                onOpenLan = { route = Route.Lan },
+                                onOpenBootAnim = { route = Route.BootAnim },
+                                onOpenProcessTextManager = { route = Route.ProcessTextManager },
+                                onOpenCloudParse = { route = Route.CloudParse },
+                                onOpenVideoParse = { route = Route.VideoParse },
+                                onOpenWallpaper = { route = Route.Wallpaper },
+                                onOpenWallpaperGallery = { route = Route.WallpaperGallery },
+                                onOpenGhostMode = { route = Route.GhostMode },
+                                onOpenTempMail = { route = Route.TempMail },
+                                onOpenMusic = { route = Route.Music },
+                                onOpenPodcast = { route = Route.Podcast },
+                                onOpenRadio = { route = Route.Radio },
+                                onOpenRss = { route = Route.Rss },
+                                onOpenNovel = { route = Route.Novel },
+                                onOpenShareSave = { route = Route.ShareSave },
+                                onOpenZhuiju = { route = Route.Zhuiju },
+                                onOpenResourceIndex = { route = Route.ResourceIndex },
+                                onOpenPassword = { route = Route.Password },
+                                onOpenAppBackup = { route = Route.AppBackup },
+                                onOpenHosts = { route = Route.Hosts },
+                                onOpenCpuSchedule = { route = Route.CpuSchedule },
+                                onOpenNotes = { route = Route.Notes },
+                                onOpenSimCountry = { route = Route.SimCountry },
+                                onOpenBattery = { route = Route.Battery },
+                                onOpenPrivacy = { route = Route.Privacy },
+                                onOpenAutomation = { route = Route.Automation },
+                            )
+                            2 -> DownloadsPage(
+                                listState = downloadsScroll,
+                                onBack = { tab = 1 },
+                                prefill = editorPrefill,
+                                onEditorConsumed = { editorPrefill = null },
+                            )
+                            else -> SettingsPage(
+                                listState = settingsScroll,
+                                themeMode = themeMode,
+                                onThemeMode = { themeMode = it; prefs.themeMode = it },
+                                paletteIndex = paletteIndex,
+                                onPalette = { paletteIndex = it; prefs.paletteIndex = it },
+                                colorStyle = colorStyle,
+                                onColorStyle = { colorStyle = it; prefs.colorStyle = it },
+                                customSeed = customSeed,
+                                onCustomSeed = { customSeed = it; prefs.customSeed = it },
+                                pureBlack = pureBlack,
+                                onPureBlack = { pureBlack = it; prefs.pureBlack = it },
+                                glassDock = glassDock,
+                                onGlassDock = { glassDock = it; prefs.glassDock = it },
+                                onOpenSources = { route = Route.Sources },
+                                onOpenDownloadCenter = { openUpdateDownload(it) },
+                                outputDir = outputDir,
+                                onOutputDir = { outputDir = it; prefs.outputDir = it },
+                                downloadThreads = downloadThreads,
+                                onDownloadThreads = { downloadThreads = it; prefs.downloadThreads = it },
+                                downloadChunkBytes = downloadChunkBytes,
+                                onDownloadChunk = { downloadChunkBytes = it; prefs.downloadChunkBytes = it },
+                            )
+                        }
+                        }
                     }
                     if (glassDock) {
                         // 玻璃 Dock：用「玻璃 Dock」工具的默认参数（模糊 / 饱和 / 明暗 /
@@ -775,152 +830,6 @@ fun BoxApp() {
                 SplashLayer()
             }
         }
-        }
-    }
-}
-
-
-/** 根页四个 tab 的分页内容（面板 / 工具箱 / 下载 / 设置）。 */
-@Composable
-private fun TabsPagerBody(
-    pagerState: androidx.compose.foundation.pager.PagerState,
-    tab: Int,
-    onTab: (Int) -> Unit,
-    dashboardScroll: LazyListState,
-    toolsScroll: LazyListState,
-    downloadsScroll: LazyListState,
-    settingsScroll: LazyListState,
-    mainScrollWanted: androidx.compose.runtime.MutableState<String?>,
-    editorPrefill: String?,
-    onEditorConsumed: () -> Unit,
-    onRoute: (Route) -> Unit,
-    prefs: BoxPrefs,
-    themeMode: ThemeMode,
-    onThemeMode: (ThemeMode) -> Unit,
-    paletteIndex: Int,
-    onPalette: (Int) -> Unit,
-    colorStyle: Int,
-    onColorStyle: (Int) -> Unit,
-    customSeed: Int,
-    onCustomSeed: (Int) -> Unit,
-    pureBlack: Boolean,
-    onPureBlack: (Boolean) -> Unit,
-    glassDock: Boolean,
-    onGlassDock: (Boolean) -> Unit,
-    outputDir: String,
-    onOutputDir: (String) -> Unit,
-    downloadThreads: Int,
-    onDownloadThreads: (Int) -> Unit,
-    downloadChunkBytes: Long,
-    onDownloadChunk: (Long) -> Unit,
-    onOpenUpdateDownload: (String) -> Unit,
-) {
-    HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize(),
-        beyondViewportPageCount = 1,
-    ) { page ->
-
-                when (page) {
-                    0 -> DashboardPage(
-                        isCurrent = pagerState.settledPage == 0,
-                        listState = dashboardScroll,
-                        onOpenDownloads = { onRoute(Route.Downloads) },
-                        onOpenWallpaperGallery = { onRoute(Route.WallpaperGallery) },
-                        onOpenTool = { title ->
-                            // 收藏卡点了具体工具就直达；null 只是切到工具箱
-                            if (title == null) onTab(1) else mainScrollWanted.value = title
-                        },
-                        tools = ToolsRegistry.tools,
-                        onOpenMusic = {
-                            // 面板音乐卡片点进来直接落在播放器页
-                            com.bacosta.d.box.music.MusicPlayer.requestOpenPlayer()
-                            onRoute(Route.Music)
-                        },
-                        onOpenPodcast = { onRoute(Route.Podcast) },
-                        onOpenRadio = { onRoute(Route.Radio) },
-                        onOpenRss = { onRoute(Route.Rss) },
-                        onOpenNotes = { onRoute(Route.Notes) },
-                        onOpenClipText = { onRoute(Route.ClipText) },
-                        onOpenPrivacy = { onRoute(Route.Privacy) },
-                        onOpenAutomation = { onRoute(Route.Automation) },
-                    )
-                    1 -> ToolsPage(
-                        listState = toolsScroll,
-                        openTool = mainScrollWanted.value,
-                        onOpenToolConsumed = { mainScrollWanted.value = null },
-                        onOpenDefaultApps = { onRoute(Route.DefaultApps) },
-                        onOpenCrashLogs = { onRoute(Route.CrashLogs) },
-                        onOpenGlassDock = { onRoute(Route.GlassDock) },
-                        onOpenTerminal = { onRoute(Route.Terminal) },
-                        onOpenAppManager = { onRoute(Route.AppManager) },
-                        onOpenStorage = { onRoute(Route.Storage) },
-                        onOpenClipText = { onRoute(Route.ClipText) },
-                        onOpenNetworkDiag = { onRoute(Route.NetworkDiag) },
-                        onOpenGithub = { onRoute(Route.Github) },
-                        onOpenGithubStore = { onRoute(Route.GithubStore) },
-                        onOpenSpeed = { onRoute(Route.Speed) },
-                        onOpenActivityProcess = { onRoute(Route.ActivityProcess) },
-                        onOpenFlash = { onRoute(Route.Flash) },
-                        onOpenTheme = { onRoute(Route.Theme) },
-                        onOpenAppStore = { onRoute(Route.AppStore) },
-                        onOpenLan = { onRoute(Route.Lan) },
-                        onOpenBootAnim = { onRoute(Route.BootAnim) },
-                        onOpenProcessTextManager = { onRoute(Route.ProcessTextManager) },
-                        onOpenCloudParse = { onRoute(Route.CloudParse) },
-                        onOpenVideoParse = { onRoute(Route.VideoParse) },
-                        onOpenWallpaper = { onRoute(Route.Wallpaper) },
-                        onOpenWallpaperGallery = { onRoute(Route.WallpaperGallery) },
-                        onOpenGhostMode = { onRoute(Route.GhostMode) },
-                        onOpenTempMail = { onRoute(Route.TempMail) },
-                        onOpenMusic = { onRoute(Route.Music) },
-                        onOpenPodcast = { onRoute(Route.Podcast) },
-                        onOpenRadio = { onRoute(Route.Radio) },
-                        onOpenRss = { onRoute(Route.Rss) },
-                        onOpenNovel = { onRoute(Route.Novel) },
-                        onOpenShareSave = { onRoute(Route.ShareSave) },
-                        onOpenZhuiju = { onRoute(Route.Zhuiju) },
-                        onOpenResourceIndex = { onRoute(Route.ResourceIndex) },
-                        onOpenPassword = { onRoute(Route.Password) },
-                        onOpenAppBackup = { onRoute(Route.AppBackup) },
-                        onOpenHosts = { onRoute(Route.Hosts) },
-                        onOpenCpuSchedule = { onRoute(Route.CpuSchedule) },
-                        onOpenNotes = { onRoute(Route.Notes) },
-                        onOpenSimCountry = { onRoute(Route.SimCountry) },
-                        onOpenBattery = { onRoute(Route.Battery) },
-                        onOpenPrivacy = { onRoute(Route.Privacy) },
-                        onOpenAutomation = { onRoute(Route.Automation) },
-                    )
-                    2 -> DownloadsPage(
-                        listState = downloadsScroll,
-                        onBack = { onTab(1) },
-                        prefill = editorPrefill,
-                        onEditorConsumed = onEditorConsumed,
-                    )
-                    else -> SettingsPage(
-                        listState = settingsScroll,
-                        themeMode = themeMode,
-                        onThemeMode = { onThemeMode(it); prefs.themeMode = it },
-                        paletteIndex = paletteIndex,
-                        onPalette = { onPalette(it); prefs.paletteIndex = it },
-                        colorStyle = colorStyle,
-                        onColorStyle = { onColorStyle(it); prefs.colorStyle = it },
-                        customSeed = customSeed,
-                        onCustomSeed = { onCustomSeed(it); prefs.customSeed = it },
-                        pureBlack = pureBlack,
-                        onPureBlack = { onPureBlack(it); prefs.pureBlack = it },
-                        glassDock = glassDock,
-                        onGlassDock = { onGlassDock(it); prefs.glassDock = it },
-                        onOpenSources = { onRoute(Route.Sources) },
-                        onOpenDownloadCenter = { onOpenUpdateDownload(it) },
-                        outputDir = outputDir,
-                        onOutputDir = { onOutputDir(it); prefs.outputDir = it },
-                        downloadThreads = downloadThreads,
-                        onDownloadThreads = { onDownloadThreads(it); prefs.downloadThreads = it },
-                        downloadChunkBytes = downloadChunkBytes,
-                        onDownloadChunk = { onDownloadChunk(it); prefs.downloadChunkBytes = it },
-                    )
-                }
     }
 }
 

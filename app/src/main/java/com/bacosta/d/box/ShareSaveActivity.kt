@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import io.github.prism.ui.prismReduceMotion
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +58,6 @@ import com.bacosta.d.box.share.SharePayload
 import com.bacosta.d.box.share.SharePayloadReader
 import com.bacosta.d.box.share.ShareSaveEngine
 import com.bacosta.d.box.share.ShareSaveStore
-import com.bacosta.d.box.ui.SwipeBackContainer
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
@@ -112,11 +110,7 @@ class ShareSaveActivity : ComponentActivity() {
                 style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, 3)],
             ) {
                 BackHandler { finish() }
-                SwipeBackContainer(
-                    dispatcher = onBackPressedDispatcher,
-                    reduceMotion = prismReduceMotion(),
-                ) {
-                    ShareSaveScreen(
+                ShareSaveScreen(
                         payload = payload,
                         hasStorageAccess = hasStorageAccess,
                         onClose = { finish() },
@@ -130,7 +124,6 @@ class ShareSaveActivity : ComponentActivity() {
                             hasStorageAccess = ShareSaveEngine.hasStorageAccess(this)
                         },
                     )
-                }
             }
         }
     }
