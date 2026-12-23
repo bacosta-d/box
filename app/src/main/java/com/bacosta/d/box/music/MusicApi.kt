@@ -385,13 +385,11 @@ object MusicApi {
                 }
             }.getOrDefault(track)
 
-            // ★ 任何来源解析出的直链都要探测：失效的（网易云 /404、酷我 410、
-            // QQ vkey 过期等）按「歌名 + 歌手」到其它来源找一首能播的。
-            // 之前只对网易云做兜底，酷我 / QQ / JOOX 的过期直链被直接交给播放器 →
-            // ERROR_CODE_IO_BAD_HTTP_STATUS → 自动跳过，表现为很多歌播不了。
+            // 按当前来源解析到的直链必须真实探测：失效的（网易云 /404、酷我 410 等）
+            // 按「歌名 + 歌手」去其它来源找可播的，当前来源排除在外。
             var playable = isPlayableUrl(resolved.audioUrl)
             if (!playable) {
-                fallbackSource(track)?.let {
+                fallbackFromOtherSources(track, setOf(track.source))?.let {
                     resolved = it
                     playable = isPlayableUrl(it.audioUrl)
                 }
@@ -440,14 +438,21 @@ object MusicApi {
     }
 
     /**
-     * 网易云外链失效时的兜底：用「歌名 + 歌手」在其它三个来源里搜，
-     * 取第一首有可播直链的，音质与来源信息按命中的来源改写。
+     * 歌曲换源：按「歌名 + 歌手」在其余音源里找一首真实可播的，跳过 [triedSources]。
+     *
+     * 播放器报错时由 MusicPlayer 调用：每失败一次就把当前来源加进已失败集合，
+     * 直到所有来源都试过仍没有可播直链，返回 null（调用方据此跳到下一首）。
+     * 顺序按可用性排：JOOX、酷我、网易云，最后才是已下线的 QQ。
      */
-    private suspend fun fallbackSource(track: MusicTrack): MusicTrack? {
+    suspend fun fallbackFromOtherSources(
+        track: MusicTrack,
+        triedSources: Set<MusicSource>,
+    ): MusicTrack? = withContext(Dispatchers.IO) {
         val keyword = "${track.title} ${track.artist}".trim().ifBlank { track.keyword }
-        if (keyword.isBlank()) return null
-        // QQ 接口下线（见 [searchQQ]），换源只用仍在线的酷我 / JOOX
-        for (source in listOf(MusicSource.KUWO, MusicSource.JOOX)) {
+        if (keyword.isBlank()) return@withContext null
+        val order = listOf(MusicSource.JOOX, MusicSource.KUWO, MusicSource.NETEASE, MusicSource.QQ)
+            .filter { it !in triedSources }
+        for (source in order) {
             val candidates = runCatching { search(keyword, setOf(source)) }.getOrDefault(emptyList())
             for (candidate in candidates.take(FALLBACK_TRIES)) {
                 // 直接调详情函数，不要再走 ensureDetails（避免重复探测与递归兜底）
@@ -458,11 +463,11 @@ object MusicApi {
                         MusicSource.JOOX -> jooxDetails(candidate)
                         MusicSource.NETEASE -> neteaseDetails(candidate)
                     }
-                }.getOrDefault(candidate)
-                if (isPlayableUrl(full.audioUrl)) return full
+                }.getOrNull() ?: continue
+                if (isPlayableUrl(full.audioUrl)) return@withContext full
             }
         }
-        return null
+        null
     }
 
     /** 缓存键：来源 + 歌曲 id 唯一确定一首歌（同一首歌不同来源的直链不同）。 */

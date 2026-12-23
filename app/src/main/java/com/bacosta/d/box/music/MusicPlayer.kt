@@ -114,8 +114,12 @@ object MusicPlayer {
     /** 恢复上次播放时，下一次真正开播要从这里接着放；普通点播为 0。 */
     private var pendingSeekMs = 0L
 
-    /** 已重试过换签名的曲目 uid，避免一首歌无限重解析。新队列提交时清空。 */
-    private val retriedUids = mutableSetOf<String>()
+    /** 播放失败后已尝试过的音源（按队列下标计），全部失败就自动跳到下一首。 */
+    private val triedSourcesByIndex = mutableMapOf<Int, MutableSet<MusicSource>>()
+
+    /** 正在播放失败后的换源解析：防止同一轮错误并发重入。 */
+    @Volatile
+    private var recoveringUid: String? = null
 
     @Volatile
     private var controller: MediaController? = null
@@ -128,7 +132,7 @@ object MusicPlayer {
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            if (switching) return
+            if (switching || recoveringUid != null) return
             // 与播客共用同一个 player：当前若是播客条目在播，换源重试只能认音乐队列，
             // 直接返回，交给 PodcastPlayer 处理，别拿音乐逻辑去 replace 播客的条目。
             val currentId = controller?.currentMediaItem?.mediaId.orEmpty()
@@ -136,51 +140,66 @@ object MusicPlayer {
                 currentId.startsWith(RadioPlayer.UID_PREFIX)
             ) return
             Log.w(TAG, "playback error: ${error.errorCodeName}", error)
-            _state.update { it.copy(error = "播放失败：${error.errorCodeName}") }
-            // ★ 直链带签名会过期：整队入队时解析的直链，轮到后面几首时往往已失效
-            // （酷我 410 / QQ vkey 过期 → ERROR_CODE_IO_BAD_HTTP_STATUS）。
-            // 失败先强制重解析这首歌拿一条新签名重试一次，仍失败再跳下一首。
-            val player = controller
-            val failing = player?.currentMediaItem?.mediaId.orEmpty()
+            val player = controller ?: return
+            val failing = player.currentMediaItem?.mediaId.orEmpty()
             // 播放器当前可能只装了一首（后台补全前），队列索引不能直接拿播放器索引。
             val queueIdx = queue.indexOfFirst { it.uid == failing }
                 .takeIf { it >= 0 } ?: queueIndex
             val failed = queue.getOrNull(queueIdx)
-            if (player != null && failed != null && failed.uid !in retriedUids) {
-                retriedUids += failed.uid
-                val gen = playGeneration
-                scope.launch {
-                    val fresh = runCatching { MusicApi.ensureDetails(failed, force = true) }
-                        .getOrDefault(failed)
-                    // 重试期间用户又切了歌（或清空）：别动新队列，直接退出
-                    if (gen != playGeneration) return@launch
-                    if (fresh.audioUrl.isNullOrBlank()) {
-                        next(auto = true)
-                        return@launch
-                    }
-                    // fresh 可能来自换源、uid 不同：一并记下避免反复重试同一首
-                    retriedUids += fresh.uid
-                    queue = queue.toMutableList().also { if (queueIdx in it.indices) it[queueIdx] = fresh }
-                    publishQueue()
-                    if (queueIdx == queueIndex) _track.value = fresh
-                    _state.update { it.copy(error = null) }
-                    val playerIdx = player.currentMediaItemIndex
-                    if (playerIdx >= 0) {
-                        player.replaceMediaItem(playerIdx, fresh.toMediaItem())
-                    } else {
-                        player.setMediaItems(listOf(fresh.toMediaItem()), 0, 0L)
-                        playlistReady = false
-                    }
-                    player.prepare()
-                    player.play()
+            if (failed == null) {
+                _state.update { it.copy(error = "播放失败：${error.errorCodeName}") }
+                return
+            }
+            recoveringUid = failed.uid
+            // 记录这个来源已经失败，之后不再重试它
+            val tried = triedSourcesByIndex.getOrPut(queueIdx) { mutableSetOf() }
+            tried += failed.source
+            _state.update { it.copy(error = "播放失败：${error.errorCodeName}，正在切换音源") }
+            val gen = playGeneration
+            scope.launch {
+                // ★ 自动换源：按其它音源逐个解析并探测直链，跳过已经失败过的来源。
+                // 全部来源都不成功（返回 null）才跳到下一首，避免一首歌卡住整队。
+                val fresh = runCatching { MusicApi.fallbackFromOtherSources(failed, tried) }.getOrNull()
+                // 换源期间用户又切了歌（或清空）：别动新队列，直接退出
+                if (gen != playGeneration) {
+                    recoveringUid = null
+                    return@launch
                 }
-            } else {
-                // 没有可重试的曲目（或这首已重试过）：跳到下一首，不让一首卡住整队
-                val gen = playGeneration
-                scope.launch {
-                    delay(600)
-                    if (gen == playGeneration) next(auto = true)
+                if (fresh == null || fresh.audioUrl.isNullOrBlank()) {
+                    _state.update {
+                        it.copy(error = "「${failed.displayTitle}」所有音源都播放失败，已跳到下一首")
+                    }
+                    recoveringUid = null
+                    next(auto = true)
+                    return@launch
                 }
+                queue = queue.toMutableList().also {
+                    if (queueIdx in it.indices) it[queueIdx] = fresh
+                }
+                publishQueue()
+                if (queueIdx == queueIndex) {
+                    _track.value = fresh
+                    _state.update {
+                        it.copy(
+                            currentUid = fresh.uid,
+                            error = null,
+                            buffering = true,
+                            positionMs = 0L,
+                            durationMs = fresh.durationSec * 1000L,
+                        )
+                    }
+                }
+                savePlaylist()
+                val playerIdx = player.currentMediaItemIndex
+                if (playerIdx >= 0) {
+                    player.replaceMediaItem(playerIdx, fresh.toMediaItem())
+                } else {
+                    player.setMediaItems(listOf(fresh.toMediaItem()), 0, 0L)
+                    playlistReady = false
+                }
+                player.prepare()
+                player.play()
+                recoveringUid = null
             }
         }
 
@@ -197,6 +216,7 @@ object MusicPlayer {
                     queueIndex = index
                     publishQueue()
                     _track.value = queue[index]
+                    _state.update { it.copy(error = null) }
                     savePlaylist() // 切歌时记下当前播放列表
                 }
             }
@@ -386,7 +406,8 @@ object MusicPlayer {
         // 结果当成「队列已变」丢弃，表现就是点了歌一直转圈却不出声（实测 2026-12）。
         // playAll / playOne / clear 每次都会 ++generation，这里记下提交时的值，解析完再比对。
         val generation = ++playGeneration
-        retriedUids.clear()  // 新的一批曲目，重试计数从头来
+        triedSourcesByIndex.clear()  // 新的一批曲目，换源尝试记录从头来
+        recoveringUid = null
         resolveJob?.cancel()
         switching = true
         playlistReady = false
@@ -681,6 +702,8 @@ object MusicPlayer {
         resolveJob?.cancel()
         resolveJob = null
         switching = false
+        recoveringUid = null
+        triedSourcesByIndex.clear()
         playlistReady = false
         PlaybackMemory.clear()  // 清空后下次进入不再恢复旧队列
         queue = emptyList()
