@@ -38,7 +38,6 @@ import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
-import com.bacosta.d.box.ui.swipeBackExempt
 
 /**
  * 自定义底色页：色相 / 饱和度 / 明度三条滑杆，对齐原版的「自定义颜色」弹窗。
@@ -216,8 +215,6 @@ private fun HsvSlider(
     onChange: (Float) -> Unit,
 ) {
     var widthPx by remember { mutableStateOf(1f) }
-    // 滑杆横向拖动归自己，不触发整页返回
-    swipeBackExempt {
     Box(
         Modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -261,6 +258,5 @@ private fun HsvSlider(
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
             )
         }
-    }
     }
 }

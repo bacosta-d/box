@@ -76,7 +76,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.IOException
 import java.util.Locale
-import com.bacosta.d.box.ui.SwipeExemptRow
 
 /**
  * 网络资源索引：分「阅读 / GKD订阅 / 洛雪音源 / adblock规则 / RSS订阅」五类，
@@ -166,8 +165,10 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
                         placeholder = "搜资源、站点或订阅源",
                     )
                     Spacer(Modifier.height(8.dp))
-                    SwipeExemptRow(
-                        modifier = Modifier .fillMaxWidth(),
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         categoryChips.forEach { (key, count) ->

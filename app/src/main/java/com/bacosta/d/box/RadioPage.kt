@@ -62,7 +62,6 @@ import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.bacosta.d.box.ui.swipeBackExempt
 
 /**
  * 在线电台工具（国内电台）。
@@ -218,7 +217,6 @@ fun RadioPage(onBack: () -> Unit) {
 
             if (mode != 2) {
                 // 标签筛选：切换即按该标签重拉
-                swipeBackExempt {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -231,7 +229,6 @@ fun RadioPage(onBack: () -> Unit) {
                             onClick = { if (tag != value) tag = value },
                         )
                     }
-                }
                 }
                 Spacer(Modifier.height(8.dp))
             }

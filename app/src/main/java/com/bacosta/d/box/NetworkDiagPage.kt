@@ -53,7 +53,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import kotlin.random.Random
-import com.bacosta.d.box.ui.SwipeExemptRow
 
 private data class IfaceInfo(val name: String, val addresses: List<String>)
 
@@ -270,8 +269,10 @@ fun NetworkDiagPage(onBack: () -> Unit) {
                         placeholder = "输入域名，例如 github.com",
                     )
                     Spacer(Modifier.height(10.dp))
-                    SwipeExemptRow(
-                        modifier = Modifier .fillMaxWidth(),
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         dnsPresets.forEach { preset ->

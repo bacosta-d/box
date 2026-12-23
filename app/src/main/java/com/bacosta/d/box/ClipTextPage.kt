@@ -53,7 +53,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
 import java.net.URLEncoder
-import com.bacosta.d.box.ui.SwipeExemptRow
 
 /**
  * 剪贴板与文本工具：读当前剪贴板、保留最近 20 条历史，
@@ -212,8 +211,10 @@ fun ClipTextPage(onBack: () -> Unit) {
                         placeholder = "粘贴或输入文本…",
                     )
                     Spacer(Modifier.height(8.dp))
-                    SwipeExemptRow(
-                        modifier = Modifier .fillMaxWidth(),
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         PrismChip("粘贴", false, onClick = { readClipboard() })
@@ -233,8 +234,10 @@ fun ClipTextPage(onBack: () -> Unit) {
             }
             item {
                 PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    SwipeExemptRow(
-                        modifier = Modifier .fillMaxWidth(),
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         PrismChip("JSON 美化", false, onClick = { applyTransform(::prettyJson) })

@@ -42,7 +42,6 @@ import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismTonalButton
 import androidx.compose.foundation.layout.Arrangement
 import kotlin.math.roundToInt
-import com.bacosta.d.box.ui.swipeBackExempt
 
 /**
  * 取色页：拖动预览选择主图的裁切焦点，微调卡片参数。
@@ -115,7 +114,6 @@ fun WallpaperCropPage(
                         .height(boxH),
                     contentAlignment = Alignment.Center,
                 ) {
-                    swipeBackExempt {
                     Image(
                         bitmap = composed.bitmap.asImageBitmap(),
                         contentDescription = "取色预览",
@@ -141,7 +139,6 @@ fun WallpaperCropPage(
                             },
                         contentScale = ContentScale.FillBounds,
                     )
-                    }
                     // 主图卡片边框
                     Canvas(Modifier.fillMaxSize()) {
                         val rect = geo.mainRect(canvasWidth, canvasHeight)
