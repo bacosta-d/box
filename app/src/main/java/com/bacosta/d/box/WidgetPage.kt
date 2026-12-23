@@ -163,9 +163,8 @@ fun WidgetPage(onBack: () -> Unit) {
                     PrismListGroup {
                         ids.forEachIndexed { index, id ->
                             val cfg = remember(id, ids) { HomeWidgetStore.load(context, id) }
-                            val span = remember(id, ids) { HomeWidgetStore.spanOf(context, id) }
-                            val cols = span?.first ?: cfg.cols
-                            val rows = span?.second ?: cfg.rows
+                            val cols = cfg.cols
+                            val rows = cfg.rows
                             PrismListRow(
                                 title = cfg.card.title,
                                 subtitle = "${cols}×${rows} · ${if (cfg.glass) "液态玻璃" else "标准"} · 圆角 ${cfg.radiusDp}dp",

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,8 @@ internal fun RichDashboardCard(
     subtitle: String,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** 铺满给定高度（桌面小部件离屏渲染用，避免内容不足被裁掉/顶出界）。 */
+    fill: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val base = LocalPrismColors.current
@@ -72,13 +75,14 @@ internal fun RichDashboardCard(
     }
     CompositionLocalProvider(LocalPrismColors provides scheme) {
         PrismCard(
-            modifier = modifier.padding(horizontal = 16.dp),
-            padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            modifier = if (fill) modifier.fillMaxSize() else modifier.padding(horizontal = 16.dp),
+            padding = if (fill) PaddingValues(horizontal = 14.dp, vertical = 12.dp) else PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             radius = PrismCorners.card,
             brush = brush,
+            fillHeight = fill,
             onClick = onClick,
         ) {
-            Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier)) {
                 RichCardBackdrop(Modifier.matchParentSize())
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

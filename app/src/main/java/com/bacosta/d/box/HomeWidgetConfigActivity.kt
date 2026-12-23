@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -167,19 +168,23 @@ private fun HomeWidgetConfigScreen(
                 .padding(top = padding.calculateTopPadding())
                 .padding(horizontal = 16.dp),
         ) {
-            // 实时预览：高度按 4×2 的卡片比例展示，宽度始终铺满
-            val previewHeight = (cols * 56f / 70f * 66f).dp.coerceIn(112.dp, 260.dp)
-            Box(
+            // 实时预览：按实际小部件比例（cols*70dp × rows*56dp）缩放铺满宽度
+            val density = context.resources.displayMetrics.density
+            val widgetW = cols * 70 * density
+            val widgetH = rows * 56 * density
+            BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
-                    .height(previewHeight + 16.dp)
                     .padding(vertical = 8.dp),
             ) {
-                WidgetCardContent(
-                    config = HomeWidgetConfig(card, cols, rows, glass, radius),
-                    widthPx = (cols * 70 * context.resources.displayMetrics.density).toInt(),
-                    heightPx = (cols * 56 * context.resources.displayMetrics.density).toInt(),
-                )
+                val previewHeight = (maxWidth.value * widgetH / widgetW).dp.coerceIn(96.dp, 300.dp)
+                Box(Modifier.fillMaxWidth().height(previewHeight)) {
+                    WidgetCardContent(
+                        config = HomeWidgetConfig(card, cols, rows, glass, radius),
+                        widthPx = widgetW.toInt(),
+                        heightPx = widgetH.toInt(),
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))

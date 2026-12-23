@@ -79,10 +79,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        ids.forEach {
-            HomeWidgetStore.delete(context, it)
-            runCatching { java.io.File(java.io.File(context.applicationContext.filesDir, "widget-cache"), "widget_$it.png").delete() }
-        }
+        ids.forEach { HomeWidgetStore.delete(context, it) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -271,18 +268,21 @@ object HomeWidgetRenderer {
     }
 
     /** 小部件位图缓存文件：放应用 files 目录，桌面远程进程（同一 uid）可直接读。 */
-    private fun cacheFile(context: Context, id: Int): java.io.File {
+    private fun cacheFile(context: Context, id: Int, config: HomeWidgetConfig? = null): java.io.File {
         val dir = java.io.File(context.applicationContext.filesDir, "widget-cache").apply { mkdirs() }
-        return java.io.File(dir, "widget_$id.png")
+        val cfg = config ?: HomeWidgetStore.load(context, id)
+        // 文件名带配置指纹：改了卡片 / 尺寸 / 样式后旧缓存自动失效，不会显示上一次的图
+        val sig = "${cfg.card.id}_${cfg.cols}x${cfg.rows}_${if (cfg.glass) "g" else "s"}_${cfg.radiusDp}"
+        return java.io.File(dir, "widget_${id}_$sig.png")
     }
 
     /** 用缓存位图更新小部件；缓存不存在返回 false。 */
     fun applyCached(context: Context, manager: AppWidgetManager, id: Int): Boolean {
-        val file = cacheFile(context, id)
+        val config = HomeWidgetStore.load(context, id)
+        val file = cacheFile(context, id, config)
         if (!file.isFile) return false
         return runCatching {
             val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: return false
-            val config = HomeWidgetStore.load(context, id)
             manager.updateAppWidget(id, buildViews(context, id, config, bitmap))
             true
         }.getOrDefault(false)
@@ -304,6 +304,14 @@ object HomeWidgetRenderer {
                     runCatching {
                         bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
                         view.draw(android.graphics.Canvas(bitmap))
+                    }.onFailure { e -> android.util.Log.e("HomeWidget", "compose draw failed", e) }
+                    // 组合没画出任何像素（内容为空 / 组合还没跑完）时，用矢量占位兜底，
+                    // 至少保证桌面上不是一片空白，同时保留卡片配色与标题。
+                    if (bitmap.isBlank()) {
+                        runCatching { drawFallback(context, config, w, h, bitmap) }
+                            .onFailure { e -> android.util.Log.e("HomeWidget", "fallback draw failed", e) }
+                    }
+                    runCatching {
                         // 先落盘缓存（远程进程可直接读），再本地更新 + 通知其他进程
                         runCatching {
                             java.io.FileOutputStream(cacheFile(context, id)).use { out ->
@@ -350,9 +358,17 @@ object HomeWidgetRenderer {
         val maxW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
         val maxH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
         val density = context.resources.displayMetrics.density
-        // 启动器给的是 dp；取不到就按配置的列 / 行换算（1 列≈70dp，1 行≈56dp）
-        val wDp = (if (minW > 0) minW else maxW).takeIf { it > 0 } ?: (config.cols * 70)
-        val hDp = (if (minH > 0) minH else maxH).takeIf { it > 0 } ?: (config.rows * 56)
+        // 按用户在配置页选的列 / 行换算（1 列≈70dp，1 行≈56dp）。
+        // 启动器 options 只作日志参考：部分启动器（如 MIUI）给的最小/最大尺寸不准，
+        // 用它覆盖会让「设置 4×2」被渲染成 5×3 的布局比例。
+        val wDp = (config.cols * 70).toFloat()
+        val hDp = (config.rows * 56).toFloat()
+        if (minW > 0 || minH > 0) {
+            android.util.Log.d(
+                "HomeWidget",
+                "measureSize id=$id config=${config.cols}x${config.rows} launcher=${minW}x${minH}/${maxW}x${maxH}",
+            )
+        }
         return (wDp * density).toInt().coerceAtLeast(1) to (hDp * density).toInt().coerceAtLeast(1)
     }
 
@@ -389,6 +405,98 @@ object HomeWidgetRenderer {
             }
         }
         return view
+    }
+
+    /** 位图是否完全透明（没画出内容）。 */
+    private fun Bitmap.isBlank(): Boolean {
+        // 只抽样中心与四角附近，避免大位图全量扫描
+        val pts = listOf(
+            width / 2 to height / 2,
+            width / 4 to height / 4,
+            width * 3 / 4 to height * 3 / 4,
+            width / 2 to height / 4,
+            width / 2 to height * 3 / 4,
+        )
+        return pts.all { (x, y) -> getPixel(x.coerceIn(0, width - 1), y.coerceIn(0, height - 1)) ushr 24 == 0 }
+    }
+
+    /**
+     * 矢量兜底：直接按主题给卡片画渐变底 + 标题 + 圆角，不依赖 Compose 组合，
+     * 保证小部件位图一定有可读内容。
+     */
+    private fun drawFallback(
+        context: Context,
+        config: HomeWidgetConfig,
+        w: Int,
+        h: Int,
+        bitmap: Bitmap,
+    ) {
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.TRANSPARENT)
+        val prefs = BoxPrefs(context)
+        val dark = when (prefs.themeMode) {
+            ThemeMode.System -> isDark(context)
+            ThemeMode.Light -> false
+            ThemeMode.Dark -> true
+        }
+        val seedArgb = when (config.card) {
+            DashboardWidget.STATUS -> 0xFF5B8DEF.toInt()
+            DashboardWidget.CPU -> 0xFFE8663C.toInt()
+            DashboardWidget.PARSE -> 0xFF8A55D6.toInt()
+            DashboardWidget.FAVORITES -> 0xFFE8A23C.toInt()
+            DashboardWidget.BING -> 0xFF2C9C74.toInt()
+            DashboardWidget.MUSIC -> 0xFFE0457B.toInt()
+            DashboardWidget.RSS -> 0xFFE86A2C.toInt()
+            DashboardWidget.NOTES -> 0xFF2C9C74.toInt()
+            DashboardWidget.CLIP -> 0xFF3578E5.toInt()
+            DashboardWidget.PRIVACY -> 0xFF6857D9.toInt()
+            DashboardWidget.AUTOMATION -> 0xFF8A55D6.toInt()
+        }
+        val colors = intArrayOf(
+            0xFF18171D.toInt(),
+            blend(seedArgb, 0xFF18171D.toInt(), if (dark) 0.72f else 0.62f),
+            seedArgb,
+        )
+        val radius = config.radiusDp * context.resources.displayMetrics.density
+        val rect = android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat())
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        if (config.glass) {
+            // 玻璃模式：半透明底 + 亮边
+            paint.color = if (dark) 0xB818171D.toInt() else 0xD1FFFFFF.toInt()
+            canvas.drawRoundRect(rect, radius, radius, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = context.resources.displayMetrics.density
+            paint.color = if (dark) 0x29FFFFFF else 0x6BFFFFFF
+            canvas.drawRoundRect(rect, radius, radius, paint)
+            paint.style = android.graphics.Paint.Style.FILL
+        } else {
+            paint.shader = android.graphics.LinearGradient(
+                0f, 0f, w.toFloat(), h.toFloat(), colors, null, android.graphics.Shader.TileMode.CLAMP,
+            )
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
+        // 标题
+        val density = context.resources.displayMetrics.density
+        paint.shader = null
+        paint.color = if (config.glass && !dark) 0xFF1C1B1F.toInt() else android.graphics.Color.WHITE
+        paint.textSize = 16f * density
+        paint.isFakeBoldText = true
+        paint.textAlign = android.graphics.Paint.Align.LEFT
+        val pad = 16f * density
+        val baseline = h / 2f - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(config.card.title, pad, baseline, paint)
+        paint.isFakeBoldText = false
+        paint.textSize = 12f * density
+        paint.color = if (config.glass && !dark) 0x991C1B1F.toInt() else 0xC7FFFFFF.toInt()
+        canvas.drawText("点按打开 · 右上角编辑", pad, baseline + 20f * density, paint)
+    }
+
+    private fun blend(fg: Int, bg: Int, alpha: Float): Int {
+        val a = alpha.coerceIn(0f, 1f)
+        val r = (android.graphics.Color.red(fg) * a + android.graphics.Color.red(bg) * (1 - a)).toInt()
+        val g = (android.graphics.Color.green(fg) * a + android.graphics.Color.green(bg) * (1 - a)).toInt()
+        val b = (android.graphics.Color.blue(fg) * a + android.graphics.Color.blue(bg) * (1 - a)).toInt()
+        return android.graphics.Color.rgb(r, g, b)
     }
 
     private fun isDark(context: Context): Boolean =
