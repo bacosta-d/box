@@ -169,7 +169,9 @@ fun PrismDock(
         // mochi 的 TabBar 底色：浅色 surfaceContainerLowest / 深色 surfaceContainerHigh。
         else -> if (colors.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     }
-    val selectedInk = if (glass) colors.primary else colors.onSecondaryContainer
+    // 玻璃底栏的选中块是半透明灰胶囊（黑 10%/30%），文字用 onSurface 才有稳定对比度；
+    // 之前用 primary，浅色主题浅灰底上的浅强调色看不清。纯色底栏保持 onSecondaryContainer。
+    val selectedInk = if (glass) colors.onSurface else colors.onSecondaryContainer
     val contentInk = if (glass) colors.onSurface else colors.onSurfaceVariant
     val reduceMotion = prismReduceMotion()
     val glassState = remember { PrismLiquidGlassState() }

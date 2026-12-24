@@ -897,7 +897,7 @@ private fun StepButton(label: String, onClick: () -> Unit) {
         onClick = onClick,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = label, style = PrismType.SubheadlineEmphasized, color = colors.primary)
+            Text(text = label, style = PrismType.SubheadlineEmphasized, color = colors.onSurface)
         }
     }
 }
