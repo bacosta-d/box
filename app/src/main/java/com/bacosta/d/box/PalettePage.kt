@@ -141,7 +141,8 @@ fun PalettePage(onBack: () -> Unit) {
     val colorMode = mode == 1
     val palette = if (colorMode) remember(colorArg) { colorModePalette(colorArg) } else imagePalette
     val shownPicked = if (colorMode) colorArg else picked
-    val stops = gradientStops(palette)
+    val stops = remember(palette) { gradientStops(palette) }
+    val smoothStops = remember(stops) { smoothGradientStops(stops) }
 
     fun exportGradient() {
         if (stops.isEmpty()) {
@@ -155,7 +156,7 @@ fun PalettePage(onBack: () -> Unit) {
                 val dm = context.resources.displayMetrics
                 val w = 1080
                 val h = (1080f * dm.heightPixels / max(1, dm.widthPixels)).roundToInt().coerceIn(1600, 3200)
-                val out = withContext(Dispatchers.Default) { renderGradient(w, h, stops, style) }
+                val out = withContext(Dispatchers.Default) { renderGradient(w, h, smoothGradientStops(stops), style) }
                 withContext(Dispatchers.IO) {
                     saveBitmapImage(context, out, prefs.outputSub("palette"), "gradient")
                 }
@@ -446,7 +447,7 @@ fun PalettePage(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .height(170.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(gradientBrush(stops, style))
+                            .background(gradientBrush(smoothStops, style))
                             .border(
                                 1.dp,
                                 colors.onSurface.copy(alpha = 0.10f),
@@ -491,29 +492,92 @@ private fun hexColor(argb: Int): String {
     else String.format(Locale.US, "#%06X%02X", argb and 0xFFFFFF, alpha)
 }
 
-/** 颜色选择模式下由当前颜色生成一组深浅色卡：同色相近邻 + 灰度递进，供主色卡与渐变壁纸使用。 */
+/** 颜色选择模式下由当前颜色生成一组同色系、明度递进的色卡：从亮到暗，过渡自然。 */
 private fun colorModePalette(argb: Int): List<Int> {
+    val opaque = (argb and 0xFFFFFF) or 0xFF000000.toInt()
     val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV((argb and 0xFFFFFF) or 0xFF000000.toInt(), hsv)
+    android.graphics.Color.colorToHSV(opaque, hsv)
     val h = hsv[0]
     val s = hsv[1]
     val v = hsv[2]
-    val shifts = listOf(
-        floatArrayOf(h, s, (v * 0.55f).coerceAtLeast(0.08f)),
-        floatArrayOf((h + 18f) % 360f, (s * 0.92f).coerceAtLeast(0.10f), (v * 1.0f + 0.12f).coerceAtMost(0.96f)),
-        floatArrayOf((h + 340f) % 360f, (s * 0.85f).coerceAtLeast(0.08f), (v * 0.85f).coerceAtLeast(0.12f)),
-        floatArrayOf((h + 200f) % 360f, (s * 0.55f).coerceAtLeast(0.06f), (v * 0.70f + 0.10f).coerceAtMost(0.95f)),
-        floatArrayOf(h, (s * 0.30f).coerceAtLeast(0.04f), (v * 0.35f).coerceAtLeast(0.10f)),
+    val levels = listOf(
+        floatArrayOf((s * 0.72f).coerceAtLeast(0.06f), (v * 0.55f + 0.42f).coerceIn(0.30f, 0.96f)),
+        floatArrayOf(s.coerceAtLeast(0.08f), v.coerceIn(0.15f, 1f)),
+        floatArrayOf((s * 0.96f).coerceAtLeast(0.08f), (v * 0.80f).coerceAtLeast(0.12f)),
+        floatArrayOf((s * 0.85f).coerceAtLeast(0.06f), (v * 0.58f).coerceAtLeast(0.10f)),
+        floatArrayOf((s * 0.70f).coerceAtLeast(0.05f), (v * 0.38f).coerceAtLeast(0.08f)),
+        floatArrayOf((s * 0.55f).coerceAtLeast(0.04f), (v * 0.22f).coerceAtLeast(0.06f)),
     )
     val out = ArrayList<Int>(6)
-    out += argb
-    for (shift in shifts) {
-        val color = android.graphics.Color.HSVToColor(
-            floatArrayOf(shift[0], shift[1].coerceIn(0f, 1f), shift[2].coerceIn(0f, 1f)),
-        ) or (0xFF000000.toInt())
+    for ((sat, value) in levels) {
+        val color = android.graphics.Color.HSVToColor(floatArrayOf(h, sat, value)) or 0xFF000000.toInt()
         if (out.none { it == color }) out += color
     }
-    return out.take(6)
+    return out
+}
+
+/**
+ * 让渐变过渡更平滑：在相邻色标之间按 CIE Lab 空间均匀插值若干中间色，避免 3-4 个色标之间
+ * 出现生硬色带（Android 渐变按 RGB 线性插值，直接用原始色标过渡会发灰发脏）。
+ * 首尾色标保持不变，每段之间插入 3 个中间色。
+ */
+private fun smoothGradientStops(stops: List<Int>): List<Int> {
+    if (stops.size < 2) return stops
+    val stepsPerSegment = 4
+    val out = ArrayList<Int>(stops.size * stepsPerSegment)
+    for (i in stops.indices) {
+        out += stops[i]
+        if (i < stops.lastIndex) {
+            val (ar, ag, ab) = rgbToLab(stops[i])
+            val (br, bg, bb) = rgbToLab(stops[i + 1])
+            for (step in 1 until stepsPerSegment) {
+                val t = step / stepsPerSegment.toFloat()
+                out += labToArgb(
+                    ar + (br - ar) * t,
+                    ag + (bg - ag) * t,
+                    ab + (bb - ab) * t,
+                )
+            }
+        }
+    }
+    return out
+}
+
+private fun rgbToLab(argb: Int): Triple<Double, Double, Double> {
+    fun toLinear(c: Float): Double {
+        val d = c.toDouble()
+        return if (d <= 0.04045) d / 12.92 else Math.pow((d + 0.055) / 1.055, 2.4)
+    }
+    val r = toLinear(((argb shr 16) and 0xFF) / 255f)
+    val g = toLinear(((argb shr 8) and 0xFF) / 255f)
+    val b = toLinear((argb and 0xFF) / 255f)
+    val x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047
+    val y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b
+    val z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883
+    fun f(v: Double): Double = if (v > 0.008856) Math.cbrt(v) else (7.787 * v + 16.0 / 116.0)
+    val fx = f(x)
+    val fy = f(y)
+    val fz = f(z)
+    return Triple(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
+}
+
+private fun labToArgb(l: Double, a: Double, b: Double): Int {
+    val fy = (l + 16.0) / 116.0
+    val fx = a / 500.0 + fy
+    val fz = fy - b / 200.0
+    fun inv(v: Double): Double = if (v * v * v > 0.008856) v * v * v else (v - 16.0 / 116.0) / 7.787
+    val x = 0.95047 * inv(fx)
+    val y = inv(fy)
+    val z = 1.08883 * inv(fz)
+    val lr = 3.2404542 * x - 1.5371385 * y - 0.4985314 * z
+    val lg = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z
+    val lb = 0.0556434 * x - 0.2040259 * y + 1.0572252 * z
+    fun toSrgb(c: Double): Int {
+        val d = c.coerceIn(0.0, 1.0)
+        val s = if (d <= 0.0031308) d * 12.92 else 1.055 * Math.pow(d, 1.0 / 2.4) - 0.055
+        return (s.coerceIn(0.0, 1.0) * 255.0 + 0.5).toInt().coerceIn(0, 255)
+    }
+    return (0xFF shl 24) or (toSrgb(lr) shl 16) or (toSrgb(lg) shl 8) or toSrgb(lb)
 }
 
 private fun rgbText(argb: Int): String {
