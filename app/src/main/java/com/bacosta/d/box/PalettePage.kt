@@ -211,6 +211,16 @@ fun PalettePage(onBack: () -> Unit) {
                         )
                     }
                 }
+
+                item {
+                    PrismButtonRow(Modifier.padding(vertical = 6.dp)) {
+                        PrismButton(
+                            text = "导出渐变壁纸",
+                            onClick = { exportGradient() },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             } else {
             item {
                 PrismCard(
