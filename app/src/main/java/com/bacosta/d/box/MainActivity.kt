@@ -214,6 +214,11 @@ sealed interface Route {
     data object Battery : Route
     data object Privacy : Route
     data object Automation : Route
+    data object ScreenshotFrame : Route
+    data object Ringtone : Route
+    data object DisplayTweaks : Route
+    data object StatusBar : Route
+    data object Palette : Route
 }
 
 @Composable
@@ -480,6 +485,11 @@ fun BoxApp() {
                                 onOpenBattery = { route = Route.Battery },
                                 onOpenPrivacy = { route = Route.Privacy },
                                 onOpenAutomation = { route = Route.Automation },
+                                onOpenScreenshotFrame = { route = Route.ScreenshotFrame },
+                                onOpenRingtone = { route = Route.Ringtone },
+                                onOpenDisplayTweaks = { route = Route.DisplayTweaks },
+                                onOpenStatusBar = { route = Route.StatusBar },
+                                onOpenPalette = { route = Route.Palette },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -779,6 +789,26 @@ fun BoxApp() {
                         onBack = { route = Route.Tabs },
                         onOpenNovel = { route = Route.Novel },
                     )
+                }
+                Route.ScreenshotFrame -> {
+                    BackHandler { route = Route.Tabs }
+                    ScreenshotFramePage(onBack = { route = Route.Tabs })
+                }
+                Route.Ringtone -> {
+                    BackHandler { route = Route.Tabs }
+                    RingtonePage(onBack = { route = Route.Tabs })
+                }
+                Route.DisplayTweaks -> {
+                    BackHandler { route = Route.Tabs }
+                    DisplayTweaksPage(onBack = { route = Route.Tabs })
+                }
+                Route.StatusBar -> {
+                    BackHandler { route = Route.Tabs }
+                    StatusBarPage(onBack = { route = Route.Tabs })
+                }
+                Route.Palette -> {
+                    BackHandler { route = Route.Tabs }
+                    PalettePage(onBack = { route = Route.Tabs })
                 }
             }
             }

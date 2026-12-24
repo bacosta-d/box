@@ -29,7 +29,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AppShortcut
@@ -175,6 +178,11 @@ private object ToolTint {
         "氢壁纸" -> greenTeal
         "壁纸图库" -> pinkPurple
         "开机动画" -> amberRed
+        "截图套壳" -> cyanIndigo
+        "铃声工坊" -> skyCyan
+        "显示微调" -> orangeAmber
+        "状态栏美化" -> violetIndigo
+        "配色取色" -> pinkPurple
         "密码管理" -> redPink
         "Markdown 笔记" -> greenCyan
         else -> fallback[(title.hashCode() and 0x7fffffff) % fallback.size]
@@ -278,6 +286,11 @@ fun ToolsPage(
     onOpenBattery: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAutomation: () -> Unit,
+    onOpenScreenshotFrame: () -> Unit,
+    onOpenRingtone: () -> Unit,
+    onOpenDisplayTweaks: () -> Unit,
+    onOpenStatusBar: () -> Unit,
+    onOpenPalette: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -285,7 +298,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation, onOpenScreenshotFrame, onOpenRingtone, onOpenDisplayTweaks, onOpenStatusBar, onOpenPalette) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -559,6 +572,41 @@ fun ToolsPage(
                 category = "美化",
                 icon = Icons.Rounded.Animation,
                 onClick = onOpenBootAnim,
+            ),
+            ToolItem(
+                title = "截图套壳",
+                subtitle = "模糊 / 纯色 / 渐变背景、手机边框与水印",
+                category = "美化",
+                icon = Icons.Rounded.AddPhotoAlternate,
+                onClick = onOpenScreenshotFrame,
+            ),
+            ToolItem(
+                title = "铃声工坊",
+                subtitle = "截取音频，设为来电 / 通知 / 闹钟铃声",
+                category = "美化",
+                icon = Icons.Rounded.Audiotrack,
+                onClick = onOpenRingtone,
+            ),
+            ToolItem(
+                title = "显示微调",
+                subtitle = "DPI 密度、显示尺寸与动画缩放",
+                category = "美化",
+                icon = Icons.Rounded.Tune,
+                onClick = onOpenDisplayTweaks,
+            ),
+            ToolItem(
+                title = "状态栏美化",
+                subtitle = "秒数、网速、电量百分比与隐藏图标",
+                category = "美化",
+                icon = Icons.Rounded.AutoAwesome,
+                onClick = onOpenStatusBar,
+            ),
+            ToolItem(
+                title = "配色取色",
+                subtitle = "图片主色卡、点击取色与渐变壁纸",
+                category = "美化",
+                icon = Icons.Rounded.Palette,
+                onClick = onOpenPalette,
             ),
             ToolItem(
                 title = "密码管理",
