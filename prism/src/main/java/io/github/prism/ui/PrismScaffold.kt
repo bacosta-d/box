@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -230,7 +231,7 @@ fun PrismSearchField(
     Box(
         modifier
             .fillMaxWidth()
-            .height(height)
+            .heightIn(min = height)
             .clip(CircleShape)
             .background(fieldFill)
             .padding(start = glyphPad, end = 12.dp),
@@ -246,6 +247,7 @@ fun PrismSearchField(
                         style = textStyle,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 BasicTextField(

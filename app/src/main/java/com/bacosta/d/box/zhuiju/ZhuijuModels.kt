@@ -164,7 +164,7 @@ data class ZhuijuSnapshot(
     val subtitle: String
         get() = buildString {
             append("${resources.size} 个资源")
-            if (updatedAt.isNotBlank()) append(" · $updatedAt")
+            if (updatedAt.isNotBlank()) append("，$updatedAt")
         }
 }
 

@@ -233,7 +233,7 @@ private fun NotesListScreen(
 
     PrismScaffold(
         title = "笔记",
-        subtitle = "${notes.size} 篇 · Markdown",
+        subtitle = "${notes.size} 篇 Markdown 笔记",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
@@ -452,7 +452,7 @@ private fun NoteEditorScreen(
 
     PrismScaffold(
         title = "编辑笔记",
-        subtitle = storageHint?.let { "自动保存 · $it" } ?: "自动保存 · Markdown",
+        subtitle = storageHint?.let { "自动保存到 $it" } ?: "自动保存 Markdown",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {

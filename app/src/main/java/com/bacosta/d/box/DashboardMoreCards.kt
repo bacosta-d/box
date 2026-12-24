@@ -130,8 +130,8 @@ fun RssDashboardCard(
     val subtitle = when {
         !loaded -> "读取中…"
         feeds.isEmpty() -> "还没有订阅"
-        unread.isNotEmpty() -> "${feeds.size} 个订阅 · ${unread.size} 篇未读"
-        else -> "${feeds.size} 个订阅 · 全部已读"
+        unread.isNotEmpty() -> "${feeds.size} 个订阅，${unread.size} 篇未读"
+        else -> "${feeds.size} 个订阅，全部已读"
     }
 
     RichDashboardCard(
@@ -261,8 +261,8 @@ fun NotesDashboardCard(
     val subtitle = when {
         !loaded -> "读取中…"
         notes.isEmpty() -> "还没有笔记"
-        pinned > 0 -> "${notes.size} 篇 · $pinned 篇置顶"
-        else -> "${notes.size} 篇 · Markdown"
+        pinned > 0 -> "${notes.size} 篇笔记，$pinned 篇置顶"
+        else -> "${notes.size} 篇 Markdown 笔记"
     }
 
     RichDashboardCard(
@@ -369,7 +369,7 @@ fun ClipboardDashboardCard(
         seed = RichCardSeeds.Clip,
         icon = Icons.Rounded.ContentPaste,
         title = "剪贴板",
-        subtitle = if (history.isEmpty()) "还没有历史" else "最近 ${history.size} 条 · 点条目复制",
+        subtitle = if (history.isEmpty()) "还没有历史" else "最近 ${history.size} 条，点条目复制",
         onClick = onOpenClipText,
     ) {
         if (history.isEmpty()) {

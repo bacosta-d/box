@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -154,6 +156,7 @@ fun PrismListRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (subtitle != null) {
+                    Spacer(Modifier.height(PrismMetrics.listSupportingTextGap))
                     Text(
                         text = subtitle,
                         style = subtitleStyle ?: PrismType.Subheadline,
@@ -225,6 +228,10 @@ fun PrismValueRow(
                     style = PrismType.Subheadline,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(max = 160.dp),
                 )
                 Spacer(Modifier.width(PrismMetrics.chevronInset))
                 PrismGlyphs.Chevron(

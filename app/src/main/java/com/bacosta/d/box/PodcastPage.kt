@@ -275,7 +275,7 @@ fun PodcastPage(onBack: () -> Unit) {
         showPlayer -> currentItem?.episode?.title ?: "播客播放器"
         preview != null -> preview.parsed.author.ifBlank { null }
         detail != null -> detail.author.ifBlank { null }
-        view == PodcastView.DISCOVER -> "Apple Podcasts · 搜索与榜单"
+        view == PodcastView.DISCOVER -> "Apple Podcasts，搜索与榜单"
         else -> "${feeds.size} 个订阅"
     }
 
@@ -743,7 +743,7 @@ private fun PreviewDetail(
         item {
             PrismSectionHeader(
                 title = "单集",
-                caption = "共 ${parsed.episodes.size} 集 · 点选播放",
+                caption = "共 ${parsed.episodes.size} 集，点选播放",
                 first = true,
             )
         }
@@ -811,7 +811,7 @@ private fun FeedDetail(
         item {
             PrismSectionHeader(
                 title = "全部单集",
-                caption = "共 ${feed.episodes.size} 集 · ${feed.unplayedCount} 未听",
+                caption = "共 ${feed.episodes.size} 集，${feed.unplayedCount} 集未听",
                 first = true,
             )
         }
@@ -1005,7 +1005,7 @@ private fun Discover(onPreview: (PodcastPreview) -> Unit) {
             Text(
                 text = buildString {
                     append(if (loading) "读取中…" else "已显示 ${shown.size} 个节目")
-                    append(" · Apple Podcasts（中国大陆）")
+                    append("，Apple Podcasts（中国大陆）")
                 },
                 style = PrismType.Caption2,
                 color = colors.onSurfaceVariant,

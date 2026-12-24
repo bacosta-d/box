@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismCard
@@ -122,9 +123,9 @@ fun BatteryPage(onBack: () -> Unit) {
                         text = when {
                             d == null -> "正在读取电池信息"
                             d.charging && d.timeToFullMin != null ->
-                                "${d.statusText} · 预计 ${BatteryInfoReader.formatMinutes(d.timeToFullMin)} 充满"
+                                "${d.statusText}，预计 ${BatteryInfoReader.formatMinutes(d.timeToFullMin)} 充满"
                             !d.charging && d.timeToEmptyMin != null ->
-                                "${d.statusText} · 预计可用 ${BatteryInfoReader.formatMinutes(d.timeToEmptyMin)}"
+                                "${d.statusText}，预计可用 ${BatteryInfoReader.formatMinutes(d.timeToEmptyMin)}"
                             else -> d.statusText
                         },
                         style = PrismType.Footnote,
@@ -227,14 +228,15 @@ private fun ChargingCurveCard(
                         samples.size < 2 -> "${samples.size} 个采样点，继续充电后开始绘制"
                         minutes >= 1.0 -> String.format(
                             Locale.US,
-                            "近 %.0f 分钟 · 电量 %d%% → %d%% · %d 个采样点",
+                            "近 %.0f 分钟，电量 %d%% → %d%%，%d 个采样点",
                             minutes, first?.percent ?: 0, last?.percent ?: 0, samples.size,
                         )
-                        else -> "电量 ${first?.percent ?: 0}% → ${last?.percent ?: 0}% · ${samples.size} 个采样点"
+                        else -> "电量 ${first?.percent ?: 0}% → ${last?.percent ?: 0}%，${samples.size} 个采样点"
                     },
                     style = PrismType.Footnote,
                     color = colors.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (samples.isNotEmpty()) {

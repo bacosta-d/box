@@ -358,6 +358,8 @@ private fun MusicTag(text: String) {
         style = PrismType.Caption2,
         color = colors.onSurfaceVariant,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        softWrap = false,
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))
             .background(colors.onSurface.copy(alpha = 0.10f))

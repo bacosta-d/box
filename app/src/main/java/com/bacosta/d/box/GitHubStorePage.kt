@@ -194,7 +194,7 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     item {
                         PrismSectionHeader(
                             title = "推荐",
-                            caption = "上滑加载更多 · 点开看详情与下载",
+                            caption = "上滑加载更多，点开看详情与下载",
                             first = true,
                         )
                     }
@@ -216,7 +216,7 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     item {
                         PrismSectionHeader(
                             title = "星榜",
-                            caption = "topic:android-app · 按星标降序",
+                            caption = "topic:android-app，按星标降序",
                             first = true,
                         )
                     }
@@ -684,7 +684,7 @@ private fun GitHubStoreDetailScreen(
                                 )
                             }
                         }
-                        PrismListFooter("只显示最新版本 · 点一条开始下载（内置下载器，自动走加速镜像）")
+                        PrismListFooter("只显示最新版本，点一条开始下载（内置下载器，自动走加速镜像）")
                     }
                 }
 
@@ -693,10 +693,10 @@ private fun GitHubStoreDetailScreen(
                         PrismSectionHeader(
                             title = "README",
                             caption = buildString {
-                                if (readmeTranslating && !showOriginal) append("翻译中 · ")
+                                if (readmeTranslating && !showOriginal) append("翻译中，")
                                 else if (!showOriginal && readmeLines.isNotEmpty() &&
                                     !GitHubStoreTranslate.isMostlyChinese(sourceReadme)
-                                ) append("中文 · ")
+                                ) append("中文，")
                                 append(if (readmeOpen) "收起" else "展开")
                             },
                         )

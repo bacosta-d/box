@@ -270,7 +270,7 @@ fun FlashPage(onBack: () -> Unit) {
                     "分区",
                     caption = when {
                         loading -> "读取 /dev/block/by-name…"
-                        mode == 1 -> "${partitions.size} 个 · 点一行选中要提取的分区"
+                        mode == 1 -> "${partitions.size} 个分区，点一行选中要提取的分区"
                         else -> "${partitions.size} 个分区"
                     },
                     first = true,

@@ -180,7 +180,7 @@ fun DownloadsPage(
         scope.launch {
             runCatching { UniversalParse.enqueue(context, result, selection) }
                 .onSuccess { count ->
-                    toast(context, "已加入 $count 个下载 · ${result.title}")
+                    toast(context, "已加入 $count 个下载：${result.title}")
                     UniversalDraft.clear()
                     picked = null
                     selection = emptySet()
@@ -292,7 +292,7 @@ fun DownloadsPage(
                             if (trail.isNotEmpty()) BoxInlineAction("返回上级") { goUp() }
                             Spacer(Modifier.weight(1f))
                             PrismButton(
-                                text = if (selection.isEmpty()) "选择要下载的条目" else "加入下载 · ${selection.size}",
+                                text = if (selection.isEmpty()) "选择要下载的条目" else "加入 ${selection.size} 个下载",
                                 enabled = selection.isNotEmpty() && !universalBusy,
                                 onClick = { enqueuePicked() },
                             )
@@ -313,7 +313,7 @@ fun DownloadsPage(
                 }
                 if (activeItems.isNotEmpty()) {
                     item(key = "active-header") {
-                        PrismSectionHeader("进行中 · ${activeItems.size}", first = true)
+                        PrismSectionHeader("进行中（${activeItems.size}）", first = true)
                     }
                     item(key = "active-list") {
                         PrismListGroup {
@@ -341,14 +341,14 @@ fun DownloadsPage(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 PrismButton(
-                                    text = if (finishedSelected.isEmpty()) "删除" else "删除 · ${finishedSelected.size}",
+                                    text = if (finishedSelected.isEmpty()) "删除" else "删除 ${finishedSelected.size} 个",
                                     enabled = finishedSelected.isNotEmpty(),
                                     onClick = ::deleteFinishedSelected,
                                 )
                             }
                         } else {
                             PrismSectionHeader(
-                                "已完成 · ${finishedItems.size}",
+                                "已完成（${finishedItems.size}）",
                                 caption = "长按可多选",
                             )
                         }

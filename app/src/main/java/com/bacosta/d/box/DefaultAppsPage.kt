@@ -162,7 +162,7 @@ fun DefaultAppsPage(onBack: () -> Unit) {
         title = "默认应用",
         subtitle = when {
             loading -> "读取中…"
-            rootOk -> "${roles.size} 个角色 · ${Catalog.rules.size} 种打开方式"
+            rootOk -> "${roles.size} 个角色，${Catalog.rules.size} 种打开方式"
             else -> rootError ?: "需要 root 授权"
         },
         leading = { BoxBackGlyph() },

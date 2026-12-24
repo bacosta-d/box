@@ -691,7 +691,14 @@ private fun RowScope.AlertAction(text: String, color: Color, onClick: () -> Unit
         onClick = onClick,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = text, style = PrismType.Body, color = color, maxLines = 1)
+            Text(
+                text = text,
+                style = PrismType.Body,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+            )
         }
     }
 }

@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -216,7 +215,7 @@ internal fun RichStat(
         Text(
             text = value,
             // 统计值：subhead 15/20 Medium，和状态卡数值同级。
-            style = PrismType.Subheadline.copy(fontWeight = FontWeight.Medium),
+            style = PrismType.SubheadlineEmphasized,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -243,6 +242,8 @@ internal fun RichPill(
             style = PrismType.Caption2,
             color = tint,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
         )
     }
 }

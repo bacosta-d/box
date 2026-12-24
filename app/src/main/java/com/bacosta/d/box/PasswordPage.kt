@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +63,7 @@ import com.bacosta.d.box.password.PasswordEntry
 import com.bacosta.d.box.password.PasswordGenerator
 import com.bacosta.d.box.password.PasswordStore
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
@@ -469,7 +469,7 @@ private fun PasswordVaultScreen(
         title = "密码管理",
         subtitle = when {
             loading -> "读取中…"
-            else -> "${entries.size} 条 · 已解锁"
+            else -> "${entries.size} 条密码，已解锁"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -553,7 +553,7 @@ private fun PasswordVaultScreen(
                 else -> {
                     item(key = "header") {
                         PrismSectionHeader(
-                            title = if (query.isBlank()) "全部 · ${filtered.size}" else "结果 · ${filtered.size}",
+                            title = if (query.isBlank()) "全部（${filtered.size} 条）" else "结果（${filtered.size} 条）",
                             first = true,
                         )
                     }
@@ -587,7 +587,7 @@ private fun PasswordVaultScreen(
                         }
                     }
                     item(key = "footer") {
-                        PrismListFooter("本地 AES-256-GCM 加密 · 密钥保存在 Android Keystore")
+                        PrismListFooter("本地 AES-256-GCM 加密，密钥保存在 Android Keystore")
                     }
                 }
             }
@@ -675,87 +675,56 @@ private fun PasswordVaultScreen(
     }
 
     deleteTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("删除这条密码？") },
-            text = { Text("「${target.title.ifBlank { "未命名" }}」删除后无法恢复。") },
-            confirmButton = {
-                PrismTonalButton(
-                    text = "删除",
-                    tint = colors.error,
-                    contentColor = colors.error,
-                    onClick = {
-                        deleteTarget = null
-                        scope.launch {
-                            val result = runCatching {
-                                withContext(Dispatchers.IO) {
-                                    store.delete(target.id)
-                                    store.list(key)
-                                }
-                            }
-                            result.onSuccess {
-                                entries = it
-                                if (detailId == target.id) detailId = null
-                                toast(context, "已删除")
-                            }.onFailure { toast(context, "删除失败：${it.message ?: "未知错误"}") }
+        PrismAlert(
+            title = "删除这条密码？",
+            message = "「${target.title.ifBlank { "未命名" }}」删除后无法恢复。",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                deleteTarget = null
+                scope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) {
+                            store.delete(target.id)
+                            store.list(key)
                         }
-                    },
-                )
+                    }
+                    result.onSuccess {
+                        entries = it
+                        if (detailId == target.id) detailId = null
+                        toast(context, "已删除")
+                    }.onFailure { toast(context, "删除失败：${it.message ?: "未知错误"}") }
+                }
             },
-            dismissButton = {
-                PrismTonalButton(text = "取消", onClick = { deleteTarget = null })
-            },
+            onDismiss = { deleteTarget = null },
         )
     }
 
     if (exportConfirm) {
-        AlertDialog(
-            onDismissRequest = { exportConfirm = false },
-            title = { Text("导出明文 CSV？") },
-            text = {
-                Text(
-                    "CSV 是明文文件，拿到文件的人可以直接看到所有密码。\n\n" +
-                        "保存到：${BoxPaths.sub(context, "password")}",
-                )
+        PrismAlert(
+            title = "导出明文 CSV？",
+            message = "CSV 是明文文件，拿到文件的人可以直接看到所有密码。\n\n" +
+                "保存到：${BoxPaths.sub(context, "password")}",
+            confirmText = "仍然导出",
+            onConfirm = {
+                exportConfirm = false
+                doExport()
             },
-            confirmButton = {
-                PrismTonalButton(
-                    text = "仍然导出",
-                    onClick = {
-                        exportConfirm = false
-                        doExport()
-                    },
-                )
-            },
-            dismissButton = {
-                PrismTonalButton(text = "取消", onClick = { exportConfirm = false })
-            },
+            onDismiss = { exportConfirm = false },
         )
     }
 
     if (resetConfirm) {
-        AlertDialog(
-            onDismissRequest = { resetConfirm = false },
-            title = { Text("重置密码库？") },
-            text = {
-                Text(
-                    "将删除解锁密钥和全部 ${entries.size} 条密码，无法恢复。建议先导出备份。",
-                )
+        PrismAlert(
+            title = "重置密码库？",
+            message = "将删除解锁密钥和全部 ${entries.size} 条密码，无法恢复。建议先导出备份。",
+            confirmText = "清空全部",
+            destructive = true,
+            onConfirm = {
+                resetConfirm = false
+                resetVault()
             },
-            confirmButton = {
-                PrismTonalButton(
-                    text = "清空全部",
-                    tint = colors.error,
-                    contentColor = colors.error,
-                    onClick = {
-                        resetConfirm = false
-                        resetVault()
-                    },
-                )
-            },
-            dismissButton = {
-                PrismTonalButton(text = "取消", onClick = { resetConfirm = false })
-            },
+            onDismiss = { resetConfirm = false },
         )
     }
 }
@@ -775,7 +744,7 @@ private fun PasswordMenuSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp),
         ) {
-            PrismSheetHeader(title = "密码库", subtitle = "$count 条记录 · 系统解锁保护")
+            PrismSheetHeader(title = "密码库", subtitle = "$count 条记录，系统解锁保护")
             PrismListGroup {
                 PrismListRow(
                     title = "导出 CSV",
@@ -881,7 +850,7 @@ private fun PasswordDetailSheet(
                     onCheckedChange = { onTogglePin() },
                 )
             }
-            PrismListFooter("创建于 ${formatDateTime(entry.createDate)} · 本地 AES-GCM 加密")
+            PrismListFooter("创建于 ${formatDateTime(entry.createDate)}，本地 AES-GCM 加密")
             Spacer(Modifier.height(8.dp))
             Row(
                 Modifier

@@ -82,7 +82,7 @@ class AutomationService : Service() {
         )
         return NotificationCompat.Builder(this, CH_ID)
             .setContentTitle("自动化规则运行中")
-            .setContentText("$count 条规则启用 · 每分钟检查电量与定时")
+            .setContentText("$count 条规则启用，每分钟检查电量与定时")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setContentIntent(pi)
             .setOngoing(true)

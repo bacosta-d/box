@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxPaths
@@ -349,7 +350,7 @@ fun AppBackupPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "应用备份",
-        subtitle = busy ?: "APK + 应用数据 · 单个或批量",
+        subtitle = busy ?: "APK 与应用数据，支持单个或批量",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { if (busy == null) reload++ } },
@@ -385,7 +386,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                         caption = when {
                             loading -> "读取中…"
                             selectedApps.isEmpty() -> "点一下选中，可批量备份"
-                            else -> "已选 ${chosenApps.size} 个 · ${BoxFormat.bytes(chosenApps.sumOf { it.dataBytes })}"
+                            else -> "已选 ${chosenApps.size} 个应用，${BoxFormat.bytes(chosenApps.sumOf { it.dataBytes })}"
                         },
                         first = true,
                         trailing = {
@@ -456,6 +457,8 @@ fun AppBackupPage(onBack: () -> Unit) {
                                             style = PrismType.FootnoteEmphasized,
                                             color = colors.onSurface,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            softWrap = false,
                                         )
                                     },
                                     onClick = {
@@ -484,7 +487,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                 item {
                     PrismSectionHeader(
                         "已有备份",
-                        caption = if (loading) "读取中…" else "${archives.size} 份 · ${displayBackupDir(context)}",
+                        caption = if (loading) "读取中…" else "${archives.size} 份备份，${displayBackupDir(context)}",
                         first = true,
                         trailing = {
                             Row(

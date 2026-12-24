@@ -133,7 +133,7 @@ fun GhostModePage(onBack: () -> Unit) {
 
             if (pending.isNotEmpty()) {
                 item(key = "pending") {
-                    PrismSectionHeader("待恢复命令 · ${pending.size}")
+                    PrismSectionHeader("待恢复命令（${pending.size}）")
                     PrismListGroup {
                         PrismListRow(
                             title = "上次关闭时有命令失败",
@@ -244,7 +244,7 @@ fun GhostModePage(onBack: () -> Unit) {
                         )
                     }
                     PrismListRow(
-                        title = if (showAllLogs) "收起命令日志" else "命令日志 · ${logs.size}",
+                        title = if (showAllLogs) "收起命令日志" else "命令日志（${logs.size}）",
                         subtitle = "开启 / 关闭时每条命令的退出码与输出",
                         onClick = { showAllLogs = !showAllLogs },
                     )
@@ -257,7 +257,7 @@ fun GhostModePage(onBack: () -> Unit) {
                     PrismListGroup {
                         report.slots.forEachIndexed { index, slot ->
                             PrismListRow(
-                                title = "卡 ${slot.slot + 1} · ${if (slot.blocksLegacyVoice == true) "无 2G/3G 回落" else "可能仍可回落"}",
+                                title = "卡 ${slot.slot + 1}，${if (slot.blocksLegacyVoice == true) "无 2G/3G 回落" else "可能仍可回落"}",
                                 subtitle = "掩码 ${slot.networkMask ?: "未知"} · IMS ${slot.boundImsPackages.ifEmpty { listOf("无绑定") }.joinToString("、")}",
                                 showDivider = index != report.slots.lastIndex || report.disabledImsPackages.isNotEmpty(),
                                 onClick = {},
@@ -281,7 +281,7 @@ fun GhostModePage(onBack: () -> Unit) {
             }
 
             if (showAllLogs) {
-                item(key = "log-header") { PrismSectionHeader("命令日志 · ${logs.size}") }
+                item(key = "log-header") { PrismSectionHeader("命令日志（${logs.size}）") }
                 if (logs.isEmpty()) {
                     item(key = "log-empty") {
                         Text(
@@ -321,8 +321,8 @@ private fun LogRow(entry: CommandLogEntry, showDivider: Boolean) {
     val time = remember(entry.timestampMs) { BoxFormat.timeWithSeconds(entry.timestampMs) }
     PrismListRow(
         title = entry.command,
-        subtitle = "$time · ${if (entry.isSuccess) "成功" else "失败 ${entry.exitCode}"}" +
-            if (entry.stderr.isNotBlank()) " · ${entry.stderr.take(80)}" else "",
+        subtitle = "$time，${if (entry.isSuccess) "成功" else "失败 ${entry.exitCode}"}" +
+            if (entry.stderr.isNotBlank()) "，${entry.stderr.take(80)}" else "",
         titleStyle = PrismType.FootnoteEmphasized,
         subtitleStyle = PrismType.Footnote,
         showDivider = showDivider,

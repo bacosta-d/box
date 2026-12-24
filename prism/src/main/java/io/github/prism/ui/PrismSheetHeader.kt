@@ -8,11 +8,18 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,18 +44,25 @@ fun PrismSheetHeader(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
+    val density = LocalDensity.current
+    // 左右按钮宽度实际量多少，标题就两侧各让出多少，保证居中且不压住按钮。
+    var leadingWidth by remember { mutableIntStateOf(0) }
+    var trailingWidth by remember { mutableIntStateOf(0) }
+    val sideInset = with(density) { maxOf(leadingWidth, trailingWidth).toDp() } + 8.dp
     val hasSide = leading != null || leadingSlot != null || trailing != null
     Column(modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(PrismMetrics.button)
+                .heightIn(min = PrismMetrics.button)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (leading != null || leadingSlot != null) {
                 Row(
-                    Modifier.align(Alignment.CenterStart),
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .onSizeChanged { leadingWidth = it.width },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -69,11 +83,13 @@ fun PrismSheetHeader(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = if (hasSide) 72.dp else 0.dp),
+                    .padding(horizontal = if (hasSide) sideInset else 0.dp),
             )
             if (trailing != null) {
                 Row(
-                    Modifier.align(Alignment.CenterEnd),
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .onSizeChanged { trailingWidth = it.width },
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     content = trailing,

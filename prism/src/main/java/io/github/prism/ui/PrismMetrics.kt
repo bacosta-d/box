@@ -46,6 +46,9 @@ object PrismMetrics {
     val listRowPadding = 15.dp
     val listTwoLinePadding = 12.dp
 
+    /** 双行列表行：标题与副标题之间 4dp（mochi 的 SupportingTextGap）。 */
+    val listSupportingTextGap = 4.dp
+
     /** A row's leading glyph slot; the title starts one gap past it (mochi 28 + 15). */
     val listLeadingSlot = 28.dp
     val listTitleGap = 15.dp

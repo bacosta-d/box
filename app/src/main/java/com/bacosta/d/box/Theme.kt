@@ -149,11 +149,11 @@ object ThemeMarket {
             val code = json.optInt("apiCode", -1)
             if (code != 0) {
                 val why = json.opt("apiData")?.toString() ?: "apiCode=$code"
-                throw IOException("解析失败 · $why")
+                throw IOException("解析失败：$why")
             }
-            val data = json.optJSONObject("apiData") ?: throw IOException("解析失败 · 空响应")
+            val data = json.optJSONObject("apiData") ?: throw IOException("解析失败：空响应")
             val direct = data.optString("downloadUrl")
-            if (direct.isBlank()) throw IOException("解析失败 · 没有 downloadUrl")
+            if (direct.isBlank()) throw IOException("解析失败：没有 downloadUrl")
             Asset(
                 url = direct,
                 fileHash = data.optString("fileHash").ifBlank { null },

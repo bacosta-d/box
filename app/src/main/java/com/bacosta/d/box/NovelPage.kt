@@ -460,7 +460,7 @@ fun NovelPage(onBack: () -> Unit) {
             )
             if (showToc) {
                 PrismModalSheet(onDismissRequest = { showToc = false }, skipPartiallyExpanded = true) {
-                    PrismSheetHeader(title = "目录", subtitle = "${reading!!.chapters.size} 章 · 当前第 ${readIndex + 1} 章")
+                    PrismSheetHeader(title = "目录", subtitle = "共 ${reading!!.chapters.size} 章，当前第 ${readIndex + 1} 章")
                     ChapterList(
                         chapters = reading!!.chapters,
                         current = readIndex,
@@ -507,7 +507,7 @@ fun NovelPage(onBack: () -> Unit) {
         else -> {
             PrismScaffold(
                 title = "小说",
-                subtitle = "书源阅读 · 书架 ${shelf.size} 本",
+                subtitle = "书源阅读，书架 ${shelf.size} 本",
                 actions = {
                     PrismBarButton(onClick = { tab = 2; showImport = true }) {
                         Icon(Icons.Rounded.Add, contentDescription = "导入书源", tint = colors.onSurface, modifier = Modifier.size(20.dp))
@@ -867,7 +867,7 @@ private fun DetailScreen(
                     )
                 }
             } else {
-                item { PrismSectionHeader("目录 · ${chapters.size} 章") }
+                item { PrismSectionHeader("目录（${chapters.size} 章）") }
                 itemsIndexed(chapters, key = { _, it -> it.url }) { i, chapter ->
                     PrismCard(
                         modifier = Modifier

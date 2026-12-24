@@ -194,7 +194,7 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
             item {
                 PrismListFooter(
                     if (shown.size == all.size) {
-                        "${all.size} 条资源 · 数据来自公开索引仓库"
+                        "${all.size} 条资源，数据来自公开索引仓库"
                     } else {
                         "筛选出 ${shown.size} / ${all.size} 条资源"
                     },

@@ -219,7 +219,7 @@ fun TempMailPage(onBack: () -> Unit) {
             }
 
             item(key = "inbox-header") {
-                PrismSectionHeader("收件箱 · ${mails.size}", first = true)
+                PrismSectionHeader("收件箱（${mails.size}）", first = true)
             }
             if (mails.isEmpty()) {
                 item(key = "inbox-empty") {
@@ -238,7 +238,7 @@ fun TempMailPage(onBack: () -> Unit) {
                                 title = mail.fromName,
                                 subtitle = buildString {
                                     append(mail.subject)
-                                    if (mail.preview.isNotBlank()) append(" · ").append(mail.preview)
+                                    if (mail.preview.isNotBlank()) append("，").append(mail.preview)
                                 },
                                 showDivider = index != mails.lastIndex,
                                 onClick = {

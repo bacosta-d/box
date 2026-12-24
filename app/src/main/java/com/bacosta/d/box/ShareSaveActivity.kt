@@ -338,9 +338,9 @@ private fun ShareSaveScreen(
                     )
                 }
                 PrismListFooter(
-                    "点这一行立即保存 · 同名文件${strategy.label} · " +
+                    "点这一行立即保存，同名文件${strategy.label}，" +
                         (if (scanMedia) "保存后通知相册" else "不通知相册") +
-                        " · 路径在「设置 → 存储 → 输出路径」修改",
+                        "，路径在「设置 → 存储 → 输出路径」修改",
                 )
             }
 
@@ -483,6 +483,8 @@ private fun SharePreview(payload: SharePayload) {
                     style = PrismType.Footnote,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                 )
             }
         }

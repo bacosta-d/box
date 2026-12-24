@@ -355,9 +355,9 @@ private fun CloudParseTab(
                 val path = pathNames.joinToString(" / ")
                 PrismSectionHeader(
                     if (path.isBlank()) {
-                        "${title.ifBlank { "分享内容" }} · ${files.size} 个文件"
+                        "${title.ifBlank { "分享内容" }}，${files.size} 个文件"
                     } else {
-                        "$path · ${files.size} 个文件"
+                        "$path，${files.size} 个文件"
                     },
                     first = true,
                 )

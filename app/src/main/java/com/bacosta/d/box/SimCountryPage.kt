@@ -186,7 +186,7 @@ fun SimCountryPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "SIM 国家码",
-        subtitle = busy ?: "临时改写 · 重启后恢复",
+        subtitle = busy ?: "临时改写，重启后恢复",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { if (busy == null) reload++ } },
@@ -274,8 +274,8 @@ fun SimCountryPage(onBack: () -> Unit) {
                             title = "卡槽 ${card.slot}",
                             caption = buildString {
                                 append("subId=").append(card.subId)
-                                if (card.defaultData) append(" · 默认数据卡")
-                                if (!card.ready) append(" · SIM 未就绪")
+                                if (card.defaultData) append("，默认数据卡")
+                                if (!card.ready) append("，SIM 未就绪")
                             },
                             modifier = Modifier.padding(top = 12.dp),
                         )
@@ -373,7 +373,7 @@ fun SimCountryPage(onBack: () -> Unit) {
         ) {
             PrismSheetHeader(
                 title = "选择国家/地区",
-                subtitle = "卡槽 ${pickerCard.slot} · 当前 ${countryText(pickerCard.countryIso)}",
+                subtitle = "卡槽 ${pickerCard.slot}，当前 ${countryText(pickerCard.countryIso)}",
             )
             LazyColumn(
                 Modifier

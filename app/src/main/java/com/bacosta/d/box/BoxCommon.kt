@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -177,6 +178,8 @@ fun BoxTrailingValue(text: String) {
         color = colors.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        softWrap = false,
+        modifier = Modifier.widthIn(max = 160.dp),
     )
 }
 
@@ -229,6 +232,8 @@ fun BoxTagChip(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = PrismType.Caption1,
         color = colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .clip(CircleShape)
             .background(colors.onSurface.copy(alpha = 0.08f))

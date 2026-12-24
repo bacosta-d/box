@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.core.BoxHttp
@@ -412,7 +413,7 @@ fun HostsPage(onBack: () -> Unit) {
         subtitle = when {
             busy -> "处理中…"
             loading -> "检测中…"
-            else -> "在线规则 · 备份还原 · systemless 模块"
+            else -> "在线规则、备份还原与 systemless 模块"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -434,13 +435,13 @@ fun HostsPage(onBack: () -> Unit) {
                         Text(if (loading) "检测中…" else "读取失败", style = PrismType.Footnote, color = colors.onSurfaceVariant)
                     } else {
                         Text(
-                            "${s.rules} 条规则 · ${BoxFormat.bytes(s.bytes)} · ${formatHostsTime(s.mtime)}",
+                            "${s.rules} 条规则，${BoxFormat.bytes(s.bytes)}，${formatHostsTime(s.mtime)}",
                             style = PrismType.Headline,
                             color = colors.onSurface,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "系统分区：${if (s.writable) "可写" else "只读（需用模块）"} · " +
+                            "系统分区：${if (s.writable) "可写" else "只读（需用模块）"}，" +
                                 when {
                                     !s.moduleInstalled -> "未安装 hosts 模块"
                                     s.moduleRemoving -> "模块已标记移除（重启后生效）"
@@ -457,6 +458,7 @@ fun HostsPage(onBack: () -> Unit) {
                                 style = PrismType.Caption1.copy(fontFamily = FontFamily.Monospace),
                                 color = colors.onSurfaceVariant,
                                 maxLines = 10,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -531,7 +533,7 @@ fun HostsPage(onBack: () -> Unit) {
                 PrismListGroup {
                     PrismListRow(
                         title = "还原最近一份备份",
-                        subtitle = backups.firstOrNull()?.let { "${it.name} · ${formatHostsTime(it.mtime)}" }
+                        subtitle = backups.firstOrNull()?.let { "${it.name}，${formatHostsTime(it.mtime)}" }
                             ?: "还没有备份",
                         enabled = backups.isNotEmpty() && !busy,
                         onClick = { confirm = HostsAction.Restore },

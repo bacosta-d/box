@@ -163,7 +163,7 @@ fun GlassDockPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "玻璃 Dock",
-        subtitle = "原尺寸导出 · 实时预览",
+        subtitle = "原尺寸导出，实时预览",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {

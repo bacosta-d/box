@@ -113,7 +113,7 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
 
     PrismScaffold(
         title = "小米主题",
-        subtitle = "搜索 · 直链 · 交给系统下载",
+        subtitle = "搜索主题，直链交给系统下载",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
@@ -205,7 +205,7 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 item {
                     PrismSectionHeader(
                         title = "结果",
-                        caption = "${items.size} 个 · ${ThemeMarket.versionLabel(os)} · ${if (region == ThemeMarket.REGION_CN) "国区" else "国际"}",
+                        caption = "${items.size} 个主题，${ThemeMarket.versionLabel(os)}，${if (region == ThemeMarket.REGION_CN) "国区" else "国际"}",
                         first = true,
                     )
                     PrismListGroup {
@@ -273,7 +273,7 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             color = colors.onSurface,
                         )
                         Text(
-                            text = "${if (sheet.kind == ThemeMarket.KIND_FONT) "字体" else "主题"} · ${ThemeMarket.versionLabel(sheet.os)} · ${if (sheet.region == ThemeMarket.REGION_CN) "国区" else "国际"}",
+                            text = "${if (sheet.kind == ThemeMarket.KIND_FONT) "字体" else "主题"}，${ThemeMarket.versionLabel(sheet.os)}，${if (sheet.region == ThemeMarket.REGION_CN) "国区" else "国际"}",
                             style = PrismType.Footnote,
                             color = colors.onSurfaceVariant,
                         )

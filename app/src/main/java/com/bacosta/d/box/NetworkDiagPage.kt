@@ -164,7 +164,7 @@ fun NetworkDiagPage(onBack: () -> Unit) {
             }
             val elapsed = SystemClock.elapsedRealtime() - started
             lookup = DnsLookup(
-                server = if (server.isEmpty()) "系统 · $address" else address,
+                server = if (server.isEmpty()) "系统（$address）" else address,
                 name = name,
                 latencyMs = elapsed,
                 answers = answers,
@@ -258,7 +258,7 @@ fun NetworkDiagPage(onBack: () -> Unit) {
             item {
                 PrismSectionHeader(
                     "DNS 查询",
-                    caption = "默认 ${prefs.defaultDns.ifEmpty { "系统解析" }} · UDP 直连",
+                    caption = "UDP 直连，默认 ${prefs.defaultDns.ifEmpty { "系统解析" }}",
                 )
             }
             item {

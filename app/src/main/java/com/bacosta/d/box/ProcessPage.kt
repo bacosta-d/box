@@ -145,7 +145,7 @@ fun ProcessPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
                     caption = if (loading) {
                         "读取中"
                     } else {
-                        "${shown.size} 个 · 按内存占用排序"
+                        "${shown.size} 个进程，按内存占用排序"
                     },
                     first = true,
                 )

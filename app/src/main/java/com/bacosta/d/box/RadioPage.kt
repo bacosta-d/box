@@ -418,7 +418,7 @@ private fun StationList(
             } else if (stations.isNotEmpty()) {
                 item(key = "end") {
                     Text(
-                        text = "已经到底了 · 共 ${stations.size} 个电台",
+                        text = "已经到底了，共 ${stations.size} 个电台",
                         style = PrismType.Caption2,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),

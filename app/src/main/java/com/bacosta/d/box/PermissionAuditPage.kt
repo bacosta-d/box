@@ -111,7 +111,7 @@ fun PermissionAuditPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "权限与 AppOps",
-        subtitle = if (loading) "正在扫描…" else "${summary.appsWithGrant} 个应用 · ${summary.grantedTotal} 项敏感权限已授权",
+        subtitle = if (loading) "正在扫描…" else "${summary.appsWithGrant} 个应用，${summary.grantedTotal} 项敏感权限已授权",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { rootChecked = false; reload++ } },
@@ -294,7 +294,7 @@ private fun PermissionAppSheet(
                 app.perms.forEachIndexed { index, perm ->
                     PrismListRow(
                         title = perm.label,
-                        subtitle = if (perm.granted) "已授权 · ${perm.permission}" else "未授权 · ${perm.permission}",
+                        subtitle = if (perm.granted) "已授权，${perm.permission}" else "未授权，${perm.permission}",
                         subtitleStyle = PrismType.Caption2.copy(
                             color = if (perm.granted) colors.primary else colors.onSurfaceVariant,
                         ),
@@ -440,8 +440,8 @@ fun PrivacyDashboardCard(
         subtitle = when {
             !loaded -> "扫描中…"
             apps.isEmpty() -> "没有发现请求敏感权限的应用"
-            summary.appsWithGrant == 0 -> "${apps.size} 个应用 · 当前没有已授权敏感权限"
-            else -> "${summary.appsWithGrant} 个应用 · ${summary.grantedTotal} 项敏感权限已授权"
+            summary.appsWithGrant == 0 -> "${apps.size} 个应用，当前没有已授权敏感权限"
+            else -> "${summary.appsWithGrant} 个应用，${summary.grantedTotal} 项敏感权限已授权"
         },
         onClick = onOpenPrivacy,
     ) {

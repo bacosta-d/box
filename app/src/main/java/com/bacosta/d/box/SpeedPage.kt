@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
@@ -150,7 +151,7 @@ fun SpeedPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "Cloudflare 测速",
-        subtitle = server?.let { "${it.colo} · ${it.loc}" } ?: "延迟 · 下行 · 上行",
+        subtitle = server?.let { "${it.colo} · ${it.loc}" } ?: "延迟、下行与上行",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
@@ -186,6 +187,8 @@ fun SpeedPage(onBack: () -> Unit) {
                             style = PrismType.Display,
                             color = colors.onSurface,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            softWrap = false,
                         )
                         if (unit.isNotEmpty()) {
                             Spacer(Modifier.width(6.dp))

@@ -152,7 +152,7 @@ fun TerminalPage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "终端",
-        subtitle = if (ready) "uid 0 · 直连 su" else "su 未连接",
+        subtitle = if (ready) "uid 0，直连 su" else "su 未连接",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -46,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
@@ -555,11 +557,11 @@ fun BootAnimPage(onBack: () -> Unit) {
                         PrismListGroup {
                             BoxDropdownRow(
                                 title = "段类型",
-                                value = if (partType == "p") "p · 开机完成即结束" else "c · 强制播完",
+                                value = if (partType == "p") "p：开机完成即结束" else "c：强制播完",
                                 showDivider = true,
                                 options = listOf(
-                                    "p" to "p · 收到启动完成信号就结束",
-                                    "c" to "c · 忽略信号，强制播完",
+                                    "p" to "p：收到启动完成信号就结束",
+                                    "c" to "c：忽略信号，强制播完",
                                 ),
                                 selected = partType,
                                 onPick = { partType = it },
@@ -601,11 +603,11 @@ fun BootAnimPage(onBack: () -> Unit) {
                         PrismListGroup {
                             BoxDropdownRow(
                                 title = "帧格式",
-                                value = if (jpeg) "JPEG · 体积小" else "PNG · 兼容性好",
+                                value = if (jpeg) "JPEG：体积小" else "PNG：兼容性好",
                                 showDivider = jpeg,
                                 options = listOf(
-                                    "png" to "PNG · 兼容性好，体积大",
-                                    "jpeg" to "JPEG · 体积小，兼容性略差",
+                                    "png" to "PNG：兼容性好，体积大",
+                                    "jpeg" to "JPEG：体积小，兼容性略差",
                                 ),
                                 selected = if (jpeg) "jpeg" else "png",
                                 onPick = { jpeg = it == "jpeg" },
@@ -655,7 +657,7 @@ fun BootAnimPage(onBack: () -> Unit) {
                             PrismListGroup {
                                 PrismListRow(
                                     title = "bootanimation.zip",
-                                    subtitle = "${result.frames} 帧 · ${BootAnimMaker.humanSize(result.size)}",
+                                    subtitle = "${result.frames} 帧，${BootAnimMaker.humanSize(result.size)}",
                                     showDivider = true,
                                 )
                                 PrismListRow(title = "结构自检", subtitle = result.verify, showDivider = true)
@@ -803,7 +805,7 @@ fun BootAnimPage(onBack: () -> Unit) {
                                 value = mount.label,
                                 subtitle = mount.realPath,
                                 options = BootAnimMaker.mounts.map { option ->
-                                    option.key to option.label + if (detected.contains(option.key)) " · 本机存在" else ""
+                                    option.key to option.label + if (detected.contains(option.key)) "（本机存在）" else ""
                                 },
                                 selected = mountKey,
                                 onPick = { mountKey = it },
@@ -976,6 +978,9 @@ private fun TextRow(
                 style = PrismType.Body,
                 color = if (value.isBlank()) colors.onSurfaceVariant.copy(alpha = 0.6f) else colors.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                modifier = Modifier.widthIn(max = 160.dp),
             )
         },
     )

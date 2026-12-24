@@ -579,6 +579,8 @@ private fun StatusCell(
                 style = PrismType.Caption1,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         }
     }
@@ -664,6 +666,8 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                         style = PrismType.Caption1.tabular(),
                         color = colors.onSurface,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
                     )
                 }
             }

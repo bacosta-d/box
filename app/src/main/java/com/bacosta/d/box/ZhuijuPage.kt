@@ -257,7 +257,7 @@ fun ZhuijuPage(onBack: () -> Unit) {
                 item {
                     PrismListFooter(
                         if (shown.size == all.size) {
-                            "${all.size} 个资源 · 数据 ${snapshot?.origin ?: "内置"}"
+                            "${all.size} 个资源，数据来自 ${snapshot?.origin ?: "内置"}"
                         } else {
                             "筛选出 ${shown.size} / ${all.size} 个资源"
                         },
@@ -497,8 +497,8 @@ private fun ZhuijuDetailSheet(resource: ZhuijuResource, onDismiss: () -> Unit) {
                     subtitle = resource.availability?.let {
                         buildString {
                             append("检测于 ${it.checkedAt.take(10).ifBlank { "—" }}")
-                            it.httpStatus?.let { code -> append(" · HTTP $code") }
-                            it.error?.let { message -> append(" · $message") }
+                            it.httpStatus?.let { code -> append("，HTTP $code") }
+                            it.error?.let { message -> append("，$message") }
                         }
                     } ?: "还没有自动检测记录",
                     trailing = { BoxTrailingValue(resource.verification.label) },
@@ -506,7 +506,7 @@ private fun ZhuijuDetailSheet(resource: ZhuijuResource, onDismiss: () -> Unit) {
                 )
                 PrismListRow(
                     title = "人工验证",
-                    subtitle = "验证于 ${resource.verification.lastChecked.ifBlank { "—" }} · " +
+                    subtitle = "验证于 ${resource.verification.lastChecked.ifBlank { "—" }}，" +
                         resource.verification.methodLabel,
                     trailing = { BoxTrailingValue(resource.verification.label) },
                 )

@@ -63,7 +63,14 @@ fun StatusPill(text: String, tint: Color, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(tint))
         Spacer(Modifier.width(6.dp))
-        Text(text = text, style = PrismType.FootnoteEmphasized, color = tint, maxLines = 1)
+        Text(
+            text = text,
+            style = PrismType.FootnoteEmphasized,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+        )
     }
 }
 

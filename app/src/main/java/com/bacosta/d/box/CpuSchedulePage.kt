@@ -178,7 +178,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
         subtitle = when {
             loading -> "正在读取 CPU 拓扑…"
             current == null -> "读取失败"
-            else -> if (current.root) "ROOT 已授权 · ${current.clusters.size} 个调度域" else "只读 · 需要 ROOT 才能写入"
+            else -> if (current.root) "ROOT 已授权，${current.clusters.size} 个调度域" else "只读，写入需要 ROOT"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -222,7 +222,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (current.root) "ROOT 已授权 · 可写入" else "只读模式 · cpufreq 节点属于 root，Shizuku 也写不进去",
+                            text = if (current.root) "ROOT 已授权，可写入" else "只读模式，cpufreq 节点属于 root，Shizuku 也写不进去",
                             style = PrismType.Footnote,
                             color = if (current.root) colors.primary else colors.warning,
                         )
@@ -298,7 +298,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                     }
                 }
 
-                item { PrismSectionHeader("机型库 · Uperf 参考") }
+                item { PrismSectionHeader("Uperf 参考机型库") }
                 item {
                     PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         val p = current.uperf
@@ -316,7 +316,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                             Text(CpuSchedule.uperfTitle(p), style = PrismType.Headline, color = colors.onSurface)
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                "Uperf 机型库 · ${p.source}",
+                                "Uperf 机型库，来源 ${p.source}",
                                 style = PrismType.Caption1,
                                 color = colors.onSurfaceVariant,
                             )
@@ -332,7 +332,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                                 current.clusters.forEachIndexed { idx, c ->
                                     val r = CpuSchedule.uperfRec(p, current.clusters, idx) ?: return@forEachIndexed
                                     Text(
-                                        "${c.label()}：甜点 ${CpuSchedule.khzGhz(r[0])} · 省电 ${CpuSchedule.khzGhz(r[1])} · 空闲 ${CpuSchedule.khzGhz(r[2])}",
+                                        "${c.label()}：甜点 ${CpuSchedule.khzGhz(r[0])}，省电 ${CpuSchedule.khzGhz(r[1])}，空闲 ${CpuSchedule.khzGhz(r[2])}",
                                         style = PrismType.Footnote,
                                         color = colors.onSurface,
                                     )
@@ -434,7 +434,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                             if (r != null) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Uperf 参考：甜点 ${CpuSchedule.khzGhz(r[0])} · 省电 ${CpuSchedule.khzGhz(r[1])} · 空闲 ${CpuSchedule.khzGhz(r[2])}",
+                                    "Uperf 参考：甜点 ${CpuSchedule.khzGhz(r[0])}，省电 ${CpuSchedule.khzGhz(r[1])}，空闲 ${CpuSchedule.khzGhz(r[2])}",
                                     style = PrismType.Caption1,
                                     color = colors.onSurfaceVariant,
                                 )
@@ -609,7 +609,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
     if (pickingGov != null) {
         val govs = pickingGov.availGov.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         PrismModalSheet(onDismissRequest = { pickGovernor = null }) {
-            PrismSheetHeader(title = "调速器 · ${pickingGov.label()}", subtitle = "当前：${pickingGov.gov.ifEmpty { "未读到" }}")
+            PrismSheetHeader(title = "调速器：${pickingGov.label()}", subtitle = "当前：${pickingGov.gov.ifEmpty { "未读到" }}")
             LazyColumn(Modifier.fillMaxWidth()) {
                 items(govs.size) { i ->
                     val g = govs[i]
@@ -645,7 +645,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
         val (c, isMax) = freqPick
         val freqs = c.freqList.reversed()
         PrismModalSheet(onDismissRequest = { pickFreq = null }) {
-            PrismSheetHeader(title = (if (isMax) "最高频率" else "最低频率") + " · ${c.label()}")
+            PrismSheetHeader(title = (if (isMax) "最高频率" else "最低频率") + "：${c.label()}")
             LazyColumn(Modifier.fillMaxWidth()) {
                 items(freqs.size) { i ->
                     val f = freqs[i]

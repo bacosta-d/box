@@ -152,7 +152,7 @@ fun AppStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                 item {
                     PrismSectionHeader(
                         title = "结果",
-                        caption = "${results.size} 个 · 来源 ${source.label}",
+                        caption = "${results.size} 个应用，来源 ${source.label}",
                         first = true,
                     )
                     PrismListGroup {

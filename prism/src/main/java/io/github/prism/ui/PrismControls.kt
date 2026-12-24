@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,10 +96,10 @@ fun PrismButton(
 ) {
     val colors = LocalPrismColors.current
     val base = if (enabled) {
-        modifier.height(PrismMetrics.button).clip(CircleShape).background(colors.primary)
+        modifier.heightIn(min = PrismMetrics.button).clip(CircleShape).background(colors.primary)
     } else {
         modifier
-            .height(PrismMetrics.button)
+            .heightIn(min = PrismMetrics.button)
             .prismGlassCapsule(alpha = 0.55f)
     }
     PrismPressSurface(
@@ -111,8 +112,13 @@ fun PrismButton(
     ) {
         Row(
             Modifier
-                .fillMaxHeight()
-                .padding(start = if (leading == null) 24.dp else 16.dp, end = 24.dp),
+                .heightIn(min = PrismMetrics.button)
+                .padding(
+                    start = if (leading == null) 24.dp else 16.dp,
+                    end = 24.dp,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
@@ -126,6 +132,8 @@ fun PrismButton(
                 style = PrismType.BodyEmphasized,
                 color = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         }
     }
@@ -153,7 +161,7 @@ fun PrismTonalButton(
     PrismPressSurface(
         shape = CircleShape,
         modifier = modifier
-            .height(PrismMetrics.button)
+            .heightIn(min = PrismMetrics.button)
             .prismGlassCapsule(
                 tint = if (enabled) glassTint else null,
                 alpha = if (enabled) 1f else 0.55f,
@@ -165,8 +173,13 @@ fun PrismTonalButton(
     ) {
         Row(
             Modifier
-                .fillMaxHeight()
-                .padding(start = if (leading == null) 24.dp else 16.dp, end = 24.dp),
+                .heightIn(min = PrismMetrics.button)
+                .padding(
+                    start = if (leading == null) 24.dp else 16.dp,
+                    end = 24.dp,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
@@ -178,6 +191,8 @@ fun PrismTonalButton(
                 style = PrismType.BodyEmphasized,
                 color = if (enabled) contentColor ?: colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         }
     }
@@ -201,9 +216,9 @@ fun PrismChip(
     // 选中态直接铺 primary 纯色（而不是把 primary 染进半透明玻璃）：主题色在浅色/深色下
     // 都保证和 onPrimary 有足够对比度，玻璃染色会把底色洗淡导致白字看不清。
     val base = if (selected) {
-        modifier.height(PrismMetrics.buttonSection).clip(CircleShape).background(colors.primary)
+        modifier.heightIn(min = PrismMetrics.buttonSection).clip(CircleShape).background(colors.primary)
     } else {
-        modifier.height(PrismMetrics.buttonSection).prismGlassCapsule()
+        modifier.heightIn(min = PrismMetrics.buttonSection).prismGlassCapsule()
     }
     PrismPressSurface(
         shape = CircleShape,
@@ -214,11 +229,23 @@ fun PrismChip(
     ) {
         Row(
             Modifier
-                .fillMaxHeight()
-                .padding(start = 16.dp, end = if (trailing == null) 16.dp else 12.dp),
+                .heightIn(min = PrismMetrics.buttonSection)
+                .padding(
+                    start = 16.dp,
+                    end = if (trailing == null) 16.dp else 12.dp,
+                    top = 8.dp,
+                    bottom = 8.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = text, style = PrismType.SubheadlineEmphasized, color = ink, maxLines = 1)
+            Text(
+                text = text,
+                style = PrismType.SubheadlineEmphasized,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+            )
             if (trailing != null) {
                 Spacer(Modifier.width(6.dp))
                 Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { trailing() }

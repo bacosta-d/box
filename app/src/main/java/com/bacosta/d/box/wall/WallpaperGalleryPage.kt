@@ -325,7 +325,7 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                         text = buildString {
                             append(if (loading) "读取中…" else "${items.size} 张")
                             if (!loading && cachedAgeText != null) {
-                                append(" · 缓存 ")
+                                append("，缓存 ")
                                 append(cachedAgeText)
                             }
                         },

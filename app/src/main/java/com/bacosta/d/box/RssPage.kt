@@ -61,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -325,7 +324,7 @@ fun RssPage(onBack: () -> Unit) {
             subtitle = when {
                 refreshing -> "正在刷新订阅…"
                 feeds.isEmpty() -> "RSS / Atom 订阅阅读"
-                else -> "${feeds.size} 个订阅 · ${unreadCount} 篇未读"
+                else -> "${feeds.size} 个订阅，${unreadCount} 篇未读"
             },
             leading = { BoxBackGlyph() },
             leadingOnClick = { onBack() },
@@ -515,7 +514,7 @@ private fun ArticleCard(
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
             Text(
                 text = title,
-                style = PrismType.Title3.copy(fontWeight = FontWeight.Medium),
+                style = PrismType.Title3,
                 color = if (unread) colors.onSurface else colors.onSurfaceVariant,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -900,7 +899,7 @@ private fun FeedsSheet(
                         feeds.forEachIndexed { i, feed ->
                             PrismListRow(
                                 title = feed.title,
-                                subtitle = "${feed.articles.size} 篇 · ${hostOf(feed.origin)}",
+                                subtitle = "${feed.articles.size} 篇，来源 ${hostOf(feed.origin)}",
                                 showDivider = i < feeds.lastIndex,
                                 trailing = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {

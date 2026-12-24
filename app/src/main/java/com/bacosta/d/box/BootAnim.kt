@@ -127,7 +127,7 @@ object BootAnimMaker {
         val playLine: String,
     ) {
         val label: String
-            get() = "$width×$height · $fps fps · $frames 帧" + if (allStored) "" else " · 含压缩条目"
+            get() = "$width×$height · $fps fps · $frames 帧" + if (allStored) "" else "，含压缩条目"
     }
 
     /** 打包好的模块 zip。 */
@@ -140,9 +140,9 @@ object BootAnimMaker {
     )
 
     val mounts = listOf(
-        MountOption("product", "product · 多数新机型", "system/product/media/bootanimation.zip"),
-        MountOption("system", "system · AOSP / 老机型", "system/media/bootanimation.zip"),
-        MountOption("my_product", "my_product · 一加 / OPPO", "my_product/media/bootanimation.zip"),
+        MountOption("product", "product（多数新机型）", "system/product/media/bootanimation.zip"),
+        MountOption("system", "system（AOSP / 老机型）", "system/media/bootanimation.zip"),
+        MountOption("my_product", "my_product（一加 / OPPO）", "my_product/media/bootanimation.zip"),
         MountOption("system_ext", "system_ext", "system_ext/media/bootanimation.zip"),
         MountOption("oem", "oem", "oem/media/bootanimation.zip"),
     )
@@ -202,7 +202,7 @@ object BootAnimMaker {
         Kind.VIDEO -> probeVideo(context, source.uris.first())
         Kind.GIF -> probeGif(context, source.uris.first())
         Kind.IMAGES -> Probe(
-            label = "${source.uris.size} 张图片 · ${displayName(context, source.uris.first())}",
+            label = "${source.uris.size} 张图片，来源 ${displayName(context, source.uris.first())}",
             count = source.uris.size,
         )
     }
@@ -579,7 +579,7 @@ object BootAnimMaker {
             when {
                 count != frames -> "异常：帧数 $count ≠ $frames"
                 compressed > 0 -> "异常：$compressed 个帧被压缩了"
-                else -> "通过：$count 帧全部 STORE · desc.txt 逐字节一致"
+                else -> "通过：$count 帧全部 STORE，desc.txt 逐字节一致"
             }
         }
     }.getOrElse { "自检失败：${it.message}" }

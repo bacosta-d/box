@@ -115,7 +115,7 @@ fun AppCachePage(onBack: () -> Unit) {
         title = "应用缓存",
         subtitle = when {
             loading -> "统计中…"
-            else -> "${entries.size} 个应用 · ${BoxFormat.bytes(total)}"
+            else -> "${entries.size} 个应用，共 ${BoxFormat.bytes(total)}"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -144,7 +144,7 @@ fun AppCachePage(onBack: () -> Unit) {
                         caption = if (selected.isEmpty()) {
                             "点一下选中，可批量清理"
                         } else {
-                            "已选 ${selected.size} 个 · ${BoxFormat.bytes(chosenBytes)}"
+                            "已选 ${selected.size} 个应用，共 ${BoxFormat.bytes(chosenBytes)}"
                         },
                         trailing = {
                             Row(
@@ -234,7 +234,7 @@ private fun CacheRow(
         title = entry.label,
         subtitle = buildString {
             append(entry.pkg)
-            if (entry.social) append(" · 只清缓存，聊天记录不动")
+            if (entry.social) append("，只清缓存，聊天记录不动")
         },
         showDivider = showDivider,
         onClick = onToggle,

@@ -131,7 +131,7 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             options = releases.mapIndexed { index, item ->
                                 index.toString() to (item.tag.ifBlank { item.name }.ifBlank { "—" } +
                                     " · " + (item.publishedAt?.take(10) ?: "—") +
-                                    if (item.prerelease) " · 预发布" else "")
+                                    if (item.prerelease) "，预发布" else "")
                             },
                             selected = selected.toString(),
                             onPick = { selected = it.toInt() },

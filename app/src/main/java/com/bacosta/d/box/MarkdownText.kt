@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bacosta.d.box.notes.NoteImages
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismType
@@ -109,10 +108,15 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                 trimmed.startsWith("# ") || trimmed.startsWith("## ") || trimmed.startsWith("### ") -> {
                     val level = trimmed.takeWhile { it == '#' }.length
                     val text = trimmed.removePrefix("#".repeat(level)).trim()
-                    val size = when (level) { 1 -> 22.sp; 2 -> 19.sp; else -> 17.sp }
+                    // 标题走语义字阶，保留各自行高，避免只改字号把 22sp 标题压进 22sp 行高。
+                    val headingStyle = when (level) {
+                        1 -> PrismType.Title2
+                        2 -> PrismType.Title3
+                        else -> PrismType.Headline
+                    }
                     Text(
                         text = annotateInline(text, colors.primary),
-                        style = PrismType.BodyEmphasized.copy(fontSize = size),
+                        style = headingStyle,
                         color = colors.onSurface,
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                     )

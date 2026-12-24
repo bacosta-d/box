@@ -123,7 +123,7 @@ fun ActivityPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
                     caption = if (loading) {
                         "读取中"
                     } else {
-                        "${shown.size} 个 · 按应用名排序"
+                        "${shown.size} 个，按应用名排序"
                     },
                     first = true,
                 )

@@ -356,9 +356,9 @@ fun MusicPage(onBack: () -> Unit) {
     val subtitle = when (view) {
         MusicView.PLAYER -> currentTrack?.let { "${it.displayTitle} · ${it.displayArtist}" }
             ?: "搜索、播放与下载"
-        MusicView.DISCOVER -> "网易云榜单 · 五平台搜索"
+        MusicView.DISCOVER -> "网易云榜单，五平台搜索"
         MusicView.SEARCH -> if (results.isEmpty()) "网易云、QQ、酷我、JOOX" else "${results.size} 首结果"
-        MusicView.LIBRARY -> "${favorites.size} 首收藏 · ${playlists.size} 个歌单"
+        MusicView.LIBRARY -> "${favorites.size} 首收藏，${playlists.size} 个歌单"
     }
 
     PrismScaffold(
@@ -502,7 +502,7 @@ fun MusicPage(onBack: () -> Unit) {
                         item(key = "result-header") {
                             PrismSectionHeader(
                                 title = "搜索结果",
-                                caption = "${results.size} 首 · 点一下播放",
+                                caption = "${results.size} 首结果，点一下播放",
                                 first = true,
                             )
                         }
@@ -648,7 +648,7 @@ fun MusicPage(onBack: () -> Unit) {
                                         title = "当前歌单",
                                         value = playlists.getOrNull(playlistIndex)?.name ?: "—",
                                         options = playlists.mapIndexed { index, pl ->
-                                            index.toString() to "${pl.name} · ${pl.tracks.size} 首"
+                                            index.toString() to "${pl.name}（${pl.tracks.size} 首）"
                                         },
                                         selected = playlistIndex.toString(),
                                         onPick = { playlistIndex = it.toInt() },
@@ -753,7 +753,7 @@ fun MusicPage(onBack: () -> Unit) {
         PrismModalSheet(onDismissRequest = { showQueue = false }) {
             PrismSheetHeader(
                 title = "播放列表",
-                subtitle = if (queue.isEmpty()) "队列是空的" else "${queue.size} 首 · 上下滑动播放器也能切歌",
+                subtitle = if (queue.isEmpty()) "队列是空的" else "${queue.size} 首，上下滑动播放器也能切歌",
             )
             if (queue.isNotEmpty()) {
                 Column(
@@ -1078,7 +1078,7 @@ private fun MusicDiscover(
             item(key = "caption") {
                 Text(
                     text = if (charts.all { it.loading }) "读取榜单中…"
-                    else "网易云官方榜 · 每榜前 $CHART_PREVIEW 首",
+                    else "网易云官方榜，每榜前 $CHART_PREVIEW 首",
                     style = PrismType.Caption2,
                     color = colors.onSurfaceVariant,
                 )
@@ -1141,7 +1141,7 @@ private fun MusicDiscover(
             Text(
                 text = buildString {
                     append(if (loading) "读取中…" else "已显示 ${results.size} 首")
-                    append(" · 五平台搜索")
+                    append("，五平台搜索")
                 },
                 style = PrismType.Caption2,
                 color = colors.onSurfaceVariant,

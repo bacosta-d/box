@@ -91,7 +91,7 @@ fun AutomationPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "自动化规则",
         subtitle = when {
-            !master -> "总开关未开启 · ${rules.size} 条规则"
+            !master -> "总开关未开启，${rules.size} 条规则"
             else -> "${rules.count { it.enabled }}/${rules.size} 条规则运行中"
         },
         leading = { BoxBackGlyph() },
@@ -296,9 +296,9 @@ private fun RuleCard(
                 if (rule.lastRunAt > 0L) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "最近执行 ${formatRunAt(rule.lastRunAt)} · " +
+                        text = "最近执行 ${formatRunAt(rule.lastRunAt)}，" +
                             (if (rule.lastOk == true) "成功" else "失败") +
-                            (rule.lastOutput.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                            (rule.lastOutput.takeIf { it.isNotBlank() }?.let { "，$it" } ?: ""),
                         style = PrismType.Caption2,
                         color = if (rule.lastOk == true) colors.onSurfaceVariant else colors.error,
                         maxLines = 1,
@@ -538,8 +538,8 @@ fun AutomationDashboardCard(
         icon = Icons.Rounded.AutoMode,
         title = "自动化",
         subtitle = when {
-            !master -> if (rules.isEmpty()) "还没有规则" else "总开关未开启 · ${rules.size} 条规则"
-            rules.isEmpty() -> "总开关已开启 · 还没有规则"
+            !master -> if (rules.isEmpty()) "还没有规则" else "总开关未开启，${rules.size} 条规则"
+            rules.isEmpty() -> "总开关已开启，还没有规则"
             else -> "$enabled/${rules.size} 条规则运行中"
         },
         onClick = onOpenAutomation,
@@ -595,7 +595,7 @@ fun AutomationDashboardCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${formatRunAt(rule.lastRunAt)} · ${rule.summary}",
+                        text = "${formatRunAt(rule.lastRunAt)}，${rule.summary}",
                         style = PrismType.Caption1,
                         color = Color.White.copy(alpha = 0.68f),
                         maxLines = 1,

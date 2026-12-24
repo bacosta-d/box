@@ -212,7 +212,7 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
             scanning -> "扫描中…"
             !started -> "还没扫描"
             current?.error != null -> "读取失败"
-            else -> "内部存储 · ${BoxFormat.bytes(current?.usage?.available ?: 0)} 可用"
+            else -> "内部存储，${BoxFormat.bytes(current?.usage?.available ?: 0)} 可用"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -281,7 +281,7 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                 item {
                     PrismSectionHeader(
                         "清理项目",
-                        caption = "${current.categories.count { it.hasContent }} 类有内容 · 勾选后一次清理",
+                        caption = "${current.categories.count { it.hasContent }} 类有内容，勾选后一次清理",
                     )
                 }
                 item {
@@ -303,7 +303,7 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                     item {
                         PrismSectionHeader(
                             "已卸载应用残留",
-                            caption = "${current.orphanDirs.size} 个 · 逐条确认后删",
+                            caption = "${current.orphanDirs.size} 个目录，逐条确认后删",
                         )
                     }
                     item {
@@ -312,9 +312,9 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                                 MultiSelectRow(
                                     title = dir.name,
                                     subtitle = buildString {
-                                        if (dir.risky) append("谨慎 · ")
+                                        if (dir.risky) append("谨慎，")
                                         append(dir.reason)
-                                        append(" · ")
+                                        append("，")
                                         append(displayPath(dir.path))
                                     },
                                     bytes = dir.bytes,
@@ -332,7 +332,7 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                 item {
                     PrismSectionHeader(
                         "大文件",
-                        caption = "${current.bigFiles.size} 个 · 20 MB 以上",
+                        caption = "${current.bigFiles.size} 个文件，20 MB 以上",
                     )
                 }
                 if (current.bigFiles.isEmpty()) {
@@ -395,7 +395,7 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                     PrismButton(
                         text = buildString {
                             append("清理选中 $chosenCount 项")
-                            if (chosenBytes > 0) append(" · ${BoxFormat.bytes(chosenBytes)}")
+                            if (chosenBytes > 0) append("（${BoxFormat.bytes(chosenBytes)}）")
                             if (chosenBytes == 0L && chosenItems > 0) {
                                 append("（$chosenItems 个文件/目录）")
                             }
@@ -620,6 +620,8 @@ private fun MultiSelectRow(
                 style = PrismType.FootnoteEmphasized,
                 color = colors.onSurface,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         },
     )
@@ -784,7 +786,7 @@ private fun emptyCategory(): CleanCategory {
     return CleanCategory(
         id = "empty",
         title = "空文件与空文件夹",
-        desc = "0 字节文件与空目录 · 只在 Download、Documents、Pictures、DCIM、Movies 里动",
+        desc = "0 字节文件与空目录，只在 Download、Documents、Pictures、DCIM、Movies 里动",
         mode = CleanMode.EMPTY,
         paths = roots,
         items = items,
@@ -993,7 +995,7 @@ private fun cleanAll(
             if (fileCount > 0) add("$fileCount 个大文件")
         }
         append("已清理 ${parts.joinToString("、")}")
-        if (freed > 0) append(" · 释放 ${BoxFormat.bytes(freed)}")
+        if (freed > 0) append("，释放 ${BoxFormat.bytes(freed)}")
         if (failed.isNotEmpty()) append("，${failed.size} 处有问题：${failed.first()}")
     }
 }

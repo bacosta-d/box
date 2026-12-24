@@ -85,7 +85,7 @@ fun WallpaperCropPage(
 
     PrismScaffold(
         title = "取色与微调",
-        subtitle = "拖动移动焦点 · 双击回正中",
+        subtitle = "拖动移动焦点，双击回正中",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
