@@ -35,9 +35,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,6 +63,7 @@ import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
+import io.github.prism.ui.PrismColorPicker
 import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
@@ -91,8 +95,10 @@ fun PalettePage(onBack: () -> Unit) {
     val prefs = remember { BoxPrefs(context) }
     val density = LocalDensity.current
 
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var colorArg by rememberSaveable { mutableIntStateOf(0xFF4A6CFF.toInt()) }
     var image by remember { mutableStateOf<Bitmap?>(null) }
-    var palette by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var imagePalette by remember { mutableStateOf<List<Int>>(emptyList()) }
     var picked by remember { mutableStateOf<Int?>(null) }
     var pickPixel by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -110,7 +116,7 @@ fun PalettePage(onBack: () -> Unit) {
             image = decoded
             picked = null
             pickPixel = null
-            palette = withContext(Dispatchers.Default) { extractPalette(decoded) }
+            imagePalette = withContext(Dispatchers.Default) { extractPalette(decoded) }
         }
     }
 
@@ -132,11 +138,14 @@ fun PalettePage(onBack: () -> Unit) {
         pickPixel = px to py
     }
 
+    val colorMode = mode == 1
+    val palette = if (colorMode) remember(colorArg) { colorModePalette(colorArg) } else imagePalette
+    val shownPicked = if (colorMode) colorArg else picked
     val stops = gradientStops(palette)
 
     fun exportGradient() {
         if (stops.isEmpty()) {
-            toast(context, "先选一张图片取色")
+            toast(context, if (colorMode) "先选择一个颜色" else "先选一张图片取色")
             return
         }
         if (exporting) return
@@ -160,7 +169,7 @@ fun PalettePage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "配色取色",
-        subtitle = "图片取色、主色卡与渐变壁纸",
+        subtitle = "图片取色、颜色选择、主色卡与渐变壁纸",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
@@ -171,6 +180,32 @@ fun PalettePage(onBack: () -> Unit) {
                 bottom = 48.dp,
             ),
         ) {
+            item {
+                PrismSegmentedControl(
+                    options = listOf("图片取色", "颜色选择"),
+                    selected = if (colorMode) 1 else 0,
+                    onSelect = { mode = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+
+            if (colorMode) {
+                item {
+                    PrismCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        padding = PaddingValues(12.dp),
+                    ) {
+                        PrismColorPicker(
+                            color = Color(colorArg),
+                            onColorChange = { next ->
+                                colorArg = next.toArgb()
+                                picked = colorArg
+                                pickPixel = null
+                            },
+                        )
+                    }
+                }
+            } else {
             item {
                 PrismCard(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -294,7 +329,9 @@ fun PalettePage(onBack: () -> Unit) {
                 }
             }
 
-            val pickedColor = picked
+            }
+
+            val pickedColor = shownPicked
             if (pickedColor != null) {
                 item {
                     PrismCard(
@@ -347,7 +384,8 @@ fun PalettePage(onBack: () -> Unit) {
                         padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
                     ) {
                         Text(
-                            text = "选择图片后，这里按占比列出主色，点任意一行复制色值。",
+                            text = if (colorMode) "选择一个颜色后，这里列出由它生成的深浅色卡，点任意一行复制色值。"
+                            else "选择图片后，这里按占比列出主色，点任意一行复制色值。",
                             style = PrismType.Footnote,
                             color = colors.onSurfaceVariant,
                         )
@@ -425,8 +463,11 @@ fun PalettePage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = if (stops.isEmpty()) "先选一张图片，提取主色后生成渐变预览。"
-                        else "取主色前 ${stops.size} 个颜色，导出 ${1080}×${(1080f * context.resources.displayMetrics.heightPixels / max(1, context.resources.displayMetrics.widthPixels)).roundToInt().coerceIn(1600, 3200)} PNG。",
+                        text = if (stops.isEmpty()) {
+                            if (colorMode) "先选择一个颜色，生成渐变预览。" else "先选一张图片，提取主色后生成渐变预览。"
+                        } else {
+                            "取主色前 ${stops.size} 个颜色，导出 ${1080}×${(1080f * context.resources.displayMetrics.heightPixels / max(1, context.resources.displayMetrics.widthPixels)).roundToInt().coerceIn(1600, 3200)} PNG。"
+                        },
                         style = PrismType.Footnote,
                         color = colors.onSurfaceVariant,
                     )
@@ -435,8 +476,8 @@ fun PalettePage(onBack: () -> Unit) {
 
             item {
                 PrismListFooter(
-                    "色卡由 AndroidX Palette 在本地从图片提取，取色直接读像素，不上传图片。" +
-                        "渐变壁纸存到统一输出路径的 palette 目录并通知相册。",
+                    "图片取色的色卡由 AndroidX Palette 在本地提取，取色直接读像素；颜色选择器移植自 mochi-compose 的 iOS 颜色选择面板。" +
+                        "全部在本地处理，不上传图片。渐变壁纸存到统一输出路径的 palette 目录并通知相册。",
                 )
                 Spacer(Modifier.height(16.dp))
             }
@@ -444,7 +485,36 @@ fun PalettePage(onBack: () -> Unit) {
     }
 }
 
-private fun hexColor(argb: Int): String = String.format(Locale.US, "#%06X", argb and 0xFFFFFF)
+private fun hexColor(argb: Int): String {
+    val alpha = (argb ushr 24) and 0xFF
+    return if (alpha == 0xFF) String.format(Locale.US, "#%06X", argb and 0xFFFFFF)
+    else String.format(Locale.US, "#%06X%02X", argb and 0xFFFFFF, alpha)
+}
+
+/** 颜色选择模式下由当前颜色生成一组深浅色卡：同色相近邻 + 灰度递进，供主色卡与渐变壁纸使用。 */
+private fun colorModePalette(argb: Int): List<Int> {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV((argb and 0xFFFFFF) or 0xFF000000.toInt(), hsv)
+    val h = hsv[0]
+    val s = hsv[1]
+    val v = hsv[2]
+    val shifts = listOf(
+        floatArrayOf(h, s, (v * 0.55f).coerceAtLeast(0.08f)),
+        floatArrayOf((h + 18f) % 360f, (s * 0.92f).coerceAtLeast(0.10f), (v * 1.0f + 0.12f).coerceAtMost(0.96f)),
+        floatArrayOf((h + 340f) % 360f, (s * 0.85f).coerceAtLeast(0.08f), (v * 0.85f).coerceAtLeast(0.12f)),
+        floatArrayOf((h + 200f) % 360f, (s * 0.55f).coerceAtLeast(0.06f), (v * 0.70f + 0.10f).coerceAtMost(0.95f)),
+        floatArrayOf(h, (s * 0.30f).coerceAtLeast(0.04f), (v * 0.35f).coerceAtLeast(0.10f)),
+    )
+    val out = ArrayList<Int>(6)
+    out += argb
+    for (shift in shifts) {
+        val color = android.graphics.Color.HSVToColor(
+            floatArrayOf(shift[0], shift[1].coerceIn(0f, 1f), shift[2].coerceIn(0f, 1f)),
+        ) or (0xFF000000.toInt())
+        if (out.none { it == color }) out += color
+    }
+    return out.take(6)
+}
 
 private fun rgbText(argb: Int): String {
     val r = (argb shr 16) and 0xFF
