@@ -98,11 +98,11 @@ private data class FrameParams(
 )
 
 /** 内置默认壳（assets/screenshot_shell.png）的透明窗口区域，按 1701×2892 原图量出。 */
-private const val SHELL_INNER_LEFT = 290
-private const val SHELL_INNER_TOP = 323
-private const val SHELL_INNER_RIGHT = 1402
+private const val SHELL_INNER_LEFT = 288
+private const val SHELL_INNER_TOP = 324
+private const val SHELL_INNER_RIGHT = 1403
 private const val SHELL_INNER_BOTTOM = 2666
-private const val SHELL_INNER_RADIUS = 76
+private const val SHELL_INNER_RADIUS = 40
 
 private fun loadShellBitmap(context: Context): Bitmap? =
     runCatching {
@@ -125,28 +125,14 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val prefs = remember { BoxPrefs(context) }
 
-    val defaultWatermark = remember {
-        val model = listOf(Build.MANUFACTURER, Build.MODEL)
-            .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase() }
-            .joinToString(" ")
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-        val time = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.getDefault()).format(Date())
-        listOf(model, time).filter { it.isNotBlank() }.joinToString(" · ")
-    }
-
     var image by remember { mutableStateOf<Bitmap?>(null) }
     var previewSource by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var params by remember { mutableStateOf(FrameParams()) }
-    var watermarkText by remember { mutableStateOf(defaultWatermark) }
     var exporting by remember { mutableStateOf(false) }
     var shellBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var shellLoaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         shellBitmap = withContext(Dispatchers.IO) { loadShellBitmap(context) }
-        shellLoaded = true
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -174,7 +160,7 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(previewSource, params, watermarkText, shellBitmap) {
+    LaunchedEffect(previewSource, shellBitmap) {
         val src = previewSource
         if (src == null) {
             preview = null
@@ -182,8 +168,7 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         }
         delay(40)
         preview = withContext(Dispatchers.Default) {
-            val shell = if (params.useShell) shellBitmap else null
-            runCatching { renderFrame(src, params, watermarkText, shell) }.getOrNull()
+            runCatching { renderFrame(src, FrameParams(), "", shellBitmap) }.getOrNull()
         }
     }
 
@@ -197,8 +182,9 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         exporting = true
         scope.launch {
             val result = runCatching {
-                val shell = if (params.useShell) shellBitmap else null
-                val out = withContext(Dispatchers.Default) { renderFrame(src, params, watermarkText, shell) }
+                val out = withContext(Dispatchers.Default) {
+                    renderFrame(src, FrameParams(), "", shellBitmap)
+                }
                 withContext(Dispatchers.IO) {
                     saveBitmapImage(context, out, prefs.outputSub("screenshot"), "screenshot")
                 }
@@ -212,7 +198,7 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
 
     PrismScaffold(
         title = "截图套壳",
-        subtitle = "背景、相框、圆角阴影与水印",
+        subtitle = "选择截图，自动套进手机壳",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
@@ -239,7 +225,7 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
                     padding = PaddingValues(12.dp),
                 ) {
                     Box(
-                        Modifier.fillMaxWidth().height(380.dp),
+                        Modifier.fillMaxWidth().height(480.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         val shot = preview
@@ -251,19 +237,29 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Rounded.AddPhotoAlternate,
-                                    contentDescription = null,
-                                    tint = colors.onSurfaceVariant,
-                                    modifier = Modifier.size(46.dp),
+                            val shell = shellBitmap
+                            if (shell != null) {
+                                Image(
+                                    bitmap = shell.asImageBitmap(),
+                                    contentDescription = "手机壳预览",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    "选一张截图，马上出美化预览",
-                                    style = PrismType.Subheadline,
-                                    color = colors.onSurfaceVariant,
-                                )
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Rounded.AddPhotoAlternate,
+                                        contentDescription = null,
+                                        tint = colors.onSurfaceVariant,
+                                        modifier = Modifier.size(46.dp),
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        "选一张截图，自动套进手机壳",
+                                        style = PrismType.Subheadline,
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -294,177 +290,6 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
             }
 
             item {
-                PrismSectionHeader("背景")
-                PrismCard(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    padding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                ) {
-                    PrismSegmentedControl(
-                        options = FrameBg.entries.map { it.label },
-                        selected = params.bg.ordinal,
-                        onSelect = { idx ->
-                            params = params.copy(bg = FrameBg.entries[idx])
-                        },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    when (params.bg) {
-                        FrameBg.Blur -> ParamRow(
-                            label = "背景模糊",
-                            value = params.blur.toFloat(),
-                            min = 8f,
-                            max = 90f,
-                            step = 4f,
-                            suffix = "",
-                        ) { params = params.copy(blur = it.roundToInt()) }
-
-                        FrameBg.Solid -> {
-                            Text(
-                                text = "底色 · ${FRAME_SOLIDS.firstOrNull { it.second == params.solidColor }?.first ?: "自定义"}",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                            )
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                FRAME_SOLIDS.forEach { (_, argb) ->
-                                    val selected = params.solidColor == argb
-                                    io.github.prism.ui.PrismPressSurface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(38.dp)
-                                            .clip(RoundedCornerShape(10.dp)),
-                                        fill = androidx.compose.ui.graphics.Color(argb),
-                                        delay = false,
-                                        onClick = { params = params.copy(solidColor = argb) },
-                                    ) {
-                                        androidx.compose.foundation.layout.Box(
-                                            Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (selected) {
-                                                androidx.compose.foundation.layout.Box(
-                                                    Modifier
-                                                        .size(12.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(colors.primary),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        FrameBg.Gradient -> Text(
-                            text = "从图片里提取主色，生成双色渐变背景。",
-                            style = PrismType.Footnote,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            item {
-                PrismSectionHeader("外壳与水印")
-                PrismCard(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    padding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                ) {
-                    val shell = shellBitmap
-                    if (shellLoaded && shell == null) {
-                        Text(
-                            text = "内置壳图读取失败，以下使用手工边框。",
-                            style = PrismType.Footnote,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
-                    ToggleLine(
-                        title = "使用内置壳图",
-                        subtitle = if (shell != null) "截图嵌进壳图透明窗口，外圈保留外壳" else "未找到内置壳图",
-                        checked = params.useShell && shell != null,
-                        onCheckedChange = { params = params.copy(useShell = it) },
-                    )
-                    if (!params.useShell || shell == null) {
-                        ParamRow(
-                            label = "留白",
-                            value = params.paddingPct.toFloat(),
-                            min = 0f,
-                            max = 20f,
-                            step = 1f,
-                            suffix = "%",
-                        ) { params = params.copy(paddingPct = it.roundToInt()) }
-                        ParamRow(
-                            label = "圆角",
-                            value = params.radius.toFloat(),
-                            min = 0f,
-                            max = 80f,
-                            step = 2f,
-                            suffix = "",
-                        ) { params = params.copy(radius = it.roundToInt()) }
-                        ParamRow(
-                            label = "阴影",
-                            value = params.shadowPct.toFloat(),
-                            min = 0f,
-                            max = 100f,
-                            step = 5f,
-                            suffix = "%",
-                        ) { params = params.copy(shadowPct = it.roundToInt()) }
-                        ToggleLine(
-                            title = "手机边框",
-                            subtitle = "在截图外圈加一层深色边框",
-                            checked = params.showFrame,
-                            onCheckedChange = { params = params.copy(showFrame = it) },
-                        )
-                    }
-                    ToggleLine(
-                        title = "水印",
-                        subtitle = "右下角机型与时间胶囊",
-                        checked = params.watermark,
-                        onCheckedChange = { params = params.copy(watermark = it) },
-                    )
-                    if (params.watermark) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "水印文字",
-                            style = PrismType.Caption1,
-                            color = colors.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.onSurface.copy(alpha = 0.05f))
-                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                        ) {
-                            if (watermarkText.isEmpty()) {
-                                Text(
-                                    text = "输入水印文字（留空则不显示）",
-                                    style = PrismType.Body,
-                                    color = colors.onSurfaceVariant.copy(alpha = 0.55f),
-                                )
-                            }
-                            BasicTextField(
-                                value = watermarkText,
-                                onValueChange = { watermarkText = it.take(48) },
-                                singleLine = true,
-                                textStyle = PrismType.Body.copy(color = colors.onSurface),
-                                cursorBrush = SolidColor(colors.primary),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                    }
-                }
-            }
-
-            item {
                 PrismListFooter(
                     "按原图分辨率导出 PNG，存到统一输出路径的 screenshot 目录并通知相册。" +
                         "图片只在本地处理，不上传。",
@@ -472,63 +297,6 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun ParamRow(
-    label: String,
-    value: Float,
-    min: Float,
-    max: Float,
-    step: Float,
-    suffix: String,
-    onChange: (Float) -> Unit,
-) {
-    val colors = LocalPrismColors.current
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = PrismType.Body,
-            color = colors.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        NumberStepperFloat(
-            value = value,
-            onChange = { onChange(it.coerceIn(min, max)) },
-            step = step,
-            minValue = min,
-            maxValue = max,
-            decimals = 0,
-            suffix = suffix,
-        )
-    }
-}
-
-@Composable
-private fun ToggleLine(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val colors = LocalPrismColors.current
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = PrismType.Body, color = colors.onSurface)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = PrismType.Caption1, color = colors.onSurfaceVariant)
-        }
-        PrismSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
     }
 }
 
