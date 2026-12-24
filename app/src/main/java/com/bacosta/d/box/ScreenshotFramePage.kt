@@ -1,6 +1,8 @@
 package com.bacosta.d.box
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -27,7 +29,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -87,10 +91,23 @@ private data class FrameParams(
     val radius: Int = 28,
     val shadowPct: Int = 45,
     val blur: Int = 36,
+    val useShell: Boolean = true,
     val showFrame: Boolean = true,
     val watermark: Boolean = true,
     val solidColor: Int = 0xFFF2F2F7.toInt(),
 )
+
+/** 内置默认壳（assets/screenshot_shell.png）的透明窗口区域，按 1701×2892 原图量出。 */
+private const val SHELL_INNER_LEFT = 290
+private const val SHELL_INNER_TOP = 323
+private const val SHELL_INNER_RIGHT = 1402
+private const val SHELL_INNER_BOTTOM = 2666
+private const val SHELL_INNER_RADIUS = 76
+
+private fun loadShellBitmap(context: Context): Bitmap? =
+    runCatching {
+        context.assets.open("screenshot_shell.png").use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
 
 private val FRAME_SOLIDS = listOf(
     "雾白" to 0xFFF2F2F7.toInt(),
@@ -124,6 +141,13 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
     var params by remember { mutableStateOf(FrameParams()) }
     var watermarkText by remember { mutableStateOf(defaultWatermark) }
     var exporting by remember { mutableStateOf(false) }
+    var shellBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var shellLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        shellBitmap = withContext(Dispatchers.IO) { loadShellBitmap(context) }
+        shellLoaded = true
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -150,7 +174,7 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(previewSource, params, watermarkText) {
+    LaunchedEffect(previewSource, params, watermarkText, shellBitmap) {
         val src = previewSource
         if (src == null) {
             preview = null
@@ -158,7 +182,8 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         }
         delay(40)
         preview = withContext(Dispatchers.Default) {
-            runCatching { renderFrame(src, params, watermarkText) }.getOrNull()
+            val shell = if (params.useShell) shellBitmap else null
+            runCatching { renderFrame(src, params, watermarkText, shell) }.getOrNull()
         }
     }
 
@@ -172,7 +197,8 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         exporting = true
         scope.launch {
             val result = runCatching {
-                val out = withContext(Dispatchers.Default) { renderFrame(src, params, watermarkText) }
+                val shell = if (params.useShell) shellBitmap else null
+                val out = withContext(Dispatchers.Default) { renderFrame(src, params, watermarkText, shell) }
                 withContext(Dispatchers.IO) {
                     saveBitmapImage(context, out, prefs.outputSub("screenshot"), "screenshot")
                 }
@@ -343,42 +369,58 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
             }
 
             item {
-                PrismSectionHeader("相框与水印")
+                PrismSectionHeader("外壳与水印")
                 PrismCard(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     padding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                 ) {
-                    ParamRow(
-                        label = "留白",
-                        value = params.paddingPct.toFloat(),
-                        min = 0f,
-                        max = 20f,
-                        step = 1f,
-                        suffix = "%",
-                    ) { params = params.copy(paddingPct = it.roundToInt()) }
-                    ParamRow(
-                        label = "圆角",
-                        value = params.radius.toFloat(),
-                        min = 0f,
-                        max = 80f,
-                        step = 2f,
-                        suffix = "",
-                    ) { params = params.copy(radius = it.roundToInt()) }
-                    ParamRow(
-                        label = "阴影",
-                        value = params.shadowPct.toFloat(),
-                        min = 0f,
-                        max = 100f,
-                        step = 5f,
-                        suffix = "%",
-                    ) { params = params.copy(shadowPct = it.roundToInt()) }
-
+                    val shell = shellBitmap
+                    if (shellLoaded && shell == null) {
+                        Text(
+                            text = "内置壳图读取失败，以下使用手工边框。",
+                            style = PrismType.Footnote,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
                     ToggleLine(
-                        title = "手机边框",
-                        subtitle = "在截图外圈加一层深色边框",
-                        checked = params.showFrame,
-                        onCheckedChange = { params = params.copy(showFrame = it) },
+                        title = "使用内置壳图",
+                        subtitle = if (shell != null) "截图嵌进壳图透明窗口，外圈保留外壳" else "未找到内置壳图",
+                        checked = params.useShell && shell != null,
+                        onCheckedChange = { params = params.copy(useShell = it) },
                     )
+                    if (!params.useShell || shell == null) {
+                        ParamRow(
+                            label = "留白",
+                            value = params.paddingPct.toFloat(),
+                            min = 0f,
+                            max = 20f,
+                            step = 1f,
+                            suffix = "%",
+                        ) { params = params.copy(paddingPct = it.roundToInt()) }
+                        ParamRow(
+                            label = "圆角",
+                            value = params.radius.toFloat(),
+                            min = 0f,
+                            max = 80f,
+                            step = 2f,
+                            suffix = "",
+                        ) { params = params.copy(radius = it.roundToInt()) }
+                        ParamRow(
+                            label = "阴影",
+                            value = params.shadowPct.toFloat(),
+                            min = 0f,
+                            max = 100f,
+                            step = 5f,
+                            suffix = "%",
+                        ) { params = params.copy(shadowPct = it.roundToInt()) }
+                        ToggleLine(
+                            title = "手机边框",
+                            subtitle = "在截图外圈加一层深色边框",
+                            checked = params.showFrame,
+                            onCheckedChange = { params = params.copy(showFrame = it) },
+                        )
+                    }
                     ToggleLine(
                         title = "水印",
                         subtitle = "右下角机型与时间胶囊",
@@ -490,7 +532,15 @@ private fun ToggleLine(
     }
 }
 
-private fun renderFrame(source: Bitmap, params: FrameParams, watermarkText: String): Bitmap {
+private fun renderFrame(
+    source: Bitmap,
+    params: FrameParams,
+    watermarkText: String,
+    shell: Bitmap? = null,
+): Bitmap {
+    if (params.useShell && shell != null) {
+        return renderWithShell(source, params, watermarkText, shell)
+    }
     val srcW = source.width
     val srcH = source.height
     val k = (min(srcW, srcH) / 1080f).coerceAtLeast(0.3f)
@@ -642,6 +692,139 @@ private fun renderFrame(source: Bitmap, params: FrameParams, watermarkText: Stri
             val fm = textPaint.fontMetrics
             val baseline = pill.centerY() - (fm.ascent + fm.descent) / 2f
             canvas.drawText(text, pill.left + padH, baseline, textPaint)
+        }
+    }
+    return out
+}
+
+/** 用内置壳图（带透明手机窗口的 PNG）：截图按 cover 填进壳的窗口，外壳保持原样。 */
+private fun renderWithShell(
+    source: Bitmap,
+    params: FrameParams,
+    watermarkText: String,
+    shell: Bitmap,
+): Bitmap {
+    val k = (min(shell.width, shell.height) / 1080f).coerceAtLeast(0.3f)
+    val margin = (min(shell.width, shell.height) * params.paddingPct / 100f).roundToInt()
+    val outW = shell.width + margin * 2
+    val outH = shell.height + margin * 2
+    val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+
+    // 背景（和手工边框同一套：模糊 / 纯色 / 渐变）
+    when (params.bg) {
+        FrameBg.Blur -> {
+            val bw = (outW / 4).coerceIn(1, 1600)
+            val bh = (outH.toFloat() * bw / outW).roundToInt().coerceIn(1, 4000)
+            val small = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+            drawCover(Canvas(small), source, bw, bh)
+            val radius = (params.blur * k / 4f).roundToInt().coerceAtLeast(1)
+            val blurred = boxBlurBitmap(small, radius)
+            canvas.drawBitmap(
+                blurred,
+                null,
+                RectF(0f, 0f, outW.toFloat(), outH.toFloat()),
+                Paint(Paint.FILTER_BITMAP_FLAG),
+            )
+            canvas.drawColor(android.graphics.Color.argb(26, 0, 0, 0))
+        }
+        FrameBg.Solid -> canvas.drawColor(params.solidColor)
+        FrameBg.Gradient -> {
+            val (c1, c2) = accentPair(source)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, outW.toFloat(), outH.toFloat(), c1, c2, Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), paint)
+        }
+    }
+
+    val offsetX = margin.toFloat()
+    val offsetY = margin.toFloat()
+
+    // 壳图投影
+    if (params.shadowPct > 0) {
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(
+                (params.shadowPct / 100f * 255f).roundToInt().coerceIn(0, 255), 0, 0, 0,
+            )
+            maskFilter = android.graphics.BlurMaskFilter(
+                (26f * k).coerceIn(1f, 80f),
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+        val lift = 12f * k
+        val spread = 4f * k
+        canvas.drawRoundRect(
+            RectF(
+                offsetX - spread,
+                offsetY - spread + lift,
+                offsetX + shell.width + spread,
+                offsetY + shell.height + spread + lift,
+            ),
+            36f * k,
+            36f * k,
+            shadowPaint,
+        )
+    }
+
+    // 先画壳图（透明窗口处会露出背景）
+    canvas.drawBitmap(shell, offsetX, offsetY, Paint(Paint.FILTER_BITMAP_FLAG))
+
+    // 再把截图按 cover 画进窗口，裁圆角
+    val innerRect = RectF(
+        offsetX + SHELL_INNER_LEFT * shell.width / 1701f,
+        offsetY + SHELL_INNER_TOP * shell.height / 2892f,
+        offsetX + SHELL_INNER_RIGHT * shell.width / 1701f,
+        offsetY + SHELL_INNER_BOTTOM * shell.height / 2892f,
+    )
+    val innerRadius = (SHELL_INNER_RADIUS * shell.width / 1701f) * (params.radius / 28f)
+    val innerPath = android.graphics.Path().apply {
+        addRoundRect(innerRect, innerRadius, innerRadius, android.graphics.Path.Direction.CW)
+    }
+    canvas.save()
+    canvas.clipPath(innerPath)
+    val scale = max(innerRect.width() / source.width, innerRect.height() / source.height)
+    val dw = source.width * scale
+    val dh = source.height * scale
+    val dx = innerRect.centerX() - dw / 2f
+    val dy = innerRect.centerY() - dh / 2f
+    canvas.drawBitmap(
+        source,
+        null,
+        RectF(dx, dy, dx + dw, dy + dh),
+        Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG),
+    )
+    canvas.restore()
+
+    // 水印（右下角）
+    if (params.watermark && watermarkText.isNotBlank()) {
+        val textSize = 24f * k
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            color = android.graphics.Color.WHITE
+        }
+        val text = watermarkText.trim()
+        val textWidth = min(textPaint.measureText(text), innerRect.width() - 24f * k)
+        val pillH = textSize * 1.8f
+        val padH = 12f * k
+        val pillW = textWidth + padH * 2
+        val right = innerRect.right - 16f * k
+        val bottom = innerRect.bottom - 16f * k
+        val pill = RectF(right - pillW, bottom - pillH, right, bottom)
+        if (pill.left >= innerRect.left && pill.top >= innerRect.top) {
+            val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(118, 0, 0, 0)
+            }
+            canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, pillPaint)
+            val fm = textPaint.fontMetrics
+            val baseline = pill.centerY() - (fm.ascent + fm.descent) / 2f
+            canvas.save()
+            canvas.clipRect(pill.left + padH, pill.top, pill.right - padH, pill.bottom)
+            canvas.drawText(text, pill.left + padH, baseline, textPaint)
+            canvas.restore()
         }
     }
     return out
