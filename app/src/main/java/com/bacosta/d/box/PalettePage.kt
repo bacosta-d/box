@@ -516,29 +516,31 @@ private fun colorModePalette(argb: Int): List<Int> {
     return out
 }
 
+/** 平滑后渐变的色标数量；径向渐变跨度大，需要足够密的色标才不会出现同心色带。 */
+private const val SMOOTH_STOP_COUNT = 65
+
 /**
- * 让渐变过渡更平滑：在相邻色标之间按 CIE Lab 空间均匀插值若干中间色，避免 3-4 个色标之间
- * 出现生硬色带（Android 渐变按 RGB 线性插值，直接用原始色标过渡会发灰发脏）。
- * 首尾色标保持不变，每段之间插入 3 个中间色。
+ * 让渐变过渡更平滑：按原始色标分段，在 CIE Lab 感知空间重采样成等距的密集色标。
+ * Android 渐变按 RGB 线性插值，3-4 个原始色标直接过渡会发灰、出现色带，
+ * 径向渐变尤其明显；重采样后每段都是感知均匀的过渡。
  */
 private fun smoothGradientStops(stops: List<Int>): List<Int> {
     if (stops.size < 2) return stops
-    val stepsPerSegment = 4
-    val out = ArrayList<Int>(stops.size * stepsPerSegment)
-    for (i in stops.indices) {
-        out += stops[i]
-        if (i < stops.lastIndex) {
-            val (ar, ag, ab) = rgbToLab(stops[i])
-            val (br, bg, bb) = rgbToLab(stops[i + 1])
-            for (step in 1 until stepsPerSegment) {
-                val t = step / stepsPerSegment.toFloat()
-                out += labToArgb(
-                    ar + (br - ar) * t,
-                    ag + (bg - ag) * t,
-                    ab + (bb - ab) * t,
-                )
-            }
-        }
+    val labs = stops.map { rgbToLab(it) }
+    val segments = stops.size - 1
+    val out = ArrayList<Int>(SMOOTH_STOP_COUNT)
+    for (i in 0 until SMOOTH_STOP_COUNT) {
+        val t = i / (SMOOTH_STOP_COUNT - 1f)
+        val pos = t * segments
+        val idx = pos.toInt().coerceAtMost(segments - 1)
+        val localT = pos - idx
+        val (ar, ag, ab) = labs[idx]
+        val (br, bg, bb) = labs[idx + 1]
+        out += labToArgb(
+            ar + (br - ar) * localT,
+            ag + (bg - ag) * localT,
+            ab + (bb - ab) * localT,
+        )
     }
     return out
 }
@@ -672,7 +674,7 @@ private fun gradientBrush(stops: List<Int>, style: GradientStyle): Brush {
 private fun renderGradient(width: Int, height: Int, stops: List<Int>, style: GradientStyle): Bitmap {
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isDither = true }
     paint.shader = when (style) {
         GradientStyle.Vertical -> LinearGradient(
             0f, 0f, 0f, height.toFloat(), stops.toIntArray(), null, Shader.TileMode.CLAMP,
