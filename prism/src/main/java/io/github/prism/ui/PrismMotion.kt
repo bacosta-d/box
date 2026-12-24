@@ -206,53 +206,7 @@ object PrismMotion {
             (if (forward) recedeExit else liftExit)
     }
 
-    /**
-     * 页面切换的横向侧推（mochi `IosPush` / `MochiDepthPush`）：
-     * 新页自尾端全幅推入，底层页以 30% 视差反向退让并微缩到 0.95×、渐显圆角；
-     * 返回时对称恢复。圆角与压暗由 [Modifier.prismHorizontalPushClip] /
-     * [Modifier.prismHorizontalPushScrim] 同步动画。
-     */
-    fun <S> AnimatedContentTransitionScope<S>.prismHorizontalPush(
-        forward: Boolean,
-        reduceMotion: Boolean = false,
-    ): ContentTransform {
-        if (reduceMotion) {
-            return fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-        }
-        val slide: FiniteAnimationSpec<IntOffset> = prismSpring(400)
-        val scale: FiniteAnimationSpec<Float> = prismSpring(400)
-        val pushEnter = slideInHorizontally(slide) { full -> full } +
-            fadeIn(PrismMotionTokens.Fade)
-        val pushExit = slideOutHorizontally(slide) { full -> full } +
-            fadeOut(PrismMotionTokens.FadeOut)
-        val recedeEnter = scaleIn(
-            animationSpec = scale,
-            initialScale = 0.95f,
-            transformOrigin = TransformOrigin(0.5f, 0.5f),
-        ) + slideInHorizontally(slide) { full -> (-full * 0.3f).roundToInt() }
-        val recedeExit = scaleOut(
-            animationSpec = scale,
-            targetScale = 0.95f,
-            transformOrigin = TransformOrigin(0.5f, 0.5f),
-        ) + slideOutHorizontally(slide) { full -> (-full * 0.3f).roundToInt() }
-        return (if (forward) pushEnter else recedeEnter) togetherWith
-            (if (forward) recedeExit else pushExit)
-    }
 }
-
-/** 横向侧推时给页面加连续圆角：推入页从 26dp 收到 0，底层页从 0 展开到 18dp。 */
-@Composable
-fun Modifier.prismHorizontalPushClip(
-    scope: AnimatedVisibilityScope,
-    radius: Dp = 26.dp,
-): Modifier = prismPageCornerClip(scope, radius, radius * 0.7f)
-
-/** 横向侧推时新页背后的压暗层，让底层页退成有纵深的卡片。 */
-@Composable
-fun Modifier.prismHorizontalPushScrim(
-    scope: AnimatedVisibilityScope,
-    alpha: Float = 0.28f,
-): Modifier = prismPageScrim(scope, alpha)
 
 /** 卡片抬升时给页面加连续圆角：抬升页从 [radius] 收到 0，底层页从 0 展开到 18dp。 */
 @Composable

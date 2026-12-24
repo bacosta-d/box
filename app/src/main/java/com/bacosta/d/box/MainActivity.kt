@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
@@ -59,16 +58,14 @@ import io.github.prism.ui.PrismSurface
 import io.github.prism.ui.PrismDock
 import io.github.prism.ui.PrismDockItem
 import io.github.prism.ui.PrismGlassDockHost
-import io.github.prism.ui.PrismMotion
-import io.github.prism.ui.prismHorizontalPushClip
-import io.github.prism.ui.prismHorizontalPushScrim
+import io.github.prism.ui.PrismNavHost
 import io.github.prism.ui.PrismEasing
 import io.github.prism.ui.PrismColorStyle
 import io.github.prism.ui.PrismPalettes
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismTheme
 import io.github.prism.ui.isSystemInDarkThemeCompat
-import io.github.prism.ui.prismReduceMotion
+import io.github.prism.ui.rememberPrismNavigator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import com.bacosta.d.box.novel.NovelReadPlayer
@@ -235,7 +232,8 @@ fun BoxApp() {
     val toolsScroll = remember { LazyListState() }
     val downloadsScroll = remember { LazyListState() }
     val settingsScroll = remember { LazyListState() }
-    var route by remember { mutableStateOf<Route>(Route.Tabs) }
+    val routeNav = rememberPrismNavigator<Route>(Route.Tabs)
+    var route by routeNav
     var audioBarExpanded by remember { mutableStateOf(true) }
     val audioState by NovelReadPlayer.state.collectAsStateWithLifecycle()
     // 启动检查更新：发现新版本时弹层；用户点「以后」记入 prefs，之后不再提示
@@ -346,8 +344,7 @@ fun BoxApp() {
                 }
             }
         }
-        // 减弱动态效果（系统动画缩放为 0）时页面推入直接到位
-        val reduceMotion = prismReduceMotion()
+        // 减弱动态效果（系统动画缩放为 0）时页面推入直接到位（PrismNavHost 内部读取）
         // 程序化切页（点 Dock / 外部链接）直达目标页：Pager 的跨页动画会逐页滑
         // 过或先 snap 到中间页（面板→设置先到下载），用户只想进设置页，等不起。
         // 按 mochi 的分工，页面直接到位，动效由 Dock 透镜的果冻弹簧承载；
@@ -390,22 +387,10 @@ fun BoxApp() {
                     onDismiss = { bootUpdate = null },
                 )
             }
-            AnimatedContent(
-                targetState = route,
+            PrismNavHost(
+                nav = routeNav,
                 modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    with(PrismMotion) {
-                        prismHorizontalPush(
-                            forward = depthOf(targetState) >= depthOf(initialState),
-                            reduceMotion = reduceMotion,
-                        )
-                    }
-                },
-                label = "route",
             ) { r ->
-            val scope = this
-            Box(Modifier.fillMaxSize().prismHorizontalPushScrim(scope)) {
-            Box(Modifier.fillMaxSize().prismHorizontalPushClip(scope)) {
             when (r) {
                 Route.Tabs -> {
                     val tabsContent: @Composable () -> Unit = {
@@ -812,8 +797,6 @@ fun BoxApp() {
                 }
             }
             }
-            }
-            }
 
             // 朗读悬浮条在 App 层：切到工具箱 / 设置 / 下载页也保留，可收起
             if (audioState.audioActive) {
@@ -916,16 +899,6 @@ private fun TabsDock(
         lensProgress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
         modifier = modifier,
     )
-}
-
-/**
- * 路由层级：只用来决定推入方向。
- * 0 = tab 主页，1 = 工具页，2 = 工具页里再进一层（崩溃详情）。
- */
-private fun depthOf(route: Route): Int = when (route) {
-    Route.Tabs -> 0
-    is Route.CrashDetail -> 2
-    else -> 1
 }
 
 private val dockItems: List<PrismDockItem>
