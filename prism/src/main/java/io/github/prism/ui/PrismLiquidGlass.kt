@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Density
@@ -940,9 +941,23 @@ private const val FACE_PAD_PT = 2.5f
 internal val prismLiquidGlassSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
+/** 当前绘制目标是不是硬件加速画布（软件 Bitmap 画布上不能建 RuntimeShader）。 */
+private fun DrawScope.canDrawLiquidShader(): Boolean =
+    prismLiquidGlassSupported && drawContext.canvas.nativeCanvas.isHardwareAccelerated
+
+/** 软件画布上画 glass 的纯色 fallback。 */
+private fun DrawScope.drawGlassFallback(shape: Shape, color: Color) {
+    if (color.alpha > 0f) {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawOutline(outline, color = color)
+    }
+}
+
 /** 一块玻璃的画布描述：形状（相对玻璃节点左上角，pt，着色器坐标系）+ 颜色。 */
 @Stable
 internal class PrismGlassFrame {
+    var shape: Shape? = null
+    var fallbackColor: Color? = null
     var shapeCount = 0
         private set
     var cx = 0f; private set
@@ -984,39 +999,57 @@ private class ShaderHolder(private val source: String) {
     private val floats = HashMap<String, FloatArray>()
     private val arrays = HashMap<String, FloatArray>()
 
+    /** 着色器编译失败时标记为不可用，后续走 fallback，而不是在绘制里反复抛异常崩溃。 */
+    private var broken = false
+
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun get(): RuntimeShader {
-        val s = shader ?: RuntimeShader(source).also { shader = it }
-        return s
+    fun get(): RuntimeShader? {
+        if (broken) return null
+        shader?.let { return it }
+        return try {
+            RuntimeShader(source).also { shader = it }
+        } catch (_: Throwable) {
+            broken = true
+            null
+        }
+    }
+
+    private fun apply(name: String, values: FloatArray) {
+        val sh = get() ?: return
+        try {
+            sh.setFloatUniform(name, values)
+        } catch (_: Throwable) {
+            broken = true
+        }
     }
 
     fun set1(name: String, v: Float) {
         val arr = floats.getOrPut(name) { FloatArray(1) }
         arr[0] = v
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) get().setFloatUniform(name, v)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) apply(name, arr)
     }
 
     fun set2(name: String, a: Float, b: Float) {
         val arr = floats.getOrPut(name) { FloatArray(2) }
         arr[0] = a; arr[1] = b
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) get().setFloatUniform(name, a, b)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) apply(name, arr)
     }
 
     fun set3(name: String, a: Float, b: Float, c: Float) {
         val arr = floats.getOrPut(name) { FloatArray(3) }
         arr[0] = a; arr[1] = b; arr[2] = c
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) get().setFloatUniform(name, a, b, c)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) apply(name, arr)
     }
 
     fun set4(name: String, a: Float, b: Float, c: Float, d: Float) {
         val arr = floats.getOrPut(name) { FloatArray(4) }
         arr[0] = a; arr[1] = b; arr[2] = c; arr[3] = d
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) get().setFloatUniform(name, a, b, c, d)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) apply(name, arr)
     }
 
     fun setArray(name: String, values: FloatArray) {
         arrays[name] = values
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) get().setFloatUniform(name, values)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) apply(name, values)
     }
 
     fun setMatrix(name: String, m: FloatArray) {
@@ -1027,8 +1060,16 @@ private class ShaderHolder(private val source: String) {
         set4("${name}2", m[8], m[9], m[10], m[11])
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun renderEffect(child: String) = android.graphics.RenderEffect.createRuntimeShaderEffect(get(), child).asComposeRenderEffect()
+    fun renderEffect(child: String): androidx.compose.ui.graphics.RenderEffect? {
+        val sh = get() ?: return null
+        return try {
+            android.graphics.RenderEffect.createRuntimeShaderEffect(sh, child).asComposeRenderEffect()
+        } catch (_: Throwable) {
+            broken = true
+            null
+        }
+    }
+
 }
 
 private object GlassShaders {
@@ -1114,6 +1155,27 @@ internal class PrismLiquidGlassRenderer {
         bgDirty = true
     }
 
+    /** 节点离开组合时释放所有离屏图层，避免滑页 / 弹窗反复创建后显存泄漏。 */
+    fun release(ctx: GraphicsContext) {
+        bgLayer?.let { runCatching { ctx.releaseGraphicsLayer(it) } }
+        bgLayer = null
+        for (i in levels.indices) {
+            levels[i]?.let { l -> runCatching { ctx.releaseGraphicsLayer(l.layer) } }
+            levels[i] = null
+        }
+        faceLayer?.let { runCatching { ctx.releaseGraphicsLayer(it) } }
+        faceLayer = null
+        finishLayer?.let { runCatching { ctx.releaseGraphicsLayer(it) } }
+        finishLayer = null
+        bgRecorded = false
+        bgDirty = true
+        faceRecorded = false
+        finishRecorded = false
+        faceEffectKey = 0
+        finishEffectKey = 0
+        lastFaceKey = 0
+    }
+
     /** 在节点自己的绘制里画玻璃；调用方在 `drawContent()` 之前调用，先画玻璃面，再画节点内容。 */
     fun draw(
         scope: DrawScope,
@@ -1125,11 +1187,12 @@ internal class PrismLiquidGlassRenderer {
         source: PrismBackdrop?,
         glassRoot: LayoutCoordinates?,
     ) {
-        if (!prismLiquidGlassSupported) return
+        if (!scope.canDrawLiquidShader()) return
         if (state.shapeCount < 1) return
         val dens = density.density
         val alpha = state.alpha.coerceIn(0f, 1f)
         if (alpha <= 0.002f) return
+        if (!(state.hw > 0f) || !(state.hh > 0f) || state.hw.isNaN() || state.hh.isNaN()) return
 
         // 着色器坐标系单位是 pt（dp）
         val hMin = (min(state.hw, state.hh) * 2f / dens).coerceAtLeast(1f)
@@ -1149,7 +1212,10 @@ internal class PrismLiquidGlassRenderer {
 
         val bs = dens * BACK_SCALE
         // 取样范围：形状外包 + 配方需要往外看的最远距离（外折射、渗色、模糊半径）
-        val margin = max(reach, recipe.blurPt + 2f)
+        val hasBleed = recipe.bleedOpacity > 0.001f
+        val disp = max(if (recipe.refrOpacity > 0.001f) recipe.outerAmt else 0f, if (hasBleed) recipe.bleedAmt else 0f)
+        val blur = max(recipe.blurPt, max(if (hasBleed) recipe.bleedBlurPt else 0f, if (recipe.bfEnabled > 0.5f) recipe.bfRadiusPt else 0f))
+        val margin = max(disp, 0f) + blur + 2f
         val rawOriginX = (x0 / dens) - margin
         val rawOriginY = (y0 / dens) - margin
         val rawEndX = (x1 / dens) + margin
@@ -1177,8 +1243,11 @@ internal class PrismLiquidGlassRenderer {
             bgMaxLod == maxLod
         if (bgDirty || !winCovers) {
             val bg = bgLayer ?: ctx.createGraphicsLayer().also { bgLayer = it }
+            if (bg.compositingStrategy != LayerCompositingStrategy.Offscreen) {
+                bg.compositingStrategy = LayerCompositingStrategy.Offscreen
+            }
             bg.clip = true
-            bg.record(density, layoutDirection, IntSize(bw, bh)) {
+            bg.recordClipped(density, layoutDirection, IntSize(bw, bh)) {
                 scale(bs / dens, bs / dens, Offset.Zero) {
                     translate(-originX * dens, -originY * dens) {
                         if (source != null) drawBackdrop(source, glassRoot)
@@ -1199,8 +1268,8 @@ internal class PrismLiquidGlassRenderer {
         val winH = bgH
         val winOriginX = bgOriginX
         val winOriginY = bgOriginY
-        val winValidW = ((winOriginX + winW / bs - rawOriginX) * bs).coerceAtLeast(1f)
-        val winValidH = ((winOriginY + winH / bs - rawOriginY) * bs).coerceAtLeast(1f)
+        val winValidW = bgValidW.coerceAtLeast(1f).coerceAtMost(winW.toFloat())
+        val winValidH = bgValidH.coerceAtLeast(1f).coerceAtMost(winH.toFloat())
 
         // 2. 13 点下采样金字塔：每级是一张 Offscreen 图层 + LIQUID_DOWN 着色器
         val l0 = levels[0] ?: PyramidLayer(ctx.createGraphicsLayer().also {
@@ -1209,7 +1278,7 @@ internal class PrismLiquidGlassRenderer {
         }).also { levels[0] = it }
         val bg = bgLayer
         if (!l0.recorded || l0.w != winW || l0.h != winH) {
-            l0.layer.record(density, layoutDirection, IntSize(winW, winH)) {
+            l0.layer.recordClipped(density, layoutDirection, IntSize(winW, winH)) {
                 if (bg != null) drawLayer(bg)
             }
             l0.recorded = true
@@ -1229,12 +1298,17 @@ internal class PrismLiquidGlassRenderer {
             if (pl.validX != vx || pl.validY != vy) {
                 val sh = GlassShaders.down()
                 sh.set2("uValid", vx, vy)
-                pl.layer.renderEffect = sh.renderEffect("content")
+                val eff = sh.renderEffect("content")
+                if (eff == null) {
+                    fallbackGlass(scope, state)
+                    return
+                }
+                pl.layer.renderEffect = eff
                 pl.validX = vx; pl.validY = vy
             }
             if (!pl.recorded || pl.w != lw || pl.h != lh) {
                 val prev = levels[i - 1]!!
-                pl.layer.record(density, layoutDirection, IntSize(lw, lh)) {
+                pl.layer.recordClipped(density, layoutDirection, IntSize(lw, lh)) {
                     scale(0.5f, 0.5f, Offset.Zero) { drawLayer(prev.layer) }
                 }
                 pl.recorded = true
@@ -1267,7 +1341,7 @@ internal class PrismLiquidGlassRenderer {
         var faceChanged = false
         if (!faceRecorded || faceW != faceLayerW || faceH != faceLayerH || faceAtlasW != atlasW || faceAtlasH != atlasH) {
             fl.clip = true
-            fl.record(density, layoutDirection, IntSize(faceLayerW, faceLayerH)) {
+            fl.recordClipped(density, layoutDirection, IntSize(faceLayerW, faceLayerH)) {
                 var rowX = 0
                 for (i in 1..maxLod) {
                     val pl = levels[i] ?: break
@@ -1299,14 +1373,43 @@ internal class PrismLiquidGlassRenderer {
             sh.setMatrix("uFace", recipe.face)
             sh.set1("uLumaComp", recipe.lumaComp)
             applyFaceOptics(sh, recipe, bs, maxLod)
-            fl.renderEffect = sh.renderEffect("content")
+            val eff = sh.renderEffect("content")
+            if (eff == null) {
+                fallbackGlass(scope, state)
+                return
+            }
+            fl.renderEffect = eff
             faceEffectKey = faceKey
         }
 
-        // 4. 收尾层：输入 = 面色层（左上角，faceOutW×faceOutH）+ 原样取样 l0（横排到 lane0），
-        // 输出每 pt 1 像素，实际可见区为 finW×finH（着色器与 clip 双重裁剪）。
-        val lane0X = faceOutW + 2f
-        val lane0Y = 0f
+        // 4. 收尾层：输入 = 面色层（左上角，faceOutW×faceOutH）+ 裁切到形状附近的 l0 局部区域
+        // （mochi 的 pageCrop，而不是整张 winW×winH），输出每 pt 1 像素，实际可见区为 finW×finH。
+        val pagePadPt = 2f
+        val rawPx0 = floor((x0 / dens - pagePadPt - winOriginX) * bs).toInt()
+        val rawPy0 = floor((y0 / dens - pagePadPt - winOriginY) * bs).toInt()
+        val rawPx1 = ceil((x1 / dens + pagePadPt - winOriginX) * bs).toInt()
+        val rawPy1 = ceil((y1 / dens + pagePadPt - winOriginY) * bs).toInt()
+        val pagePx0 = rawPx0.coerceIn(0, max(0, winW - 1))
+        val pagePy0 = rawPy0.coerceIn(0, max(0, winH - 1))
+        val pagePx1 = rawPx1.coerceIn(pagePx0 + 1, winW)
+        val pagePy1 = rawPy1.coerceIn(pagePy0 + 1, winH)
+        val pageW = pagePx1 - pagePx0
+        val pageH = pagePy1 - pagePy0
+        val pageOriginX = winOriginX + pagePx0 / bs
+        val pageOriginY = winOriginY + pagePy0 / bs
+        val pageValidW = (winValidW - pagePx0).coerceIn(1f, pageW.toFloat())
+        val pageValidH = (winValidH - pagePy0).coerceIn(1f, pageH.toFloat())
+
+        // 面色 (faceOutW×faceOutH) 在 (0,0)，局部 pageCrop 按面积择优横排或竖排。
+        val horizW = max(finW, faceOutW + 2 + pageW)
+        val horizH = max(finH, max(faceOutH, pageH))
+        val vertW = max(finW, max(faceOutW, pageW))
+        val vertH = max(finH, faceOutH + 2 + pageH)
+        val useHoriz = horizW.toLong() * horizH <= vertW.toLong() * vertH
+        val lane0X = if (useHoriz) faceOutW + 2f else 0f
+        val lane0Y = if (useHoriz) 0f else faceOutH + 2f
+        val outLayerW = if (useHoriz) horizW else vertW
+        val outLayerH = if (useHoriz) horizH else vertH
         val out = finishLayer ?: ctx.createGraphicsLayer().also {
             it.clip = true
             it.compositingStrategy = LayerCompositingStrategy.Offscreen
@@ -1317,17 +1420,17 @@ internal class PrismLiquidGlassRenderer {
         }
         val outW = finW
         val outH = finH
-        val outLayerW = max(outW, faceOutW + 2 + winW)
-        val outLayerH = max(outH, max(faceOutH, winH))
         if (!finishRecorded || finishW != outLayerW || finishH != outLayerH || faceChanged || lastFaceKey != faceKey) {
             out.clip = true
-            out.record(density, layoutDirection, IntSize(outLayerW, outLayerH)) {
+            out.recordClipped(density, layoutDirection, IntSize(outLayerW, outLayerH)) {
                 clipRect(0f, 0f, faceOutW.toFloat(), faceOutH.toFloat()) {
                     drawLayer(fl)
                 }
                 translate(lane0X, lane0Y) {
-                    clipRect(0f, 0f, winW.toFloat(), winH.toFloat()) {
-                        drawLayer(l0.layer)
+                    clipRect(0f, 0f, pageW.toFloat(), pageH.toFloat()) {
+                        translate(-pagePx0.toFloat(), -pagePy0.toFloat()) {
+                            drawLayer(l0.layer)
+                        }
                     }
                 }
             }
@@ -1338,14 +1441,15 @@ internal class PrismLiquidGlassRenderer {
 
         val tint = state.tint
         val finishKey = listOf(
-            faceKey, outW, outH, (fx0 * 10).toInt(), (fy0 * 10).toInt(), alpha, tint, recipe.hashCode(),
+            faceKey, outW, outH, pageW, pageH, pagePx0, pagePy0, lane0X, lane0Y,
+            (fx0 * 10).toInt(), (fy0 * 10).toInt(), alpha, tint, recipe.hashCode(),
             state.pressOn, (state.pressB * 100).toInt(), (state.pressG * 100).toInt(),
             (state.pressX * 10).toInt(), (state.pressY * 10).toInt(), (state.pressSigma * 10).toInt(),
             state.darkAmount, state.density, frame.el[0], frame.el[1], frame.el[2], frame.el[3], frame.er[0], frame.er[1], frame.er[2],
         ).hashCode()
         if (finishKey != finishEffectKey) {
             val sh = GlassShaders.finish()
-            applyCommon(sh, state, winW, winH, winValidW, winValidH, winOriginX, winOriginY, bs, 0, lane0X, lane0Y)
+            applyCommon(sh, state, pageW, pageH, pageValidW, pageValidH, pageOriginX, pageOriginY, bs, 0, lane0X, lane0Y)
             sh.set1("uDensity", dens)
             sh.set2("uFinishOrigin", fx0, fy0)
             sh.set1("uFinishW", outW.toFloat())
@@ -1395,7 +1499,12 @@ internal class PrismLiquidGlassRenderer {
                 sh.set4("uPrElR", 0f, 0f, 0f, 0f)
             }
             sh.set1("uFade", alpha)
-            out.renderEffect = sh.renderEffect("content")
+            val eff = sh.renderEffect("content")
+            if (eff == null) {
+                fallbackGlass(scope, state)
+                return
+            }
+            out.renderEffect = eff
             finishEffectKey = finishKey
         }
 
@@ -1403,6 +1512,13 @@ internal class PrismLiquidGlassRenderer {
         scope.translate(fx0 * dens, fy0 * dens) {
             scope.clipRect(0f, 0f, outW.toFloat(), outH.toFloat()) { drawLayer(out) }
         }
+    }
+
+    /** 着色器不可用时退回纯色玻璃，避免空白或崩溃。 */
+    private fun fallbackGlass(scope: DrawScope, state: PrismGlassFrame) {
+        val color = state.fallbackColor ?: return
+        val shape = state.shape ?: CircleShape
+        scope.drawGlassFallback(shape, color)
     }
 
     private fun packShapes(state: PrismGlassFrame) {
@@ -1568,6 +1684,10 @@ private class PrismBackdropSourceNode(
     override fun onDetach() {
         if (backdrop.layer === layer) backdrop.layer = null
         if (backdrop.coordinates === coordinates) backdrop.coordinates = null
+        layer?.let { l ->
+            runCatching { requireGraphicsContext().releaseGraphicsLayer(l) }
+        }
+        layer = null
     }
 
     fun updateBackdrop(next: PrismBackdrop) {
@@ -1586,28 +1706,42 @@ private class PrismBackdropSourceNode(
     }
 
     override fun ContentDrawScope.draw() {
-        val ctx = requireGraphicsContext()
-        val l = layer ?: ctx.createGraphicsLayer().also {
-            it.clip = true
-            it.compositingStrategy = LayerCompositingStrategy.Offscreen
-            layer = it
-            backdrop.layer = it
+        // 软件画布上不能录离屏图层；直接画内容，玻璃节点会走 fallback。
+        if (!canDrawLiquidShader()) {
+            this@draw.drawContent()
+            return
         }
-        val w = ceil(size.width).toInt().coerceAtLeast(1)
-        val h = ceil(size.height).toInt().coerceAtLeast(1)
-        // 每次绘制都重录：内容滚动 / 动画时玻璃才能跟着变。录制本身是一次离屏绘制，
-        // 只有来源内容被重绘时才会发生（Compose 按需重绘）。
-        // 用 DrawScope.record 保留当前 DrawScope 的绘制上下文，drawContent() 才会落到这张图层里。
-        recordClipped(l, IntSize(w, h)) {
+        try {
+            val ctx = requireGraphicsContext()
+            val l = layer ?: ctx.createGraphicsLayer().also {
+                it.clip = true
+                it.compositingStrategy = LayerCompositingStrategy.Offscreen
+                layer = it
+                backdrop.layer = it
+            }
+            val w = ceil(size.width).toInt().coerceAtLeast(1)
+            val h = ceil(size.height).toInt().coerceAtLeast(1)
+            // 每次绘制都重录：内容滚动 / 动画时玻璃才能跟着变。录制本身是一次离屏绘制，
+            // 只有来源内容被重绘时才会发生（Compose 按需重绘）。
+            // 用 DrawScope.record 保留当前 DrawScope 的绘制上下文，drawContent() 才会落到这张图层里。
+            recordClipped(l, IntSize(w, h)) {
+                this@draw.drawContent()
+            }
+            backdrop.invalidate()
+            for (i in backdrop.dependents.indices.reversed()) {
+                val dep = backdrop.dependents[i]
+                if (dep.isAttached) dep.invalidateDraw() else backdrop.dependents.removeAt(i)
+            }
+            drawLayer(l)
+        } catch (_: Throwable) {
             this@draw.drawContent()
         }
-        backdrop.invalidate()
-        for (i in backdrop.dependents.indices.reversed()) {
-            val dep = backdrop.dependents[i]
-            if (dep.isAttached) dep.invalidateDraw() else backdrop.dependents.removeAt(i)
-        }
-        drawLayer(l)
     }
+}
+
+private fun GraphicsLayer.recordClipped(density: Density, layoutDirection: LayoutDirection, size: IntSize, block: DrawScope.() -> Unit) {
+    setRectOutline(size = size.toSize())
+    record(density, layoutDirection, size, block)
 }
 
 private fun DrawScope.recordClipped(layer: GraphicsLayer, size: IntSize, block: DrawScope.() -> Unit) {
@@ -1725,6 +1859,8 @@ internal class PrismLiquidGlassNode(
 
     override fun onDetach() {
         source?.dependents?.remove(this)
+        val ctx = runCatching { requireGraphicsContext() }.getOrNull()
+        if (ctx != null) state.renderer.release(ctx)
     }
 
     fun updateSource(newSource: PrismBackdrop?) {
@@ -1766,20 +1902,18 @@ internal class PrismLiquidGlassNode(
         val frame = state.frame
         val d: Density = this@draw
         frame.density = d.density
+        frame.shape = shape
         frame.setRect(0f, 0f, w, h, corner)
         frame.darkAmount = darkAmount().coerceIn(0f, 1f)
         frame.alpha = alpha()
         frame.tint = tint()
+        frame.fallbackColor = fallback()
         val srcEpoch = source?.epoch ?: -1
         val src = source
         val gcoords = coordinates
-        // 来源还没录好图层时先画 fallback 玻璃，来源录好后下一帧自动切到液态玻璃。
-        if (!prismLiquidGlassSupported || src == null || (src.solidColor == null && src.layer == null)) {
-            val c = fallback()
-            if (c.alpha > 0f) {
-                val outline = shape.createOutline(size, layoutDirection, this)
-                drawOutline(outline, color = c)
-            }
+        // 软件画布 / 来源还没录好图层时先画 fallback 玻璃，来源录好后下一帧自动切到液态玻璃。
+        if (!canDrawLiquidShader() || src == null || (src.solidColor == null && src.layer == null)) {
+            drawGlassFallback(shape, fallback())
             this@draw.drawContent()
             return
         }
@@ -1799,8 +1933,13 @@ internal class PrismLiquidGlassNode(
             lastSource = src; lastSourceEpoch = srcEpoch
             state.renderer.invalidate()
         }
-        val ctx = requireGraphicsContext()
-        state.renderer.draw(this, ctx, d, layoutDirection, frame, style, src, gcoords)
+        try {
+            val ctx = requireGraphicsContext()
+            state.renderer.draw(this, ctx, d, layoutDirection, frame, style, src, gcoords)
+        } catch (_: Throwable) {
+            // 任何绘制期异常都不能让整个 App 崩溃：退回纯色玻璃，下一帧仍可重试。
+            drawGlassFallback(shape, fallback())
+        }
         this@draw.drawContent()
     }
 }
