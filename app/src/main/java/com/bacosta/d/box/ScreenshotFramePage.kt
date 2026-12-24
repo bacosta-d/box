@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
@@ -465,24 +466,26 @@ private fun renderFrame(
     return out
 }
 
-/** 内置壳图（透明手机窗口的 PNG）：只输出外壳+嵌入的截图，不加背景/投影/水印。 */
+/** 内置壳图（透明手机窗口的 PNG）：截图铺满屏幕窗口，用壳的屏幕遮罩裁切，再盖壳。 */
 private fun renderWithShell(
     source: Bitmap,
     params: FrameParams,
     watermarkText: String,
     shell: Bitmap,
 ): Bitmap {
-    val out = Bitmap.createBitmap(shell.width, shell.height, Bitmap.Config.ARGB_8888)
+    val w = shell.width
+    val h = shell.height
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
 
     val innerRect = RectF(
-        SHELL_INNER_LEFT * shell.width / 1701f,
-        SHELL_INNER_TOP * shell.height / 2892f,
-        SHELL_INNER_RIGHT * shell.width / 1701f,
-        SHELL_INNER_BOTTOM * shell.height / 2892f,
+        SHELL_INNER_LEFT * w / 1701f,
+        SHELL_INNER_TOP * h / 2892f,
+        SHELL_INNER_RIGHT * w / 1701f,
+        SHELL_INNER_BOTTOM * h / 2892f,
     )
-    // 截图按 cover 铺满整个透明窗口，不做手工圆角裁切；
-    // 壳图盖在最上层，其 alpha 自动裁切边框、圆角、挖孔，避免圆角不匹配。
+
+    // 截图按 cover 铺满屏幕窗口矩形（含挖孔后面）
     val scale = max(innerRect.width() / source.width, innerRect.height() / source.height)
     val dw = source.width * scale
     val dh = source.height * scale
@@ -495,10 +498,85 @@ private fun renderWithShell(
         Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG),
     )
 
-    // 最后让壳图压在最上层：用壳的 alpha 裁切截图，边框、圆角、挖孔都由壳本身决定，
-    // 截图自然填满整个透明窗口（包括灵动岛/挖孔后面）。
+    // 用壳的屏幕遮罩把截图控制在壳范围内：圆角外、边框、挖孔、壳外背景处的截图全部清除
+    val mask = buildScreenMask(shell)
+    val outPixels = IntArray(w * h)
+    out.getPixels(outPixels, 0, w, 0, 0, w, h)
+    val maskPixels = IntArray(w * h)
+    mask.getPixels(maskPixels, 0, w, 0, 0, w, h)
+    for (i in outPixels.indices) {
+        val ma = Color.alpha(maskPixels[i])
+        if (ma < 255) {
+            outPixels[i] = (outPixels[i] and 0x00FFFFFF) or (ma shl 24)
+        }
+    }
+    out.setPixels(outPixels, 0, w, 0, 0, w, h)
+
+    // 壳图盖在最上层：边框、挖孔、圆角由壳自身像素决定
     canvas.drawBitmap(shell, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
     return out
+}
+
+/**
+ * 从壳图生成屏幕遮罩（黑白蒙版）：
+ * 白色 = 屏幕区域（保留截图），黑色 = 边框、挖孔、壳外背景（清除截图）。
+ * 屏幕区域是被不透明边框包围的透明区域，与外部背景不连通；
+ * 从图片四边做洪水填充，标记所有与外部连通的透明像素，
+ * 其余像素（被边框围住的透明区域）即为屏幕区域。不依赖任何手工测量。
+ */
+private fun buildScreenMask(shell: Bitmap): Bitmap {
+    val w = shell.width
+    val h = shell.height
+    val n = w * h
+    val pixels = IntArray(n)
+    shell.getPixels(pixels, 0, w, 0, 0, w, h)
+    val visited = BooleanArray(n)
+    val queue = ArrayDeque<Int>()
+
+    // 四边种子：所有边缘透明像素都是外部背景
+    for (x in 0 until w) {
+        if (Color.alpha(pixels[x]) < 128 && !visited[x]) { visited[x] = true; queue.addLast(x) }
+        val ri = (h - 1) * w + x
+        if (Color.alpha(pixels[ri]) < 128 && !visited[ri]) { visited[ri] = true; queue.addLast(ri) }
+    }
+    for (y in 0 until h) {
+        val li = y * w
+        if (Color.alpha(pixels[li]) < 128 && !visited[li]) { visited[li] = true; queue.addLast(li) }
+        val ri = y * w + (w - 1)
+        if (Color.alpha(pixels[ri]) < 128 && !visited[ri]) { visited[ri] = true; queue.addLast(ri) }
+    }
+
+    // 洪水填充：沿透明像素扩散，标记所有与外部连通的透明像素
+    while (queue.isNotEmpty()) {
+        val idx = queue.removeLast()
+        val x = idx % w
+        val y = idx / w
+        if (x > 0) {
+            val ni = idx - 1
+            if (!visited[ni] && Color.alpha(pixels[ni]) < 128) { visited[ni] = true; queue.addLast(ni) }
+        }
+        if (x < w - 1) {
+            val ni = idx + 1
+            if (!visited[ni] && Color.alpha(pixels[ni]) < 128) { visited[ni] = true; queue.addLast(ni) }
+        }
+        if (y > 0) {
+            val ni = idx - w
+            if (!visited[ni] && Color.alpha(pixels[ni]) < 128) { visited[ni] = true; queue.addLast(ni) }
+        }
+        if (y < h - 1) {
+            val ni = idx + w
+            if (!visited[ni] && Color.alpha(pixels[ni]) < 128) { visited[ni] = true; queue.addLast(ni) }
+        }
+    }
+
+    // 生成遮罩：外部连通透明区域、以及不透明像素（边框/挖孔）为黑色；其余为白色
+    val maskPixels = IntArray(n)
+    for (i in 0 until n) {
+        maskPixels[i] = if (visited[i] || Color.alpha(pixels[i]) >= 128) 0 else -1
+    }
+    val mask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    mask.setPixels(maskPixels, 0, w, 0, 0, w, h)
+    return mask
 }
 
 private fun drawCover(canvas: Canvas, source: Bitmap, dstW: Int, dstH: Int) {
