@@ -474,7 +474,6 @@ private fun renderWithShell(
 ): Bitmap {
     val out = Bitmap.createBitmap(shell.width, shell.height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    canvas.drawBitmap(shell, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
 
     val innerRect = RectF(
         SHELL_INNER_LEFT * shell.width / 1701f,
@@ -500,6 +499,10 @@ private fun renderWithShell(
         Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG),
     )
     canvas.restore()
+
+    // 最后让壳图压在最上层：用壳的 alpha 裁切截图，边框、圆角、挖孔都由壳本身决定，
+    // 截图自然填满整个透明窗口（包括灵动岛/挖孔后面）。
+    canvas.drawBitmap(shell, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
     return out
 }
 
