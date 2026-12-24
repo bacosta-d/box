@@ -44,8 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -142,7 +147,7 @@ fun PalettePage(onBack: () -> Unit) {
     val palette = if (colorMode) remember(colorArg) { colorModePalette(colorArg) } else imagePalette
     val shownPicked = if (colorMode) colorArg else picked
     val stops = remember(palette) { gradientStops(palette) }
-    val smoothStops = remember(stops) { smoothGradientStops(stops) }
+    val smoothStops = remember(stops, style) { smoothGradientStops(stops, style) }
 
     fun exportGradient() {
         if (stops.isEmpty()) {
@@ -156,7 +161,7 @@ fun PalettePage(onBack: () -> Unit) {
                 val dm = context.resources.displayMetrics
                 val w = 1080
                 val h = (1080f * dm.heightPixels / max(1, dm.widthPixels)).roundToInt().coerceIn(1600, 3200)
-                val out = withContext(Dispatchers.Default) { renderGradient(w, h, smoothGradientStops(stops), style) }
+                val out = withContext(Dispatchers.Default) { renderGradient(w, h, smoothGradientStops(stops, style), style) }
                 withContext(Dispatchers.IO) {
                     saveBitmapImage(context, out, prefs.outputSub("palette"), "gradient")
                 }
@@ -447,7 +452,7 @@ fun PalettePage(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .height(170.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(gradientBrush(smoothStops, style))
+                            .drawBehind { drawGradient(smoothStops, style) }
                             .border(
                                 1.dp,
                                 colors.onSurface.copy(alpha = 0.10f),
@@ -517,29 +522,75 @@ private fun colorModePalette(argb: Int): List<Int> {
 }
 
 /** 平滑后渐变的色标数量；径向渐变跨度大，需要足够密的色标才不会出现同心色带。 */
-private const val SMOOTH_STOP_COUNT = 65
+private const val SMOOTH_STOP_COUNT = 129
 
 /**
  * 让渐变过渡更平滑：按原始色标分段，在 CIE Lab 感知空间重采样成等距的密集色标。
  * Android 渐变按 RGB 线性插值，3-4 个原始色标直接过渡会发灰、出现色带，
  * 径向渐变尤其明显；重采样后每段都是感知均匀的过渡。
+ *
+ * 径向渐变还会把色标按 Lab 明度单调排序（方向跟随主色明暗），避免中心到边缘
+ * 出现忽明忽暗的同心圆环。
  */
-private fun smoothGradientStops(stops: List<Int>): List<Int> {
+private fun smoothGradientStops(stops: List<Int>, style: GradientStyle): List<Int> {
     if (stops.size < 2) return stops
-    val labs = stops.map { rgbToLab(it) }
-    val segments = stops.size - 1
+    val source = if (style == GradientStyle.Radial) {
+        val sorted = stops.sortedBy { rgbToLab(it).first }
+        val dominantLight = rgbToLab(stops[0]).first
+        if (dominantLight >= 50.0) sorted.reversed() else sorted
+    } else {
+        stops
+    }
+    val labs = source.map { rgbToLab(it) }
+    val n = labs.size
+    // 每个通道分别做单调三次 Hermite 插值（Fritsch-Carlson）：过原始色标、一阶导数连续且不过冲，
+    // 这样色标交界处不会出现径向渐变可见的同心圆环，也不会因样条过冲而泛白或发黑。
+    fun channel(selector: (Triple<Double, Double, Double>) -> Double): DoubleArray {
+        val y = DoubleArray(n) { selector(labs[it]) }
+        val delta = DoubleArray(n - 1) { y[it + 1] - y[it] }
+        val slope = DoubleArray(n)
+        slope[0] = delta[0]
+        slope[n - 1] = delta[n - 2]
+        for (i in 1 until n - 1) {
+            if (delta[i - 1] * delta[i] <= 0.0) {
+                slope[i] = 0.0
+            } else {
+                val h0 = 1.0
+                val w1 = 2.0 * h0 + 1.0
+                val w2 = h0 + 2.0
+                slope[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i])
+            }
+        }
+        return slope
+    }
+    val slopeL = channel { it.first }
+    val slopeA = channel { it.second }
+    val slopeB = channel { it.third }
+    val segments = n - 1
     val out = ArrayList<Int>(SMOOTH_STOP_COUNT)
     for (i in 0 until SMOOTH_STOP_COUNT) {
         val t = i / (SMOOTH_STOP_COUNT - 1f)
         val pos = t * segments
         val idx = pos.toInt().coerceAtMost(segments - 1)
-        val localT = pos - idx
-        val (ar, ag, ab) = labs[idx]
-        val (br, bg, bb) = labs[idx + 1]
+        val u = (pos - idx).toDouble()
+        val u2 = u * u
+        val u3 = u2 * u
+        val h00 = 2 * u3 - 3 * u2 + 1
+        val h10 = u3 - 2 * u2 + u
+        val h01 = -2 * u3 + 3 * u2
+        val h11 = u3 - u2
+        fun value(y0: Double, y1: Double, m0: Double, m1: Double): Double =
+            h00 * y0 + h10 * m0 + h01 * y1 + h11 * m1
+        val l0 = labs[idx].first
+        val l1 = labs[idx + 1].first
+        val a0 = labs[idx].second
+        val a1 = labs[idx + 1].second
+        val b0 = labs[idx].third
+        val b1 = labs[idx + 1].third
         out += labToArgb(
-            ar + (br - ar) * localT,
-            ag + (bg - ag) * localT,
-            ab + (bb - ab) * localT,
+            value(l0, l1, slopeL[idx], slopeL[idx + 1]),
+            value(a0, a1, slopeA[idx], slopeA[idx + 1]),
+            value(b0, b1, slopeB[idx], slopeB[idx + 1]),
         )
     }
     return out
@@ -659,16 +710,37 @@ private fun gradientStops(palette: List<Int>): List<Int> {
     return base
 }
 
-private fun gradientBrush(stops: List<Int>, style: GradientStyle): Brush {
-    if (stops.isEmpty()) {
-        return Brush.verticalGradient(listOf(Color(0xFF4A6CFF), Color(0xFF9B5CFF)))
+/** 径向渐变半径取到最远角，边缘不会出现末端颜色被 CLAMP 截平形成的圆环。 */
+private fun radialRadius(width: Float, height: Float): Float =
+    kotlin.math.hypot(width / 2.0, height / 2.0).toFloat().coerceAtLeast(1f)
+
+/** 预览与导出使用同一套渐变几何，并开启 Android 抖动，避免 8 位色深出现色带。 */
+private fun DrawScope.drawGradient(stops: List<Int>, style: GradientStyle) {
+    val colors = if (stops.isEmpty()) {
+        listOf(Color(0xFF4A6CFF), Color(0xFF9B5CFF))
+    } else {
+        stops.map { Color(it) }
     }
-    val colors = stops.map { Color(it) }
-    return when (style) {
-        GradientStyle.Vertical -> Brush.verticalGradient(colors)
-        GradientStyle.Diagonal -> Brush.linearGradient(colors)
-        GradientStyle.Radial -> Brush.radialGradient(colors)
+    val stopsArray = colors.map { it.toArgb() }.toIntArray()
+    val w = size.width
+    val h = size.height
+    val shader = when (style) {
+        GradientStyle.Vertical -> LinearGradient(
+            0f, 0f, 0f, h, stopsArray, null, Shader.TileMode.CLAMP,
+        )
+        GradientStyle.Diagonal -> LinearGradient(
+            0f, 0f, w, h, stopsArray, null, Shader.TileMode.CLAMP,
+        )
+        GradientStyle.Radial -> RadialGradient(
+            w / 2f, h / 2f, radialRadius(w, h), stopsArray, null,
+            Shader.TileMode.CLAMP,
+        )
     }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isDither = true
+        this.shader = shader
+    }
+    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawRect(0f, 0f, w, h, paint) }
 }
 
 private fun renderGradient(width: Int, height: Int, stops: List<Int>, style: GradientStyle): Bitmap {
@@ -683,7 +755,7 @@ private fun renderGradient(width: Int, height: Int, stops: List<Int>, style: Gra
             0f, 0f, width.toFloat(), height.toFloat(), stops.toIntArray(), null, Shader.TileMode.CLAMP,
         )
         GradientStyle.Radial -> RadialGradient(
-            width / 2f, height / 2f, max(width, height) * 0.62f, stops.toIntArray(), null,
+            width / 2f, height / 2f, radialRadius(width.toFloat(), height.toFloat()), stops.toIntArray(), null,
             Shader.TileMode.CLAMP,
         )
     }
