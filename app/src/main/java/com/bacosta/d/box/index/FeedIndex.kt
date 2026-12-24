@@ -878,7 +878,7 @@ internal object FeedIndex {
     )
 
     private fun chunk13(): List<IndexEntry> = chunk(
-        idPrefix = "feed-ch-news-01",
+        idPrefix = "feed-ch-news-02",
         lang = "中文",
         group = "新闻 / 生活方式",
         items = listOf(
@@ -891,7 +891,7 @@ internal object FeedIndex {
     )
 
     private fun chunk14(): List<IndexEntry> = chunk(
-        idPrefix = "feed-ch-news-01",
+        idPrefix = "feed-ch-news-03",
         lang = "中文",
         group = "新闻 / 科技",
         items = listOf(
@@ -919,7 +919,7 @@ internal object FeedIndex {
     )
 
     private fun chunk15(): List<IndexEntry> = chunk(
-        idPrefix = "feed-ch-news-01",
+        idPrefix = "feed-ch-news-04",
         lang = "中文",
         group = "新闻 / 外文媒体",
         items = listOf(
@@ -943,7 +943,7 @@ internal object FeedIndex {
     )
 
     private fun chunk16(): List<IndexEntry> = chunk(
-        idPrefix = "feed-ch-news-01",
+        idPrefix = "feed-ch-news-05",
         lang = "中文",
         group = "新闻 / 商业",
         items = listOf(

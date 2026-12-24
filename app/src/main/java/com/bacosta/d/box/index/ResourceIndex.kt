@@ -671,6 +671,28 @@ object ResourceIndex {
         ),
     ) + FeedIndex.entries
 
+    /** 静态默认状态：以 pdone 仓库 2026-12-22 的健康检查为准，拉不到在线结果时用它。 */
+    private val LX_HEALTH_DEFAULT = mapOf(
+        "changqing" to "可用",
+        "doubao" to "可用",
+        "feichangdao" to "可用",
+        "fish" to "可用",
+        "flower" to "异常",
+        "grass" to "异常",
+        "helloworld" to "可用",
+        "huanyin" to "可用",
+        "huibq" to "失效",
+        "hyw" to "可用",
+        "jiexiang" to "可用",
+        "juhe" to "异常",
+        "qdy" to "可用",
+        "qingliang" to "可用",
+        "suyin" to "可用",
+        "xinghai" to "可用",
+        "xinglan" to "可用",
+        "yuningxi" to "可用",
+    )
+
     val categories: List<IndexCategory> = IndexCategory.entries
 
     /**
@@ -735,28 +757,6 @@ object ResourceIndex {
         healthNote = root.optString("updated_at").takeIf { it.isNotBlank() }
         true
     }
-
-    /** 静态默认状态：以 pdone 仓库 2026-12-22 的健康检查为准，拉不到在线结果时用它。 */
-    private val LX_HEALTH_DEFAULT = mapOf(
-        "changqing" to "可用",
-        "doubao" to "可用",
-        "feichangdao" to "可用",
-        "fish" to "可用",
-        "flower" to "异常",
-        "grass" to "异常",
-        "helloworld" to "可用",
-        "huanyin" to "可用",
-        "huibq" to "失效",
-        "hyw" to "可用",
-        "jiexiang" to "可用",
-        "juhe" to "异常",
-        "qdy" to "可用",
-        "qingliang" to "可用",
-        "suyin" to "可用",
-        "xinghai" to "可用",
-        "xinglan" to "可用",
-        "yuningxi" to "可用",
-    )
 
     private fun applyHealth(
         base: List<IndexEntry>,
