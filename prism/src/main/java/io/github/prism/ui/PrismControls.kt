@@ -180,7 +180,8 @@ fun PrismTonalButton(
 
 /**
  * A chip: 36 dp pill, 15/20 medium, a 16 dp trailing glyph 6 from the text. A chosen
- * chip fills `primary` — one of the few places colour fills a whole control.
+ * chip fills `primary` — one of the few places colour fills a whole control — with
+ * `onPrimary` ink on top.
  */
 @Composable
 fun PrismChip(
@@ -191,12 +192,17 @@ fun PrismChip(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
-    val ink = if (selected) colors.primary else colors.onSurface
+    val ink = if (selected) colors.onPrimary else colors.onSurface
+    // 选中态直接铺 primary 纯色（而不是把 primary 染进半透明玻璃）：主题色在浅色/深色下
+    // 都保证和 onPrimary 有足够对比度，玻璃染色会把底色洗淡导致白字看不清。
+    val base = if (selected) {
+        modifier.height(PrismMetrics.buttonSection).clip(CircleShape).background(colors.primary)
+    } else {
+        modifier.height(PrismMetrics.buttonSection).prismGlassCapsule()
+    }
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier
-            .height(PrismMetrics.buttonSection)
-            .prismGlassCapsule(tint = if (selected) colors.primary else null),
+        modifier = base,
         delay = false,
         pressScale = 1.08f,
         onClick = onClick,
