@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -257,11 +259,15 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val pairs = CpuSchedule.presets.chunked(2)
                             for (row in pairs) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    // 同一行两张预设卡等高，避免说明文字长短不一导致卡片高低不齐。
+                                ) {
                                     for (p in row) {
                                         val selected = p == CpuSchedule.presets.getOrNull(current.presetIndex)
                                         PrismCard(
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
                                             padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                             fill = if (selected) colors.primaryContainer else null,
                                             onClick = {
@@ -506,6 +512,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                         PrismButtonRow {
                             PrismButton(
                                 text = if (busy) "处理中…" else "立即应用当前配置",
+                                modifier = Modifier.weight(1f),
                                 enabled = current.root && !busy && CpuSchedule.hasProfile(context),
                                 onClick = {
                                     runBg("已应用") {
@@ -518,11 +525,13 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                             )
                             PrismTonalButton(
                                 text = "还原出厂默认",
+                                modifier = Modifier.weight(1f),
                                 enabled = current.root && !busy && CpuSchedule.hasFactory(context),
                                 onClick = { action = CpuAction.RestoreFactory(null) },
                             )
                             PrismTonalButton(
                                 text = "查看开机脚本",
+                                modifier = Modifier.weight(1f),
                                 onClick = { scriptSheet = true },
                             )
                         }
