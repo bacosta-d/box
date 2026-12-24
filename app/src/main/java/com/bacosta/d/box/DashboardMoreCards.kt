@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -14,13 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -136,7 +132,7 @@ fun RssDashboardCard(
 
     RichDashboardCard(
         seed = RichCardSeeds.Rss,
-        icon = Icons.Rounded.RssFeed,
+        icon = "rss",
         title = "RSS 未读",
         subtitle = subtitle,
         onClick = onOpenRss,
@@ -144,7 +140,7 @@ fun RssDashboardCard(
         if (shown.isEmpty()) {
             RichHint(
                 text = if (loaded) "去 rss订阅 添加一个订阅源。" else "正在读取本地订阅…",
-                icon = Icons.Rounded.RssFeed,
+                icon = "rss",
             )
             return@RichDashboardCard
         }
@@ -267,7 +263,7 @@ fun NotesDashboardCard(
 
     RichDashboardCard(
         seed = RichCardSeeds.Notes,
-        icon = Icons.Rounded.Description,
+        icon = "file-text",
         title = "笔记",
         subtitle = subtitle,
         onClick = onOpenNotes,
@@ -275,7 +271,7 @@ fun NotesDashboardCard(
         if (notes.isEmpty()) {
             RichHint(
                 text = if (loaded) "记点东西，置顶的笔记会排在最前面。" else "正在读取本地笔记…",
-                icon = Icons.Rounded.Description,
+                icon = "file-text",
             )
             return@RichDashboardCard
         }
@@ -287,10 +283,11 @@ fun NotesDashboardCard(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (note.pinned) {
-                            Icon(
-                                imageVector = Icons.Rounded.PushPin,
+                            MochiLucideIcon(
+                                name = "pin",
                                 contentDescription = null,
                                 tint = Color(0xFFFFE08A),
+                                size = 22.dp,
                                 modifier = Modifier.size(14.dp),
                             )
                             Spacer(Modifier.width(4.dp))
@@ -341,10 +338,11 @@ private fun NoteThumb(bitmap: Bitmap?) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Description,
+        MochiLucideIcon(
+            name = "file-text",
             contentDescription = null,
             tint = Color.White,
+            size = 22.dp,
             modifier = Modifier.size(22.dp),
         )
     }
@@ -367,7 +365,7 @@ fun ClipboardDashboardCard(
 
     RichDashboardCard(
         seed = RichCardSeeds.Clip,
-        icon = Icons.Rounded.ContentPaste,
+        icon = "clipboard-paste",
         title = "剪贴板",
         subtitle = if (history.isEmpty()) "还没有历史" else "最近 ${history.size} 条，点条目复制",
         onClick = onOpenClipText,
@@ -375,7 +373,7 @@ fun ClipboardDashboardCard(
         if (history.isEmpty()) {
             RichHint(
                 text = "在剪贴板工具里读取或开启后台采集后，最近内容会显示在这里。",
-                icon = Icons.Rounded.ContentPaste,
+                icon = "clipboard-paste",
             )
             return@RichDashboardCard
         }
@@ -390,10 +388,11 @@ fun ClipboardDashboardCard(
                         .background(Color.White.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentPaste,
+                    MochiLucideIcon(
+                        name = "clipboard-paste",
                         contentDescription = null,
                         tint = Color.White,
+                        size = 22.dp,
                         modifier = Modifier.size(18.dp),
                     )
                 }

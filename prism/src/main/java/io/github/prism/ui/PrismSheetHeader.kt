@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,11 +76,10 @@ fun PrismSheetHeader(
             }
             Text(
                 text = title,
-                style = PrismType.Headline,
+                style = PrismType.Headline.copy(textAlign = TextAlign.Center),
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(horizontal = if (hasSide) sideInset else 0.dp),
@@ -99,11 +98,10 @@ fun PrismSheetHeader(
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                style = PrismType.Footnote,
+                style = PrismType.Footnote.copy(textAlign = TextAlign.Center),
                 color = colors.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
             )
         }

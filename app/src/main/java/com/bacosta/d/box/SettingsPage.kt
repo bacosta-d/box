@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -22,24 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Article
-import androidx.compose.material.icons.rounded.Ballot
-import androidx.compose.material.icons.rounded.CallSplit
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,7 +139,7 @@ fun SettingsPage(
                 PrismListGroup {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            BoxLeadingGlyph(Icons.Rounded.Brightness6)
+                            BoxLeadingGlyph("sun-moon")
                             Spacer(Modifier.width(12.dp))
                             Text("主题", style = PrismType.Body, color = colors.onSurface)
                         }
@@ -168,7 +153,7 @@ fun SettingsPage(
                     }
                     PrismListRow(
                         title = "主题色",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Palette) },
+                        leading = { BoxLeadingGlyph("palette") },
                         showDivider = true,
                         onClick = { showThemeSheet = true },
                         trailing = {
@@ -185,14 +170,14 @@ fun SettingsPage(
                     )
                     PrismToggleRow(
                         title = "纯黑背景",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.DarkMode) },
+                        leading = { BoxLeadingGlyph("moon") },
                         checked = pureBlack,
                         onCheckedChange = onPureBlack,
                         showDivider = true,
                     )
                     PrismToggleRow(
                         title = "玻璃 Dock",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Layers) },
+                        leading = { BoxLeadingGlyph("layers") },
                         checked = glassDock,
                         onCheckedChange = onGlassDock,
                         showDivider = true,
@@ -205,7 +190,7 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "输出路径",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
+                        leading = { BoxLeadingGlyph("folder") },
                         showDivider = true,
                         onClick = {
                             outputInput = outputDir
@@ -214,7 +199,7 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "恢复默认",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Restore) },
+                        leading = { BoxLeadingGlyph("rotate-ccw-clock") },
                         onClick = { onOutputDir(BoxPrefs.DEFAULT_OUTPUT_DIR) },
                     )
                 }
@@ -226,7 +211,7 @@ fun SettingsPage(
                     BoxDropdownRow(
                         title = "下载线程数",
                         subtitle = "每任务并发连接，8–128（步进 8）",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.CallSplit) },
+                        leading = { BoxLeadingGlyph("split") },
                         showDivider = true,
                         value = "$downloadThreads",
                         options = (8..128 step 8).map { it.toString() to "${it} 条连接" },
@@ -236,7 +221,7 @@ fun SettingsPage(
                     BoxDropdownRow(
                         title = "分片大小",
                         subtitle = "每个分片多大，支持 Range 才生效",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Ballot) },
+                        leading = { BoxLeadingGlyph("square-check-big") },
                         value = "${downloadChunkBytes / 1024 / 1024} MiB",
                         options = (1..64).map { it.toString() to "$it MiB" },
                         selected = (downloadChunkBytes / 1024 / 1024).toString(),
@@ -250,12 +235,12 @@ fun SettingsPage(
                 PrismListGroup {
                     PrismListRow(
                         title = "自用工具箱",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Handyman) },
+                        leading = { BoxLeadingGlyph("wrench") },
                         showDivider = true,
                     )
                     PrismListRow(
                         title = if (checking) "检查更新…" else "检查更新",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.SystemUpdate) },
+                        leading = { BoxLeadingGlyph("download") },
                         subtitle = "当前版本 $versionName",
                         showDivider = true,
                         enabled = !checking,
@@ -263,7 +248,7 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "官方主页",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Public) },
+                        leading = { BoxLeadingGlyph("globe") },
                         showDivider = true,
                         onClick = {
                             runCatching {
@@ -278,7 +263,7 @@ fun SettingsPage(
                     )
                     PrismListRow(
                         title = "开源许可",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Article) },
+                        leading = { BoxLeadingGlyph("newspaper") },
                         onClick = onOpenSources,
                     )
                 }
@@ -288,7 +273,7 @@ fun SettingsPage(
                 Spacer(Modifier.height(12.dp))
                 RichDashboardCard(
                     seed = RichCardSeeds.GitHub,
-                    icon = Icons.Rounded.Star,
+                    icon = "star",
                     title = "给 GitHub 点个星",
                     subtitle = "觉得好用就去仓库点个 Star 支持一下",
                     onClick = {
@@ -471,8 +456,9 @@ private fun SwatchGrid(
                         ) {
                             if (isSelected) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Rounded.Check,
+                                    MochiLucideIcon(
+                                        name = "check",
+                                        size = 22.dp,
                                         contentDescription = null,
                                         // 白 / 淡色色板上白勾看不见，按亮度换深色
                                         tint = if (colour.luminance() > 0.6f) Color.Black else Color.White,

@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -207,7 +206,11 @@ private fun ProcActionSheet(
         PrismSheetHeader(
             title = proc.name,
             subtitle = "PID ${proc.pid} · ${proc.user} · ${formatMem(proc.rssKb)}",
-            leading = { Icon(Icons.Rounded.Close, null) },
+            leading = { MochiLucideIcon(
+                name = "x",
+                contentDescription = null,
+                size = 22.dp,
+            ) },
             onLeadingClick = onDismiss,
         )
         Column(Modifier.fillMaxWidth().padding(bottom = 28.dp)) {

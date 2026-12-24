@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -42,11 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,10 +166,11 @@ fun GlassDockPage(onBack: () -> Unit) {
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { export() }) {
-                Icon(
-                    Icons.Rounded.Download,
+                MochiLucideIcon(
+                    name = "download",
                     contentDescription = "导出",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -214,10 +213,11 @@ fun GlassDockPage(onBack: () -> Unit) {
                     onClick = { pick.launch("image/*") },
                     modifier = Modifier.weight(1f),
                     leading = {
-                        Icon(
-                            Icons.Rounded.Wallpaper,
+                        MochiLucideIcon(
+                            name = "image",
                             contentDescription = null,
                             tint = colors.primary,
+                            size = 22.dp,
                             modifier = Modifier.size(18.dp),
                         )
                     },

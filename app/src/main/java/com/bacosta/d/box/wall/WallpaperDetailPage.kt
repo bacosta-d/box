@@ -1,5 +1,7 @@
 package com.bacosta.d.box.wall
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,10 +73,11 @@ fun WallpaperDetailPage(
         title = wallpaper.displayName,
         subtitle = wallpaper.category,
         leading = {
-            Icon(
-                Icons.Rounded.ArrowBack,
+            MochiLucideIcon(
+                name = "arrow-left",
                 contentDescription = "返回",
                 tint = colors.onSurface,
+                size = 22.dp,
                 modifier = Modifier.size(22.dp),
             )
         },

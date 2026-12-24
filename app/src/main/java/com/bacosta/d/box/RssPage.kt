@@ -1,5 +1,16 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.effect.overscroll.rememberMochiOverscrollEffect
+import ui.feice.mochi.effect.overscroll.mochiContainedScroll
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.basic.rememberMochiRefreshState
+import ui.feice.mochi.basic.mochiRefreshHold
+import ui.feice.mochi.basic.MochiRefreshIndicator
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -34,21 +45,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -103,7 +100,6 @@ import java.util.Locale
  * 顶部可搜索、只看收藏、管理订阅源、添加订阅。点开一张卡片进入阅读页，
  * 展示正文纯文本并可跳浏览器打开原文；长按卡片收藏，未读标题更深、已读转淡。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RssPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -333,52 +329,61 @@ fun RssPage(onBack: () -> Unit) {
                     searchOpen = !searchOpen
                     if (!searchOpen) query = ""
                 }) {
-                    Icon(
-                        Icons.Rounded.Search,
+                    MochiLucideIcon(
+                        name = "search",
                         contentDescription = "搜索",
                         tint = if (searchOpen) colors.primary else colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
                 PrismBarButton(onClick = { savedOnly = !savedOnly }) {
-                    Icon(
-                        if (savedOnly) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    MochiLucideIcon(
+                        name = if (savedOnly) "bookmark" else "bookmark",
                         contentDescription = "只看收藏",
                         tint = if (savedOnly) colors.primary else colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
                 PrismBarButton(onClick = { showFeeds = true }) {
-                    Icon(
-                        Icons.Rounded.RssFeed,
+                    MochiLucideIcon(
+                        name = "rss",
                         contentDescription = "订阅源",
                         tint = colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
                 PrismBarButton(onClick = { showAdd = true }) {
-                    Icon(
-                        Icons.Rounded.Add,
+                    MochiLucideIcon(
+                        name = "plus",
                         contentDescription = "添加订阅",
                         tint = colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
             },
         ) { padding ->
-            PullToRefreshBox(
-                isRefreshing = refreshing,
-                onRefresh = {
-                    if (!refreshing && feeds.isNotEmpty()) {
-                        scope.launch { refreshAll(fresh = true) }
-                    }
-                },
+            val overscroll = rememberMochiOverscrollEffect()
+            val listState = rememberLazyListState()
+            val refresh = rememberMochiRefreshState(overscroll, listState) {
+                if (!refreshing && feeds.isNotEmpty()) refreshAll(fresh = true)
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = padding.calculateTopPadding()),
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .mochiRefreshHold(refresh)
+                        .mochiContainedScroll(overscroll),
+                    state = listState,
+                    overscrollEffect = overscroll,
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -437,6 +442,7 @@ fun RssPage(onBack: () -> Unit) {
                         }
                     }
                 }
+                MochiRefreshIndicator(refresh, Modifier.align(Alignment.TopCenter))
             }
         }
     }
@@ -537,10 +543,11 @@ private fun ArticleCard(
                 )
                 if (saved) {
                     Spacer(Modifier.width(8.dp))
-                    Icon(
-                        Icons.Rounded.Bookmark,
+                    MochiLucideIcon(
+                        name = "bookmark",
                         contentDescription = "已收藏",
                         tint = colors.primary,
+                        size = 22.dp,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -575,18 +582,20 @@ private fun ArticleReader(
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = onToggleSaved) {
-                Icon(
-                    if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                MochiLucideIcon(
+                    name = if (saved) "bookmark" else "bookmark",
                     contentDescription = "收藏",
                     tint = if (saved) colors.primary else colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             PrismBarButton(onClick = { openOriginal(context, article.link) }) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.OpenInNew,
+                MochiLucideIcon(
+                    name = "external-link",
                     contentDescription = "在浏览器打开",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -823,11 +832,15 @@ private fun AddFeedSheet(
     PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         PrismSheetHeader(title = "添加订阅源", subtitle = "粘贴 RSS / Atom 地址，或导入本地 OPML")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            TextField(
+            MochiTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("Feed 地址") },
-                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                placeholder = "Feed 地址",
+                leading = { MochiLucideIcon(
+                    name = "link",
+                    size = 22.dp,
+                    contentDescription = null,
+                ) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = {
@@ -876,10 +889,11 @@ private fun FeedsSheet(
             subtitle = if (feeds.isEmpty()) "还没有订阅" else "${feeds.size} 个来源",
             trailing = {
                 PrismBarButton(onClick = onRefreshAll) {
-                    Icon(
-                        Icons.Rounded.Refresh,
+                    MochiLucideIcon(
+                        name = "rotate-cw",
                         contentDescription = "全部刷新",
                         tint = colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -904,18 +918,20 @@ private fun FeedsSheet(
                                 trailing = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         PrismBarButton(onClick = { onRefresh(feed.origin) }) {
-                                            Icon(
-                                                Icons.Rounded.Refresh,
+                                            MochiLucideIcon(
+                                                name = "rotate-cw",
                                                 contentDescription = "刷新",
                                                 tint = colors.onSurfaceVariant,
+                                                size = 22.dp,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }
                                         PrismBarButton(onClick = { onDelete(feed) }) {
-                                            Icon(
-                                                Icons.Rounded.Delete,
+                                            MochiLucideIcon(
+                                                name = "trash",
                                                 contentDescription = "删除",
                                                 tint = colors.onSurfaceVariant,
+                                                size = 22.dp,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }

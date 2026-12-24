@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -351,10 +350,11 @@ private fun PickerSheet(request: Picker, onDismiss: () -> Unit) {
                                     },
                                     trailing = if (item.id == request.currentId) {
                                         {
-                                            Icon(
-                                                Icons.Rounded.Check,
+                                            MochiLucideIcon(
+                                                name = "check",
                                                 contentDescription = "当前",
                                                 tint = colors.primary,
+                                                size = 22.dp,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }

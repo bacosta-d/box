@@ -1,5 +1,7 @@
 package com.bacosta.d.box.wall
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import com.bacosta.d.box.MarqueeText
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,12 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items as listItems
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -249,10 +246,11 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "壁纸图库",
         leading = {
-            Icon(
-                Icons.Rounded.ArrowBack,
+            MochiLucideIcon(
+                name = "arrow-left",
                 contentDescription = "返回",
                 tint = colors.onSurface,
+                size = 22.dp,
                 modifier = Modifier.size(22.dp),
             )
         },
@@ -268,18 +266,20 @@ fun WallpaperGalleryPage(onBack: () -> Unit) {
                     refreshTick++
                 }
             }) {
-                Icon(
-                    Icons.Rounded.Refresh,
+                MochiLucideIcon(
+                    name = "rotate-cw",
                     contentDescription = if (series.isPaged) "换一批" else "刷新",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             PrismBarButton(onClick = { pickLocal.launch("image/*") }) {
-                Icon(
-                    Icons.Rounded.PhotoLibrary,
+                MochiLucideIcon(
+                    name = "images",
                     contentDescription = "从相册设为壁纸",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }

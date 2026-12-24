@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -16,17 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -205,19 +198,21 @@ fun DownloadsPage(
         actions = {
             // 万能解析：滚回首项卡片
             PrismBarButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
+                MochiLucideIcon(
+                    name = "sparkles",
                     contentDescription = "万能解析",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             // 标题栏右侧：新建任务（ADM 编辑器）
             PrismBarButton(onClick = { editorTarget = EditorTarget(id = null) }) {
-                Icon(
-                    Icons.Rounded.Add,
+                MochiLucideIcon(
+                    name = "plus",
                     contentDescription = "新建下载",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -268,10 +263,11 @@ fun DownloadsPage(
                                         { BoxInlineAction("打开") {} }
                                     } else {
                                         {
-                                            Icon(
-                                                if (checked) Icons.Rounded.Check else Icons.Rounded.Add,
+                                            MochiLucideIcon(
+                                                name = if (checked) "check" else "plus",
                                                 contentDescription = if (checked) "已选" else "选择",
                                                 tint = if (checked) colors.primary else colors.onSurfaceVariant,
+                                                size = 22.dp,
                                                 modifier = Modifier.size(20.dp),
                                             )
                                         }
@@ -434,10 +430,11 @@ private fun TaskRow(
             },
             leading = if (selecting) {
                 {
-                    Icon(
-                        if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    MochiLucideIcon(
+                        name = if (selected) "circle-check" else "circle",
                         contentDescription = if (selected) "已选择" else "未选择",
                         tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -471,13 +468,13 @@ private fun TaskRow(
                     ) {
                         when (item.status) {
                             DownloadStatus.Downloading, DownloadStatus.Queued -> RowIcon(
-                                Icons.Rounded.Pause, "暂停",
+                                "pause", "暂停",
                             ) { act(DownloadStore::stopDownload) }
                             DownloadStatus.Stopped, DownloadStatus.Error -> RowIcon(
-                                Icons.Rounded.PlayArrow, "继续",
+                                "play", "继续",
                             ) { act(DownloadStore::resumeDownload) }
                             DownloadStatus.Finished -> RowIcon(
-                                Icons.Rounded.Replay, "重新下载",
+                                "rotate-ccw", "重新下载",
                             ) { act(DownloadStore::restart) }
                             else -> {}
                         }
@@ -497,16 +494,17 @@ private fun TaskRow(
 
 @Composable
 private fun RowIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: String,
     desc: String,
     onClick: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     PrismBarButton(onClick = onClick) {
-        Icon(
-            icon,
+        MochiLucideIcon(
+            name = icon,
             contentDescription = desc,
             tint = colors.onSurfaceVariant,
+            size = 22.dp,
             modifier = Modifier
                 .width(22.dp)
                 .height(22.dp),

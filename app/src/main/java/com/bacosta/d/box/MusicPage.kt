@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,19 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.PlaylistRemove
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -372,10 +362,11 @@ fun MusicPage(onBack: () -> Unit) {
         actions = {
             if (view != MusicView.PLAYER) {
                 PrismBarButton(onClick = { view = MusicView.PLAYER }) {
-                    Icon(
-                        Icons.Rounded.MusicNote,
+                    MochiLucideIcon(
+                        name = "eighth-note",
                         contentDescription = "播放器",
                         tint = topBarColors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -383,20 +374,22 @@ fun MusicPage(onBack: () -> Unit) {
             // 播放器页右上角只保留「歌单与收藏」，不显示发现与搜索。
             if (view != MusicView.PLAYER && view != MusicView.DISCOVER) {
                 PrismBarButton(onClick = { view = MusicView.DISCOVER }) {
-                    Icon(
-                        Icons.Rounded.Explore,
+                    MochiLucideIcon(
+                        name = "compass",
                         contentDescription = "发现音乐",
                         tint = topBarColors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
             }
             if (view != MusicView.PLAYER && view != MusicView.SEARCH) {
                 PrismBarButton(onClick = { view = MusicView.SEARCH }) {
-                    Icon(
-                        Icons.Rounded.Search,
+                    MochiLucideIcon(
+                        name = "search",
                         contentDescription = "搜索",
                         tint = topBarColors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -406,10 +399,11 @@ fun MusicPage(onBack: () -> Unit) {
                     reloadLibrary()
                     view = MusicView.LIBRARY
                 }) {
-                    Icon(
-                        Icons.Rounded.PlaylistAdd,
+                    MochiLucideIcon(
+                        name = "list-plus",
                         contentDescription = "歌单与收藏",
                         tint = topBarColors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -666,10 +660,11 @@ fun MusicPage(onBack: () -> Unit) {
                                     trailing = playlist?.let { pl ->
                                         {
                                             PrismBarButton(onClick = { pendingDeletePlaylist = pl }) {
-                                                Icon(
-                                                    Icons.Rounded.Delete,
+                                                MochiLucideIcon(
+                                                    name = "trash",
                                                     contentDescription = "删除歌单",
                                                     tint = colors.onSurfaceVariant,
+                                                    size = 22.dp,
                                                     modifier = Modifier.size(20.dp),
                                                 )
                                             }
@@ -711,10 +706,11 @@ fun MusicPage(onBack: () -> Unit) {
                                                             reloadLibrary()
                                                         }
                                                     }) {
-                                                        Icon(
-                                                            Icons.Rounded.PlaylistRemove,
+                                                        MochiLucideIcon(
+                                                            name = "list-x",
                                                             contentDescription = "从歌单移除",
                                                             tint = colors.onSurfaceVariant,
+                                                            size = 22.dp,
                                                             modifier = Modifier.size(20.dp),
                                                         )
                                                     }
@@ -803,10 +799,11 @@ fun MusicPage(onBack: () -> Unit) {
                             subtitle = "${playlist.tracks.size} 首",
                             showDivider = index != playlists.lastIndex,
                             leading = {
-                                Icon(
-                                    Icons.Rounded.PlaylistAdd,
+                                MochiLucideIcon(
+                                    name = "list-plus",
                                     contentDescription = null,
                                     tint = colors.onSurfaceVariant,
+                                    size = 22.dp,
                                     modifier = Modifier.size(22.dp),
                                 )
                             },
@@ -832,10 +829,11 @@ fun MusicPage(onBack: () -> Unit) {
                         actionTrack = null
                     },
                     leading = {
-                        Icon(
-                            Icons.Rounded.Download,
+                        MochiLucideIcon(
+                            name = "download",
                             contentDescription = null,
                             tint = colors.onSurfaceVariant,
+                            size = 22.dp,
                             modifier = Modifier.size(18.dp),
                         )
                     },
@@ -1430,27 +1428,30 @@ private fun TrackRow(
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PrismBarButton(onClick = onToggleFavorite) {
-                    Icon(
-                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    MochiLucideIcon(
+                        name = if (favorite) "heart" else "heart",
                         contentDescription = if (favorite) "取消收藏" else "收藏",
                         tint = if (favorite) colors.primary else colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 PrismBarButton(onClick = onDownload) {
-                    Icon(
-                        Icons.Rounded.Download,
+                    MochiLucideIcon(
+                        name = "download",
                         contentDescription = "下载",
                         tint = colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 trailingAction?.invoke()
                 PrismBarButton(onClick = onMore) {
-                    Icon(
-                        Icons.Rounded.MoreVert,
+                    MochiLucideIcon(
+                        name = "ellipsis-vertical",
                         contentDescription = "更多",
                         tint = colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }

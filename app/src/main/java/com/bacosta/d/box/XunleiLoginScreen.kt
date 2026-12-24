@@ -15,6 +15,8 @@
  */
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.graphics.Bitmap
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -31,11 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -220,10 +218,11 @@ fun XunleiLoginScreen(
                     showPasteSheet = true
                 },
             ) {
-                Icon(
-                    Icons.Rounded.ContentPaste,
+                MochiLucideIcon(
+                    name = "clipboard-paste",
                     contentDescription = "手动粘贴登录凭据",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -291,10 +290,11 @@ fun XunleiLoginScreen(
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Rounded.Info,
+                    MochiLucideIcon(
+                        name = "info",
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(8.dp))

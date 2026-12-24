@@ -1,5 +1,7 @@
 package com.bacosta.d.box.lan.ui.screen
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,9 +40,6 @@ import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.prismColors
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material3.Icon
 import io.github.prism.ui.PrismAlert
 
 /** 传输记录的内容区（不含顶栏），由 box 的页面框架承载。 */
@@ -170,11 +169,12 @@ private fun TransferRow(
         title = item.fileName,
         subtitle = detail,
         leading = {
-            Icon(
+            MochiLucideIcon(
                 // 文件类型字形是次要信息：中性灰，状态由行尾短词和进度条表达
-                imageVector = fileIcon(item.mimeType),
+                name = fileIcon(item.mimeType),
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
+                size = 24.dp,
                 modifier = Modifier.size(24.dp),
             )
         },
@@ -194,10 +194,11 @@ private fun TransferRow(
                         onClick = onOpen,
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            MochiLucideIcon(
+                                name = "external-link",
                                 contentDescription = "打开",
                                 tint = colors.primary,
+                                size = 20.dp,
                                 modifier = Modifier.size(20.dp),
                             )
                         }

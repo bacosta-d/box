@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -225,12 +225,11 @@ fun PrismValueRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = value,
-                    style = PrismType.Subheadline,
+                    style = PrismType.Subheadline.copy(textAlign = TextAlign.End),
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     softWrap = false,
-                    textAlign = TextAlign.End,
                     modifier = Modifier.widthIn(max = 160.dp),
                 )
                 Spacer(Modifier.width(PrismMetrics.chevronInset))

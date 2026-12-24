@@ -1,9 +1,5 @@
 package io.github.prism.ui
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -11,6 +7,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import ui.feice.mochi.ios.IosPalette
+import ui.feice.mochi.ios.LocalIosPalette
+import ui.feice.mochi.ios.iosColorScheme
+import ui.feice.mochi.ios.iosControlPalette
+import ui.feice.mochi.ios.iosMaterials
+import ui.feice.mochi.theme.LocalMochiControlPalette
+import ui.feice.mochi.theme.MochiColorScheme
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.animateMochiColorScheme
+import ui.feice.mochi.theme.defaultMotionScheme
 
 /**
  * prism's colors, one instance per (seed, brightness).
@@ -152,13 +158,13 @@ fun prismColors(): PrismColors = LocalPrismColors.current
 @Composable
 fun prismSurface(): PrismSurface = LocalPrismSurface.current
 
-private fun PrismColors.toMaterialScheme(): ColorScheme {
-    val scheme = if (dark) darkColorScheme() else lightColorScheme()
-    return scheme.copy(
+private fun PrismColors.toMochiScheme(pureBlackDark: Boolean): MochiColorScheme =
+    iosColorScheme(isDark = dark, highContrast = false, pureBlackDark = pureBlackDark).copy(
         primary = primary,
         onPrimary = onPrimary,
         primaryContainer = primaryContainer,
         onPrimaryContainer = onPrimaryContainer,
+        inversePrimary = primaryContainer,
         secondary = secondary,
         onSecondary = onSecondary,
         secondaryContainer = secondaryContainer,
@@ -174,7 +180,6 @@ private fun PrismColors.toMaterialScheme(): ColorScheme {
         surfaceTint = primary,
         inverseSurface = onSurface,
         inverseOnSurface = surface,
-        inversePrimary = primaryContainer,
         error = error,
         onError = onError,
         errorContainer = errorContainer,
@@ -182,6 +187,7 @@ private fun PrismColors.toMaterialScheme(): ColorScheme {
         outline = outline,
         outlineVariant = outlineVariant,
         scrim = Color.Black,
+        shadow = Color.Black,
         surfaceBright = surfaceBright,
         surfaceDim = surfaceDim,
         surfaceContainerLowest = surfaceContainerLowest,
@@ -190,11 +196,10 @@ private fun PrismColors.toMaterialScheme(): ColorScheme {
         surfaceContainerHigh = surfaceContainerHigh,
         surfaceContainerHighest = surfaceContainerHighest,
     )
-}
 
 /**
- * Wraps [content] in prism's colors, its type scale and its corner scale, and in a
- * Material theme whose scheme is derived from them so stock components follow.
+ * Wraps [content] in prism's colors and in a mochi iOS theme whose scheme, shapes,
+ * type scale and glass materials follow them, so mochi components inherit the look.
  */
 @Composable
 fun PrismTheme(
@@ -221,16 +226,32 @@ fun PrismTheme(
             else -> PrismSeedColors.of(palette.seed, dark, style, pureBlack)
         }
     }
+    val pureBlackDark = dark && pureBlack
+    val scheme = remember(colors, pureBlackDark) {
+        colors.toMochiScheme(pureBlackDark)
+    }
+    val iosPalette = remember(dark, pureBlackDark) {
+        IosPalette.of(dark, false, elevated = false, pureBlackDark = pureBlackDark)
+    }
+    val controlPalette = remember(dark) { iosControlPalette(dark, false) }
     CompositionLocalProvider(
-        LocalPrismColors provides colors,
-        LocalPrismPalette provides palette,
+        LocalMochiControlPalette provides controlPalette,
+        LocalIosPalette provides iosPalette,
     ) {
-        MaterialTheme(
-            colorScheme = colors.toMaterialScheme(),
-            typography = PrismType.typography(),
+        MochiTheme(
+            colors = animateMochiColorScheme(scheme),
+            textStyles = PrismType.typography(),
             shapes = PrismShapes.shapes(),
-            content = content,
-        )
+            motionScheme = defaultMotionScheme(),
+            systemBarAppearance = true,
+            materials = iosMaterials(glass = true, blur = true),
+        ) {
+            CompositionLocalProvider(
+                LocalPrismColors provides colors,
+                LocalPrismPalette provides palette,
+                content = content,
+            )
+        }
     }
 }
 

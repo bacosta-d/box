@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,19 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +45,7 @@ import com.bacosta.d.box.music.PlayMode
 import com.bacosta.d.box.podcast.PodcastPlayer
 import com.bacosta.d.box.radio.RadioPlayer
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.PrismAnnotatedText
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
@@ -204,7 +195,7 @@ fun DashboardMusicCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // 歌名与歌手同一行：subhead 15/20，歌名 Medium、歌手常规，靠字重区分。
-                    Text(
+                    PrismAnnotatedText(
                         text = buildAnnotatedString {
                             withStyle(
                                 SpanStyle(
@@ -224,10 +215,9 @@ fun DashboardMusicCard(
                                 }
                             }
                         },
-                        style = PrismType.Subheadline,
+                        style = PrismType.Subheadline.copy(textAlign = TextAlign.Center),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(onClick = openActive),
@@ -259,14 +249,15 @@ fun DashboardMusicCard(
                             if (isPodcast) {
                                 Text("${podcastState.speed}x", style = PrismType.Caption1, color = colors.onSurface)
                             } else {
-                                Icon(
-                                    imageVector = when (musicState.playMode) {
-                                        PlayMode.LIST -> Icons.Rounded.Repeat
-                                        PlayMode.SINGLE -> Icons.Rounded.RepeatOne
-                                        PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
+                                MochiLucideIcon(
+                                    name = when (musicState.playMode) {
+                                        PlayMode.LIST -> "repeat"
+                                        PlayMode.SINGLE -> "repeat-1"
+                                        PlayMode.SHUFFLE -> "shuffle"
                                     },
                                     contentDescription = "播放顺序",
                                     tint = colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -276,10 +267,11 @@ fun DashboardMusicCard(
                             else if (isRadio) toast(context, "直播电台不支持上一首")
                             else AppPlayer.previous()
                         }) {
-                            Icon(
-                                Icons.Rounded.SkipPrevious,
+                            MochiLucideIcon(
+                                name = "skip-back",
                                 contentDescription = "上一首",
                                 tint = colors.onSurface,
+                                size = 22.dp,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -287,10 +279,11 @@ fun DashboardMusicCard(
                             if (buffering) {
                                 PrismSpinner(diameter = 26.dp)
                             } else {
-                                Icon(
-                                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                MochiLucideIcon(
+                                    name = if (playing) "pause" else "play",
                                     contentDescription = if (playing) "暂停" else "播放",
                                     tint = colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(32.dp),
                                 )
                             }
@@ -301,17 +294,19 @@ fun DashboardMusicCard(
                             else AppPlayer.next()
                         }) {
                             if (isPodcast) {
-                                Icon(
-                                    Icons.Rounded.FastForward,
+                                MochiLucideIcon(
+                                    name = "fast-forward",
                                     contentDescription = "下一集",
                                     tint = colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(24.dp),
                                 )
                             } else {
-                                Icon(
-                                    Icons.Rounded.SkipNext,
+                                MochiLucideIcon(
+                                    name = "skip-forward",
                                     contentDescription = "下一首",
                                     tint = colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
@@ -332,16 +327,18 @@ fun DashboardMusicCard(
                             }
                         }) {
                             when {
-                                empty || isPodcast -> Icon(
-                                    Icons.Rounded.FavoriteBorder,
+                                empty || isPodcast -> MochiLucideIcon(
+                                    name = "heart",
                                     contentDescription = if (isPodcast) "播客" else "收藏",
                                     tint = colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
-                                else -> Icon(
-                                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                else -> MochiLucideIcon(
+                                    name = if (favorite) "heart" else "heart",
                                     contentDescription = if (favorite) "取消收藏" else "收藏",
                                     tint = if (favorite) colors.primary else colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }

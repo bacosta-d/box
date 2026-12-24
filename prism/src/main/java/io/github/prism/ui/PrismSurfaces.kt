@@ -42,7 +42,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.theme.LocalContentColor as MochiLocalContentColor
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.MochiGlassCapsule
+import ui.feice.mochi.effect.glass.MochiGlassSurface
+import ui.feice.mochi.theme.MochiGlassDefaults
+import ui.feice.mochi.theme.MochiGraphics
+import ui.feice.mochi.theme.MochiGraphicsLevel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -82,7 +89,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
 
 /**
@@ -165,7 +171,7 @@ fun PrismDock(
     val colors = LocalPrismColors.current
     val fill = when {
         transparent -> Color.Transparent
-        glass -> PrismGlassStyle.tintOf(colors)
+        glass -> Color.Transparent
         // mochi 的 TabBar 底色：浅色 surfaceContainerLowest / 深色 surfaceContainerHigh。
         else -> if (colors.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     }
@@ -174,7 +180,6 @@ fun PrismDock(
     val selectedInk = if (glass) colors.onSurface else colors.onSecondaryContainer
     val contentInk = if (glass) colors.onSurface else colors.onSurfaceVariant
     val reduceMotion = prismReduceMotion()
-    val glassState = remember { PrismLiquidGlassState() }
     val lens = remember { DockLensState(selected.toFloat()) }
     val progress = lensProgress?.invoke()
     lens.feed(
@@ -229,24 +234,9 @@ fun PrismDock(
             .height(PrismMetrics.dockHeight)
             .then(
                 if (glass) {
-                    // 玻璃 Dock 本体：mochi Regular 液态玻璃（8 pt 模糊 / 折射 / 渗色 / 高光 / 投影）。
-                    val backdrop = LocalPrismBackdrop.current
-                    if (prismLiquidGlassSupported && backdrop != null) {
-                        Modifier.prismLiquidGlass(
-                            state = glassState,
-                            style = PrismGlassStyle.Regular,
-                            darkAmount = { if (colors.dark) 1f else 0f },
-                            tint = { null },
-                            alpha = { 1f },
-                            shape = CircleShape,
-                            source = backdrop,
-                            fallback = { PrismGlassStyle.tintOf(colors) },
-                        )
-                    } else {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(PrismGlassStyle.tintOf(colors))
-                    }
+                    // 玻璃 Dock 本体：mochi Regular 液态玻璃（8 pt 模糊 / 折射 / 渗色 / 高光 / 投影）；
+                    // 没有背景来源时 MochiGlassSurface 自己退回 fallback 纯色。
+                    Modifier
                 } else {
                     Modifier
                         .clip(CircleShape)
@@ -254,6 +244,13 @@ fun PrismDock(
                 },
             ),
     ) {
+        if (glass) {
+            MochiGlassCapsule(
+                backdrop = LocalMochiBackdrop.current ?: LocalPrismBackdrop.current?.mochi,
+                modifier = Modifier.matchParentSize(),
+                material = MochiGlassDefaults.Regular,
+            ) {}
+        }
         val n = items.size
         val cellWidthDp = with(density) { cellPx.toDp() }
         // 选中块胶囊：固定宽度的等宽格，只有位置随透镜平移（不改变任何格的布局）。
@@ -307,7 +304,7 @@ fun PrismDock(
                         Box(Modifier.size(PrismMetrics.dockIcon), contentAlignment = Alignment.Center) {
                             CompositionLocalProvider(
                                 LocalPrismColors provides colors,
-                                androidx.compose.material3.LocalContentColor provides if (on) selectedInk else contentInk,
+                                MochiLocalContentColor provides if (on) selectedInk else contentInk,
                             ) {
                                 item.icon(on)
                             }
@@ -544,31 +541,12 @@ fun PrismDropdownList(
             ),
         ) {
             val menuShape = squircle(32.dp)
-            // 菜单本体：mochi 的 Thick 液态玻璃（16 pt 模糊、更不透明）；没有页面来源时退回 fallback 色。
-            val backdrop = LocalPrismBackdrop.current
-            val glassModifier = if (prismLiquidGlassSupported && backdrop != null) {
-                Modifier.prismLiquidGlass(
-                    state = remember { PrismLiquidGlassState() },
-                    style = PrismGlassStyle.Thick,
-                    darkAmount = { if (colors.dark) 1f else 0f },
-                    tint = { null },
-                    alpha = { 1f },
-                    shape = menuShape,
-                    source = backdrop,
-                    fallback = { PrismGlassStyle.fallbackOf(colors, thick = true) },
-                )
-            } else {
-                Modifier
-                    .clip(menuShape)
-                    .background(PrismGlassStyle.fallbackOf(colors, thick = true))
-            }
-            Column(
-                modifier
-                    .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 250.dp))
-                    .heightIn(max = 360.dp)
-                    .then(glassModifier)
-                    .padding(10.dp),
-            ) {
+            // 菜单本体：mochi 的 Thick 液态玻璃（12 pt 模糊、更不透明）；没有页面来源时退回 fallback 色。
+            val backdrop = LocalMochiBackdrop.current ?: LocalPrismBackdrop.current?.mochi
+            val panelModifier = modifier
+                .then(if (width != null) Modifier.width(width) else Modifier.widthIn(min = 160.dp, max = 250.dp))
+                .heightIn(max = 360.dp)
+            val body: @Composable () -> Unit = {
                 LazyColumn {
                     itemsIndexed(options) { _, option ->
                         val (value, label) = option
@@ -607,6 +585,23 @@ fun PrismDropdownList(
                     }
                 }
             }
+            if (backdrop != null && MochiGraphics.level >= MochiGraphicsLevel.High) {
+                MochiGlassSurface(
+                    modifier = panelModifier,
+                    material = PrismGlassStyle.mochiGlass(PrismGlassStyle.Thick, adaptive = false),
+                    backdrop = backdrop,
+                    cornerRadius = 32.dp,
+                ) {
+                    Box(Modifier.padding(10.dp)) { body() }
+                }
+            } else {
+                Column(
+                    panelModifier
+                        .clip(menuShape)
+                        .background(PrismGlassStyle.fallbackOf(colors, thick = true))
+                        .padding(10.dp),
+                ) { body() }
+            }
         }
     }
 }
@@ -644,17 +639,15 @@ fun PrismAlert(
                 ) {
                     Text(
                         text = title,
-                        style = PrismType.Headline,
+                        style = PrismType.Headline.copy(textAlign = TextAlign.Center),
                         color = colors.onSurface,
-                        textAlign = TextAlign.Center,
                     )
                     if (message != null) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = message,
-                            style = PrismType.Subheadline,
+                            style = PrismType.Subheadline.copy(textAlign = TextAlign.Center),
                             color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
                         )
                     }
                 }

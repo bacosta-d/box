@@ -1,5 +1,9 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
@@ -7,7 +11,7 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.lifecycle.Lifecycle
@@ -30,13 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.DownloadDone
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +70,8 @@ import com.bacosta.d.box.novel.NovelReadPlayer
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // mochi 的边到边：状态栏 / 导航栏全透明并关掉系统对比度遮罩，必须在 super.onCreate 前。
+        mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // 启动窗口跟随应用内主题模式，浅色模式下不会先闪一块深色
         val prefs = BoxPrefs(this)
@@ -85,7 +85,6 @@ class MainActivity : FragmentActivity() {
         window.setBackgroundDrawable(
             ColorDrawable(if (dark) 0xFF111114.toInt() else 0xFFF6F6F8.toInt()),
         )
-        enableEdgeToEdge()
         setContent { BoxApp() }
         // 引擎任务库初始化必须早于任何 enqueue：外部链接（VIEW/SEND）冷启动时
         // BoxApp 轮询会立刻把 pendingEditorUrl 交给下载中心建任务，
@@ -303,6 +302,7 @@ fun BoxApp() {
         seed = customSeed.takeIf { it != 0 }?.let { Color(it) },
         style = PrismColorStyle.entries[colorStyle.coerceIn(0, PrismColorStyle.entries.lastIndex)],
     ) {
+        ProvideMochiOverscroll {
         // 冷启动时先铺一层应用内 splash，与系统启动画面同色衔接。
         // 用 AnimatedVisibility 而不是「alpha 淡出」：淡出会让这层一直留在组合里
         // （只是 alpha=0），还会挡住下层的点击；AnimatedVisibility 退出后移除内容。
@@ -843,6 +843,7 @@ fun BoxApp() {
                 SplashLayer()
             }
         }
+        }
     }
 }
 
@@ -903,19 +904,20 @@ private fun TabsDock(
 
 private val dockItems: List<PrismDockItem>
     @Composable get() = listOf(
-        PrismDockItem("面板") { on -> DockGlyph(Icons.Rounded.PhoneAndroid, on) },
-        PrismDockItem("工具箱") { on -> DockGlyph(Icons.Rounded.Handyman, on) },
-        PrismDockItem("下载") { on -> DockGlyph(Icons.Rounded.DownloadDone, on) },
-        PrismDockItem("设置") { on -> DockGlyph(Icons.Rounded.Settings, on) },
+        PrismDockItem("面板") { on -> DockGlyph("smartphone", on) },
+        PrismDockItem("工具箱") { on -> DockGlyph("wrench", on) },
+        PrismDockItem("下载") { on -> DockGlyph("download", on) },
+        PrismDockItem("设置") { on -> DockGlyph("settings", on) },
     )
 
 @Composable
-private fun DockGlyph(icon: ImageVector, on: Boolean) {
+private fun DockGlyph(icon: String, on: Boolean) {
     // 选中色由 PrismDock 的 LocalContentColor 给出（玻璃栏 primary / 纯色栏 onSecondaryContainer）。
-    Icon(
-        imageVector = icon,
+    MochiLucideIcon(
+        name = icon,
         contentDescription = null,
-        tint = androidx.compose.material3.LocalContentColor.current,
+        tint = ui.feice.mochi.theme.LocalContentColor.current,
+        size = 22.dp,
         modifier = Modifier.size(22.dp),
     )
 }

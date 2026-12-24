@@ -1,5 +1,7 @@
 package com.bacosta.d.box.podcast
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,14 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -113,10 +108,11 @@ fun PodcastPlayerScreen(
             // 左：倍速（对应音乐左下的播放模式）
             PrismBarButton(onClick = onCycleSpeed) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Rounded.Speed,
+                    MochiLucideIcon(
+                        name = "gauge",
                         contentDescription = "倍速",
                         tint = colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                     Spacer(Modifier.width(2.dp))
@@ -128,20 +124,22 @@ fun PodcastPlayerScreen(
                 if (state.buffering) {
                     PrismSpinner(diameter = 28.dp)
                 } else {
-                    Icon(
-                        if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    MochiLucideIcon(
+                        name = if (state.isPlaying) "pause" else "play",
                         contentDescription = if (state.isPlaying) "暂停" else "播放",
                         tint = colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(34.dp),
                     )
                 }
             }
             // 右：下载（对应音乐右下的播放列表）
             PrismBarButton(onClick = onDownload) {
-                Icon(
-                    Icons.Rounded.Download,
+                MochiLucideIcon(
+                    name = "download",
                     contentDescription = "下载",
                     tint = colors.onSurfaceVariant,
+                    size = 22.dp,
                     modifier = Modifier.size(24.dp),
                 )
             }

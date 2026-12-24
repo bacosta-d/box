@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -22,11 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -199,10 +197,11 @@ fun FlashPage(onBack: () -> Unit) {
                                 text = "选择镜像",
                                 onClick = { pick.launch(arrayOf("*/*")) },
                                 leading = {
-                                    Icon(
-                                        Icons.Rounded.FolderOpen,
+                                    MochiLucideIcon(
+                                        name = "folder-open",
                                         contentDescription = null,
                                         tint = colors.primary,
+                                        size = 22.dp,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -240,10 +239,11 @@ fun FlashPage(onBack: () -> Unit) {
                                 text = "更改目录",
                                 onClick = { showDest = true },
                                 leading = {
-                                    Icon(
-                                        Icons.Rounded.FolderOpen,
+                                    MochiLucideIcon(
+                                        name = "folder-open",
                                         contentDescription = null,
                                         tint = colors.primary,
+                                        size = 22.dp,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -295,10 +295,11 @@ fun FlashPage(onBack: () -> Unit) {
                             onClick = { if (!busy) selected = part },
                             trailing = if (selected?.name == part.name) {
                                 {
-                                    Icon(
-                                        Icons.Rounded.Check,
+                                    MochiLucideIcon(
+                                        name = "check",
                                         contentDescription = "已选中",
                                         tint = colors.primary,
+                                        size = 22.dp,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }

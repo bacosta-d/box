@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,14 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.FormatBold
-import androidx.compose.material.icons.rounded.FormatItalic
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,10 +51,22 @@ fun MarkdownToolbar(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ToolButton(label = "B", contentDescription = "粗体", icon = {
-            Icon(Icons.Rounded.FormatBold, null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
+            MochiLucideIcon(
+                name = "letter-b",
+                contentDescription = null,
+                tint = colors.onSurface,
+                size = 22.dp,
+                modifier = Modifier.size(18.dp),
+            )
         }) { onAction(MarkdownAction.BOLD) }
         ToolButton(label = "I", contentDescription = "斜体", icon = {
-            Icon(Icons.Rounded.FormatItalic, null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
+            MochiLucideIcon(
+                name = "italic",
+                contentDescription = null,
+                tint = colors.onSurface,
+                size = 22.dp,
+                modifier = Modifier.size(18.dp),
+            )
         }) { onAction(MarkdownAction.ITALIC) }
         Divider()
         ToolButton(label = "H1", contentDescription = "一级标题", text = "H1") { onAction(MarkdownAction.H1) }
@@ -67,15 +74,33 @@ fun MarkdownToolbar(
         ToolButton(label = "H3", contentDescription = "三级标题", text = "H3") { onAction(MarkdownAction.H3) }
         Divider()
         ToolButton(label = "链接", contentDescription = "链接", icon = {
-            Icon(Icons.Rounded.Link, null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
+            MochiLucideIcon(
+                name = "link",
+                contentDescription = null,
+                tint = colors.onSurface,
+                size = 22.dp,
+                modifier = Modifier.size(18.dp),
+            )
         }) { onAction(MarkdownAction.LINK) }
         ToolButton(label = "行内代码", contentDescription = "行内代码", icon = {
-            Icon(Icons.Rounded.Code, null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
+            MochiLucideIcon(
+                name = "code",
+                contentDescription = null,
+                tint = colors.onSurface,
+                size = 22.dp,
+                modifier = Modifier.size(18.dp),
+            )
         }) { onAction(MarkdownAction.INLINE_CODE) }
         Divider()
         Box {
             ToolButton(label = "更多", contentDescription = "更多格式", icon = {
-                Icon(Icons.Rounded.MoreHoriz, null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
+                MochiLucideIcon(
+                    name = "ellipsis",
+                    contentDescription = null,
+                    tint = colors.onSurface,
+                    size = 22.dp,
+                    modifier = Modifier.size(18.dp),
+                )
             }) { moreOpen = true }
             PrismDropdownList(
                 expanded = moreOpen,

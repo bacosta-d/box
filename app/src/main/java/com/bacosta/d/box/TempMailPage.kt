@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,12 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -149,11 +146,23 @@ fun TempMailPage(onBack: () -> Unit) {
                 PrismBarButton(onClick = {
                     val current = session ?: return@PrismBarButton
                     scope.launch { refresh(current, showError = true); toast(context, "已刷新") }
-                }) { Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurface, modifier = Modifier.size(22.dp)) }
+                }) { MochiLucideIcon(
+                    name = "rotate-cw",
+                    contentDescription = "刷新",
+                    tint = colors.onSurface,
+                    size = 22.dp,
+                    modifier = Modifier.size(22.dp),
+                ) }
                 PrismBarButton(onClick = {
                     detail = null
                     scope.launch { destroy() }
-                }) { Icon(Icons.Rounded.Delete, contentDescription = "销毁邮箱", tint = colors.onSurface, modifier = Modifier.size(22.dp)) }
+                }) { MochiLucideIcon(
+                    name = "trash",
+                    contentDescription = "销毁邮箱",
+                    tint = colors.onSurface,
+                    size = 22.dp,
+                    modifier = Modifier.size(22.dp),
+                ) }
             }
         },
     ) { padding ->
@@ -200,14 +209,26 @@ fun TempMailPage(onBack: () -> Unit) {
                                 text = "复制",
                                 modifier = Modifier.weight(1f),
                                 onClick = { copyText(context, address, "邮箱地址") },
-                                leading = { Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp)) },
+                                leading = { MochiLucideIcon(
+                                    name = "copy",
+                                    contentDescription = null,
+                                    tint = colors.onSurfaceVariant,
+                                    size = 22.dp,
+                                    modifier = Modifier.size(18.dp),
+                                ) },
                             )
                             PrismTonalButton(
                                 text = "换一个",
                                 modifier = Modifier.weight(1f),
                                 enabled = !busy,
                                 onClick = { scope.launch { destroy(); generate() } },
-                                leading = { Icon(Icons.Rounded.Refresh, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp)) },
+                                leading = { MochiLucideIcon(
+                                    name = "rotate-cw",
+                                    contentDescription = null,
+                                    tint = colors.onSurfaceVariant,
+                                    size = 22.dp,
+                                    modifier = Modifier.size(18.dp),
+                                ) },
                             )
                         }
                     }

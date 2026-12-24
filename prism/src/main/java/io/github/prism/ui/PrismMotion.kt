@@ -27,7 +27,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.currentComposer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,8 +40,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
 import kotlin.math.roundToInt
+import ui.feice.mochi.anim.MochiMotionTokens
+import ui.feice.mochi.anim.mochiReduceMotion
+import ui.feice.mochi.anim.mochiSpring
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * 动效参数按 mochi-compose（github.com/feice11/mochi-compose，Apache-2.0）的
@@ -53,25 +57,20 @@ import kotlin.math.roundToInt
  * 横向让位并更快淡出，避免两层文字叠在一起。
  */
 
-/** 用「时长（毫秒）+ 回弹」写弹簧（SwiftUI 的 Spring(duration:bounce:)）。 */
+/** 用「时长（毫秒）+ 回弹」写弹簧（SwiftUI 的 Spring(duration:bounce:)），委托 mochi 的 [mochiSpring]。 */
 fun <T> prismSpring(
     durationMillis: Int,
     bounce: Double = 0.0,
     visibilityThreshold: T? = null,
-): SpringSpec<T> {
-    val d = durationMillis / 1000.0
-    val stiffness = (2.0 * PI / d).let { it * it }.toFloat()
-    val damping = if (bounce >= 0) (1.0 - bounce).toFloat() else (1.0 / (1.0 + bounce)).toFloat()
-    return spring(dampingRatio = damping, stiffness = stiffness, visibilityThreshold = visibilityThreshold)
-}
+): SpringSpec<T> = mochiSpring(durationMillis, bounce, visibilityThreshold)
 
 /**
  * prism 的动效档位，取值对应 mochi 的 MochiMotionTokens：
  * 同一次变化里的参与者用同一档（页面推入全走 [Page]，按压全走 Press 两档）。
  */
 object PrismMotionTokens {
-    /** 页面级：推入、tab 切换、进度值。临界阻尼，400 ms（mochi 的 IosCover）。 */
-    val Page: SpringSpec<Float> = prismSpring(400, visibilityThreshold = 0.0005f)
+    /** 页面级：推入、tab 切换、进度值。 */
+    val Page: SpringSpec<Float> = MochiMotionTokens.Page as SpringSpec<Float>
 
     /** 浮层出现：面板升起、弹层。420 ms，阻尼比 0.86（约 1% 的过冲）。 */
     val Present: SpringSpec<Float> = prismSpring(420, 0.14, visibilityThreshold = 0.0005f)
@@ -92,10 +91,10 @@ object PrismMotionTokens {
     val PressRelease: SpringSpec<Float> = prismSpring(380, 0.38, visibilityThreshold = 0.0005f)
 
     /** 透明度淡入：150 ms，不跟弹簧。 */
-    val Fade: TweenSpec<Float> = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+    val Fade: TweenSpec<Float> = MochiMotionTokens.Fade as TweenSpec<Float>
 
     /** 透明度淡出：120 ms，比淡入短，旧内容先让开。 */
-    val FadeOut: TweenSpec<Float> = tween(durationMillis = 120, easing = FastOutLinearInEasing)
+    val FadeOut: TweenSpec<Float> = MochiMotionTokens.FadeOut as TweenSpec<Float>
 
     /** Dock 透镜落点的果冻弹簧：420 ms，阻尼比 0.72，到位带一点过冲。 */
     val dockJelly: SpringSpec<Float> = prismSpring(420, 0.28, visibilityThreshold = 0.0005f)
@@ -256,7 +255,7 @@ private fun Modifier.prismPageCornerClip(
         val r = (1f - progress.value).coerceIn(0f, 1f) * maxRadius.toPx()
         if (r > 0.5f) {
             clip = true
-            shape = RoundedCornerShape(r)
+            shape = MochiRoundedRectangle((r / density).dp)
         } else {
             clip = false
         }
@@ -287,9 +286,6 @@ fun prismSystemMotionDisabled(context: Context): Boolean =
         1f,
     ) == 0f
 
-/** 现在要不要减弱动态效果：实时跟随系统的动画缩放开关。 */
+/** 现在要不要减弱动态效果：先看 [ui.feice.mochi.anim.LocalMochiReduceMotion]，否则跟随系统的动画缩放开关。 */
 @Composable
-fun prismReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember { prismSystemMotionDisabled(context) }
-}
+fun prismReduceMotion(): Boolean = mochiReduceMotion()

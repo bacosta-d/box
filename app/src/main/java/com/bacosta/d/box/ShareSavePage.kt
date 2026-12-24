@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,17 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,10 +76,11 @@ fun ShareSavePage(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Rounded.SaveAlt,
+                            MochiLucideIcon(
+                                name = "download",
                                 contentDescription = null,
                                 tint = colors.primary,
+                                size = 22.dp,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
@@ -115,7 +108,7 @@ fun ShareSavePage(
                     PrismListRow(
                         title = "box 统一输出路径",
                         subtitle = output.displayPath,
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
+                        leading = { BoxLeadingGlyph("folder") },
                         trailing = { BoxInlineAction("去设置", onOpenSettings) },
                         onClick = onOpenSettings,
                     )
@@ -132,7 +125,7 @@ fun ShareSavePage(
                     BoxDropdownRow(
                         title = "同名文件",
                         subtitle = "决定保存前怎么处理目录里的同名文件",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Description) },
+                        leading = { BoxLeadingGlyph("file-text") },
                         value = strategy.label,
                         options = DuplicateStrategy.entries.map { it.key to it.label },
                         selected = strategy.key,
@@ -145,7 +138,7 @@ fun ShareSavePage(
                     PrismListRow(
                         title = "保存后通知相册",
                         subtitle = "让相册 / 文件管理器马上看到新文件",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Image) },
+                        leading = { BoxLeadingGlyph("image") },
                         trailing = {
                             PrismSwitch(
                                 checked = scanMedia,
@@ -168,7 +161,7 @@ fun ShareSavePage(
                         PrismListRow(
                             title = "还没有保存记录",
                             subtitle = "从别的应用分享一次就会出现在这里",
-                            leading = { BoxLeadingGlyph(Icons.Rounded.SaveAlt) },
+                            leading = { BoxLeadingGlyph("download") },
                         )
                     }
                 } else {
@@ -186,7 +179,7 @@ fun ShareSavePage(
                         }
                         PrismListRow(
                             title = "清空记录",
-                            leading = { BoxLeadingGlyph(Icons.Rounded.Delete) },
+                            leading = { BoxLeadingGlyph("trash") },
                             onClick = { clearHistoryConfirm = true },
                         )
                     }
@@ -213,11 +206,11 @@ fun ShareSavePage(
     }
 }
 
-private fun historyIcon(mime: String) = when {
-    mime.startsWith("image/") -> Icons.Rounded.Image
-    mime.startsWith("video/") -> Icons.Rounded.Movie
-    mime.startsWith("audio/") -> Icons.Rounded.Audiotrack
-    else -> Icons.Rounded.Description
+private fun historyIcon(mime: String): String = when {
+    mime.startsWith("image/") -> "image"
+    mime.startsWith("video/") -> "clapperboard"
+    mime.startsWith("audio/") -> "audio-lines"
+    else -> "file-text"
 }
 
 private fun formatTime(time: Long): String = BoxFormat.shortTime(time)

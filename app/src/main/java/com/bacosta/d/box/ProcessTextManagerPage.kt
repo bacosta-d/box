@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -8,9 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -136,10 +135,11 @@ fun ProcessTextManagerPage(onBack: () -> Unit) {
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { confirmRestore = true }) {
-                Icon(
-                    Icons.Rounded.Restore,
+                MochiLucideIcon(
+                    name = "rotate-ccw-clock",
                     contentDescription = "全部恢复",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }

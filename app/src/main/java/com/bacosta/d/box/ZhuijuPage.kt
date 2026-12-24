@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -20,19 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -284,7 +274,7 @@ fun ZhuijuPage(onBack: () -> Unit) {
                         PrismListRow(
                             title = "数据来源",
                             subtitle = "laoma528/awesome-zhuiju-free · CC BY 4.0",
-                            leading = { BoxLeadingGlyph(Icons.Rounded.Code) },
+                            leading = { BoxLeadingGlyph("code") },
                             trailing = {
                                 BoxCopyButton(
                                     "https://github.com/laoma528/awesome-zhuiju-free",
@@ -575,26 +565,27 @@ private fun ZhuijuGlyph(category: ZhuijuCategory, size: androidx.compose.ui.unit
             .background(colors.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = categoryIcon(category),
+        MochiLucideIcon(
+            name = categoryIcon(category),
             contentDescription = null,
             tint = colors.primary,
+            size = 22.dp,
             modifier = Modifier.size(size * 0.56f),
         )
     }
 }
 
-private fun categoryIcon(category: ZhuijuCategory): ImageVector = when (category) {
-    ZhuijuCategory.ONLINE_VIDEO -> Icons.Rounded.Movie
-    ZhuijuCategory.VIDEO_APP -> Icons.Rounded.PhoneAndroid
-    ZhuijuCategory.CLOUD_SEARCH -> Icons.Rounded.Cloud
-    ZhuijuCategory.MAGNET_SEARCH -> Icons.Rounded.Download
-    ZhuijuCategory.SUBTITLES -> Icons.Rounded.Subtitles
-    ZhuijuCategory.PLAYER -> Icons.Rounded.Tv
-    ZhuijuCategory.SUBSCRIPTION -> Icons.Rounded.Podcasts
-    ZhuijuCategory.TVBOX_CONFIG -> Icons.Rounded.Tune
-    ZhuijuCategory.OPEN_SOURCE -> Icons.Rounded.Code
-    ZhuijuCategory.OTHER -> Icons.Rounded.LiveTv
+private fun categoryIcon(category: ZhuijuCategory): String = when (category) {
+    ZhuijuCategory.ONLINE_VIDEO -> "clapperboard"
+    ZhuijuCategory.VIDEO_APP -> "smartphone"
+    ZhuijuCategory.CLOUD_SEARCH -> "cloud"
+    ZhuijuCategory.MAGNET_SEARCH -> "download"
+    ZhuijuCategory.SUBTITLES -> "captions"
+    ZhuijuCategory.PLAYER -> "tv"
+    ZhuijuCategory.SUBSCRIPTION -> "mic-signal"
+    ZhuijuCategory.TVBOX_CONFIG -> "sliders-horizontal"
+    ZhuijuCategory.OPEN_SOURCE -> "code"
+    ZhuijuCategory.OTHER -> "tv"
 }
 
 private fun zhuijuStatusColor(

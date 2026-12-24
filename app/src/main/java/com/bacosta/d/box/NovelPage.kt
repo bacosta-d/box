@@ -1,5 +1,9 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.basic.MochiTextField
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.speech.tts.TextToSpeech
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,32 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.List
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import ui.feice.mochi.basic.Text
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -510,7 +489,13 @@ fun NovelPage(onBack: () -> Unit) {
                 subtitle = "书源阅读，书架 ${shelf.size} 本",
                 actions = {
                     PrismBarButton(onClick = { tab = 2; showImport = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "导入书源", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "plus",
+                            contentDescription = "导入书源",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 },
             ) { padding ->
@@ -760,10 +745,11 @@ private fun LazyListScope.sourcesTab(
                         checked = source.enabled,
                         onCheckedChange = { onToggle(source.url, it) },
                     )
-                    Icon(
-                        Icons.Rounded.Delete,
+                    MochiLucideIcon(
+                        name = "trash",
                         contentDescription = "删除书源",
                         tint = LocalPrismColors.current.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier
                             .size(22.dp)
                             .combinedClickable(onClick = { onDelete(source.url) }),
@@ -824,12 +810,23 @@ private fun DetailScreen(
     PrismScaffold(
         title = "书籍详情",
         leading = {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = colors.onSurface)
+            MochiLucideIcon(
+                name = "arrow-left",
+                contentDescription = "返回",
+                tint = colors.onSurface,
+                size = 22.dp,
+            )
         },
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = onRefresh) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "刷新目录", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                MochiLucideIcon(
+                    name = "rotate-cw",
+                    contentDescription = "刷新目录",
+                    tint = colors.onSurface,
+                    size = 22.dp,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         },
     ) { padding ->
@@ -932,18 +929,31 @@ fun FloatingReadBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PrismBarButton(onClick = onPrev) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "上一章", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "arrow-left",
+                            contentDescription = "上一章",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     PrismBarButton(onClick = onToggle) {
-                        Icon(
-                            if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        MochiLucideIcon(
+                            name = if (state.playing) "pause" else "play",
                             contentDescription = if (state.playing) "暂停" else "开始",
                             tint = colors.primary,
+                            size = 22.dp,
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     PrismBarButton(onClick = onNext) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "下一章", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "arrow-right",
+                            contentDescription = "下一章",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PrismBarButton(onClick = onSlower) {
@@ -958,7 +968,13 @@ fun FloatingReadBar(
                         Text("✕", color = colors.onSurfaceVariant, style = PrismType.Subheadline)
                     }
                     PrismBarButton(onClick = onToggleExpanded) {
-                        Icon(Icons.Rounded.ExpandMore, contentDescription = "收起", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "chevron-down",
+                            contentDescription = "收起",
+                            tint = colors.onSurfaceVariant,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
@@ -988,18 +1004,20 @@ fun FloatingReadBar(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         PrismBarButton(onClick = onToggle) {
-                            Icon(
-                                if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            MochiLucideIcon(
+                                name = if (state.playing) "pause" else "play",
                                 contentDescription = if (state.playing) "暂停" else "播放",
                                 tint = colors.primary,
+                                size = 22.dp,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
                         PrismBarButton(onClick = onToggleExpanded) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowBack,
+                            MochiLucideIcon(
+                                name = "arrow-left",
                                 contentDescription = "展开朗读底栏",
                                 tint = colors.onSurfaceVariant,
+                                size = 22.dp,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -1060,11 +1078,13 @@ private fun ImportSheet(
     PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         PrismSheetHeader(title = "导入书源", subtitle = "粘贴 Legado 书源 JSON（对象或数组）")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            TextField(
+            MochiTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("书源 JSON") },
+                placeholder = "书源 JSON",
+                singleLine = false,
                 maxLines = 6,
+                clearButton = false,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
@@ -1092,11 +1112,15 @@ private fun NetworkImportSheet(onDismiss: () -> Unit, onSubmit: (String) -> Unit
     PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         PrismSheetHeader(title = "网络导入书源", subtitle = "填写返回书源 JSON 的 http(s) 地址")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            TextField(
+            MochiTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("书源订阅地址") },
-                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                placeholder = "书源订阅地址",
+                leading = { MochiLucideIcon(
+                    name = "link",
+                    size = 22.dp,
+                    contentDescription = null,
+                ) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { if (url.isNotBlank()) onSubmit(url.trim()) }),
@@ -1140,18 +1164,18 @@ private fun EngineSheet(
             }
             if (provider != 0) {
                 Spacer(Modifier.height(10.dp))
-                TextField(
+                MochiTextField(
                     value = apiKey,
                     onValueChange = onKey,
-                    label = { Text("API Key") },
+                    placeholder = "API Key",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
-                TextField(
+                MochiTextField(
                     value = voice,
                     onValueChange = onVoice,
-                    label = { Text("音色 ID（可留空）") },
+                    placeholder = "音色 ID（可留空）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

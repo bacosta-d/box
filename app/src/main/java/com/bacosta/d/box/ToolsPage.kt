@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,52 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.AppShortcut
-import androidx.compose.material.icons.rounded.AutoMode
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material.icons.rounded.Inventory
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.MailOutline
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.SettingsEthernet
-import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WifiTethering
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -83,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -108,7 +64,7 @@ data class ToolItem(
     val title: String,
     val subtitle: String,
     val category: String,
-    val icon: ImageVector,
+    val icon: String,
     val onClick: () -> Unit,
 )
 
@@ -210,10 +166,11 @@ fun ToolIconTile(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = tool.icon,
+        MochiLucideIcon(
+            name = tool.icon,
             contentDescription = null,
             tint = Color.White,
+            size = 22.dp,
             modifier = Modifier.size(size * 0.44f),
         )
     }
@@ -304,322 +261,322 @@ fun ToolsPage(
                 title = "默认应用",
                 subtitle = "安装器、下载器与各种打开方式",
                 category = "系统",
-                icon = Icons.Rounded.Apps,
+                icon = "layout-grid",
                 onClick = onOpenDefaultApps,
             ),
             ToolItem(
                 title = "系统异常日志",
                 subtitle = "dropbox、tombstone 与崩溃缓冲区",
                 category = "系统",
-                icon = Icons.Rounded.BugReport,
+                icon = "bug",
                 onClick = onOpenCrashLogs,
             ),
             ToolItem(
                 title = "终端",
                 subtitle = "root shell，直接执行系统命令",
                 category = "系统",
-                icon = Icons.Rounded.Terminal,
+                icon = "terminal",
                 onClick = onOpenTerminal,
             ),
             ToolItem(
                 title = "应用管理",
                 subtitle = "卸载、禁用、冻结、导出安装包与签名检查",
                 category = "系统",
-                icon = Icons.Rounded.Inventory,
+                icon = "package",
                 onClick = onOpenAppManager,
             ),
             ToolItem(
                 title = "存储分析",
                 subtitle = "分类清理、空目录、大文件与应用缓存",
                 category = "系统",
-                icon = Icons.Rounded.Storage,
+                icon = "hard-drive",
                 onClick = onOpenStorage,
             ),
             ToolItem(
                 title = "应用备份",
                 subtitle = "APK 与应用数据，单个或批量备份恢复",
                 category = "系统",
-                icon = Icons.Rounded.Backup,
+                icon = "cloud-upload",
                 onClick = onOpenAppBackup,
             ),
             ToolItem(
                 title = "hosts 去广告",
                 subtitle = "在线规则订阅、备份还原与 systemless 模块",
                 category = "系统",
-                icon = Icons.Rounded.Block,
+                icon = "ban",
                 onClick = onOpenHosts,
             ),
             ToolItem(
                 title = "电池健康",
                 subtitle = "电量、温度、充电功率与循环次数",
                 category = "系统",
-                icon = Icons.Rounded.BatteryChargingFull,
+                icon = "battery-charging",
                 onClick = onOpenBattery,
             ),
             ToolItem(
                 title = "权限与 AppOps",
                 subtitle = "敏感权限体检、撤销授权与高风险 AppOps",
                 category = "系统",
-                icon = Icons.Rounded.Security,
+                icon = "shield",
                 onClick = onOpenPrivacy,
             ),
             ToolItem(
                 title = "自动化规则",
                 subtitle = "按电量、充电、开机或定时执行 root 命令",
                 category = "系统",
-                icon = Icons.Rounded.AutoMode,
+                icon = "sparkles",
                 onClick = onOpenAutomation,
             ),
             ToolItem(
                 title = "CPU 调度",
                 subtitle = "调速器、频率与四档预设",
                 category = "系统",
-                icon = Icons.Rounded.Tune,
+                icon = "sliders-horizontal",
                 onClick = onOpenCpuSchedule,
             ),
             ToolItem(
                 title = "Activity 和进程",
                 subtitle = "直接打开 Activity，管理运行中的进程",
                 category = "系统",
-                icon = Icons.Rounded.AppShortcut,
+                icon = "app-window",
                 onClick = onOpenActivityProcess,
             ),
             ToolItem(
                 title = "分区刷写",
                 subtitle = "把 img 写入块设备分区",
                 category = "系统",
-                icon = Icons.Rounded.Memory,
+                icon = "cpu",
                 onClick = onOpenFlash,
             ),
             ToolItem(
                 title = "文本选中选项",
                 subtitle = "删除或恢复菜单里各 App 加的选项",
                 category = "系统",
-                icon = Icons.Rounded.SelectAll,
+                icon = "square-check-big",
                 onClick = onOpenProcessTextManager,
             ),
             ToolItem(
                 title = "幽灵模式",
                 subtitle = "来电不可达，移动数据继续可用",
                 category = "系统",
-                icon = Icons.Rounded.VisibilityOff,
+                icon = "eye-off",
                 onClick = onOpenGhostMode,
             ),
             ToolItem(
                 title = "SIM 国家码",
                 subtitle = "双卡国家码临时改写、查看与还原",
                 category = "网络",
-                icon = Icons.Rounded.Public,
+                icon = "globe",
                 onClick = onOpenSimCountry,
             ),
             ToolItem(
                 title = "临时邮箱",
                 subtitle = "一次性邮箱，接收验证码",
                 category = "网络",
-                icon = Icons.Rounded.MailOutline,
+                icon = "mail",
                 onClick = onOpenTempMail,
             ),
             ToolItem(
                 title = "音乐",
                 subtitle = "网易云、QQ、酷我、JOOX 搜索播放与下载",
                 category = "娱乐",
-                icon = Icons.Rounded.LibraryMusic,
+                icon = "library",
                 onClick = onOpenMusic,
             ),
             ToolItem(
                 title = "播客",
                 subtitle = "RSS 订阅、Apple 发现、单集播放与下载",
                 category = "娱乐",
-                icon = Icons.Rounded.Podcasts,
+                icon = "mic-signal",
                 onClick = onOpenPodcast,
             ),
             ToolItem(
                 title = "电台",
                 subtitle = "国内在线电台，按标签与关键词收听",
                 category = "娱乐",
-                icon = Icons.Rounded.Radio,
+                icon = "radio",
                 onClick = onOpenRadio,
             ),
             ToolItem(
                 title = "影视资源",
                 subtitle = "在线影视、APP、TVBox 接口与字幕导航",
                 category = "娱乐",
-                icon = Icons.Rounded.LiveTv,
+                icon = "tv",
                 onClick = onOpenZhuiju,
             ),
             ToolItem(
                 title = "rss订阅",
                 subtitle = "RSS / Atom 订阅与文章阅读",
                 category = "娱乐",
-                icon = Icons.Rounded.RssFeed,
+                icon = "rss",
                 onClick = onOpenRss,
             ),
             ToolItem(
                 title = "小说",
                 subtitle = "书源搜索、书架与章节阅读",
                 category = "娱乐",
-                icon = Icons.Rounded.Book,
+                icon = "book",
                 onClick = onOpenNovel,
             ),
             ToolItem(
                 title = "GitHub 解析",
                 subtitle = "解析 release 资产与镜像地址",
                 category = "网络",
-                icon = Icons.Rounded.CloudDownload,
+                icon = "cloud-download",
                 onClick = onOpenGithub,
             ),
             ToolItem(
                 title = "GitHub 商店",
                 subtitle = "推荐、星榜、搜索项目与多版本下载",
                 category = "网络",
-                icon = Icons.Rounded.Storefront,
+                icon = "store",
                 onClick = onOpenGithubStore,
             ),
             ToolItem(
                 title = "资源索引",
                 subtitle = "书源、订阅、音源与 Token 导航",
                 category = "网络",
-                icon = Icons.Rounded.Link,
+                icon = "link",
                 onClick = onOpenResourceIndex,
             ),
             ToolItem(
                 title = "云盘解析",
                 subtitle = "夸克、UC、蓝奏云直链解析",
                 category = "网络",
-                icon = Icons.Rounded.FolderOpen,
+                icon = "folder-open",
                 onClick = onOpenCloudParse,
             ),
             ToolItem(
                 title = "视频解析",
                 subtitle = "抖音、快手、微博、B 站直链解析",
                 category = "网络",
-                icon = Icons.Rounded.Movie,
+                icon = "clapperboard",
                 onClick = onOpenVideoParse,
             ),
             ToolItem(
                 title = "Cloudflare 测速",
                 subtitle = "延迟、下行与上行的实测带宽",
                 category = "网络",
-                icon = Icons.Rounded.Speed,
+                icon = "gauge",
                 onClick = onOpenSpeed,
             ),
             ToolItem(
                 title = "网络诊断",
                 subtitle = "DNS 查询、局域网扫描与端口探测",
                 category = "网络",
-                icon = Icons.Rounded.SettingsEthernet,
+                icon = "ethernet-port",
                 onClick = onOpenNetworkDiag,
             ),
             ToolItem(
                 title = "应用商店",
                 subtitle = "搜应用宝直链，点了交给系统下载",
                 category = "网络",
-                icon = Icons.Rounded.Storefront,
+                icon = "store",
                 onClick = onOpenAppStore,
             ),
             ToolItem(
                 title = "小米主题",
                 subtitle = "搜索主题与字体，直链交给系统下载",
                 category = "美化",
-                icon = Icons.Rounded.Palette,
+                icon = "palette",
                 onClick = onOpenTheme,
             ),
             ToolItem(
                 title = "局域网会话",
                 subtitle = "同一 Wi-Fi 下聊天和传文件",
                 category = "网络",
-                icon = Icons.Rounded.WifiTethering,
+                icon = "wifi",
                 onClick = onOpenLan,
             ),
             ToolItem(
                 title = "剪贴板与文本",
                 subtitle = "剪贴板历史、JSON / Base64 / URL 处理",
                 category = "系统",
-                icon = Icons.Rounded.ContentPaste,
+                icon = "clipboard-paste",
                 onClick = onOpenClipText,
             ),
             ToolItem(
                 title = "分享保存",
                 subtitle = "分享菜单里一键存到指定目录",
                 category = "系统",
-                icon = Icons.Rounded.SaveAlt,
+                icon = "download",
                 onClick = onOpenShareSave,
             ),
             ToolItem(
                 title = "玻璃 Dock",
                 subtitle = "给壁纸加一条毛玻璃栏",
                 category = "美化",
-                icon = Icons.Rounded.Layers,
+                icon = "layers",
                 onClick = onOpenGlassDock,
             ),
             ToolItem(
                 title = "氢壁纸",
                 subtitle = "主图加底图，合成一张壁纸",
                 category = "美化",
-                icon = Icons.Rounded.Wallpaper,
+                icon = "image",
                 onClick = onOpenWallpaper,
             ),
             ToolItem(
                 title = "壁纸图库",
                 subtitle = "4K 高清壁纸，下载或直接设为壁纸",
                 category = "美化",
-                icon = Icons.Rounded.PhotoLibrary,
+                icon = "images",
                 onClick = onOpenWallpaperGallery,
             ),
             ToolItem(
                 title = "开机动画",
                 subtitle = "视频 / GIF / 图片序列生成 bootanimation.zip 与模块",
                 category = "美化",
-                icon = Icons.Rounded.Animation,
+                icon = "circle-play",
                 onClick = onOpenBootAnim,
             ),
             ToolItem(
                 title = "截图套壳",
                 subtitle = "模糊 / 纯色 / 渐变背景、手机边框与水印",
                 category = "美化",
-                icon = Icons.Rounded.AddPhotoAlternate,
+                icon = "image-plus",
                 onClick = onOpenScreenshotFrame,
             ),
             ToolItem(
                 title = "铃声工坊",
                 subtitle = "截取音频，设为来电 / 通知 / 闹钟铃声",
                 category = "美化",
-                icon = Icons.Rounded.Audiotrack,
+                icon = "audio-lines",
                 onClick = onOpenRingtone,
             ),
             ToolItem(
                 title = "显示微调",
                 subtitle = "DPI 密度、显示尺寸与动画缩放",
                 category = "美化",
-                icon = Icons.Rounded.Tune,
+                icon = "sliders-horizontal",
                 onClick = onOpenDisplayTweaks,
             ),
             ToolItem(
                 title = "状态栏美化",
                 subtitle = "秒数、网速、电量百分比与隐藏图标",
                 category = "美化",
-                icon = Icons.Rounded.AutoAwesome,
+                icon = "sparkles",
                 onClick = onOpenStatusBar,
             ),
             ToolItem(
                 title = "配色取色",
                 subtitle = "图片主色卡、点击取色与渐变壁纸",
                 category = "美化",
-                icon = Icons.Rounded.Palette,
+                icon = "palette",
                 onClick = onOpenPalette,
             ),
             ToolItem(
                 title = "密码管理",
                 subtitle = "图案解锁，AES 加密保存账号密码",
                 category = "其他",
-                icon = Icons.Rounded.Lock,
+                icon = "lock",
                 onClick = onOpenPassword,
             ),
             ToolItem(
                 title = "Markdown 笔记",
                 subtitle = "两列卡片笔记，markdown 编辑与预览",
                 category = "其他",
-                icon = Icons.Rounded.Description,
+                icon = "file-text",
                 onClick = onOpenNotes,
             ),
         )
@@ -856,11 +813,10 @@ fun ToolCard(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = tool.title,
-                        style = PrismType.Footnote,
+                        style = PrismType.Footnote.copy(textAlign = TextAlign.Center),
                         color = colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
                     )
                 }
             }

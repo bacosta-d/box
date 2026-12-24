@@ -340,7 +340,7 @@ private fun G2PathWriter.arcToScaled(
  * 把四角独立半径的 G2 连续曲率圆角矩形写入 [path]（本地坐标 0,0 - width,height）。
  * 半径按短边一半钳制；每个角按自身钳制后的半径独立生成对应象限的 G2 曲线。
  */
-private fun addPrismG2RoundRect(
+internal fun addPrismG2RoundRect(
     path: Path,
     width: Double,
     height: Double,

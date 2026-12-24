@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,11 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,10 +73,11 @@ fun BoxBackGlyph() {
 fun BoxRefreshButton(onClick: () -> Unit) {
     val colors = LocalPrismColors.current
     PrismBarButton(onClick = onClick) {
-        Icon(
-            Icons.Rounded.Refresh,
+        MochiLucideIcon(
+            name = "rotate-cw",
             contentDescription = "刷新",
             tint = colors.onSurface,
+            size = 22.dp,
             modifier = Modifier.size(22.dp),
         )
     }
@@ -156,13 +156,14 @@ fun BoxInlineAction(text: String, onClick: () -> Unit) {
 
 /** 行首图标槽：20dp、次要前景色、无彩色底块。 */
 @Composable
-fun BoxLeadingGlyph(icon: ImageVector) {
+fun BoxLeadingGlyph(icon: String) {
     val colors = LocalPrismColors.current
     Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = icon,
+        MochiLucideIcon(
+            name = icon,
             contentDescription = null,
             tint = colors.onSurfaceVariant,
+            size = 20.dp,
             modifier = Modifier.size(20.dp),
         )
     }

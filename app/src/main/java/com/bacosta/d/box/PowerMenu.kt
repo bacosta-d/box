@@ -1,21 +1,14 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismListGroup
@@ -26,37 +19,37 @@ import io.github.prism.ui.PrismSheetHeader
 enum class PowerAction(
     val label: String,
     val command: String,
-    val icon: ImageVector,
+    val icon: String,
 ) {
     Shutdown(
         label = "关机",
         command = "svc power shutdown",
-        icon = Icons.Rounded.PowerSettingsNew,
+        icon = "power",
     ),
     SoftReboot(
         label = "软重启",
         command = "setprop ctl.restart zygote",
-        icon = Icons.Rounded.RestartAlt,
+        icon = "rotate-ccw",
     ),
     Bootloader(
         label = "重启至 bootloader",
         command = "reboot bootloader",
-        icon = Icons.Rounded.Usb,
+        icon = "usb",
     ),
     Recovery(
         label = "重启至 recovery",
         command = "reboot recovery",
-        icon = Icons.Rounded.SettingsBackupRestore,
+        icon = "rotate-ccw-clock",
     ),
     Download(
         label = "重启至 download",
         command = "reboot download",
-        icon = Icons.Rounded.Download,
+        icon = "download",
     ),
     Edl(
         label = "重启至 EDL",
         command = "reboot edl",
-        icon = Icons.Rounded.Memory,
+        icon = "cpu",
     ),
 }
 
@@ -105,10 +98,11 @@ fun PowerActionSheet(
                     PrismListRow(
                         title = action.label,
                         leading = {
-                            Icon(
-                                action.icon,
+                            MochiLucideIcon(
+                                name = action.icon,
                                 contentDescription = null,
                                 tint = if (action == PowerAction.Shutdown) colors.destructive else colors.onSurfaceVariant,
+                                size = 22.dp,
                                 modifier = Modifier.size(20.dp),
                             )
                         },

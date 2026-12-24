@@ -1,5 +1,7 @@
 package com.bacosta.d.box.music
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,20 +36,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -179,14 +168,15 @@ fun MusicPlayerScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PrismBarButton(onClick = if (empty) onSearch else onCycleMode) {
-                Icon(
-                    imageVector = when (state.playMode) {
-                        PlayMode.LIST -> Icons.Rounded.Repeat
-                        PlayMode.SINGLE -> Icons.Rounded.RepeatOne
-                        PlayMode.SHUFFLE -> Icons.Rounded.Shuffle
+                MochiLucideIcon(
+                    name = when (state.playMode) {
+                        PlayMode.LIST -> "repeat"
+                        PlayMode.SINGLE -> "repeat-1"
+                        PlayMode.SHUFFLE -> "shuffle"
                     },
                     contentDescription = state.playMode.label,
                     tint = colors.onSurfaceVariant,
+                    size = 22.dp,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -194,19 +184,21 @@ fun MusicPlayerScreen(
                 if (state.buffering) {
                     PrismSpinner(diameter = 28.dp)
                 } else {
-                    Icon(
-                        if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    MochiLucideIcon(
+                        name = if (state.isPlaying) "pause" else "play",
                         contentDescription = if (state.isPlaying) "暂停" else "播放",
                         tint = colors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(34.dp),
                     )
                 }
             }
             PrismBarButton(onClick = if (empty) onSearch else onOpenQueue) {
-                Icon(
-                    Icons.Rounded.QueueMusic,
+                MochiLucideIcon(
+                    name = "list-music",
                     contentDescription = "播放列表",
                     tint = colors.onSurfaceVariant,
+                    size = 22.dp,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -317,18 +309,20 @@ private fun TrackPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PrismBarButton(onClick = onToggleFavorite) {
-                        Icon(
-                            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        MochiLucideIcon(
+                            name = if (favorite) "heart" else "heart",
                             contentDescription = if (favorite) "取消收藏" else "收藏",
                             tint = if (favorite) colors.primary else colors.onSurfaceVariant,
+                            size = 22.dp,
                             modifier = Modifier.size(20.dp),
                         )
                     }
                     PrismBarButton(onClick = onDownload) {
-                        Icon(
-                            Icons.Rounded.Download,
+                        MochiLucideIcon(
+                            name = "download",
                             contentDescription = "下载",
                             tint = colors.onSurfaceVariant,
+                            size = 22.dp,
                             modifier = Modifier.size(20.dp),
                         )
                     }

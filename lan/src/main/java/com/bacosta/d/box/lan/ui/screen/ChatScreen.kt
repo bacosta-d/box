@@ -1,5 +1,7 @@
 package com.bacosta.d.box.lan.ui.screen
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,11 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -343,10 +341,11 @@ private fun ChatInputBar(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PrismBarButton(onClick = onAttach) {
-                Icon(
-                    imageVector = Icons.Filled.AttachFile,
+                MochiLucideIcon(
+                    name = "paperclip",
                     contentDescription = "发送文件",
                     tint = colors.onSurfaceVariant,
+                    size = PrismMetrics.barGlyph,
                     modifier = Modifier.size(PrismMetrics.barGlyph),
                 )
             }
@@ -369,10 +368,11 @@ private fun ChatInputBar(
                 onClick = onSend,
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                    MochiLucideIcon(
+                        name = "send",
                         contentDescription = "发送",
                         tint = if (canSend) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
+                        size = 20.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -495,10 +495,11 @@ private fun FileBubbleContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            imageVector = fileIcon(message.mimeType),
+        MochiLucideIcon(
+            name = fileIcon(message.mimeType),
             contentDescription = null,
             tint = ink,
+            size = 24.dp,
             modifier = Modifier.size(24.dp),
         )
         Column(Modifier.weight(1f, fill = false)) {

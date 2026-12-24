@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -22,14 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DashboardCustomize
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
@@ -282,18 +278,20 @@ fun DashboardPage(
                     editing = next
                 },
             ) {
-                Icon(
-                    if (editing) Icons.Rounded.Check else Icons.Rounded.DashboardCustomize,
+                MochiLucideIcon(
+                    name = if (editing) "check" else "layout-dashboard",
                     contentDescription = if (editing) "完成" else "管理卡片",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             PrismBarButton(onClick = { powerSheet = true }) {
-                Icon(
-                    Icons.Rounded.PowerSettingsNew,
+                MochiLucideIcon(
+                    name = "power",
                     contentDescription = "高级重启",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -455,11 +453,12 @@ private fun chargePowerText(live: ChargePower.Reading?, d: DeviceSnapshot?): Str
 }
 
 @Composable
-private fun Glyph(icon: ImageVector, tint: Color) {
-    Icon(
-        imageVector = icon,
+private fun Glyph(icon: String, tint: Color) {
+    MochiLucideIcon(
+        name = icon,
         contentDescription = null,
         tint = tint,
+        size = 20.dp,
         modifier = Modifier.size(20.dp),
     )
 }
@@ -567,11 +566,10 @@ private fun StatusCell(
             Text(
                 text = value,
                 // 状态值不是重要字体，与状态名同级 caption1 12/16，仅用颜色区分。
-                style = PrismType.Caption1,
+                style = PrismType.Caption1.copy(textAlign = TextAlign.Center),
                 color = valueColor ?: colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(2.dp))
             Text(

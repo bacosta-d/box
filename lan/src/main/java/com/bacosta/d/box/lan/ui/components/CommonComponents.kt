@@ -1,5 +1,7 @@
 package com.bacosta.d.box.lan.ui.components
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,19 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AudioFile
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.DevicesOther
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.InsertDriveFile
-import androidx.compose.material.icons.outlined.Laptop
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Tablet
-import androidx.compose.material.icons.outlined.VideoFile
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -272,12 +261,12 @@ fun dockBottomPadding(): Dp =
 
 // ---------------------------------------------------------------- 图标与文案
 
-fun deviceIcon(type: DeviceType): ImageVector = when (type) {
-    DeviceType.PHONE -> Icons.Outlined.PhoneAndroid
-    DeviceType.TABLET -> Icons.Outlined.Tablet
-    DeviceType.DESKTOP -> Icons.Outlined.Computer
-    DeviceType.LAPTOP -> Icons.Outlined.Laptop
-    DeviceType.UNKNOWN -> Icons.Outlined.DevicesOther
+fun deviceIcon(type: DeviceType): String = when (type) {
+    DeviceType.PHONE -> "smartphone"
+    DeviceType.TABLET -> "tablet"
+    DeviceType.DESKTOP -> "monitor"
+    DeviceType.LAPTOP -> "laptop"
+    DeviceType.UNKNOWN -> "monitor-smartphone"
 }
 
 fun deviceTypeLabel(type: DeviceType): String = when (type) {
@@ -288,13 +277,13 @@ fun deviceTypeLabel(type: DeviceType): String = when (type) {
     DeviceType.UNKNOWN -> "未知设备"
 }
 
-fun fileIcon(mimeType: String?): ImageVector = when {
-    mimeType == null -> Icons.Outlined.InsertDriveFile
-    mimeType.startsWith("image/") -> Icons.Outlined.Image
-    mimeType.startsWith("video/") -> Icons.Outlined.VideoFile
-    mimeType.startsWith("audio/") -> Icons.Outlined.AudioFile
-    mimeType.startsWith("text/") -> Icons.Outlined.Description
-    else -> Icons.Outlined.InsertDriveFile
+fun fileIcon(mimeType: String?): String = when {
+    mimeType == null -> "file"
+    mimeType.startsWith("image/") -> "image"
+    mimeType.startsWith("video/") -> "clapperboard"
+    mimeType.startsWith("audio/") -> "audio-lines"
+    mimeType.startsWith("text/") -> "file-text"
+    else -> "file"
 }
 
 /**
@@ -304,10 +293,11 @@ fun fileIcon(mimeType: String?): ImageVector = when {
 @Composable
 fun DeviceGlyph(type: DeviceType, modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
-    Icon(
-        imageVector = deviceIcon(type),
+    MochiLucideIcon(
+        name = deviceIcon(type),
         contentDescription = null,
         tint = colors.onSurfaceVariant,
+        size = 24.dp,
         modifier = modifier.size(24.dp),
     )
 }

@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,26 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.AutoMode
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
@@ -64,7 +46,7 @@ enum class DashboardWidget(
     val id: String,
     val title: String,
     val summary: String,
-    val icon: ImageVector,
+    val icon: String,
     /** 是否显示移除角标；现在所有卡片都可移除。 */
     val removable: Boolean = true,
 ) {
@@ -72,67 +54,67 @@ enum class DashboardWidget(
         id = "status",
         title = "状态",
         summary = "机型、系统版本、处理器与刷新",
-        icon = Icons.Rounded.Devices,
+        icon = "monitor-smartphone",
     ),
     CPU(
         id = "cpu",
         title = "实时负载",
         summary = "各核心实时频率与频谱",
-        icon = Icons.AutoMirrored.Rounded.TrendingUp,
+        icon = "trending-up",
     ),
     PARSE(
         id = "parse",
         title = "万能解析",
         summary = "粘贴 GitHub、网盘或视频链接直接下载",
-        icon = Icons.Rounded.AutoAwesome,
+        icon = "sparkles",
     ),
     FAVORITES(
         id = "favorites",
         title = "工具收藏",
         summary = "常用工具一键直达",
-        icon = Icons.Rounded.Star,
+        icon = "star",
     ),
     BING(
         id = "bing",
         title = "每日必应",
         summary = "今天的必应壁纸，可看大图或设为桌面",
-        icon = Icons.Rounded.Image,
+        icon = "image",
     ),
     MUSIC(
         id = "music",
         title = "音乐",
         summary = "在面板页直接控制播放，点击进入音乐工具",
-        icon = Icons.Rounded.MusicNote,
+        icon = "eighth-note",
     ),
     RSS(
         id = "rss",
         title = "RSS 未读",
         summary = "未读数量与最新文章",
-        icon = Icons.Rounded.RssFeed,
+        icon = "rss",
     ),
     NOTES(
         id = "notes",
         title = "置顶笔记",
         summary = "最近更新或置顶的 Markdown 笔记",
-        icon = Icons.Rounded.Description,
+        icon = "file-text",
     ),
     CLIP(
         id = "clip",
         title = "剪贴板",
         summary = "最近复制的内容，点一下再次复制",
-        icon = Icons.Rounded.ContentPaste,
+        icon = "clipboard-paste",
     ),
     PRIVACY(
         id = "privacy",
         title = "隐私体检",
         summary = "敏感权限授权情况与高风险应用",
-        icon = Icons.Rounded.Security,
+        icon = "shield",
     ),
     AUTOMATION(
         id = "automation",
         title = "自动化",
         summary = "规则开关与最近一次触发结果",
-        icon = Icons.Rounded.AutoMode,
+        icon = "sparkles",
     );
 
     companion object {
@@ -213,18 +195,36 @@ fun EditableCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (canMoveUp) {
                     PrismBarButton(onClick = onMoveUp) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, "上移${widget.title}", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "chevron-up",
+                            contentDescription = "上移${widget.title}",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     Spacer(Modifier.width(4.dp))
                 }
                 if (canMoveDown) {
                     PrismBarButton(onClick = onMoveDown) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "下移${widget.title}", tint = colors.onSurface, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "chevron-down",
+                            contentDescription = "下移${widget.title}",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     Spacer(Modifier.width(4.dp))
                 }
                 PrismBarButton(onClick = onRemove) {
-                    Icon(Icons.Rounded.Close, "移除${widget.title}", tint = colors.error, modifier = Modifier.size(20.dp))
+                    MochiLucideIcon(
+                        name = "x",
+                        contentDescription = "移除${widget.title}",
+                        tint = colors.error,
+                        size = 22.dp,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
@@ -244,19 +244,21 @@ fun AddableCardRow(widget: DashboardWidget, onAdd: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PrismBarButton(onClick = onAdd) {
-                Icon(
-                    Icons.Rounded.Add,
+                MochiLucideIcon(
+                    name = "plus",
                     contentDescription = "添加${widget.title}",
                     tint = colors.primary,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    widget.icon,
+                MochiLucideIcon(
+                    name = widget.icon,
                     contentDescription = null,
                     tint = colors.onSurfaceVariant,
+                    size = 22.dp,
                     modifier = Modifier.size(20.dp),
                 )
             }

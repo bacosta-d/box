@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,14 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -238,18 +233,20 @@ private fun NotesListScreen(
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = onRefresh) {
-                Icon(
-                    Icons.Rounded.Refresh,
+                MochiLucideIcon(
+                    name = "rotate-cw",
                     contentDescription = "从目录刷新/导入",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             PrismBarButton(onClick = onNew) {
-                Icon(
-                    Icons.Rounded.Add,
+                MochiLucideIcon(
+                    name = "plus",
                     contentDescription = "新建笔记",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -372,10 +369,11 @@ private fun NoteCard(note: Note, onClick: () -> Unit, onLongClick: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             if (note.pinned) {
-                Icon(
-                    Icons.Rounded.PushPin,
+                MochiLucideIcon(
+                    name = "pin",
                     contentDescription = "已置顶",
                     tint = colors.primary,
+                    size = 22.dp,
                     modifier = Modifier.size(14.dp),
                 )
             }
@@ -457,10 +455,11 @@ private fun NoteEditorScreen(
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = onDelete) {
-                Icon(
-                    Icons.Rounded.Delete,
+                MochiLucideIcon(
+                    name = "trash",
                     contentDescription = "删除笔记",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -510,10 +509,11 @@ private fun NoteEditorScreen(
                         modifier = Modifier.weight(1f),
                     )
                     PrismBarButton(onClick = { insertImage() }) {
-                        Icon(
-                            Icons.Rounded.AddPhotoAlternate,
+                        MochiLucideIcon(
+                            name = "image-plus",
                             contentDescription = "插入图片",
                             tint = colors.onSurface,
+                            size = 22.dp,
                             modifier = Modifier.size(20.dp),
                         )
                     }

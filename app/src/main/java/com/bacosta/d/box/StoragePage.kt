@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import android.os.StatFs
 import androidx.compose.foundation.background
@@ -18,11 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -268,10 +266,11 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                                     color = colors.onSurfaceVariant,
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            MochiLucideIcon(
+                                name = "chevron-right",
                                 contentDescription = null,
                                 tint = colors.onSurfaceVariant,
+                                size = 22.dp,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -453,10 +452,11 @@ private fun StartPanel(onStart: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Storage,
+        MochiLucideIcon(
+            name = "hard-drive",
             contentDescription = null,
             tint = colors.primary,
+            size = 22.dp,
             modifier = Modifier.size(44.dp),
         )
         Spacer(Modifier.height(14.dp))

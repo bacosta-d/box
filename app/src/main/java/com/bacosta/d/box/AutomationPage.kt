@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,11 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoMode
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -366,10 +364,11 @@ private fun AutomationRuleSheet(
                         },
                         trailing = if (item == trigger) {
                             {
-                                Icon(
-                                    Icons.Rounded.Check,
+                                MochiLucideIcon(
+                                    name = "check",
                                     contentDescription = "已选择",
                                     tint = colors.primary,
+                                    size = 22.dp,
                                 )
                             }
                         } else null,
@@ -535,7 +534,7 @@ fun AutomationDashboardCard(
 
     RichDashboardCard(
         seed = RichCardSeeds.Automation,
-        icon = Icons.Rounded.AutoMode,
+        icon = "sparkles",
         title = "自动化",
         subtitle = when {
             !master -> if (rules.isEmpty()) "还没有规则" else "总开关未开启，${rules.size} 条规则"
@@ -547,7 +546,7 @@ fun AutomationDashboardCard(
         if (rules.isEmpty()) {
             RichHint(
                 text = "按电量、充电、开机或每日时间自动执行 root 命令。",
-                icon = Icons.Rounded.AutoMode,
+                icon = "sparkles",
             )
             return@RichDashboardCard
         }
@@ -563,7 +562,7 @@ fun AutomationDashboardCard(
         if (latest.isEmpty()) {
             RichHint(
                 text = if (master) "$enabled 条规则已启用，等待触发条件…" else "开启总开关后规则才会自动触发。",
-                icon = Icons.Rounded.AutoMode,
+                icon = "sparkles",
             )
             return@RichDashboardCard
         }
@@ -578,10 +577,11 @@ fun AutomationDashboardCard(
                         .background(Color.White.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoMode,
+                    MochiLucideIcon(
+                        name = "sparkles",
                         contentDescription = null,
                         tint = Color.White,
+                        size = 22.dp,
                         modifier = Modifier.size(16.dp),
                     )
                 }

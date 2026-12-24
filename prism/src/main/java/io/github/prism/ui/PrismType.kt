@@ -1,9 +1,11 @@
 package io.github.prism.ui
 
-import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
+import ui.feice.mochi.theme.MochiTextStyles
 
 /**
  * Apple's iOS Dynamic Type scale at its default size, one dp per point, plus the two
@@ -24,8 +26,11 @@ import androidx.compose.ui.unit.sp
  * 和 mochi 的 iOS 排版保持一致；中文在 13~17sp 的 SemiBold 不会糊成一团。
  */
 object PrismType {
-    val Display = style(34, 41, FontWeight.Bold)
-    val LargeTitle = style(34, 41, FontWeight.Bold)
+    private val CenterLineHeightStyle =
+        LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+    val Display = style(34, 41, FontWeight.Bold, motion = TextMotion.Animated)
+    val LargeTitle = style(34, 41, FontWeight.Bold, motion = TextMotion.Animated)
     val Title1 = style(28, 34, FontWeight.Bold)
     val PageTitle = style(17, 22, FontWeight.SemiBold)
     val Title2 = style(22, 28, FontWeight.SemiBold)
@@ -54,12 +59,12 @@ object PrismType {
     fun custom(size: Int, leading: Int, weight: FontWeight = FontWeight.Normal) =
         style(size, leading, weight)
 
-    /** Maps the scale onto Material's slots so stock components inherit it. */
-    fun typography(): Typography = Typography(
+    /** Maps the scale onto mochi's slots so mochi components inherit prism's type scale. */
+    fun typography(): MochiTextStyles = MochiTextStyles(
         displayLarge = Display,
         displayMedium = LargeTitle,
         displaySmall = Title1,
-        headlineLarge = PageTitle,
+        headlineLarge = Title1,
         headlineMedium = Title2,
         headlineSmall = Title3,
         titleLarge = Title2,
@@ -71,13 +76,24 @@ object PrismType {
         labelLarge = SubheadlineEmphasized,
         labelMedium = Caption1Emphasized,
         labelSmall = Caption2,
+        largeTitle = LargeTitle,
+        navTitle = PageTitle,
+        body = Body,
+        subhead = Subheadline,
+        footnote = Footnote,
     )
 
-    private fun style(size: Int, leading: Int, weight: FontWeight = FontWeight.Normal) =
-        TextStyle(
-            fontSize = size.sp,
-            lineHeight = leading.sp,
-            fontWeight = weight,
-            letterSpacing = 0.sp,
-        )
+    private fun style(
+        size: Int,
+        leading: Int,
+        weight: FontWeight = FontWeight.Normal,
+        motion: TextMotion = TextMotion.Static,
+    ) = TextStyle(
+        fontSize = size.sp,
+        lineHeight = leading.sp,
+        fontWeight = weight,
+        letterSpacing = 0.sp,
+        lineHeightStyle = CenterLineHeightStyle,
+        textMotion = motion,
+    )
 }

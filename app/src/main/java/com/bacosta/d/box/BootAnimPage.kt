@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,10 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -590,8 +589,7 @@ fun BootAnimPage(onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
                             Text(
                                 text = BootAnimMaker.desc(spec).replace("\r\n", "\n").trimEnd(),
-                                style = PrismType.Footnote,
-                                fontFamily = FontFamily.Monospace,
+                                style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
                                 color = colors.onSurfaceVariant,
                             )
                         }
@@ -878,10 +876,11 @@ fun BootAnimPage(onBack: () -> Unit) {
 
 @Composable
 private fun Mark(color: Color) {
-    Icon(
-        imageVector = Icons.Rounded.Check,
+    MochiLucideIcon(
+        name = "check",
         contentDescription = null,
         tint = color,
+        size = 22.dp,
         modifier = Modifier.size(18.dp),
     )
 }

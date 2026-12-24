@@ -1,8 +1,8 @@
 package com.bacosta.d.box
 
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
+import ui.feice.mochi.theme.LocalTextStyle
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color

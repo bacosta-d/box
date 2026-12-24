@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -14,10 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -220,10 +219,11 @@ fun ThemePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                                 showDivider = index != items.lastIndex,
                                 onClick = { openSheet(item) },
                                 trailing = {
-                                    Icon(
-                                        Icons.Rounded.Download,
+                                    MochiLucideIcon(
+                                        name = "download",
                                         contentDescription = null,
                                         tint = colors.primary,
+                                        size = 22.dp,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },

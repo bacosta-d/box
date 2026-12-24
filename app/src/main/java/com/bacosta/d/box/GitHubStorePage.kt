@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -28,11 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -413,10 +411,11 @@ private fun RepoIcon(url: String) {
                 modifier = Modifier.size(40.dp),
             )
         } else {
-            Icon(
-                Icons.Rounded.Code,
+            MochiLucideIcon(
+                name = "code",
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
+                size = 22.dp,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -561,11 +560,12 @@ private fun GitHubStoreDetailScreen(
                 )
             if (hasForeign) {
                 PrismBarButton(onClick = { showOriginal = !showOriginal }) {
-                    Icon(
-                        Icons.Rounded.Translate,
+                    MochiLucideIcon(
+                        name = "languages",
                         contentDescription = if (showOriginal) "看译文" else "看原文",
                         tint = if (showOriginal) LocalPrismColors.current.onSurface
                         else LocalPrismColors.current.primary,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }

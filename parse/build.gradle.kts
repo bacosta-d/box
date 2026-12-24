@@ -40,7 +40,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
     // 网络层与 YunX 保持一致：需要读 Set-Cookie、不跟随重定向、POST JSON body、HEAD 探测
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

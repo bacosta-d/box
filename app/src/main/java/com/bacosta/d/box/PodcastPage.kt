@@ -1,5 +1,11 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.basic.MochiTextField
+
+import ui.feice.mochi.basic.MochiSlider
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -26,24 +32,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -290,10 +279,11 @@ fun PodcastPage(onBack: () -> Unit) {
         actions = {
             if (showPlayer) {
                 PrismBarButton(onClick = { showPlayer = false }) {
-                    Icon(
-                        androidx.compose.material.icons.Icons.Rounded.ExpandMore,
+                    MochiLucideIcon(
+                        name = "chevron-down",
                         contentDescription = "收起播放器",
                         tint = topBarColors.onSurface,
+                        size = 22.dp,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -303,23 +293,47 @@ fun PodcastPage(onBack: () -> Unit) {
                     val p = previewDetail ?: return@PrismBarButton
                     confirmSubscribe(p, thenOpenDetail = true)
                 }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "订阅此节目", tint = colors.primary, modifier = Modifier.size(24.dp))
+                    MochiLucideIcon(
+                        name = "plus",
+                        contentDescription = "订阅此节目",
+                        tint = colors.primary,
+                        size = 22.dp,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             } else {
                 // 标题栏右侧常驻「+」：添加订阅（用户指定，无需在别处再放入口）
                 PrismBarButton(onClick = { showAddSheet = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "添加订阅", tint = colors.onSurface, modifier = Modifier.size(22.dp))
+                    MochiLucideIcon(
+                        name = "plus",
+                        contentDescription = "添加订阅",
+                        tint = colors.onSurface,
+                        size = 22.dp,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
                 if (detail == null && view != PodcastView.LIBRARY) {
                     PrismBarButton(onClick = { view = PodcastView.LIBRARY }) {
-                        Icon(Icons.Rounded.LibraryMusic, contentDescription = "我的播客", tint = colors.onSurface, modifier = Modifier.size(22.dp))
+                        MochiLucideIcon(
+                            name = "library",
+                            contentDescription = "我的播客",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
                 }
                 if (detail != null) {
                     PrismBarButton(onClick = {
                         scope.launch { refreshFeed(detail.origin, fresh = true) }
                     }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurface, modifier = Modifier.size(22.dp))
+                        MochiLucideIcon(
+                            name = "rotate-cw",
+                            contentDescription = "刷新",
+                            tint = colors.onSurface,
+                            size = 22.dp,
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
                 }
             }
@@ -596,10 +610,22 @@ private fun Library(
                                 trailing = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         PrismBarButton(onClick = { onRefresh(feed.origin) }) {
-                                            Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                            MochiLucideIcon(
+                                                name = "rotate-cw",
+                                                contentDescription = "刷新",
+                                                tint = colors.onSurfaceVariant,
+                                                size = 22.dp,
+                                                modifier = Modifier.size(18.dp),
+                                            )
                                         }
                                         PrismBarButton(onClick = { onDeleteFeed(feed) }) {
-                                            Icon(Icons.Rounded.Delete, contentDescription = "删除订阅", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                            MochiLucideIcon(
+                                                name = "trash",
+                                                contentDescription = "删除订阅",
+                                                tint = colors.onSurfaceVariant,
+                                                size = 22.dp,
+                                                modifier = Modifier.size(18.dp),
+                                            )
                                         }
                                     }
                                 },
@@ -649,10 +675,11 @@ private fun Library(
                             },
                             leading = {
                                 PrismBarButton(onClick = { onPlay(feed, ep) }) {
-                                    Icon(
-                                        if (ep.uid == currentUid && playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    MochiLucideIcon(
+                                        name = if (ep.uid == currentUid && playerState.isPlaying) "pause" else "play",
                                         contentDescription = "播放",
                                         tint = LocalPrismColors.current.primary,
+                                        size = 22.dp,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
@@ -660,10 +687,22 @@ private fun Library(
                             trailing = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     PrismBarButton(onClick = { onDeleteEpisode(feed, ep) }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "从播放列表移除", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        MochiLucideIcon(
+                                            name = "trash",
+                                            contentDescription = "从播放列表移除",
+                                            tint = colors.onSurfaceVariant,
+                                            size = 22.dp,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     }
                                     PrismBarButton(onClick = { onDownload(ep) }) {
-                                        Icon(Icons.Rounded.Download, contentDescription = "下载", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        MochiLucideIcon(
+                                            name = "download",
+                                            contentDescription = "下载",
+                                            tint = colors.onSurfaceVariant,
+                                            size = 22.dp,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     }
                                 }
                             },
@@ -763,17 +802,24 @@ private fun PreviewDetail(
                         }.ifBlank { "可播放" },
                         leading = {
                             PrismBarButton(onClick = { onPlay(ep) }) {
-                                Icon(
-                                    if (ep.uid == currentUid && playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                MochiLucideIcon(
+                                    name = if (ep.uid == currentUid && playerState.isPlaying) "pause" else "play",
                                     contentDescription = "播放",
                                     tint = colors.primary,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
                         },
                         trailing = {
                             PrismBarButton(onClick = { onDownload(ep) }) {
-                                Icon(Icons.Rounded.Download, contentDescription = "下载", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                MochiLucideIcon(
+                                    name = "download",
+                                    contentDescription = "下载",
+                                    tint = colors.onSurfaceVariant,
+                                    size = 22.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         },
                         showDivider = i < parsed.episodes.lastIndex,
@@ -830,10 +876,11 @@ private fun FeedDetail(
                         }.ifBlank { "可播放" },
                         leading = {
                             PrismBarButton(onClick = { onPlay(ep) }) {
-                                Icon(
-                                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                MochiLucideIcon(
+                                    name = if (isPlaying) "pause" else "play",
                                     contentDescription = if (isPlaying) "暂停" else "播放",
                                     tint = LocalPrismColors.current.primary,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -841,16 +888,23 @@ private fun FeedDetail(
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 PrismBarButton(onClick = { onTogglePlayed(ep) }) {
-                                    Icon(
-                                        Icons.Rounded.Check,
+                                    MochiLucideIcon(
+                                        name = "check",
                                         contentDescription = "标记已听",
                                         tint = if (ep.uid in feed.played) LocalPrismColors.current.primary
                                         else LocalPrismColors.current.onSurfaceVariant.copy(alpha = 0.4f),
+                                        size = 22.dp,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
                                 PrismBarButton(onClick = { onDownload(ep) }) {
-                                    Icon(Icons.Rounded.Download, contentDescription = "下载", tint = LocalPrismColors.current.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    MochiLucideIcon(
+                                        name = "download",
+                                        contentDescription = "下载",
+                                        tint = LocalPrismColors.current.onSurfaceVariant,
+                                        size = 22.dp,
+                                        modifier = Modifier.size(18.dp),
+                                    )
                                 }
                             }
                         },
@@ -1119,11 +1173,15 @@ private fun AddFeedSheet(
     PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
         PrismSheetHeader(title = "添加订阅源", subtitle = "粘贴 RSS 地址，或导入 OPML 备份")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            TextField(
+            MochiTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("RSS / Atom feed 地址") },
-                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                placeholder = "RSS / Atom feed 地址",
+                leading = { MochiLucideIcon(
+                    name = "link",
+                    size = 22.dp,
+                    contentDescription = null,
+                ) },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = {
@@ -1151,7 +1209,14 @@ private fun AddFeedSheet(
         if (showOpml) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text("剪贴板内容（OPML）：", style = PrismType.Footnote, color = LocalPrismColors.current.onSurfaceVariant)
-                TextField(value = opmlText, onValueChange = { opmlText = it }, modifier = Modifier.fillMaxWidth().height(120.dp))
+                MochiTextField(
+                    value = opmlText,
+                    onValueChange = { opmlText = it },
+                    singleLine = false,
+                    maxLines = 6,
+                    clearButton = false,
+                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                )
                 Spacer(Modifier.height(8.dp))
                 PrismButton(text = "导入", enabled = opmlText.isNotBlank(), onClick = { onImportOpml(opmlText) }, modifier = Modifier.fillMaxWidth())
             }
@@ -1195,27 +1260,46 @@ private fun MiniPlayer(
                 Text("${state.speed}x", style = PrismType.Caption1, color = colors.primary)
             }
             PrismBarButton(onClick = onClose) {
-                Icon(Icons.Rounded.Delete, contentDescription = "关闭播放", tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                MochiLucideIcon(
+                    name = "trash",
+                    contentDescription = "关闭播放",
+                    tint = colors.onSurfaceVariant,
+                    size = 22.dp,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
-        Slider(
+        MochiSlider(
             value = if (state.progress.isNaN()) 0f else state.progress,
             onValueChange = { onSeek((it * state.durationMs).toLong()) },
             modifier = Modifier.fillMaxWidth().height(20.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-            PrismBarButton(onClick = onSkipBack) { Icon(Icons.Rounded.FastRewind, contentDescription = "退 15 秒", tint = colors.onSurface, modifier = Modifier.size(22.dp)) }
+            PrismBarButton(onClick = onSkipBack) { MochiLucideIcon(
+                name = "rewind",
+                contentDescription = "退 15 秒",
+                tint = colors.onSurface,
+                size = 22.dp,
+                modifier = Modifier.size(22.dp),
+            ) }
             Spacer(Modifier.width(12.dp))
             PrismBarButton(onClick = onToggle) {
-                Icon(
-                    if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                MochiLucideIcon(
+                    name = if (state.isPlaying) "pause" else "play",
                     contentDescription = if (state.isPlaying) "暂停" else "播放",
                     tint = colors.primary,
+                    size = 22.dp,
                     modifier = Modifier.size(28.dp),
                 )
             }
             Spacer(Modifier.width(12.dp))
-            PrismBarButton(onClick = onSkipForward) { Icon(Icons.Rounded.FastForward, contentDescription = "进 30 秒", tint = colors.onSurface, modifier = Modifier.size(22.dp)) }
+            PrismBarButton(onClick = onSkipForward) { MochiLucideIcon(
+                name = "fast-forward",
+                contentDescription = "进 30 秒",
+                tint = colors.onSurface,
+                size = 22.dp,
+                modifier = Modifier.size(22.dp),
+            ) }
             Spacer(Modifier.width(12.dp))
             PrismBarButton(onClick = onNext) { Text("下一集", style = PrismType.Caption1, color = colors.onSurface) }
         }

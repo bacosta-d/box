@@ -1,5 +1,7 @@
 package com.bacosta.d.box.lan.ui.screen
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,10 +73,11 @@ fun LanHome(
         leadingOnClick = onExit,
         actions = {
             PrismBarButton(onClick = { discovery.refresh() }) {
-                Icon(
-                    imageVector = Icons.Outlined.Refresh,
+                MochiLucideIcon(
+                    name = "rotate-cw",
                     contentDescription = "刷新",
                     tint = colors.onSurface,
+                    size = PrismMetrics.barGlyph,
                     modifier = Modifier.size(PrismMetrics.barGlyph),
                 )
             }
@@ -125,13 +123,13 @@ private fun LanStatsRow(onlineCount: Int, activeCount: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StatItem(
-            icon = Icons.Outlined.Devices,
+            icon = "monitor-smartphone",
             value = onlineCount.toString(),
             label = "在线设备",
         )
         Spacer(Modifier.width(20.dp))
         StatItem(
-            icon = Icons.Outlined.SwapVert,
+            icon = "arrow-up-down",
             value = activeCount.toString(),
             label = "进行中",
         )
@@ -146,16 +144,17 @@ private fun LanStatsRow(onlineCount: Int, activeCount: Int) {
 
 @Composable
 private fun StatItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: String,
     value: String,
     label: String,
 ) {
     val colors = LocalPrismColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
+        MochiLucideIcon(
+            name = icon,
             contentDescription = null,
             tint = colors.onSurfaceVariant,
+            size = 16.dp,
             modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(6.dp))

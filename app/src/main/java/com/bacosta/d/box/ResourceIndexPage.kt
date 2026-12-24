@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -20,14 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,10 +136,11 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = onOpenNovel) {
-                Icon(
-                    Icons.Rounded.Book,
+                MochiLucideIcon(
+                    name = "book",
                     contentDescription = "打开小说",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -221,7 +217,7 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
                     PrismListRow(
                         title = "小说书源管理",
                         subtitle = "查看已导入书源、搜索与阅读",
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Book) },
+                        leading = { BoxLeadingGlyph("book") },
                         onClick = onOpenNovel,
                     )
                 }
@@ -494,21 +490,22 @@ private fun IndexGlyph(category: IndexCategory, size: androidx.compose.ui.unit.D
             .background(colors.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = indexIcon(category),
+        MochiLucideIcon(
+            name = indexIcon(category),
             contentDescription = null,
             tint = colors.primary,
+            size = 22.dp,
             modifier = Modifier.size(size * 0.56f),
         )
     }
 }
 
-private fun indexIcon(category: IndexCategory): ImageVector = when (category) {
-    IndexCategory.READ_SOURCES -> Icons.Rounded.Book
-    IndexCategory.GKD_SUBSCRIPTION -> Icons.Rounded.Tune
-    IndexCategory.LX_SOURCES -> Icons.Rounded.LibraryMusic
-    IndexCategory.ADBLOCK -> Icons.Rounded.Block
-    IndexCategory.FEED -> Icons.Rounded.RssFeed
+private fun indexIcon(category: IndexCategory): String = when (category) {
+    IndexCategory.READ_SOURCES -> "book"
+    IndexCategory.GKD_SUBSCRIPTION -> "sliders-horizontal"
+    IndexCategory.LX_SOURCES -> "library"
+    IndexCategory.ADBLOCK -> "ban"
+    IndexCategory.FEED -> "rss"
 }
 
 private fun copyLabel(entry: IndexEntry): String = when {

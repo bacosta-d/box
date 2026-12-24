@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,11 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,10 +47,11 @@ fun CrashDetailPage(entry: CrashLogs.Entry, onBack: () -> Unit) {
         actions = {
             val body = content
             PrismBarButton(onClick = { body?.let { copyText(context, it, "日志") } }) {
-                Icon(
-                    Icons.Rounded.ContentCopy,
+                MochiLucideIcon(
+                    name = "copy",
                     contentDescription = "复制",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -66,10 +65,11 @@ fun CrashDetailPage(entry: CrashLogs.Entry, onBack: () -> Unit) {
                     context.startActivity(Intent.createChooser(intent, "分享日志"))
                 }
             }) {
-                Icon(
-                    Icons.Rounded.Share,
+                MochiLucideIcon(
+                    name = "share-2",
                     contentDescription = "分享",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(20.dp),
                 )
             }

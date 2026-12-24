@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -251,11 +249,10 @@ fun ToolShortcutGrid(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = tool.title,
-                                style = PrismType.Caption1,
+                                style = PrismType.Caption1.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                                 color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         }
                     }

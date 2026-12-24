@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,12 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -145,10 +142,11 @@ fun CrashLogsPage(
                                 showDivider = index != shown.lastIndex,
                                 onClick = { onOpen(entry) },
                                 leading = {
-                                    Icon(
-                                        imageVector = iconFor(entry),
+                                    MochiLucideIcon(
+                                        name = iconFor(entry),
                                         contentDescription = null,
                                         tint = colors.onSurfaceVariant,
+                                        size = 22.dp,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 },
@@ -175,10 +173,10 @@ private fun entrySubtitle(entry: CrashLogs.Entry): String {
     return "$time · ${entry.rawName}"
 }
 
-private fun iconFor(entry: CrashLogs.Entry): ImageVector = when (entry.source) {
-    CrashLogs.Source.Tombstone -> Icons.Rounded.Memory
-    CrashLogs.Source.Logcat -> Icons.AutoMirrored.Rounded.Article
-    CrashLogs.Source.Dropbox -> Icons.Rounded.BugReport
+private fun iconFor(entry: CrashLogs.Entry): String = when (entry.source) {
+    CrashLogs.Source.Tombstone -> "cpu"
+    CrashLogs.Source.Logcat -> "newspaper"
+    CrashLogs.Source.Dropbox -> "bug"
 }
 
 private fun isSystemEntry(entry: CrashLogs.Entry): Boolean =

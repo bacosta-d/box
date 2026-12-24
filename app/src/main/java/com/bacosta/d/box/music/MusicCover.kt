@@ -1,5 +1,7 @@
 package com.bacosta.d.box.music
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -9,9 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -210,10 +209,11 @@ fun MusicCover(
                 modifier = if (fill) Modifier.fillMaxSize() else Modifier.size(size),
             )
         } else {
-            Icon(
-                Icons.Rounded.MusicNote,
+            MochiLucideIcon(
+                name = "eighth-note",
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
+                size = 22.dp,
                 modifier = Modifier.size(if (fill) 48.dp else size * 0.45f),
             )
         }

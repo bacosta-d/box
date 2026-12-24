@@ -28,12 +28,13 @@ kotlin {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     api(composeBom)
-    api("androidx.compose.material3:material3")
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.ui:ui")
-    // updateTransition / animateColor 等「同一状态协调多个属性」的 API 在
-    // androidx.compose.animation 里，material3 只带 core 部分。
     api("androidx.compose.animation:animation")
     api("androidx.activity:activity-compose:1.13.0")
     api("androidx.core:core-ktx:1.19.1")
+    // iOS 风格组件库（mochi-compose + mochi-ios）
+    api("io.github.feice11:mochi-compose:0.7.0")
+    api("io.github.feice11:mochi-ios:0.7.0")
+    api("io.github.feice11:mochi-icons:0.7.0")
 }

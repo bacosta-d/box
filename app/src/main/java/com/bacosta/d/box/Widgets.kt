@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -158,18 +158,16 @@ fun KeyValue(
     ) {
         Text(
             text = label,
-            style = PrismType.Caption1,
+            style = PrismType.Caption1.copy(textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified),
             color = colors.onSurfaceVariant,
-            textAlign = if (centered) TextAlign.Center else null,
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = value,
-            style = PrismType.FootnoteEmphasized,
+            style = PrismType.FootnoteEmphasized.copy(textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified),
             color = colors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = if (centered) TextAlign.Center else null,
         )
     }
 }

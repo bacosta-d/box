@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,10 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -435,7 +434,7 @@ fun PrivacyDashboardCard(
     val summary = remember(apps) { PermissionAudit.summarize(apps) }
     RichDashboardCard(
         seed = RichCardSeeds.Privacy,
-        icon = Icons.Rounded.Security,
+        icon = "shield",
         title = "隐私体检",
         subtitle = when {
             !loaded -> "扫描中…"
@@ -446,11 +445,11 @@ fun PrivacyDashboardCard(
         onClick = onOpenPrivacy,
     ) {
         if (!loaded) {
-            RichHint(text = "正在扫描已安装应用…", icon = Icons.Rounded.Security)
+            RichHint(text = "正在扫描已安装应用…", icon = "shield")
             return@RichDashboardCard
         }
         if (summary.topApps.isEmpty()) {
-            RichHint(text = "敏感权限均处于未授权状态。", icon = Icons.Rounded.Security)
+            RichHint(text = "敏感权限均处于未授权状态。", icon = "shield")
             return@RichDashboardCard
         }
         Spacer(Modifier.height(10.dp))
@@ -483,10 +482,11 @@ fun PrivacyDashboardCard(
                             .background(Color.White.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Security,
+                        MochiLucideIcon(
+                            name = "shield",
                             contentDescription = null,
                             tint = Color.White,
+                            size = 22.dp,
                             modifier = Modifier.size(17.dp),
                         )
                     }

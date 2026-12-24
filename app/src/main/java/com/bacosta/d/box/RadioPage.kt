@@ -1,5 +1,9 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.basic.MochiTextField
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,17 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -172,11 +166,20 @@ fun RadioPage(onBack: () -> Unit) {
     PrismScaffold(
         title = "电台",
         subtitle = "国内在线电台",
-        leading = { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回") },
+        leading = { MochiLucideIcon(
+            name = "arrow-left",
+            size = 22.dp,
+            contentDescription = "返回",
+        ) },
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { searchStamp++ }) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "刷新", tint = colors.onSurface)
+                MochiLucideIcon(
+                    name = "rotate-cw",
+                    contentDescription = "刷新",
+                    tint = colors.onSurface,
+                    size = 22.dp,
+                )
             }
         },
     ) { padding ->
@@ -196,10 +199,10 @@ fun RadioPage(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
 
             if (mode == 1) {
-                TextField(
+                MochiTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("搜索国内电台名称，回车搜索") },
+                    placeholder = "搜索国内电台名称，回车搜索",
                     singleLine = true,
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(
                         onSearch = {
@@ -309,18 +312,20 @@ fun RadioPage(onBack: () -> Unit) {
                             }
                         }
                         PrismBarButton(onClick = { RadioPlayer.togglePlayPause() }) {
-                            Icon(
-                                if (playerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            MochiLucideIcon(
+                                name = if (playerState.isPlaying) "pause" else "play",
                                 contentDescription = if (playerState.isPlaying) "暂停" else "播放",
                                 tint = colors.primary,
+                                size = 22.dp,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
                         PrismBarButton(onClick = { RadioPlayer.stop() }) {
-                            Icon(
-                                Icons.Rounded.Close,
+                            MochiLucideIcon(
+                                name = "x",
                                 contentDescription = "关闭播放",
                                 tint = colors.onSurfaceVariant,
+                                size = 22.dp,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -385,18 +390,20 @@ private fun StationList(
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PrismBarButton(onClick = { onFavorite(station) }) {
-                                Icon(
-                                    if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                MochiLucideIcon(
+                                    name = if (isFavorite) "heart" else "heart",
                                     contentDescription = if (isFavorite) "取消收藏" else "收藏",
                                     tint = if (isFavorite) colors.primary else colors.onSurfaceVariant,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
                             PrismBarButton(onClick = { onPlay(station) }) {
-                                Icon(
-                                    if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                MochiLucideIcon(
+                                    name = if (isCurrent && isPlaying) "pause" else "play",
                                     contentDescription = "播放",
                                     tint = if (isCurrent) colors.primary else colors.onSurface,
+                                    size = 22.dp,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }

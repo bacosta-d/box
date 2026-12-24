@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -22,12 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -160,10 +157,11 @@ fun TerminalPage(onBack: () -> Unit) {
                 lines.clear()
                 lines.add("# 已清屏")
             }) {
-                Icon(
-                    Icons.Rounded.DeleteSweep,
+                MochiLucideIcon(
+                    name = "trash",
                     contentDescription = "清屏",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -209,10 +207,11 @@ fun TerminalPage(onBack: () -> Unit) {
                     onPick = { input = history.getOrNull(it.toIntOrNull() ?: -1).orEmpty(); histOffset = 0 },
                 ) { onClick ->
                     PrismBarButton(onClick = onClick) {
-                        Icon(
-                            Icons.Rounded.History,
+                        MochiLucideIcon(
+                            name = "rotate-ccw-clock",
                             contentDescription = "命令历史",
                             tint = colors.onSurfaceVariant,
+                            size = 22.dp,
                             modifier = Modifier.size(21.dp),
                         )
                     }
@@ -266,10 +265,11 @@ fun TerminalPage(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.width(8.dp))
                 PrismBarButton(onClick = { submit() }) {
-                    Icon(
-                        Icons.Rounded.Send,
+                    MochiLucideIcon(
+                        name = "send",
                         contentDescription = "执行",
                         tint = colors.primary,
+                        size = 22.dp,
                         modifier = Modifier.size(22.dp),
                     )
                 }

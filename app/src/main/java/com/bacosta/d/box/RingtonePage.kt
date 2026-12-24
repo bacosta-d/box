@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Context
 import android.media.MediaPlayer
 import android.net.Uri
@@ -22,11 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -269,10 +267,11 @@ fun RingtonePage(onBack: () -> Unit) {
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { exportClip() }) {
-                Icon(
-                    Icons.Rounded.Download,
+                MochiLucideIcon(
+                    name = "download",
                     contentDescription = "导出音频",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -293,10 +292,11 @@ fun RingtonePage(onBack: () -> Unit) {
                     val file = sourceFile
                     if (file == null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Audiotrack,
+                            MochiLucideIcon(
+                                name = "audio-lines",
                                 contentDescription = null,
                                 tint = colors.onSurfaceVariant,
+                                size = 22.dp,
                                 modifier = Modifier.size(36.dp),
                             )
                             Spacer(Modifier.size(12.dp))

@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import com.bacosta.d.box.clip.ClipWatchService
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable

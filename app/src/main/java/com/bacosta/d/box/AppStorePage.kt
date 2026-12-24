@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -19,10 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -280,10 +279,11 @@ private fun AppRow(
                         color = colors.onSurfaceVariant,
                     )
                 } else {
-                    Icon(
-                        Icons.Rounded.Download,
+                    MochiLucideIcon(
+                        name = "download",
                         contentDescription = null,
                         tint = colors.primary,
+                        size = 22.dp,
                         modifier = Modifier.size(20.dp),
                     )
                 }

@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,12 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,10 +108,11 @@ fun GhostModePage(onBack: () -> Unit) {
                     onClick = { if (!busy) toggle() },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.VisibilityOff,
+                        MochiLucideIcon(
+                            name = "eye-off",
                             contentDescription = null,
                             tint = if (isOn) colors.primary else colors.onSurfaceVariant,
+                            size = 22.dp,
                             modifier = Modifier.size(32.dp),
                         )
                         Spacer(Modifier.width(14.dp))
@@ -176,10 +174,11 @@ fun GhostModePage(onBack: () -> Unit) {
                                 if (isOn) toast(context, "请先关闭幽灵模式再换预设") else onClick()
                             },
                             trailing = {
-                                Icon(
-                                    Icons.Rounded.KeyboardArrowDown,
+                                MochiLucideIcon(
+                                    name = "chevron-down",
                                     contentDescription = "选择预设",
                                     tint = colors.onSurfaceVariant,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             },

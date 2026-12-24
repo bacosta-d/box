@@ -1,5 +1,11 @@
 package com.bacosta.d.box.novel
 
+import ui.feice.mochi.basic.MochiSlider
+
+import ui.feice.mochi.basic.MochiProgressBar
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -33,24 +39,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.List
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -157,7 +147,7 @@ fun NovelReaderPage(
         val content: @Composable (Int, String) -> Unit = { offset, body ->
             Column {
                 if (loading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                    MochiProgressBar(progress = 0f, modifier = Modifier.fillMaxWidth().height(2.dp), color = LocalPrismColors.current.primary, trackColor = LocalPrismColors.current.primary.copy(alpha = 0.3f), height = 2.dp)
                     Spacer(Modifier.height(6.dp))
                 }
                 ReaderParagraphs(
@@ -251,7 +241,12 @@ fun NovelReaderPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PrismBarButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = ink)
+                        MochiLucideIcon(
+                            name = "arrow-left",
+                            contentDescription = "返回",
+                            tint = ink,
+                            size = 22.dp,
+                        )
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(book.book.name, style = PrismType.Headline, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -264,13 +259,31 @@ fun NovelReaderPage(
                         )
                     }
                     PrismBarButton(onClick = onReload) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新本章", tint = ink, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "rotate-cw",
+                            contentDescription = "刷新本章",
+                            tint = ink,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     PrismBarButton(onClick = onSwitchSource) {
-                        Icon(Icons.Rounded.SwapHoriz, contentDescription = "换源", tint = ink, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "arrow-left-right",
+                            contentDescription = "换源",
+                            tint = ink,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     PrismBarButton(onClick = onDownload) {
-                        Icon(Icons.Rounded.Download, contentDescription = "下载本章", tint = ink, modifier = Modifier.size(20.dp))
+                        MochiLucideIcon(
+                            name = "download",
+                            contentDescription = "下载本章",
+                            tint = ink,
+                            size = 22.dp,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
@@ -289,7 +302,7 @@ fun NovelReaderPage(
                     Text("上一章", style = PrismType.Footnote, color = if (index > 0) ink else muted,
                         modifier = Modifier.clickable(enabled = index > 0) { goPrev() })
                     if (book.chapters.size > 1) {
-                        Slider(
+                        MochiSlider(
                             value = sliderIndex,
                             onValueChange = { sliderIndex = it },
                             onValueChangeFinished = {
@@ -308,10 +321,10 @@ fun NovelReaderPage(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    ReaderAction(Icons.Rounded.List, "目录", ink) { onToc() }
-                    ReaderAction(Icons.Rounded.VolumeUp, if (audioActive) "朗读中" else "朗读", ink) { onSpeak() }
-                    ReaderAction(Icons.Rounded.Brightness6, "界面", ink) { settings = true }
-                    ReaderAction(Icons.Rounded.Settings, "朗读引擎", ink) { onEngine() }
+                    ReaderAction("list", "目录", ink) { onToc() }
+                    ReaderAction("volume-2", if (audioActive) "朗读中" else "朗读", ink) { onSpeak() }
+                    ReaderAction("sun-moon", "界面", ink) { settings = true }
+                    ReaderAction("settings", "朗读引擎", ink) { onEngine() }
                 }
             }
         }
@@ -320,10 +333,11 @@ fun NovelReaderPage(
             onClick = { onTheme(if (readerTheme == 1) 0 else 1) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = if (chrome) 156.dp else 24.dp),
         ) {
-            Icon(
-                if (readerTheme == 1) Icons.Rounded.Brightness6 else Icons.Rounded.DarkMode,
+            MochiLucideIcon(
+                name = if (readerTheme == 1) "sun-moon" else "moon",
                 contentDescription = "切换昼夜",
                 tint = ink,
+                size = 20.dp,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -374,9 +388,11 @@ private fun ReaderParagraphs(
             Text(
                 line,
                 color = if (active) accent else ink,
-                fontSize = fontSize.sp,
-                lineHeight = (fontSize * lineSpacing).sp,
-                style = TextStyle(textIndent = TextIndent(firstLine = fontSize.sp * 2)),
+                style = TextStyle(
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize * lineSpacing).sp,
+                    textIndent = TextIndent(firstLine = fontSize.sp * 2),
+                ),
             )
             if (line.isBlank()) Spacer(Modifier.height(4.dp))
         }
@@ -400,9 +416,9 @@ private fun ReaderSettings(
         PrismSheetHeader(title = "阅读设置", subtitle = "字号、行距、主题背景与翻页方式")
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("字号 ${fontSize.toInt()}", style = PrismType.Subheadline, color = colors.onSurface)
-            Slider(value = fontSize, onValueChange = onFont, valueRange = 12f..32f, steps = 20, modifier = Modifier.fillMaxWidth())
+            MochiSlider(value = fontSize, onValueChange = onFont, valueRange = 12f..32f, steps = 20, modifier = Modifier.fillMaxWidth())
             Text("行距 ${String.format(Locale.ROOT, "%.2f", lineSpacing)}", style = PrismType.Subheadline, color = colors.onSurface)
-            Slider(value = lineSpacing, onValueChange = onSpacing, valueRange = 1.1f..2.4f, steps = 13, modifier = Modifier.fillMaxWidth())
+            MochiSlider(value = lineSpacing, onValueChange = onSpacing, valueRange = 1.1f..2.4f, steps = 13, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
             Text("主题背景", style = PrismType.Subheadline, color = colors.onSurface)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -423,12 +439,12 @@ private fun ReaderSettings(
 }
 
 @Composable
-private fun ReaderAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+private fun ReaderAction(icon: String, label: String, tint: Color, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        MochiLucideIcon(name = icon, contentDescription = label, tint = tint, size = 22.dp, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
         Text(label, style = PrismType.Caption1, color = tint)
     }

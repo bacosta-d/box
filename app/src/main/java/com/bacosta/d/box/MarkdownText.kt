@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import io.github.prism.ui.PrismAnnotatedText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,7 +115,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                         2 -> PrismType.Title3
                         else -> PrismType.Headline
                     }
-                    Text(
+                    PrismAnnotatedText(
                         text = annotateInline(text, colors.primary),
                         style = headingStyle,
                         color = colors.onSurface,
@@ -142,7 +143,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                     val match = TASK_LINE.matchEntire(trimmed)!!
                     val checked = match.groupValues[1].equals("x", ignoreCase = true)
                     val body = match.groupValues[2]
-                    Text(
+                    PrismAnnotatedText(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = colors.primary)) {
                                 append(if (checked) "☑ " else "☐ ")
@@ -174,7 +175,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                             cells.forEachIndexed { r, cols ->
                                 val line = cols.joinToString("  |  ")
-                                Text(
+                                PrismAnnotatedText(
                                     text = annotateInline(line, colors.primary),
                                     style = if (r == 0) PrismType.FootnoteEmphasized
                                     else PrismType.Footnote,
@@ -192,7 +193,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
 
                 trimmed == "-" || trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
                     val body = trimmed.removePrefix("- ").removePrefix("* ").removePrefix("-")
-                    Text(
+                    PrismAnnotatedText(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = colors.primary)) { append("• ") }
                             append(annotateInline(body, colors.primary))
@@ -206,7 +207,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
 
                 ORDERED.matchEntire(trimmed) != null -> {
                     val body = trimmed.substringAfter(". ")
-                    Text(
+                    PrismAnnotatedText(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = colors.primary)) { append(trimmed.substringBefore(". ") + ". ") }
                             append(annotateInline(body, colors.primary))
@@ -220,7 +221,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
 
                 trimmed.startsWith("> ") || trimmed == ">" -> {
                     val body = trimmed.removePrefix("> ").removePrefix(">")
-                    Text(
+                    PrismAnnotatedText(
                         text = annotateInline(body, colors.primary),
                         style = PrismType.Subheadline.copy(fontStyle = FontStyle.Italic),
                         color = colors.onSurfaceVariant,
@@ -245,7 +246,7 @@ fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
                         sb.append(' ').append(next)
                         j++
                     }
-                    Text(
+                    PrismAnnotatedText(
                         text = annotateInline(sb.toString(), colors.primary),
                         style = PrismType.Subheadline,
                         color = colors.onSurface,

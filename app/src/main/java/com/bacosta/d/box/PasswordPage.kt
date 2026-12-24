@@ -1,5 +1,7 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -28,13 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -270,26 +266,25 @@ private fun PasswordLockScreen(
                     .background(colors.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
+                MochiLucideIcon(
+                    name = "lock",
                     contentDescription = null,
                     tint = colors.primary,
+                    size = 22.dp,
                     modifier = Modifier.size(30.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "验证系统锁屏",
-                style = PrismType.Title3,
+                style = PrismType.Title3.copy(textAlign = TextAlign.Center),
                 color = colors.onSurface,
-                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "验证通过后打开密码库；数据由 Android Keystore 密钥加密，只保存在本机。",
-                style = PrismType.Footnote,
+                style = PrismType.Footnote.copy(textAlign = TextAlign.Center),
                 color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(32.dp))
@@ -307,18 +302,16 @@ private fun PasswordLockScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = error.orEmpty(),
-                    style = PrismType.Footnote,
+                    style = PrismType.Footnote.copy(textAlign = TextAlign.Center),
                     color = colors.error,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )
             }
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "系统验证由 Android 提供，密码库内容不会上传。",
-                style = PrismType.Caption1,
+                style = PrismType.Caption1.copy(textAlign = TextAlign.Center),
                 color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(24.dp))
@@ -475,18 +468,20 @@ private fun PasswordVaultScreen(
         leadingOnClick = onBack,
         actions = {
             PrismBarButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
+                MochiLucideIcon(
+                    name = "ellipsis-vertical",
                     contentDescription = "更多",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
             PrismBarButton(onClick = onLock) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
+                MochiLucideIcon(
+                    name = "lock",
                     contentDescription = "锁定",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -494,10 +489,11 @@ private fun PasswordVaultScreen(
                 editorEntry = null
                 editorOpen = true
             }) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
+                MochiLucideIcon(
+                    name = "plus",
                     contentDescription = "添加密码",
                     tint = colors.onSurface,
+                    size = 22.dp,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -569,13 +565,14 @@ private fun PasswordVaultScreen(
                                         }
                                         append(formatDate(entry.createDate))
                                     },
-                                    leading = { BoxLeadingGlyph(Icons.Rounded.Lock) },
+                                    leading = { BoxLeadingGlyph("lock") },
                                     trailing = if (entry.isTop) {
                                         {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PushPin,
+                                            MochiLucideIcon(
+                                                name = "pin",
                                                 contentDescription = "已置顶",
                                                 tint = colors.primary,
+                                                size = 22.dp,
                                                 modifier = Modifier.size(16.dp),
                                             )
                                         }

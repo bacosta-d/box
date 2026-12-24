@@ -1,12 +1,16 @@
 package com.bacosta.d.box
 
+import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
+
+import ui.feice.mochi.icons.MochiLucideIcon
+
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,18 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,10 +83,10 @@ class ShareSaveActivity : ComponentActivity() {
     private var hasStorageAccess by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
         prefs = BoxPrefs(this)
         applyWindowBackground()
-        enableEdgeToEdge()
         payload = readPayload(intent)
         hasStorageAccess = ShareSaveEngine.hasStorageAccess(this)
         setContent {
@@ -109,6 +102,7 @@ class ShareSaveActivity : ComponentActivity() {
                 seed = prefs.customSeed.takeIf { it != 0 }?.let { Color(it) },
                 style = PrismColorStyle.entries[prefs.colorStyle.coerceIn(0, 3)],
             ) {
+                ProvideMochiOverscroll {
                 BackHandler { finish() }
                 ShareSaveScreen(
                         payload = payload,
@@ -124,6 +118,7 @@ class ShareSaveActivity : ComponentActivity() {
                             hasStorageAccess = ShareSaveEngine.hasStorageAccess(this)
                         },
                     )
+                }
             }
         }
     }
@@ -257,10 +252,11 @@ private fun ShareSaveScreen(
         title = "保存到…",
         subtitle = payload.subtitle,
         leading = {
-            Icon(
-                Icons.Rounded.Close,
+            MochiLucideIcon(
+                name = "x",
                 contentDescription = "关闭",
                 tint = colors.onSurface,
+                size = 22.dp,
                 modifier = Modifier.size(22.dp),
             )
         },
@@ -332,7 +328,7 @@ private fun ShareSaveScreen(
                     PrismListRow(
                         title = "box 统一输出路径",
                         subtitle = folder.displayPath,
-                        leading = { BoxLeadingGlyph(Icons.Rounded.Folder) },
+                        leading = { BoxLeadingGlyph("folder") },
                         trailing = { BoxTrailingValue("一键保存") },
                         onClick = { saveTo(folder) },
                     )
@@ -352,12 +348,13 @@ private fun ShareSaveScreen(
                         PrismListRow(
                             title = "交给下载中心",
                             subtitle = payload.downloadUrl ?: payload.detectedUrl,
-                            leading = { BoxLeadingGlyph(Icons.Rounded.Link) },
+                            leading = { BoxLeadingGlyph("link") },
                             trailing = {
-                                Icon(
-                                    Icons.Rounded.Download,
+                                MochiLucideIcon(
+                                    name = "download",
                                     contentDescription = null,
                                     tint = colors.onSurfaceVariant,
+                                    size = 22.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                             },
@@ -460,12 +457,13 @@ private fun SharePreview(payload: SharePayload) {
                     .background(colors.primary.copy(alpha = 0.12f), io.github.prism.ui.squircle(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (payload.items.size > 1) Icons.Rounded.Description
+                MochiLucideIcon(
+                    name = if (payload.items.size > 1) "file-text"
                     else payload.items.firstOrNull()?.let(::kindIcon)
-                        ?: if (payload.downloadUrl != null) Icons.Rounded.Link else Icons.Rounded.SaveAlt,
+                        ?: if (payload.downloadUrl != null) "link" else "download",
                     contentDescription = null,
                     tint = colors.primary,
+                    size = 22.dp,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -498,10 +496,11 @@ private fun SharePreview(payload: SharePayload) {
                         .padding(vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        kindIcon(item),
+                    MochiLucideIcon(
+                        name = kindIcon(item),
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
+                        size = 22.dp,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -546,13 +545,13 @@ private fun SharePreview(payload: SharePayload) {
     }
 }
 
-private fun kindIcon(item: ShareItem): ImageVector = when (item.kind) {
-    ShareKind.IMAGE -> Icons.Rounded.Image
-    ShareKind.VIDEO -> Icons.Rounded.Movie
-    ShareKind.AUDIO -> Icons.Rounded.Audiotrack
-    ShareKind.TEXT -> Icons.Rounded.Description
-    ShareKind.LINK -> Icons.Rounded.Link
-    ShareKind.FILE -> Icons.Rounded.Description
+private fun kindIcon(item: ShareItem): String = when (item.kind) {
+    ShareKind.IMAGE -> "image"
+    ShareKind.VIDEO -> "clapperboard"
+    ShareKind.AUDIO -> "audio-lines"
+    ShareKind.TEXT -> "file-text"
+    ShareKind.LINK -> "link"
+    ShareKind.FILE -> "file-text"
 }
 
 private fun saveReport(outcome: SaveOutcome): String {

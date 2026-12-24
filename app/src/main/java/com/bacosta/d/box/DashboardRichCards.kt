@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -55,7 +55,7 @@ internal object RichCardSeeds {
 @Composable
 internal fun RichDashboardCard(
     seed: Color,
-    icon: ImageVector,
+    icon: String,
     title: String,
     subtitle: String,
     onClick: (() -> Unit)? = null,
@@ -81,7 +81,7 @@ internal fun RichDashboardCard(
                 RichCardBackdrop(Modifier.matchParentSize())
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RichIconTile(icon = icon)
+                        RichIconTile(icon = "icon")
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -142,7 +142,7 @@ private fun RichCardBackdrop(modifier: Modifier = Modifier) {
 /** 卡片头部的玻璃图标块。 */
 @Composable
 internal fun RichIconTile(
-    icon: ImageVector,
+    icon: String,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
 ) {
@@ -160,10 +160,11 @@ internal fun RichIconTile(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
+        MochiLucideIcon(
+            name = icon,
             contentDescription = null,
             tint = Color.White,
+            size = size * 0.50f,
             modifier = Modifier.size(size * 0.50f),
         )
     }
@@ -253,7 +254,7 @@ internal fun RichPill(
 internal fun RichHint(
     text: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: String? = null,
 ) {
     Row(
         modifier
@@ -265,10 +266,11 @@ internal fun RichHint(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(
-                imageVector = icon,
+            MochiLucideIcon(
+                name = icon,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.82f),
+                size = 19.dp,
                 modifier = Modifier.size(19.dp),
             )
             Spacer(Modifier.width(8.dp))
