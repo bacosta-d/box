@@ -97,12 +97,12 @@ private data class FrameParams(
     val solidColor: Int = 0xFFF2F2F7.toInt(),
 )
 
-/** 内置默认壳（assets/screenshot_shell.png）的透明窗口区域，按 1701×2892 原图量出。 */
+/** 内置默认壳（assets/screenshot_shell.png）的透明屏幕窗口，按 1701×2892 原图量出。
+ *  截图铺满整个窗口（含挖孔后面），再由壳图 alpha 自动裁切边框/圆角/挖孔。 */
 private const val SHELL_INNER_LEFT = 288
-private const val SHELL_INNER_TOP = 324
+private const val SHELL_INNER_TOP = 217
 private const val SHELL_INNER_RIGHT = 1403
-private const val SHELL_INNER_BOTTOM = 2666
-private const val SHELL_INNER_RADIUS = 40
+private const val SHELL_INNER_BOTTOM = 2667
 
 private fun loadShellBitmap(context: Context): Bitmap? =
     runCatching {
@@ -481,12 +481,8 @@ private fun renderWithShell(
         SHELL_INNER_RIGHT * shell.width / 1701f,
         SHELL_INNER_BOTTOM * shell.height / 2892f,
     )
-    val innerRadius = SHELL_INNER_RADIUS * shell.width / 1701f
-    val innerPath = android.graphics.Path().apply {
-        addRoundRect(innerRect, innerRadius, innerRadius, android.graphics.Path.Direction.CW)
-    }
-    canvas.save()
-    canvas.clipPath(innerPath)
+    // 截图按 cover 铺满整个透明窗口，不做手工圆角裁切；
+    // 壳图盖在最上层，其 alpha 自动裁切边框、圆角、挖孔，避免圆角不匹配。
     val scale = max(innerRect.width() / source.width, innerRect.height() / source.height)
     val dw = source.width * scale
     val dh = source.height * scale
@@ -498,7 +494,6 @@ private fun renderWithShell(
         RectF(dx, dy, dx + dw, dy + dh),
         Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG),
     )
-    canvas.restore()
 
     // 最后让壳图压在最上层：用壳的 alpha 裁切截图，边框、圆角、挖孔都由壳本身决定，
     // 截图自然填满整个透明窗口（包括灵动岛/挖孔后面）。
