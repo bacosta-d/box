@@ -81,6 +81,9 @@ import kotlinx.coroutines.launch
  * 24 dp of side padding (16/24 with an icon), the icon 18 and 8 off the text. Pressed
  * it grows to 1.08 like mochi's buttons; disabled takes `onSurface` at 12% fill and 38%
  * ink.
+ *
+ * 启用态直接铺 `primary` 纯色 + `onPrimary` 文字（和选中 Chip 一致），不再把 primary 染进
+ * 半透明玻璃里——染色玻璃会被背景洗淡，浅色主题下文字对比度不够。
  */
 @Composable
 fun PrismButton(
@@ -91,14 +94,16 @@ fun PrismButton(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalPrismColors.current
+    val base = if (enabled) {
+        modifier.height(PrismMetrics.button).clip(CircleShape).background(colors.primary)
+    } else {
+        modifier
+            .height(PrismMetrics.button)
+            .prismGlassCapsule(alpha = 0.55f)
+    }
     PrismPressSurface(
         shape = CircleShape,
-        modifier = modifier
-            .height(PrismMetrics.button)
-            .prismGlassCapsule(
-                tint = if (enabled) colors.primary else null,
-                alpha = if (enabled) 1f else 0.55f,
-            ),
+        modifier = base,
         enabled = enabled,
         delay = false,
         pressScale = 1.08f,
@@ -119,7 +124,7 @@ fun PrismButton(
             Text(
                 text = text,
                 style = PrismType.BodyEmphasized,
-                color = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.38f),
+                color = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
                 maxLines = 1,
             )
         }
