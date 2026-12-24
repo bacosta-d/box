@@ -465,89 +465,24 @@ private fun renderFrame(
     return out
 }
 
-/** 用内置壳图（带透明手机窗口的 PNG）：截图按 cover 填进壳的窗口，外壳保持原样。 */
+/** 内置壳图（透明手机窗口的 PNG）：只输出外壳+嵌入的截图，不加背景/投影/水印。 */
 private fun renderWithShell(
     source: Bitmap,
     params: FrameParams,
     watermarkText: String,
     shell: Bitmap,
 ): Bitmap {
-    val k = (min(shell.width, shell.height) / 1080f).coerceAtLeast(0.3f)
-    val margin = (min(shell.width, shell.height) * params.paddingPct / 100f).roundToInt()
-    val outW = shell.width + margin * 2
-    val outH = shell.height + margin * 2
-    val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    val out = Bitmap.createBitmap(shell.width, shell.height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
+    canvas.drawBitmap(shell, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
 
-    // 背景（和手工边框同一套：模糊 / 纯色 / 渐变）
-    when (params.bg) {
-        FrameBg.Blur -> {
-            val bw = (outW / 4).coerceIn(1, 1600)
-            val bh = (outH.toFloat() * bw / outW).roundToInt().coerceIn(1, 4000)
-            val small = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            drawCover(Canvas(small), source, bw, bh)
-            val radius = (params.blur * k / 4f).roundToInt().coerceAtLeast(1)
-            val blurred = boxBlurBitmap(small, radius)
-            canvas.drawBitmap(
-                blurred,
-                null,
-                RectF(0f, 0f, outW.toFloat(), outH.toFloat()),
-                Paint(Paint.FILTER_BITMAP_FLAG),
-            )
-            canvas.drawColor(android.graphics.Color.argb(26, 0, 0, 0))
-        }
-        FrameBg.Solid -> canvas.drawColor(params.solidColor)
-        FrameBg.Gradient -> {
-            val (c1, c2) = accentPair(source)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, outW.toFloat(), outH.toFloat(), c1, c2, Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), paint)
-        }
-    }
-
-    val offsetX = margin.toFloat()
-    val offsetY = margin.toFloat()
-
-    // 壳图投影
-    if (params.shadowPct > 0) {
-        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(
-                (params.shadowPct / 100f * 255f).roundToInt().coerceIn(0, 255), 0, 0, 0,
-            )
-            maskFilter = android.graphics.BlurMaskFilter(
-                (26f * k).coerceIn(1f, 80f),
-                android.graphics.BlurMaskFilter.Blur.NORMAL,
-            )
-        }
-        val lift = 12f * k
-        val spread = 4f * k
-        canvas.drawRoundRect(
-            RectF(
-                offsetX - spread,
-                offsetY - spread + lift,
-                offsetX + shell.width + spread,
-                offsetY + shell.height + spread + lift,
-            ),
-            36f * k,
-            36f * k,
-            shadowPaint,
-        )
-    }
-
-    // 先画壳图（透明窗口处会露出背景）
-    canvas.drawBitmap(shell, offsetX, offsetY, Paint(Paint.FILTER_BITMAP_FLAG))
-
-    // 再把截图按 cover 画进窗口，裁圆角
     val innerRect = RectF(
-        offsetX + SHELL_INNER_LEFT * shell.width / 1701f,
-        offsetY + SHELL_INNER_TOP * shell.height / 2892f,
-        offsetX + SHELL_INNER_RIGHT * shell.width / 1701f,
-        offsetY + SHELL_INNER_BOTTOM * shell.height / 2892f,
+        SHELL_INNER_LEFT * shell.width / 1701f,
+        SHELL_INNER_TOP * shell.height / 2892f,
+        SHELL_INNER_RIGHT * shell.width / 1701f,
+        SHELL_INNER_BOTTOM * shell.height / 2892f,
     )
-    val innerRadius = (SHELL_INNER_RADIUS * shell.width / 1701f) * (params.radius / 28f)
+    val innerRadius = SHELL_INNER_RADIUS * shell.width / 1701f
     val innerPath = android.graphics.Path().apply {
         addRoundRect(innerRect, innerRadius, innerRadius, android.graphics.Path.Direction.CW)
     }
@@ -565,36 +500,6 @@ private fun renderWithShell(
         Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG),
     )
     canvas.restore()
-
-    // 水印（右下角）
-    if (params.watermark && watermarkText.isNotBlank()) {
-        val textSize = 24f * k
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.textSize = textSize
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            color = android.graphics.Color.WHITE
-        }
-        val text = watermarkText.trim()
-        val textWidth = min(textPaint.measureText(text), innerRect.width() - 24f * k)
-        val pillH = textSize * 1.8f
-        val padH = 12f * k
-        val pillW = textWidth + padH * 2
-        val right = innerRect.right - 16f * k
-        val bottom = innerRect.bottom - 16f * k
-        val pill = RectF(right - pillW, bottom - pillH, right, bottom)
-        if (pill.left >= innerRect.left && pill.top >= innerRect.top) {
-            val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.argb(118, 0, 0, 0)
-            }
-            canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, pillPaint)
-            val fm = textPaint.fontMetrics
-            val baseline = pill.centerY() - (fm.ascent + fm.descent) / 2f
-            canvas.save()
-            canvas.clipRect(pill.left + padH, pill.top, pill.right - padH, pill.bottom)
-            canvas.drawText(text, pill.left + padH, baseline, textPaint)
-            canvas.restore()
-        }
-    }
     return out
 }
 
