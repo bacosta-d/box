@@ -14,6 +14,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,12 +45,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.core.BoxFiles
@@ -54,8 +60,11 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
+import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
+import io.github.prism.ui.PrismSearchField
+import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -78,9 +87,10 @@ private data class MangaEntry(
     val lastPage: Int = 0,
 )
 
-private sealed interface MangaPageRef {
+internal sealed interface MangaPageRef {
     data class ZipPage(val name: String) : MangaPageRef
     data class UriPage(val uri: Uri) : MangaPageRef
+    data class RemotePage(val url: String, val referer: String = "") : MangaPageRef
 }
 
 private class MangaStore(context: Context) {
@@ -191,31 +201,50 @@ private object MangaPages {
         val key = when (ref) {
             is MangaPageRef.ZipPage -> "${zip?.name}#${ref.name}"
             is MangaPageRef.UriPage -> ref.uri.toString()
+            is MangaPageRef.RemotePage -> "remote:$maxWidth:${ref.url}"
         }
         cache.get(key)?.let { return it }
-        val open: () -> java.io.InputStream? = when (ref) {
-            is MangaPageRef.ZipPage -> {
-                { zip?.getEntry(ref.name)?.let { e -> runCatching { zip.getInputStream(e) }.getOrNull() } }
-            }
-            is MangaPageRef.UriPage -> {
-                { runCatching { context.contentResolver.openInputStream(ref.uri) }.getOrNull() }
-            }
-        }
         val bitmap = runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            val w = bounds.outWidth
-            if (w <= 0) return@runCatching null
-            var sample = 1
-            while (w / sample > maxWidth) sample *= 2
-            val opts = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.RGB_565
+            if (ref is MangaPageRef.RemotePage) {
+                decodeRemote(MangaHttp.bytes(ref.url, ref.referer), maxWidth)
+            } else {
+                val open: () -> java.io.InputStream? = when (ref) {
+                    is MangaPageRef.ZipPage -> {
+                        { zip?.getEntry(ref.name)?.let { e -> runCatching { zip.getInputStream(e) }.getOrNull() } }
+                    }
+                    is MangaPageRef.UriPage -> {
+                        { runCatching { context.contentResolver.openInputStream(ref.uri) }.getOrNull() }
+                    }
+                }
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                val w = bounds.outWidth
+                if (w <= 0) return@runCatching null
+                var sample = 1
+                while (w / sample > maxWidth) sample *= 2
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                open()?.use { BitmapFactory.decodeStream(it, null, opts) }
             }
-            open()?.use { BitmapFactory.decodeStream(it, null, opts) }
         }.getOrNull()
         if (bitmap != null) cache.put(key, bitmap)
         return bitmap
+    }
+
+    private fun decodeRemote(bytes: ByteArray, maxWidth: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val w = bounds.outWidth
+        if (w <= 0) return null
+        var sample = 1
+        while (w / sample > maxWidth) sample *= 2
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 }
 
@@ -228,6 +257,27 @@ fun MangaPage(onBack: () -> Unit) {
     var library by remember { mutableStateOf(store.list()) }
     var opened by remember { mutableStateOf<MangaEntry?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var mode by remember { mutableIntStateOf(0) }
+    var sourceIndex by remember { mutableIntStateOf(0) }
+    val source = RemoteMangaSource.entries[sourceIndex.coerceIn(0, RemoteMangaSource.entries.lastIndex)]
+    var query by remember { mutableStateOf("") }
+    var submittedQuery by remember { mutableStateOf("") }
+    var remoteList by remember { mutableStateOf<List<RemoteComic>>(emptyList()) }
+    var remotePage by remember { mutableIntStateOf(1) }
+    var remoteHasMore by remember { mutableStateOf(false) }
+    var remoteLoading by remember { mutableStateOf(false) }
+    var remoteError by remember { mutableStateOf<String?>(null) }
+    var remoteDetail by remember { mutableStateOf<RemoteComicDetail?>(null) }
+    var detailLoading by remember { mutableStateOf(false) }
+    var remoteReading by remember { mutableStateOf<Pair<RemoteComicDetail, RemoteChapter>?>(null) }
+    var remoteRequestId by remember { mutableIntStateOf(0) }
+    var detailRequestId by remember { mutableIntStateOf(0) }
+
+    fun closeRemoteDetail() {
+        detailRequestId++
+        remoteDetail = null
+        detailLoading = false
+    }
 
     /** 把选中的 CBZ/ZIP 复制到应用私有目录，后续翻页可以随机读 zip 条目，不受 URI 授权失效影响。 */
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -302,6 +352,85 @@ fun MangaPage(onBack: () -> Unit) {
         }
     }
 
+    fun runRemoteSearch(nextPage: Int, append: Boolean) {
+        if (remoteLoading) return
+        val keyword = query.trim()
+        val pickedSource = source
+        val requestId = ++remoteRequestId
+        if (nextPage == 1) {
+            submittedQuery = keyword
+            remoteList = emptyList()
+            remoteHasMore = false
+            closeRemoteDetail()
+        }
+        remoteLoading = true
+        remoteError = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (keyword.isBlank()) MangaRemote.browse(pickedSource, nextPage)
+                    else MangaRemote.search(pickedSource, keyword, nextPage)
+                }
+            }
+            if (requestId != remoteRequestId) return@launch
+            result.onSuccess { pageResult ->
+                remoteList = if (append) remoteList + pageResult.comics else pageResult.comics
+                remotePage = nextPage
+                remoteHasMore = pageResult.hasMore
+                if (remoteList.isEmpty()) remoteError = if (keyword.isBlank()) "暂无内容" else "没有找到「$keyword」相关漫画"
+            }.onFailure { error ->
+                if (append) {
+                    toast(context, "加载更多失败：${error.message ?: "未知错误"}")
+                } else {
+                    remoteList = emptyList()
+                    remoteError = error.message ?: "加载失败"
+                }
+            }
+            remoteLoading = false
+        }
+    }
+
+    fun openRemoteDetail(comic: RemoteComic) {
+        if (detailLoading) return
+        val requestId = ++detailRequestId
+        detailLoading = true
+        remoteDetail = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { MangaRemote.detail(comic) } }
+            if (requestId != detailRequestId) return@launch
+            result.onSuccess {
+                remoteDetail = it
+                detailLoading = false
+            }.onFailure {
+                detailLoading = false
+                toast(context, "详情加载失败：${it.message ?: "未知错误"}")
+            }
+        }
+    }
+
+    // 切到网络漫画或切换源时默认加载推荐列表
+    LaunchedEffect(mode, sourceIndex) {
+        if (mode != 1) return@LaunchedEffect
+        val requestId = ++remoteRequestId
+        query = ""
+        submittedQuery = ""
+        remoteList = emptyList()
+        remotePage = 1
+        remoteHasMore = false
+        remoteError = null
+        closeRemoteDetail()
+        remoteLoading = true
+        val result = withContext(Dispatchers.IO) { runCatching { MangaRemote.browse(source, 1) } }
+        if (requestId != remoteRequestId) return@LaunchedEffect
+        result.onSuccess { pageResult ->
+            remoteList = pageResult.comics
+            remotePage = 1
+            remoteHasMore = pageResult.hasMore
+            if (pageResult.comics.isEmpty()) remoteError = "暂无内容"
+        }.onFailure { remoteError = it.message ?: "加载失败" }
+        remoteLoading = false
+    }
+
     if (opened != null) {
         MangaReader(
             entry = opened!!,
@@ -317,12 +446,38 @@ fun MangaPage(onBack: () -> Unit) {
         return
     }
 
+    remoteReading?.let { (detail, chapter) ->
+        RemoteMangaReader(
+            detail = detail,
+            chapter = chapter,
+            onBack = { remoteReading = null },
+        )
+        return
+    }
+
+    val detailOpen = mode == 1 && (detailLoading || remoteDetail != null)
+
     PrismScaffold(
-        title = "漫画",
-        subtitle = "本地 CBZ / ZIP 与图片文件夹阅读器",
+        title = if (detailOpen) remoteDetail?.title ?: "漫画详情" else "漫画",
+        subtitle = if (detailOpen) source.label else "本地 CBZ / ZIP · 图片文件夹 · 网络漫画源",
         leading = { BoxBackGlyph() },
-        leadingOnClick = onBack,
+        leadingOnClick = {
+            if (detailOpen) closeRemoteDetail() else onBack()
+        },
     ) { padding ->
+        if (detailOpen) {
+            RemoteMangaDetailView(
+                detail = remoteDetail,
+                loading = detailLoading,
+                padding = padding,
+                onBack = { closeRemoteDetail() },
+                onOpenChapter = { chapter ->
+                    val current = remoteDetail
+                    if (current != null) remoteReading = current to chapter
+                },
+            )
+            return@PrismScaffold
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -331,92 +486,310 @@ fun MangaPage(onBack: () -> Unit) {
             ),
         ) {
             item {
-                PrismCard(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    padding = PaddingValues(14.dp),
-                ) {
-                    Text(
-                        text = "本地漫画库",
-                        style = PrismType.Headline,
-                        color = colors.onSurface,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "CBZ / ZIP 会复制到应用私有目录，翻页无需再次授权；文件夹保留读取权限。阅读进度自动保存。",
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrismButton(
-                            text = if (busy) "处理中…" else "打开 CBZ/ZIP",
-                            onClick = { zipPicker.launch(arrayOf("*/*")) },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f),
+                PrismSegmentedControl(
+                    options = listOf("本地漫画", "网络漫画"),
+                    selected = mode,
+                    onSelect = { mode = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            if (mode == 0) {
+                item {
+                    PrismCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        padding = PaddingValues(14.dp),
+                    ) {
+                        Text(
+                            text = "本地漫画库",
+                            style = PrismType.Headline,
+                            color = colors.onSurface,
                         )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrismButton(
-                            text = if (busy) "处理中…" else "打开图片文件夹",
-                            onClick = { folderPicker.launch(null) },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f),
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "CBZ / ZIP 会复制到应用私有目录，翻页无需再次授权；文件夹保留读取权限。阅读进度自动保存。",
+                            style = PrismType.Footnote,
+                            color = colors.onSurfaceVariant,
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PrismButton(
+                                text = if (busy) "处理中…" else "打开 CBZ/ZIP",
+                                onClick = { zipPicker.launch(arrayOf("*/*")) },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PrismButton(
+                                text = if (busy) "处理中…" else "打开图片文件夹",
+                                onClick = { folderPicker.launch(null) },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
-            }
-            if (library.isEmpty()) {
-                item {
-                    BoxEmptyState(
-                        title = "漫画库是空的",
-                        message = "选择一个漫画压缩包或装图片的文件夹开始阅读",
-                    )
+                if (library.isEmpty()) {
+                    item {
+                        BoxEmptyState(
+                            title = "漫画库是空的",
+                            message = "选择一个漫画压缩包或装图片的文件夹开始阅读，也可以切到「网络漫画」搜索在线漫画",
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            text = "最近阅读",
+                            style = PrismType.SectionTitle,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp),
+                        )
+                    }
+                    items(library, key = { it.id }) { entry ->
+                        val progress = if (entry.pageCount > 0) {
+                            "${entry.lastPage + 1}/${entry.pageCount} 页 · ${entry.kind.uppercase()}"
+                        } else entry.kind.uppercase()
+                        PrismListRow(
+                            title = entry.name,
+                            subtitle = progress,
+                            leading = {
+                                MochiLucideIcon(
+                                    name = "book-open",
+                                    contentDescription = null,
+                                    tint = colors.primary,
+                                    size = 22.dp,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            trailing = {
+                                PrismBarButton(onClick = {
+                                    library = library.filterNot { it.id == entry.id }
+                                    store.save(library)
+                                    if (entry.kind == "zip" && entry.path.isNotBlank()) {
+                                        runCatching { File(entry.path).delete() }
+                                    }
+                                }) {
+                                    MochiLucideIcon(
+                                        name = "trash",
+                                        contentDescription = "删除记录",
+                                        tint = colors.onSurfaceVariant,
+                                        size = 18.dp,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                            showDivider = true,
+                            onClick = { opened = entry },
+                        )
+                    }
                 }
             } else {
                 item {
-                    Text(
-                        text = "最近阅读",
-                        style = PrismType.SectionTitle,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp),
-                    )
-                }
-                items(library, key = { it.id }) { entry ->
-                    val progress = if (entry.pageCount > 0) {
-                        "${entry.lastPage + 1}/${entry.pageCount} 页 · ${entry.kind.uppercase()}"
-                    } else entry.kind.uppercase()
-                    PrismListRow(
-                        title = entry.name,
-                        subtitle = progress,
-                        leading = {
-                            MochiLucideIcon(
-                                name = "book-open",
-                                contentDescription = null,
-                                tint = colors.primary,
-                                size = 22.dp,
-                                modifier = Modifier.size(24.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RemoteMangaSource.entries.forEachIndexed { index, item ->
+                            PrismChip(
+                                text = item.label,
+                                selected = index == sourceIndex,
+                                onClick = { if (sourceIndex != index) sourceIndex = index },
                             )
-                        },
-                        trailing = {
-                            PrismBarButton(onClick = {
-                                library = library.filterNot { it.id == entry.id }
-                                store.save(library)
-                                if (entry.kind == "zip" && entry.path.isNotBlank()) {
-                                    runCatching { File(entry.path).delete() }
-                                }
-                            }) {
-                                MochiLucideIcon(
-                                    name = "trash",
-                                    contentDescription = "删除记录",
-                                    tint = colors.onSurfaceVariant,
-                                    size = 18.dp,
-                                    modifier = Modifier.size(18.dp),
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "来源：GitHub venera 漫画源配置",
+                            style = PrismType.Caption2,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PrismSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = "搜索${source.label}，如 恋爱",
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = ImeAction.Search,
+                                autoCorrectEnabled = false,
+                            ),
+                            keyboardActions = KeyboardActions(onSearch = { runRemoteSearch(1, false) }),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        PrismButton(
+                            text = if (remoteLoading && remotePage == 1) "…" else "搜索",
+                            onClick = { runRemoteSearch(1, false) },
+                            enabled = !remoteLoading,
+                            modifier = Modifier.width(76.dp),
+                        )
+                    }
+                }
+                when {
+                    remoteLoading && remoteList.isEmpty() -> {
+                        item { BoxLoadingHint("正在加载${source.label}…") }
+                    }
+                    remoteError != null && remoteList.isEmpty() -> {
+                        item {
+                            BoxEmptyState(
+                                title = "加载失败",
+                                message = remoteError ?: "未知错误",
+                                action = {
+                                    PrismButton(
+                                        text = "重试",
+                                        onClick = { runRemoteSearch(1, false) },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    remoteList.isEmpty() && !remoteLoading -> {
+                        item {
+                            BoxEmptyState(
+                                title = "搜索网络漫画",
+                                message = "输入关键词搜索${source.label}，或清空关键词浏览推荐",
+                            )
+                        }
+                    }
+                }
+                if (remoteList.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = if (submittedQuery.isBlank()) "${source.label} · 推荐" else "搜索结果 · ${submittedQuery}",
+                            style = PrismType.SectionTitle,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp),
+                        )
+                    }
+                    items(remoteList, key = { "${it.source.name}:${it.id}" }) { comic ->
+                        RemoteComicCard(
+                            comic = comic,
+                            onClick = { openRemoteDetail(comic) },
+                        )
+                    }
+                    if (remoteHasMore) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PrismButton(
+                                    text = if (remoteLoading) "加载中…" else "加载更多",
+                                    onClick = { runRemoteSearch(remotePage + 1, true) },
+                                    enabled = !remoteLoading,
                                 )
                             }
-                        },
-                        showDivider = true,
-                        onClick = { opened = entry },
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+}.getOrNull()
+
+private fun remoteReferer(source: RemoteMangaSource): String = when (source) {
+    RemoteMangaSource.KUAIKAN -> "https://www.kuaikanmanhua.com/"
+    RemoteMangaSource.DONGMAN -> "https://www.dongmanmanhua.cn/"
+}
+
+@Composable
+private fun RemoteCover(
+    cover: String,
+    source: RemoteMangaSource,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val colors = LocalPrismColors.current
+    val ref = remember(cover, source) { MangaPageRef.RemotePage(cover, remoteReferer(source)) }
+    val bitmap by produceState<Bitmap?>(null, cover, source) {
+        value = withContext(Dispatchers.IO) {
+            if (cover.isBlank()) null else MangaPages.load(context, ref, null, 180)
+        }
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.onSurface.copy(alpha = 0.08f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            MochiLucideIcon(
+                name = "book-open",
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                size = 18.dp,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RemoteComicCard(
+    comic: RemoteComic,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    PrismCard(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        padding = PaddingValues(10.dp),
+        onClick = onClick,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RemoteCover(
+                cover = comic.cover,
+                source = comic.source,
+                modifier = Modifier
+                    .width(48.dp)
+                    .height(64.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = comic.title,
+                    style = PrismType.Headline,
+                    color = colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val sub = listOf(comic.author, comic.subtitle)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .joinToString(" · ")
+                if (sub.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = sub,
+                        style = PrismType.Footnote,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -424,10 +797,234 @@ fun MangaPage(onBack: () -> Unit) {
     }
 }
 
-private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-}.getOrNull()
+@Composable
+private fun RemoteMangaDetailView(
+    detail: RemoteComicDetail?,
+    loading: Boolean,
+    padding: PaddingValues,
+    onBack: () -> Unit,
+    onOpenChapter: (RemoteChapter) -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    val context = LocalContext.current
+    BackHandler { onBack() }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            top = padding.calculateTopPadding() + 6.dp,
+            bottom = 40.dp,
+        ),
+    ) {
+        when {
+            loading -> item { BoxLoadingHint("正在读取漫画详情…") }
+            detail == null -> item {
+                BoxEmptyState(
+                    title = "详情加载失败",
+                    message = "请返回列表后重试",
+                )
+            }
+            else -> {
+                item {
+                    PrismCard(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        padding = PaddingValues(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            RemoteCover(
+                                cover = detail.cover,
+                                source = detail.source,
+                                modifier = Modifier
+                                    .width(86.dp)
+                                    .height(116.dp),
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = detail.title,
+                                    style = PrismType.Title3,
+                                    color = colors.onSurface,
+                                )
+                                if (detail.author.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "作者：${detail.author}",
+                                        style = PrismType.Footnote,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "${detail.source.label} · ${detail.chapters.size} 章",
+                                    style = PrismType.Caption1,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (detail.description.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = detail.description.trim(),
+                                style = PrismType.Footnote,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        val firstReadable = detail.chapters.firstOrNull { !it.locked }
+                        if (firstReadable != null) {
+                            Spacer(Modifier.height(12.dp))
+                            PrismButton(
+                                text = "开始阅读",
+                                onClick = { onOpenChapter(firstReadable) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        text = "章节 · ${detail.chapters.size}",
+                        style = PrismType.SectionTitle,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp),
+                    )
+                }
+                items(detail.chapters, key = { it.id }) { chapter ->
+                    PrismListRow(
+                        title = chapter.title,
+                        subtitle = if (chapter.locked) "需登录或付费" else null,
+                        leading = {
+                            MochiLucideIcon(
+                                name = "book-open",
+                                contentDescription = null,
+                                tint = if (chapter.locked) colors.onSurfaceVariant else colors.primary,
+                                size = 20.dp,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        showDivider = true,
+                        onClick = {
+                            if (chapter.locked) {
+                                toast(context, "该章节需要登录或付费")
+                            } else {
+                                onOpenChapter(chapter)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteMangaReader(
+    detail: RemoteComicDetail,
+    chapter: RemoteChapter,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    BackHandler { onBack() }
+    var pages by remember(chapter.id) { mutableStateOf<List<MangaPageRef.RemotePage>>(emptyList()) }
+    var loading by remember(chapter.id) { mutableStateOf(true) }
+    var error by remember(chapter.id) { mutableStateOf<String?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(chapter.id, retry) {
+        loading = true
+        error = null
+        val result = withContext(Dispatchers.IO) {
+            runCatching { MangaRemote.chapterPages(detail, chapter) }
+        }
+        result.onSuccess {
+            pages = it
+            loading = false
+        }.onFailure {
+            error = it.message ?: "加载失败"
+            loading = false
+        }
+    }
+    val config = LocalConfiguration.current
+    val density = LocalDensity.current
+    val maxWidth = remember(config.screenWidthDp, density) {
+        (config.screenWidthDp * density.density).toInt().coerceAtLeast(720)
+    }
+    PrismScaffold(
+        title = detail.title,
+        subtitle = "${chapter.title} · ${detail.source.label}",
+        leading = { BoxBackGlyph() },
+        leadingOnClick = onBack,
+    ) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(Color.Black),
+        ) {
+            when {
+                loading -> BoxLoadingHint(
+                    "正在读取章节…",
+                    modifier = Modifier.align(Alignment.Center),
+                )
+                error != null -> Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "章节加载失败",
+                        style = PrismType.Headline,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = error ?: "未知错误",
+                        style = PrismType.Footnote,
+                        color = Color.White.copy(alpha = 0.7f),
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    PrismButton(
+                        text = "重试",
+                        onClick = { retry++ },
+                    )
+                }
+                pages.isEmpty() -> Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "没有读到图片",
+                        style = PrismType.Headline,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "该章节可能是空内容或格式不受支持",
+                        style = PrismType.Footnote,
+                        color = Color.White.copy(alpha = 0.7f),
+                    )
+                }
+                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(pages.size, key = { it }) { index ->
+                        MangaPageView(
+                            ref = pages[index],
+                            context = context,
+                            zipFile = null,
+                            maxWidth = maxWidth,
+                        )
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun MangaReader(
