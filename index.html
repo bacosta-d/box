@@ -112,7 +112,7 @@
       <img class="hero-app-icon au-reveal" src="icon-home.png" alt="box 应用图标">
       <div class="hero-badge au-reveal">
         <span style="width:8px;height:8px;border-radius:50%;background:var(--au-green);display:inline-block;"></span>
-        <span>v1.9.23 · 正式发布</span>
+        <span>v1.9.25 · 正式发布</span>
       </div>
       <h1 class="au-hero-title au-reveal au-reveal-delay-1">box</h1>
       <p class="au-hero-subtitle au-reveal au-reveal-delay-2">面向 root 用户的 Android 自用工具箱。系统、网络、美化、娱乐与 ROOT 工具集于一身，prism 视觉与种子配色。</p>
@@ -127,7 +127,7 @@
     <div class="au-container">
       <div class="section-header au-reveal">
         <h2 class="au-section-title">为 root 玩家而生</h2>
-        <p class="au-section-desc">从状态面板到 37 个实用工具，把常用的系统操作收进一个应用。</p>
+        <p class="au-section-desc">从状态面板到 46 个实用工具，把常用的系统操作收进一个应用。</p>
       </div>
       <div class="feature-grid">
         <div class="au-card feature-card au-reveal au-reveal-delay-1">
@@ -138,7 +138,7 @@
         <div class="au-card feature-card au-reveal au-reveal-delay-2">
           <div class="feature-icon">&#129520;</div>
           <h3>ROOT 工具箱</h3>
-          <p>CPU 调度、分区刷写、应用管理、hosts 去广告、应用备份（APK 与应用数据，单个/批量备份恢复）、终端 shell、幽灵模式——写入前回读校验，支持恢复出厂。</p>
+          <p>CPU 调度、分区刷写、应用管理、hosts 去广告、应用备份（APK 与应用数据，单个/批量备份恢复与删除）、终端 shell、幽灵模式——写入前回读校验，支持恢复出厂。</p>
         </div>
         <div class="au-card feature-card au-reveal au-reveal-delay-3">
           <div class="feature-icon">&#127912;</div>
@@ -190,7 +190,7 @@
   <section class="section">
     <div class="au-container">
       <div class="section-header au-reveal">
-        <h2 class="au-section-title">37 个工具，一个入口</h2>
+        <h2 class="au-section-title">46 个工具，一个入口</h2>
         <p class="au-section-desc">长按任意图标即可收藏到面板。</p>
       </div>
       <div class="tool-cloud au-reveal au-reveal-delay-1">
@@ -201,11 +201,15 @@
         <span class="tool-pill"><span class="tool-dot" style="background:#2ED08A"></span>存储分析</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#A78BFA"></span>应用备份</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#10B981"></span>hosts 去广告</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#34D399"></span>电池健康</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#FB7185"></span>权限与 AppOps</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#F59E0B"></span>自动化规则</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#FFB020"></span>CPU 调度</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#F97316"></span>Activity 和进程</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#14B8A6"></span>分区刷写</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#64748B"></span>文本选中选项</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#8B5CF6"></span>幽灵模式</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#0EA5E9"></span>SIM 国家码</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#0EA5E9"></span>临时邮箱</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#A855F7"></span>音乐</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#38BDF8"></span>播客</span>
@@ -229,6 +233,11 @@
         <span class="tool-pill"><span class="tool-dot" style="background:#38BDF8"></span>氢壁纸</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#FB7185"></span>壁纸图库</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#F59E0B"></span>开机动画</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#F472B6"></span>截图套壳</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#FB923C"></span>铃声工坊</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#38BDF8"></span>显示微调</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#A855F7"></span>状态栏美化</span>
+        <span class="tool-pill"><span class="tool-dot" style="background:#F43F5E"></span>配色取色</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#FF5C6C"></span>密码管理</span>
         <span class="tool-pill"><span class="tool-dot" style="background:#64748B"></span>Markdown 笔记</span>
       </div>
@@ -263,16 +272,45 @@
     <div class="au-container">
       <div class="au-card download-card au-reveal">
         <h3>下载 box</h3>
-        <p>最新版本 v1.9.23 · 需要 Android 8.0+（API 26+），部分工具需要 ROOT。</p>
+        <p>最新版本 v1.9.25 · 需要 Android 8.0+（API 26+），部分工具需要 ROOT。</p>
         <div class="hero-actions">
           <a href="https://github.com/bacosta-d/box/releases/latest" class="au-btn au-btn-lg">前往 GitHub Releases</a>
-          <a href="https://github.com/bacosta-d/box/releases/download/1.9.23-release/box-1.9.23-release.apk" class="au-btn au-btn-lg au-btn-secondary">直接下载 APK</a>
+          <a href="https://github.com/bacosta-d/box/releases/download/1.9.25-release/box-1.9.25-release.apk" class="au-btn au-btn-lg au-btn-secondary">直接下载 APK</a>
         </div>
         <div class="download-meta">
           <span>&#128241; Android 8.0+</span>
           <span>&#128295; 包名 <code class="code">com.bacosta.d.box</code></span>
-          <span>&#128230; 约 4.6 MB</span>
+          <span>&#128230; 约 5.4 MB</span>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="changelog">
+    <div class="au-container">
+      <div class="section-header au-reveal">
+        <h2 class="au-section-title">更新日志</h2>
+        <p class="au-section-desc">新工具与新调整。<a href="https://github.com/bacosta-d/box/releases" style="color:var(--au-text-secondary)">查看全部 Release</a></p>
+      </div>
+      <div class="au-card au-reveal au-reveal-delay-1" style="text-align:left;max-width:860px;margin:0 auto;">
+        <h3>v1.9.25 · 1.9.25</h3>
+        <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
+        <p class="au-section-desc" style="text-align:left;"><strong>新工具</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 16px;padding-left:20px;">
+          <li>截图套壳：默认内置手机壳图，可选模糊 / 纯色 / 渐变背景，按壳图 alpha 裁切截图并加圆角、水印</li>
+          <li>铃声工坊：截取音频片段，设为来电 / 通知 / 闹钟铃声</li>
+          <li>显示微调：DPI 密度、显示尺寸与系统动画缩放</li>
+          <li>状态栏美化：时钟秒数、网速、电量百分比与隐藏图标，支持透明度与模糊参数调节，可备份与还原设置</li>
+          <li>配色取色：主色卡提取、mochi 颜色选择器点击取色与渐变壁纸导出</li>
+          <li>电池健康、权限与 AppOps、自动化规则、SIM 国家码、Markdown 笔记汇总到工具箱</li>
+        </ul>
+        <p class="au-section-desc" style="text-align:left;"><strong>新调整</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0;padding-left:20px;">
+          <li>修复应用备份 0 B：备份/恢复脚本改为写入 root 临时脚本执行，避免 shell 变量丢失导致空归档</li>
+          <li>备份文件支持单个与批量删除</li>
+          <li>prism 组件整体切换到 mochi-compose 0.7.0 iOS 风格，工具页转场改用 IosPush 导航</li>
+          <li>应用备份、hosts 去广告、CPU 调度、玻璃 Dock、资源索引等页面修复与细节优化</li>
+        </ul>
       </div>
     </div>
   </section>
@@ -282,6 +320,7 @@
       <div class="footer-links">
         <a href="#features">特性</a>
         <a href="#screenshots">界面</a>
+        <a href="#changelog">更新日志</a>
         <a href="https://github.com/bacosta-d/box">GitHub</a>
         <a href="https://github.com/bacosta-d/box/releases">Releases</a>
       </div>
