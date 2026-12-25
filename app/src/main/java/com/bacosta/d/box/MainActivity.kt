@@ -215,6 +215,12 @@ sealed interface Route {
     data object DisplayTweaks : Route
     data object StatusBar : Route
     data object Palette : Route
+    data object LiveTv : Route
+    data object HotBoard : Route
+    data object WhiteNoise : Route
+    data object Manga : Route
+    data object Bangumi : Route
+    data object Meme : Route
 }
 
 @Composable
@@ -475,6 +481,12 @@ fun BoxApp() {
                                 onOpenDisplayTweaks = { route = Route.DisplayTweaks },
                                 onOpenStatusBar = { route = Route.StatusBar },
                                 onOpenPalette = { route = Route.Palette },
+                                onOpenLiveTv = { route = Route.LiveTv },
+                                onOpenHotBoard = { route = Route.HotBoard },
+                                onOpenWhiteNoise = { route = Route.WhiteNoise },
+                                onOpenManga = { route = Route.Manga },
+                                onOpenBangumi = { route = Route.Bangumi },
+                                onOpenMeme = { route = Route.Meme },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -794,6 +806,30 @@ fun BoxApp() {
                 Route.Palette -> {
                     BackHandler { route = Route.Tabs }
                     PalettePage(onBack = { route = Route.Tabs })
+                }
+                Route.LiveTv -> {
+                    BackHandler { route = Route.Tabs }
+                    LiveTvPage(onBack = { route = Route.Tabs })
+                }
+                Route.HotBoard -> {
+                    BackHandler { route = Route.Tabs }
+                    HotBoardPage(onBack = { route = Route.Tabs })
+                }
+                Route.WhiteNoise -> {
+                    BackHandler { route = Route.Tabs }
+                    WhiteNoisePage(onBack = { route = Route.Tabs })
+                }
+                Route.Manga -> {
+                    BackHandler { route = Route.Tabs }
+                    MangaPage(onBack = { route = Route.Tabs })
+                }
+                Route.Bangumi -> {
+                    BackHandler { route = Route.Tabs }
+                    BangumiPage(onBack = { route = Route.Tabs })
+                }
+                Route.Meme -> {
+                    BackHandler { route = Route.Tabs }
+                    MemePage(onBack = { route = Route.Tabs })
                 }
             }
             }
