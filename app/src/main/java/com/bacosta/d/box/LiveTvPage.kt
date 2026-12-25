@@ -44,7 +44,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.bacosta.d.box.core.BoxHttp
 import com.bacosta.d.box.music.MusicCover
 import io.github.prism.ui.LocalPrismColors
@@ -74,6 +77,7 @@ data class LiveChannel(
 data class LivePlaylist(
     val name: String,
     val url: String,
+    val mirrors: List<String> = emptyList(),
 )
 
 /** 直播源缓存：订阅地址、收藏频道都按频道 URL 做键，存 SharedPreferences。 */
@@ -81,35 +85,87 @@ private class LiveStore(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences("box_live_tv", Context.MODE_PRIVATE)
 
+    private fun parseList(raw: String): List<LivePlaylist> = runCatching {
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name")
+                val url = o.optString("url")
+                val marr = o.optJSONArray("mirrors")
+                val mirrors = buildList {
+                    if (marr != null) {
+                        for (j in 0 until marr.length()) {
+                            val m = marr.optString(j)
+                            if (m.isNotBlank()) add(m)
+                        }
+                    }
+                }
+                if (name.isNotBlank() && url.isNotBlank()) add(LivePlaylist(name, url, mirrors))
+            }
+        }
+    }.getOrDefault(emptyList())
+
     fun playlists(): List<LivePlaylist> {
         val raw = sp.getString("playlists", null)
         if (raw == null) {
-            val defaults = listOf(
-                LivePlaylist("iptv-org 中国", "https://iptv-org.github.io/iptv/countries/cn.m3u"),
-                LivePlaylist("iptv-org 中文", "https://iptv-org.github.io/iptv/languages/zho.m3u"),
-            )
+            val defaults = defaultPlaylists()
             savePlaylists(defaults)
+            sp.edit()
+                .putInt("defaults_version", DEFAULTS_VERSION)
+                .putString("last_playlist", PRIMARY.url)
+                .apply()
             return defaults
         }
-        return runCatching {
-            val arr = JSONArray(raw)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val name = o.optString("name")
-                    val url = o.optString("url")
-                    if (name.isNotBlank() && url.isNotBlank()) add(LivePlaylist(name, url))
-                }
+        var list = parseList(raw)
+        if (sp.getInt("defaults_version", 0) < DEFAULTS_VERSION) {
+            if (list.none { it.url == PRIMARY.url || it.name == PRIMARY.name }) {
+                list = listOf(PRIMARY) + list
             }
-        }.getOrDefault(emptyList())
+            savePlaylists(list)
+            val last = sp.getString("last_playlist", "").orEmpty()
+            val editor = sp.edit().putInt("defaults_version", DEFAULTS_VERSION)
+            if (last.isBlank() || last in LEGACY_DEFAULT_URLS) {
+                editor.putString("last_playlist", PRIMARY.url)
+            }
+            editor.apply()
+        }
+        return list
     }
 
     fun savePlaylists(list: List<LivePlaylist>) {
         val arr = JSONArray()
         list.forEach {
-            arr.put(JSONObject().put("name", it.name).put("url", it.url))
+            val mirrors = JSONArray()
+            it.mirrors.forEach { m -> mirrors.put(m) }
+            arr.put(
+                JSONObject()
+                    .put("name", it.name)
+                    .put("url", it.url)
+                    .put("mirrors", mirrors),
+            )
         }
         sp.edit().putString("playlists", arr.toString()).apply()
+    }
+
+    private companion object {
+        const val DEFAULTS_VERSION = 2
+        const val CN_URL = "https://iptv-org.github.io/iptv/countries/cn.m3u"
+        const val ZHO_URL = "https://iptv-org.github.io/iptv/languages/zho.m3u"
+        val LEGACY_DEFAULT_URLS = setOf(CN_URL, ZHO_URL)
+        val PRIMARY = LivePlaylist(
+            name = "中文综合（推荐）",
+            url = "https://ghproxy.net/https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u",
+            mirrors = listOf(
+                "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
+            ),
+        )
+
+        fun defaultPlaylists(): List<LivePlaylist> = listOf(
+            PRIMARY,
+            LivePlaylist("iptv-org 中国", CN_URL),
+            LivePlaylist("iptv-org 中文", ZHO_URL),
+        )
     }
 
     fun favorites(): Set<String> =
@@ -162,16 +218,28 @@ private object LiveM3u {
         return out
     }
 
-    suspend fun fetch(url: String): List<LiveChannel> = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-            .build()
-        BoxHttp.client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) error("HTTP ${resp.code}")
-            val body = resp.body?.string() ?: error("空内容")
-            parse(body)
+    suspend fun fetch(playlist: LivePlaylist): List<LiveChannel> = withContext(Dispatchers.IO) {
+        var lastError: Throwable? = null
+        for (url in listOf(playlist.url) + playlist.mirrors) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                    .build()
+                val list = BoxHttp.client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    val body = resp.body?.string() ?: error("空内容")
+                    parse(body)
+                }
+                if (list.isNotEmpty()) return@withContext list
+                lastError = IllegalStateException("订阅里没有频道")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                lastError = e
+            }
         }
+        throw lastError ?: IllegalStateException("读取直播源失败")
     }
 }
 
@@ -206,7 +274,11 @@ fun LiveTvPage(onBack: () -> Unit) {
         error = null
         channels = emptyList()
         group = "全部"
-        runCatching { LiveM3u.fetch(playlistUrl) }
+        runCatching {
+            val playlist = playlists.firstOrNull { it.url == playlistUrl }
+                ?: LivePlaylist("", playlistUrl)
+            LiveM3u.fetch(playlist)
+        }
             .onSuccess {
                 channels = it
                 if (it.isEmpty()) error = "这个订阅里没有解析到频道"
@@ -413,7 +485,21 @@ private fun LivePlayerScreen(
     var videoAspect by remember { mutableStateOf<Float?>(null) }
     BackHandler { onBack() }
 
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val player = remember {
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            .setConnectTimeoutMs(6_000)
+            .setReadTimeoutMs(10_000)
+            .setAllowCrossProtocolRedirects(true)
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(2_000, 20_000, 1_000, 2_000)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(loadControl)
+            .build()
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -424,7 +510,15 @@ private fun LivePlayerScreen(
                 playing = isPlaying
             }
             override fun onPlayerError(err: PlaybackException) {
-                error = err.errorCodeName
+                error = when (err.errorCode) {
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "连接超时"
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "网络连接失败"
+                    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "源地址返回错误"
+                    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "源地址不存在"
+                    PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> "网络读取失败"
+                    PlaybackException.ERROR_CODE_DECODING_FAILED -> "解码失败"
+                    else -> err.errorCodeName
+                }
                 buffering = false
             }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -528,7 +622,7 @@ private fun LivePlayerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "这个频道暂时播不了（$error）",
+                    text = if (error == "连接超时") "这个频道连接超时，可能已失效，换一个频道试试" else "这个频道暂时播不了（$error）",
                     style = PrismType.Body,
                     color = Color.White,
                 )
