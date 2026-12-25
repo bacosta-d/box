@@ -65,7 +65,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
   - tv：IPTV / M3U 订阅管理，内置高可用中文综合源（带镜像回退）与 iptv-org 源，可添加自定义订阅地址；按分组与关键词筛选、收藏频道，ExoPlayer 站内播放（HLS / m3u8），支持横屏全屏、点击隐藏控制层、重连与交给外部播放器
   - 摸鱼热榜：微博 / 知乎 / B 站热门 / 抖音 / 百度 / GitHub Trending 六个榜单聚合，单源独立容错，点条目光浏览器打开
   - 白噪音：离线合成白噪音、粉红噪音、棕噪音、雨声、海浪、风扇与篝火；音量五档、15/30/60 分钟定时关闭，AudioTrack 循环播放，锁屏可继续
-  - 漫画：本地 CBZ / ZIP 与图片文件夹阅读器，压缩包复制到应用私有目录避免重复授权，文件夹保留持久读取权限；纵向连续翻页、图片采样解码与内存缓存、阅读进度自动保存。另支持网络漫画源（快看漫画、咚漫，源配置参考 GitHub 上的 venera 漫画源）：切换来源、关键词搜索 / 推荐浏览、漫画详情与章节列表、在线纵向看漫画
+  - 漫画：本地 CBZ / ZIP 与图片文件夹阅读器，压缩包复制到应用私有目录避免重复授权，文件夹保留持久读取权限；纵向连续翻页、图片采样解码与内存缓存、阅读进度自动保存。不内置任何在线漫画站点，网络漫画源由用户自行添加 JSON 规则（支持 html / json / nuxt 解析）：源管理、切换来源、关键词搜索 / 推荐浏览、漫画详情与章节列表、在线纵向看漫画
 - **下载中心**（底栏独立一页）
   - 内建下载器：分片多线程（8–128，步进 8）+ Range 断点续传 + 多任务排队，ADM 式分段进度条与通知栏进度
   - 本地来源：`content://` / `file://` 链接走 ContentResolver 流复制落盘（不支持的 content 链接会给出明确报错）
@@ -115,6 +115,16 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 | [Uperf Game Turbo 机型库](https://github.com/QiuChenly/uperf) | CPU 调度的 SoC 频点参考数据（Apache-2.0，`assets/uperf_socs.json` 与平台映射原样来自 vivo 工具箱内嵌副本） |
 
 应用内「设置 → 开源许可」里有同一份清单，可直接点开或复制。
+
+## 自定义网络漫画源
+
+漫画页的「网络漫画」不内置任何站点，源配置以 JSON 对象或数组添加（可粘贴、从网络地址导入、随时删除）。在「添加网络漫画源」里可一键填入示例模板，字段说明：
+
+- `name` / `baseUrl` / `headers`：源名称、站点根地址（可在规则里用 `{baseUrl}` 或 `{base}`）和通用请求头
+- `search` / `browse`：列表规则，`url` 支持 `{keyword}`、`{page}`；`format` 为 `html`（JSoup CSS 选择器，`@text` / `@href` / `@src` / `@abs:href`）、`json` 或 `nuxt`（JSONPath，如 `$.data.list`）；`list` 是条目集合，`id` / `title` / `cover` / `author` 是单条字段，`hasMore` 可填 CSS 选择器或 JSONPath 判断是否有下一页
+- `detail`：漫画详情页规则与 `chapters` 目录规则（`list` / `id` / `title` / `locked`）
+- `chapter`：章节页规则，`url` 支持 `{id}`、`{comicId}`、`{chapterId}`，`images` 解析图片地址列表，`imageReferer` / `imageHeaders` 指定图片请求所需 Referer 与请求头
+- 支持字段管道：`|trim`、`|url`、`|regex:...`、`|replace:a=>b`
 
 ## 构建
 

@@ -1,19 +1,77 @@
 package com.bacosta.d.box
 
+import com.jayway.jsonpath.JsonPath
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.net.URI
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-internal enum class RemoteMangaSource(val label: String) {
-    KUAIKAN("快看漫画"),
-    DONGMAN("咚漫"),
-}
+/**
+ * 用户自行添加的漫画网络源。
+ *
+ * 不内置任何站点地址或解析实现；所有请求地址与提取规则都来自用户导入的 JSON。
+ * 支持 html（CSS 选择器）、json（org.json + JSONPath）与 nuxt（页面 window.__NUXT__ 数据）。
+ */
+internal data class MangaListRule(
+    val url: String,
+    val format: String = "html",
+    val list: String,
+    val id: String,
+    val title: String,
+    val cover: String = "",
+    val author: String = "",
+    val subtitle: String = "",
+    val hasMore: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+)
+
+internal data class MangaChapterListRule(
+    val list: String,
+    val id: String,
+    val title: String,
+    val locked: String = "",
+)
+
+internal data class MangaDetailRule(
+    val url: String,
+    val format: String = "html",
+    val title: String = "",
+    val author: String = "",
+    val cover: String = "",
+    val description: String = "",
+    val chapters: MangaChapterListRule,
+    val headers: Map<String, String> = emptyMap(),
+)
+
+internal data class MangaChapterRule(
+    val url: String,
+    val format: String = "html",
+    val images: String,
+    val imageReferer: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val imageHeaders: Map<String, String> = emptyMap(),
+)
+
+internal data class MangaSource(
+    val id: String,
+    val name: String,
+    val baseUrl: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val browse: MangaListRule? = null,
+    val search: MangaListRule? = null,
+    val detail: MangaDetailRule,
+    val chapter: MangaChapterRule,
+)
 
 internal data class RemoteComic(
-    val source: RemoteMangaSource,
+    val source: MangaSource,
     val id: String,
     val title: String,
     val author: String = "",
@@ -33,7 +91,7 @@ internal data class RemoteChapter(
 )
 
 internal data class RemoteComicDetail(
-    val source: RemoteMangaSource,
+    val source: MangaSource,
     val comic: RemoteComic,
     val title: String,
     val cover: String,
@@ -44,7 +102,7 @@ internal data class RemoteComicDetail(
 
 internal object MangaHttp {
     private const val UA =
-        "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -56,23 +114,31 @@ internal object MangaHttp {
             .build()
     }
 
-    fun get(url: String, headers: Map<String, String> = emptyMap()): String {
+    data class Response(val body: String, val url: String)
+
+    fun get(url: String, headers: Map<String, String> = emptyMap()): Response {
         val builder = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
             .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.5")
-        headers.forEach { (k, v) -> if (v.isNotBlank()) builder.header(k, v) }
+        headers.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) builder.header(k, v) }
         client.newCall(builder.build()).execute().use { resp ->
             if (!resp.isSuccessful) error("HTTP ${resp.code}")
-            return resp.body?.string() ?: error("响应为空")
+            val body = resp.body?.string() ?: error("响应为空")
+            return Response(body, resp.request.url.toString())
         }
     }
 
-    fun bytes(url: String, referer: String = ""): ByteArray {
+    fun bytes(
+        url: String,
+        referer: String = "",
+        headers: Map<String, String> = emptyMap(),
+    ): ByteArray {
         val builder = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
             .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+        headers.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) builder.header(k, v) }
         if (referer.isNotBlank()) builder.header("Referer", referer)
         client.newCall(builder.build()).execute().use { resp ->
             if (!resp.isSuccessful) error("HTTP ${resp.code}")
@@ -81,147 +147,330 @@ internal object MangaHttp {
     }
 }
 
+internal object MangaSourceCodec {
+    val sampleJson: String = """
+{
+  "name": "示例漫画源",
+  "baseUrl": "https://example.com",
+  "headers": { "Referer": "https://example.com/" },
+  "search": {
+    "url": "https://example.com/search?q={keyword}&page={page}",
+    "format": "html",
+    "list": "li.comic",
+    "id": "a@abs:href",
+    "title": ".title@text",
+    "cover": "img@src",
+    "author": ".author@text"
+  },
+  "browse": {
+    "url": "https://example.com/list?page={page}",
+    "format": "html",
+    "list": "li.comic",
+    "id": "a@abs:href",
+    "title": ".title@text",
+    "cover": "img@src",
+    "hasMore": "a.next"
+  },
+  "detail": {
+    "url": "{id}",
+    "format": "html",
+    "title": "h1@text",
+    "author": ".author@text",
+    "cover": "img.cover@src",
+    "description": ".desc@text",
+    "chapters": {
+      "list": ".chapters a",
+      "id": "@abs:href",
+      "title": "@text"
+    }
+  },
+  "chapter": {
+    "url": "{chapterId}",
+    "format": "html",
+    "images": "img.page@data-src"
+  }
+}
+""".trim()
+
+    fun parseInput(text: String): List<MangaSource> {
+        val trimmed = text.trim().removePrefix("\uFEFF")
+        if (trimmed.isBlank()) error("内容为空")
+        val root = runCatching { JSONTokener(trimmed).nextValue() }
+            .getOrElse { error("不是有效的 JSON：${it.message ?: "解析失败"}") }
+        val objects = when (root) {
+            is JSONObject -> {
+                val arr = root.optJSONArray("sources")
+                if (arr != null && !root.has("name") && !root.has("detail")) {
+                    (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                } else {
+                    listOf(root)
+                }
+            }
+            is JSONArray -> (0 until root.length()).mapNotNull { root.optJSONObject(it) }
+            else -> error("JSON 顶层必须是对象或数组")
+        }
+        if (objects.isEmpty()) error("没有找到网络源配置")
+        return objects.mapIndexed { index, obj ->
+            runCatching { parseSource(obj) }.getOrElse { e ->
+                error("第 ${index + 1} 个源无效：${e.message ?: "格式错误"}")
+            }
+        }
+    }
+
+    fun fetchAndParse(url: String): List<MangaSource> {
+        val target = url.trim()
+        if (!target.startsWith("http://", true) && !target.startsWith("https://", true)) {
+            error("网络地址必须以 http:// 或 https:// 开头")
+        }
+        return parseInput(MangaHttp.get(target).body)
+    }
+
+    fun parseStored(raw: String?): List<MangaSource> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching { parseInput(raw) }.getOrDefault(emptyList())
+    }
+
+    fun encode(sources: List<MangaSource>): String {
+        val arr = JSONArray()
+        sources.forEach { arr.put(it.toJson()) }
+        return arr.toString()
+    }
+
+    private fun parseSource(obj: JSONObject): MangaSource {
+        val name = obj.optString("name").trim()
+        if (name.isBlank()) error("缺少 name")
+        val baseUrl = obj.optString("baseUrl").trim().trimEnd('/')
+        val headers = parseHeaders(obj.optJSONObject("headers"))
+        val browse = obj.optJSONObject("browse")?.let { parseListRule(it, "browse") }
+        val search = obj.optJSONObject("search")?.let { parseListRule(it, "search") }
+        if (browse == null && search == null) error("[$name] 至少需要配置 search 或 browse")
+        val detailObj = obj.optJSONObject("detail") ?: error("[$name] 缺少 detail")
+        val detail = parseDetailRule(detailObj, name)
+        val chapterObj = obj.optJSONObject("chapter") ?: error("[$name] 缺少 chapter")
+        val chapter = parseChapterRule(chapterObj, name)
+        val id = obj.optString("id").trim().ifBlank {
+            (baseUrl.ifBlank { name }) + "|" + name
+        }
+        return MangaSource(
+            id = id,
+            name = name,
+            baseUrl = baseUrl,
+            headers = headers,
+            browse = browse,
+            search = search,
+            detail = detail,
+            chapter = chapter,
+        )
+    }
+
+    private fun parseListRule(obj: JSONObject, path: String): MangaListRule {
+        val url = required(obj, "url", path)
+        val list = required(obj, "list", path)
+        val id = required(obj, "id", path)
+        val title = required(obj, "title", path)
+        return MangaListRule(
+            url = url,
+            format = parseFormat(obj),
+            list = list,
+            id = id,
+            title = title,
+            cover = obj.optString("cover").trim(),
+            author = obj.optString("author").trim(),
+            subtitle = obj.optString("subtitle").trim(),
+            hasMore = when (val v = obj.opt("hasMore")) {
+                is Boolean -> v.toString()
+                is String -> v.trim().ifBlank { null }
+                null -> null
+                else -> v.toString().trim().ifBlank { null }
+            },
+            headers = parseHeaders(obj.optJSONObject("headers")),
+        )
+    }
+
+    private fun parseDetailRule(obj: JSONObject, name: String): MangaDetailRule {
+        val path = "detail"
+        val url = required(obj, "url", "$name.$path")
+        val chaptersObj = obj.optJSONObject("chapters") ?: error("[$name] 缺少 detail.chapters")
+        val list = required(chaptersObj, "list", "$path.chapters")
+        val id = required(chaptersObj, "id", "$path.chapters")
+        val title = required(chaptersObj, "title", "$path.chapters")
+        return MangaDetailRule(
+            url = url,
+            format = parseFormat(obj),
+            title = obj.optString("title").trim(),
+            author = obj.optString("author").trim(),
+            cover = obj.optString("cover").trim(),
+            description = obj.optString("description").trim(),
+            chapters = MangaChapterListRule(
+                list = list,
+                id = id,
+                title = title,
+                locked = chaptersObj.optString("locked").trim(),
+            ),
+            headers = parseHeaders(obj.optJSONObject("headers")),
+        )
+    }
+
+    private fun parseChapterRule(obj: JSONObject, name: String): MangaChapterRule {
+        val path = "chapter"
+        return MangaChapterRule(
+            url = required(obj, "url", "$name.$path"),
+            format = parseFormat(obj),
+            images = required(obj, "images", "$name.$path"),
+            imageReferer = obj.optString("imageReferer").trim(),
+            headers = parseHeaders(obj.optJSONObject("headers")),
+            imageHeaders = parseHeaders(obj.optJSONObject("imageHeaders")),
+        )
+    }
+
+    private fun required(obj: JSONObject, key: String, path: String): String {
+        val value = obj.optString(key).trim()
+        if (value.isBlank()) error("缺少 $path.$key")
+        return value
+    }
+
+    private fun parseFormat(obj: JSONObject): String {
+        val raw = obj.optString("format").trim().ifBlank { obj.optString("type").trim() }.ifBlank { "html" }
+        return when (raw.lowercase()) {
+            "html" -> "html"
+            "json" -> "json"
+            "nuxt" -> "nuxt"
+            else -> error("不支持的 format：$raw（可用 html / json / nuxt）")
+        }
+    }
+
+    private fun parseHeaders(obj: JSONObject?): Map<String, String> {
+        if (obj == null) return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = obj.optString(key).trim()
+            if (key.isNotBlank() && value.isNotBlank()) out[key] = value
+        }
+        return out
+    }
+
+    private fun MangaSource.toJson(): JSONObject {
+        val obj = JSONObject()
+            .put("id", id)
+            .put("name", name)
+        if (baseUrl.isNotBlank()) obj.put("baseUrl", baseUrl)
+        if (headers.isNotEmpty()) obj.put("headers", headersJson(headers))
+        browse?.let { obj.put("browse", it.toJson()) }
+        search?.let { obj.put("search", it.toJson()) }
+        obj.put("detail", detail.toJson())
+        obj.put("chapter", chapter.toJson())
+        return obj
+    }
+
+    private fun MangaListRule.toJson(): JSONObject {
+        val obj = JSONObject()
+            .put("url", url)
+            .put("format", format)
+            .put("list", list)
+            .put("id", id)
+            .put("title", title)
+        if (cover.isNotBlank()) obj.put("cover", cover)
+        if (author.isNotBlank()) obj.put("author", author)
+        if (subtitle.isNotBlank()) obj.put("subtitle", subtitle)
+        hasMore?.let { obj.put("hasMore", it) }
+        if (headers.isNotEmpty()) obj.put("headers", headersJson(headers))
+        return obj
+    }
+
+    private fun MangaDetailRule.toJson(): JSONObject {
+        val obj = JSONObject()
+            .put("url", url)
+            .put("format", format)
+        if (title.isNotBlank()) obj.put("title", title)
+        if (author.isNotBlank()) obj.put("author", author)
+        if (cover.isNotBlank()) obj.put("cover", cover)
+        if (description.isNotBlank()) obj.put("description", description)
+        if (headers.isNotEmpty()) obj.put("headers", headersJson(headers))
+        obj.put(
+            "chapters",
+            JSONObject()
+                .put("list", chapters.list)
+                .put("id", chapters.id)
+                .put("title", chapters.title)
+                .also { if (chapters.locked.isNotBlank()) it.put("locked", chapters.locked) },
+        )
+        return obj
+    }
+
+    private fun MangaChapterRule.toJson(): JSONObject {
+        val obj = JSONObject()
+            .put("url", url)
+            .put("format", format)
+            .put("images", images)
+        if (imageReferer.isNotBlank()) obj.put("imageReferer", imageReferer)
+        if (headers.isNotEmpty()) obj.put("headers", headersJson(headers))
+        if (imageHeaders.isNotEmpty()) obj.put("imageHeaders", headersJson(imageHeaders))
+        return obj
+    }
+
+    private fun headersJson(headers: Map<String, String>): JSONObject {
+        val obj = JSONObject()
+        headers.forEach { (k, v) -> obj.put(k, v) }
+        return obj
+    }
+}
+
 internal object MangaRemote {
-    private const val KUAIKAN_BASE = "https://www.kuaikanmanhua.com"
-    private const val DONGMAN_BASE = "https://www.dongmanmanhua.cn"
-    private const val DESKTOP_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    private data class ParsedPage(
+        val format: String,
+        val finalUrl: String,
+        val doc: Document? = null,
+        val structured: Any? = null,
+    )
+
+    private data class HtmlField(
+        val selector: String,
+        val op: String,
+        val pipelines: List<String>,
+    )
 
     private fun enc(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-    fun browse(source: RemoteMangaSource, page: Int): RemoteSearchPage = when (source) {
-        RemoteMangaSource.KUAIKAN -> kuaikanBrowse(page)
-        RemoteMangaSource.DONGMAN -> dongmanBrowse()
+    fun browse(source: MangaSource, page: Int): RemoteSearchPage {
+        val rule = source.browse ?: error("该网络源没有配置推荐浏览")
+        return loadList(source, rule, mapOf("page" to page.toString()))
     }
 
-    fun search(source: RemoteMangaSource, keyword: String, page: Int): RemoteSearchPage = when (source) {
-        RemoteMangaSource.KUAIKAN -> kuaikanSearch(keyword, page)
-        RemoteMangaSource.DONGMAN -> dongmanSearch(keyword)
+    fun search(source: MangaSource, keyword: String, page: Int): RemoteSearchPage {
+        val rule = source.search ?: error("该网络源没有配置搜索规则")
+        return loadList(source, rule, mapOf("keyword" to keyword, "page" to page.toString()))
     }
 
-    fun detail(comic: RemoteComic): RemoteComicDetail = when (comic.source) {
-        RemoteMangaSource.KUAIKAN -> kuaikanDetail(comic)
-        RemoteMangaSource.DONGMAN -> dongmanDetail(comic)
-    }
+    fun detail(comic: RemoteComic): RemoteComicDetail {
+        val source = comic.source
+        val rule = source.detail
+        val url = fillTemplate(rule.url, mapOf("id" to comic.id), source)
+        val resp = MangaHttp.get(url, source.headers + rule.headers)
+        val page = parsePage(rule.format, resp.body, resp.url)
 
-    fun chapterPages(
-        detail: RemoteComicDetail,
-        chapter: RemoteChapter,
-    ): List<MangaPageRef.RemotePage> = when (detail.source) {
-        RemoteMangaSource.KUAIKAN -> kuaikanPages(detail, chapter)
-        RemoteMangaSource.DONGMAN -> dongmanPages(detail, chapter)
-    }
+        val title = extractField(page, null, rule.title, false).ifBlank { comic.title }
+        val author = extractField(page, null, rule.author, false).ifBlank { comic.author }
+        val cover = extractField(page, null, rule.cover, true).ifBlank { comic.cover }
+        val description = extractField(page, null, rule.description, false)
 
-    // ---------- 快看漫画 ----------
-
-    private fun kuaikanSearch(keyword: String, page: Int): RemoteSearchPage {
-        val offset = (page - 1).coerceAtLeast(0) * 20
-        val url = "https://api.kkmh.com/v1/search/topic?q=${enc(keyword)}&since=$offset&size=20"
-        val root = JSONObject(MangaHttp.get(url, mapOf("Referer" to "$KUAIKAN_BASE/")))
-        if (root.optInt("code", 200) != 200) error(root.optString("message", "搜索失败"))
-        val data = root.optJSONObject("data") ?: return RemoteSearchPage(emptyList(), false)
-        val hit = data.optJSONArray("hit") ?: return RemoteSearchPage(emptyList(), false)
-        val list = ArrayList<RemoteComic>()
-        for (i in 0 until hit.length()) {
-            val o = hit.optJSONObject(i) ?: continue
-            val id = o.optString("id")
-            val title = o.optString("title")
-            if (id.isBlank() || title.isBlank()) continue
-            val cover = o.optString("vertical_image_url").ifBlank { o.optString("cover_image_url") }
-            val author = o.optJSONObject("user")?.optString("nickname").orEmpty()
-            list.add(
-                RemoteComic(
-                    source = RemoteMangaSource.KUAIKAN,
-                    id = id,
-                    title = title,
-                    author = author,
-                    cover = cover,
-                    subtitle = author,
-                ),
-            )
-        }
-        val total = data.optInt("total", root.optInt("total", 0))
-        val hasMore = hit.length() >= 20 && (total <= 0 || page * 20 < total)
-        return RemoteSearchPage(list, hasMore)
-    }
-
-    private fun kuaikanBrowse(page: Int): RemoteSearchPage {
-        val url = "$KUAIKAN_BASE/tag/0?region=1&pays=0&state=0&sort=2&page=$page"
-        val html = MangaHttp.get(url, mapOf("User-Agent" to DESKTOP_UA, "Referer" to "$KUAIKAN_BASE/"))
-        val data = nuxtData0(html) ?: error("网页数据格式异常")
-        val rows = asList(data["dataList"]) ?: emptyList<Any?>()
-        val list = ArrayList<RemoteComic>()
-        for (row in rows) {
-            val m = asMap(row) ?: continue
-            val id = asString(m["id"])
-            val title = asString(m["title"])
-            if (id.isBlank() || title.isBlank()) continue
-            val cover = asString(m["vertical_image_url"]).ifBlank { asString(m["cover_image_url"]) }
-            val author = asString(m["author_name"]).ifBlank {
-                asMap(m["user"])?.let { asString(it["nickname"]) }.orEmpty()
+        val items = extractItems(page, rule.chapters.list)
+        val chapters = items.mapNotNull { item ->
+            val idRaw = extractField(page, item, rule.chapters.id, false)
+            val id = maybeResolveLink(idRaw, page.finalUrl)
+            val name = extractField(page, item, rule.chapters.title, false)
+            if (id.isBlank() || name.isBlank()) return@mapNotNull null
+            val locked = if (rule.chapters.locked.isBlank()) false else {
+                isLocked(page, item, rule.chapters.locked)
             }
-            val latest = asString(m["latest_comic_title"])
-            list.add(
-                RemoteComic(
-                    source = RemoteMangaSource.KUAIKAN,
-                    id = id,
-                    title = title,
-                    author = author,
-                    cover = cover,
-                    subtitle = if (latest.isNotBlank()) "最新：$latest" else author,
-                ),
-            )
-        }
-        return RemoteSearchPage(list, list.isNotEmpty())
-    }
+            RemoteChapter(id = id, title = name, locked = locked)
+        }.distinctBy { it.id }
+        if (chapters.isEmpty()) error("没有解析到章节，请检查 detail.chapters 规则")
 
-    private fun kuaikanDetail(comic: RemoteComic): RemoteComicDetail {
-        val html = MangaHttp.get(
-            "https://m.kuaikanmanhua.com/mobile/${comic.id}/list/",
-            mapOf("Referer" to "$KUAIKAN_BASE/"),
-        )
-        val data = nuxtData0(html) ?: error("漫画详情格式异常")
-        val resData = asMap(asMap(data["res"])?.get("data"))
-        val topic = asMap(data["topicInfo"])
-            ?: asMap(resData?.get("topic_info"))
-            ?: asMap(asMap(data["topic_info"]))
-            ?: error("漫画详情格式异常")
-        val title = asString(topic["title"]).ifBlank { comic.title }
-        val cover = asString(topic["cover_image_url"]).ifBlank {
-            asString(topic["vertical_image_url"]).ifBlank { comic.cover }
-        }
-        val description = asString(topic["description"])
-        val authorList = asList(topic["related_author"])?.mapNotNull { item ->
-            asMap(item)?.let { asString(it["nickname"]) }?.takeIf { it.isNotBlank() }
-        }.orEmpty()
-        val author = authorList.distinct().joinToString(" / ").ifBlank {
-            comic.author.ifBlank {
-                (asList(topic["category"])?.mapNotNull { it as? String }.orEmpty()).joinToString(" / ")
-            }
-        }
-        val rawChapters = asList(data["comicList"])
-            ?: asList(data["comics"])
-            ?: asList(topic["comics"])
-            ?: asList(resData?.get("comics"))
-            ?: emptyList<Any?>()
-        val chapters = ArrayList<RemoteChapter>()
-        for (item in rawChapters) {
-            val m = asMap(item) ?: continue
-            val id = asString(m["id"])
-            val name = asString(m["title"])
-            if (id.isBlank() || name.isBlank()) continue
-            val locked = m["locked"] == true ||
-                m["need_vip"] == true ||
-                m["needVip"] == true ||
-                m["is_pay_comic"] == true ||
-                m["isPayComic"] == true ||
-                m["vip_exclusive"] == true
-            chapters.add(RemoteChapter(id, name, locked))
-        }
-        if (chapters.isEmpty()) error("该漫画暂无可读章节")
         return RemoteComicDetail(
-            source = RemoteMangaSource.KUAIKAN,
+            source = source,
             comic = comic.copy(title = title, author = author, cover = cover),
             title = title,
             cover = cover,
@@ -231,190 +480,390 @@ internal object MangaRemote {
         )
     }
 
-    private fun kuaikanPages(
+    fun chapterPages(
         detail: RemoteComicDetail,
         chapter: RemoteChapter,
     ): List<MangaPageRef.RemotePage> {
-        val url = "$KUAIKAN_BASE/webs/comic-next/${chapter.id}"
-        val html = MangaHttp.get(
-            url,
-            mapOf("Referer" to "$KUAIKAN_BASE/web/topic/${detail.comic.id}/"),
+        val source = detail.source
+        val rule = source.chapter
+        val values = mapOf(
+            "id" to detail.comic.id,
+            "comicId" to detail.comic.id,
+            "chapterId" to chapter.id,
         )
-        val data = nuxtData0(html) ?: error("章节数据格式异常")
-        val resData = asMap(asMap(data["res"])?.get("data"))
-        val info = asMap(resData?.get("comic_info"))
-            ?: asMap(resData?.get("comicInfo"))
-            ?: asMap(data["comicInfo"])
-            ?: error("章节数据格式异常")
-        val locked = info["locked"] == true ||
-            info["need_vip"] == true ||
-            info["needVip"] == true ||
-            info["is_pay_comic"] == true ||
-            info["isPayComic"] == true
-        if (locked) error("该章节需要登录或付费")
-        val raw = asList(info["comic_images"]) ?: asList(info["comicImages"]) ?: emptyList<Any?>()
-        val images = raw.mapNotNull { item ->
-            val m = asMap(item) ?: return@mapNotNull null
-            asString(m["url1280"]).ifBlank { asString(m["url"]) }.takeIf { it.isNotBlank() }
+        val url = fillTemplate(rule.url, values, source)
+        val resp = MangaHttp.get(url, source.headers + rule.headers)
+        val page = parsePage(rule.format, resp.body, resp.url)
+        val images = extractListValues(page, rule.images, resp.url, true)
+        if (images.isEmpty()) error("没有解析到章节图片，请检查 chapter.images 规则")
+        val referer = if (rule.imageReferer.isNotBlank()) {
+            fillTemplate(rule.imageReferer, values, source)
+        } else {
+            resp.url
         }
-        if (images.isEmpty()) error("章节没有图片")
-        return images.map { MangaPageRef.RemotePage(it, url) }
+        val headers = source.headers + rule.imageHeaders
+        return images.map { MangaPageRef.RemotePage(it, referer, headers) }
     }
 
-    // ---------- 咚漫 ----------
-
-    private fun dongmanNormalizeUrl(raw: String): String {
-        var u = raw.trim()
-        if (u.startsWith("//")) u = "https:$u"
-        if (u.startsWith("/")) u = "$DONGMAN_BASE$u"
-        if (u.startsWith("http://") && u.contains("dongmanmanhua.cn")) u = "https" + u.substring(4)
-        return u
-    }
-
-    private fun parseDongmanCards(html: String, selector: String): List<RemoteComic> {
-        val doc = Jsoup.parse(html)
-        val out = LinkedHashMap<String, RemoteComic>()
-        val nodes = doc.select(selector)
-        for (li in nodes) {
-            val link = li.selectFirst("a.card_item") ?: li.selectFirst("a") ?: continue
-            val id = li.attr("data-title-no").ifBlank {
-                Regex("title[_-]?no=(\\d+)").find(link.attr("href"))?.groupValues?.get(1).orEmpty()
-            }
-            if (id.isBlank()) continue
-            val title = li.selectFirst(".subj")?.text()?.trim().orEmpty().ifBlank {
-                link.attr("title").trim().ifBlank {
-                    li.selectFirst("img")?.attr("alt").orEmpty().trim()
-                }
-            }
-            if (title.isBlank()) continue
-            val img = li.selectFirst("img")
-            val coverRaw = img?.attr("data-original").orEmpty().ifBlank {
-                img?.attr("data-src").orEmpty().ifBlank { img?.attr("src").orEmpty() }
-            }
-            val author = li.selectFirst(".author")?.text()?.trim().orEmpty()
-            out.putIfAbsent(
-                id,
-                RemoteComic(
-                    source = RemoteMangaSource.DONGMAN,
-                    id = id,
-                    title = title,
-                    author = author,
-                    cover = dongmanNormalizeUrl(coverRaw),
-                    subtitle = author,
-                ),
+    private fun loadList(
+        source: MangaSource,
+        rule: MangaListRule,
+        values: Map<String, String>,
+    ): RemoteSearchPage {
+        val url = fillTemplate(rule.url, values, source)
+        val resp = MangaHttp.get(url, source.headers + rule.headers)
+        val page = parsePage(rule.format, resp.body, resp.url)
+        val items = extractItems(page, rule.list)
+        val comics = items.mapNotNull { item ->
+            val id = maybeResolveLink(extractField(page, item, rule.id, false), page.finalUrl)
+            val title = extractField(page, item, rule.title, false)
+            if (id.isBlank() || title.isBlank()) return@mapNotNull null
+            val cover = if (rule.cover.isBlank()) "" else extractField(page, item, rule.cover, true)
+            val author = if (rule.author.isBlank()) "" else extractField(page, item, rule.author, false)
+            val subtitle = if (rule.subtitle.isBlank()) "" else extractField(page, item, rule.subtitle, false)
+            RemoteComic(
+                source = source,
+                id = id,
+                title = title,
+                author = author,
+                cover = cover,
+                subtitle = subtitle,
             )
         }
-        return out.values.toList()
+        val hasMore = evalHasMore(page, rule.hasMore, comics.isNotEmpty())
+        return RemoteSearchPage(comics, hasMore)
     }
 
-    private fun dongmanSearch(keyword: String): RemoteSearchPage {
-        val html = MangaHttp.get(
-            "$DONGMAN_BASE/search?keyword=${enc(keyword)}",
-            mapOf("Referer" to "$DONGMAN_BASE/"),
-        )
-        var list = parseDongmanCards(html, ".card_wrap.search li[data-title-no]")
-        if (list.isEmpty()) list = parseDongmanCards(html, "li[data-title-no]")
-        return RemoteSearchPage(list, false)
-    }
-
-    private fun dongmanBrowse(): RemoteSearchPage {
-        val html = MangaHttp.get("$DONGMAN_BASE/", mapOf("Referer" to "$DONGMAN_BASE/"))
-        val list = parseDongmanCards(html, "li[data-title-no]")
-        return RemoteSearchPage(list.take(24), false)
-    }
-
-    private fun dongmanDetail(comic: RemoteComic): RemoteComicDetail {
-        val html = MangaHttp.get(
-            "$DONGMAN_BASE/episodeList?titleNo=${enc(comic.id)}",
-            mapOf("Referer" to "$DONGMAN_BASE/"),
-        )
-        val doc = Jsoup.parse(html)
-        val header = doc.selectFirst(".detail_header")
-        val title = header?.selectFirst("h1.subj")?.text()?.trim().orEmpty().ifBlank {
-            doc.selectFirst("meta[property=og:title]")?.attr("content")?.trim().orEmpty()
-        }.ifBlank { comic.title }
-        val description = doc.selectFirst("meta[name=description]")?.attr("content")?.trim().orEmpty()
-        val coverRaw = doc.selectFirst("meta[property=og:image]")?.attr("content")?.trim().orEmpty()
-            .ifBlank {
-                header?.selectFirst(".thmb img")?.attr("src")?.trim().orEmpty()
-            }
-        val cover = dongmanNormalizeUrl(coverRaw).ifBlank { comic.cover }
-        val authors = header?.select(".author")?.mapNotNull { el ->
-            el.ownText().trim().ifBlank {
-                el.text().replace("作家信息", "").trim()
-            }.takeIf { it.isNotBlank() }
-        }.orEmpty().distinct()
-        val author = authors.joinToString(" / ").ifBlank { comic.author }
-        val rawChapters = doc.select("#_listUl li[data-episode-no]").mapNotNull { li ->
-            val epId = li.attr("data-episode-no").trim()
-            if (epId.isBlank()) return@mapNotNull null
-            val name = li.selectFirst(".subj")?.text()?.trim().orEmpty().ifBlank { "第${epId}话" }
-            RemoteChapter(epId, name)
-        }.distinctBy { it.id }.sortedWith(
-            compareBy<RemoteChapter>({ it.id.toIntOrNull() ?: Int.MAX_VALUE }, { it.id }),
-        )
-        if (rawChapters.isEmpty()) error("该漫画暂无可读章节")
-        return RemoteComicDetail(
-            source = RemoteMangaSource.DONGMAN,
-            comic = comic.copy(title = title, author = author, cover = cover),
-            title = title,
-            cover = cover,
-            author = author,
-            description = description,
-            chapters = rawChapters,
-        )
-    }
-
-    private fun dongmanPages(
-        detail: RemoteComicDetail,
-        chapter: RemoteChapter,
-    ): List<MangaPageRef.RemotePage> {
-        val html = MangaHttp.get(
-            "$DONGMAN_BASE/viewer?titleNo=${enc(detail.comic.id)}&episodeNo=${enc(chapter.id)}",
-            mapOf("Referer" to "$DONGMAN_BASE/"),
-        )
-        val doc = Jsoup.parse(html)
-        var images = doc.select("#_imageList img._images").mapNotNull { img ->
-            val raw = img.attr("data-url").ifBlank {
-                img.attr("data-original").ifBlank { img.attr("src") }
-            }
-            dongmanNormalizeUrl(raw).takeIf { it.isNotBlank() }
-        }
-        if (images.isEmpty()) {
-            images = doc.select("img._images").mapNotNull { img ->
-                val raw = img.attr("data-url").ifBlank {
-                    img.attr("data-original").ifBlank { img.attr("src") }
+    private fun fillTemplate(template: String, values: Map<String, String>, source: MangaSource): String {
+        var out = template
+            .replace("{baseUrl}", source.baseUrl)
+            .replace("{base}", source.baseUrl)
+        values.forEach { (key, value) ->
+            val token = "{$key}"
+            if (out.contains(token)) {
+                val replacement = when (key) {
+                    "keyword" -> enc(value)
+                    "page" -> value
+                    else -> {
+                        val v = value.trim()
+                        when {
+                            v.startsWith("http://", true) || v.startsWith("https://", true) -> v
+                            v.startsWith("/") && source.baseUrl.isNotBlank() ->
+                                source.baseUrl.trimEnd('/') + v
+                            else -> enc(v)
+                        }
+                    }
                 }
-                dongmanNormalizeUrl(raw).takeIf { it.isNotBlank() }
+                out = out.replace(token, replacement)
             }
         }
-        if (images.isEmpty()) error("章节没有图片")
-        return images.map { MangaPageRef.RemotePage(it, "$DONGMAN_BASE/") }
+        return out
     }
 
-    // ---------- Nuxt 页面数据解析 ----------
+    private fun parsePage(format: String, body: String, finalUrl: String): ParsedPage = when (format) {
+        "html" -> ParsedPage(format, finalUrl, doc = Jsoup.parse(body, finalUrl))
+        "json" -> ParsedPage(format, finalUrl, structured = toPlain(JSONTokener(body).nextValue()))
+        "nuxt" -> {
+            val data = nuxtData0(body) ?: error("未找到 window.__NUXT__ 数据")
+            ParsedPage(format, finalUrl, structured = data)
+        }
+        else -> error("不支持的 format：$format")
+    }
+
+    private fun toPlain(value: Any?): Any? = when (value) {
+        null, JSONObject.NULL -> null
+        is JSONObject -> {
+            val map = LinkedHashMap<String, Any?>()
+            val keys = value.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = toPlain(value.opt(key))
+            }
+            map
+        }
+        is JSONArray -> (0 until value.length()).map { toPlain(value.opt(it)) }
+        else -> value
+    }
+
+    private fun extractItems(page: ParsedPage, selector: String): List<Any?> {
+        if (selector.isBlank()) return emptyList()
+        return when (page.format) {
+            "html" -> page.doc!!.select(selector).map { it }
+            else -> {
+                val value = readPath(page.structured, selector)
+                when (value) {
+                    is List<*> -> value
+                    is Array<*> -> value.toList()
+                    null -> emptyList()
+                    else -> listOf(value)
+                }
+            }
+        }
+    }
+
+    private fun extractField(page: ParsedPage, item: Any?, expr: String, asUrl: Boolean): String {
+        if (expr.isBlank()) return ""
+        return if (page.format == "html") {
+            extractHtml(page.doc!!, item as? Element, expr, page.finalUrl, asUrl)
+        } else {
+            extractStructured(item ?: page.structured, expr, page.finalUrl, asUrl)
+        }
+    }
+
+    private fun extractHtml(
+        doc: Document,
+        item: Element?,
+        expr: String,
+        baseUrl: String,
+        asUrl: Boolean,
+    ): String {
+        val parts = splitPipelines(expr)
+        val field = parseHtmlField(parts[0])
+        val node = when {
+            field.selector.isBlank() -> item ?: doc
+            item != null -> item.selectFirst(field.selector)
+            else -> doc.selectFirst(field.selector)
+        } ?: return ""
+        var value = htmlNodeValue(node, field.op)
+        value = applyPipelines(value, parts.drop(1), baseUrl)
+        if (asUrl && value.isNotBlank()) value = resolveUrl(value, baseUrl)
+        return value.trim()
+    }
+
+    private fun parseHtmlField(core: String): HtmlField {
+        val at = core.lastIndexOf('@')
+        val selector = if (at >= 0) core.substring(0, at).trim() else core.trim()
+        val op = if (at >= 0) core.substring(at + 1).trim().ifBlank { "text" } else "text"
+        return HtmlField(selector, op, emptyList())
+    }
+
+    private fun htmlNodeValue(node: Element, op: String): String = when (op) {
+        "text" -> node.text()
+        "ownText" -> node.ownText()
+        "html" -> node.html()
+        "outerHtml" -> node.outerHtml()
+        else -> {
+            if (op.startsWith("abs:")) node.absUrl(op.removePrefix("abs:"))
+            else node.attr(op)
+        }
+    }
+
+    private fun extractStructured(root: Any?, expr: String, baseUrl: String, asUrl: Boolean): String {
+        val parts = splitPipelines(expr)
+        val raw = readPath(root, parts[0])
+        var value = stringify(raw)
+        value = applyPipelines(value, parts.drop(1), baseUrl)
+        if (asUrl && value.isNotBlank()) value = resolveUrl(value, baseUrl)
+        return value.trim()
+    }
+
+    private fun extractListValues(
+        page: ParsedPage,
+        expr: String,
+        baseUrl: String,
+        asUrl: Boolean,
+    ): List<String> {
+        if (expr.isBlank()) return emptyList()
+        val parts = splitPipelines(expr)
+        val core = parts[0]
+        val pipes = parts.drop(1)
+        if (page.format == "html") {
+            val field = parseHtmlField(core)
+            if (field.selector.isBlank()) return emptyList()
+            return page.doc!!.select(field.selector).mapNotNull { node ->
+                var value = htmlNodeValue(node, field.op)
+                value = applyPipelines(value, pipes, baseUrl)
+                if (asUrl && value.isNotBlank()) value = resolveUrl(value, baseUrl)
+                value.trim().takeIf { it.isNotBlank() }
+            }
+        }
+        val raw = readPath(page.structured, core)
+        val items: List<Any?> = when (raw) {
+            is List<*> -> raw
+            is Array<*> -> raw.toList()
+            null -> emptyList()
+            else -> listOf(raw)
+        }
+        val mapPipe = pipes.firstOrNull { it.startsWith("map:") }
+        val restPipes = pipes.filterNot { it == mapPipe }
+        return items.mapNotNull { item ->
+            var value = if (mapPipe != null) {
+                val path = mapPipe.removePrefix("map:")
+                stringify(readPath(item, path))
+            } else {
+                stringify(item)
+            }
+            value = applyPipelines(value, restPipes, baseUrl)
+            if (asUrl && value.isNotBlank()) value = resolveUrl(value, baseUrl)
+            value.trim().takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun evalHasMore(page: ParsedPage, expr: String?, listNonEmpty: Boolean): Boolean {
+        if (expr == null) return listNonEmpty
+        if (expr.equals("true", true)) return true
+        if (expr.equals("false", true)) return false
+        if (page.format == "html") {
+            val parts = splitPipelines(expr)
+            val field = parseHtmlField(parts[0])
+            val node = if (field.selector.isBlank()) page.doc else page.doc!!.selectFirst(field.selector)
+            if (node == null) return false
+            if (parts.size > 1) return extractHtml(page.doc!!, null, expr, page.finalUrl, false).isNotBlank()
+            return true
+        }
+        return truthy(readPath(page.structured, expr))
+    }
+
+    private fun isLocked(page: ParsedPage, item: Any?, expr: String): Boolean {
+        if (expr.equals("true", true)) return true
+        if (expr.equals("false", true)) return false
+        if (page.format == "html") {
+            val parts = splitPipelines(expr)
+            val field = parseHtmlField(parts[0])
+            val element = item as? Element
+            if (parts.size == 1 && field.op == "text") {
+                val node = when {
+                    field.selector.isBlank() -> element
+                    else -> element?.selectFirst(field.selector)
+                }
+                if (node != null) return true
+            }
+        }
+        val value = extractField(page, item, expr, false)
+        return value.isNotBlank() && value.trim().lowercase() !in setOf("false", "0", "null", "undefined")
+    }
+
+    private fun readPath(root: Any?, expr: String): Any? {
+        if (root == null) return null
+        val raw = expr.trim()
+        if (raw.isBlank() || raw == "@" || raw == "$") return root
+        val path = if (raw.startsWith("$")) raw else "$.$raw"
+        return runCatching { JsonPath.parse(root).read<Any?>(path) }.getOrNull()
+    }
+
+    private fun stringify(value: Any?): String = when (value) {
+        null -> ""
+        is String -> value
+        is Number -> {
+            val d = value.toDouble()
+            if (d.isFinite() && d == d.toLong().toDouble()) d.toLong().toString() else value.toString()
+        }
+        is Boolean -> value.toString()
+        else -> value.toString()
+    }
+
+    private fun truthy(value: Any?): Boolean = when (value) {
+        null -> false
+        is Boolean -> value
+        is Number -> value.toDouble() != 0.0
+        is String -> value.isNotBlank() && !value.equals("false", true)
+        is Collection<*> -> value.isNotEmpty()
+        is Map<*, *> -> value.isNotEmpty()
+        is Array<*> -> value.isNotEmpty()
+        else -> true
+    }
+
+    private fun splitPipelines(expr: String): List<String> {
+        val ops = listOf("regex:", "replace:", "trim", "url", "map:")
+        val out = ArrayList<String>()
+        var start = 0
+        var i = 0
+        while (i < expr.length) {
+            if (expr[i] == '|') {
+                val rest = expr.substring(i + 1)
+                val matched = ops.any { op ->
+                    rest.startsWith(op) && when (op) {
+                        "trim", "url" -> rest.length == op.length || rest[op.length] == '|'
+                        else -> true
+                    }
+                }
+                if (matched) {
+                    out.add(expr.substring(start, i))
+                    start = i + 1
+                }
+            }
+            i++
+        }
+        out.add(expr.substring(start))
+        return out
+    }
+
+    private fun applyPipelines(value: String, pipelines: List<String>, baseUrl: String): String {
+        var out = value
+        for (segment in pipelines) {
+            val seg = segment.trim()
+            when {
+                seg == "trim" -> out = out.trim()
+                seg == "url" -> out = resolveUrl(out, baseUrl)
+                seg.startsWith("regex:") -> {
+                    val pattern = seg.removePrefix("regex:")
+                    out = runCatching {
+                        val match = Regex(pattern).find(out)
+                        if (match == null) {
+                            ""
+                        } else {
+                            val group = match.groupValues.getOrNull(1).orEmpty()
+                            if (group.isNotEmpty()) group else match.value
+                        }
+                    }.getOrDefault("")
+                }
+                seg.startsWith("replace:") -> {
+                    val body = seg.removePrefix("replace:")
+                    val split = body.indexOf("=>")
+                    if (split >= 0) out = out.replace(body.substring(0, split), body.substring(split + 2))
+                }
+            }
+        }
+        return out.trim()
+    }
+
+    private fun resolveUrl(raw: String, baseUrl: String): String {
+        val value = raw.trim()
+        if (value.isBlank()) return ""
+        if (value.startsWith("http://", true) || value.startsWith("https://", true)) return value
+        return runCatching { URI(baseUrl).resolve(value).toString() }.getOrDefault(value)
+    }
+
+    private fun maybeResolveLink(raw: String, baseUrl: String): String {
+        val value = raw.trim()
+        if (value.isBlank()) return ""
+        if (value.startsWith("http://", true) || value.startsWith("https://", true)) return value
+        return if (
+            value.startsWith("//") ||
+            value.startsWith("/") ||
+            value.startsWith("./") ||
+            value.startsWith("../") ||
+            value.startsWith("?")
+        ) {
+            resolveUrl(value, baseUrl)
+        } else {
+            value
+        }
+    }
+
+    // ---------- Nuxt 页面数据（window.__NUXT__） ----------
 
     private fun nuxtData0(html: String): Map<String, Any?>? {
         val raw = Regex("""<script\b[^>]*>\s*(window\.__NUXT__=[\s\S]*?)</script>""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.get(1)?.trim() ?: error("网页数据格式异常")
+            .find(html)?.groupValues?.get(1)?.trim() ?: return null
         val prefix = Regex("""^window\.__NUXT__=\(function\(([^)]*)\)\{""").find(raw)
-            ?: error("网页数据格式异常")
+            ?: error("window.__NUXT__ 结构异常")
         val end = raw.lastIndexOf("}(")
-        if (end < prefix.value.length) error("网页数据格式异常")
+        if (end < prefix.value.length) error("window.__NUXT__ 结构异常")
         val argsPart = raw.substring(end + 2).replace(Regex("""\)\);?\s*$"""), "")
         val args = NuxtPayloadParser("[$argsPart]", mutableMapOf()).value() as? List<*>
-            ?: error("网页数据参数异常")
+            ?: error("window.__NUXT__ 参数异常")
         val names = if (prefix.groupValues[1].isNotBlank()) {
             prefix.groupValues[1].split(",").map { it.trim() }.filter { it.isNotEmpty() }
         } else {
             emptyList()
         }
-        if (names.size != args.size) error("网页数据参数不匹配")
+        if (names.size != args.size) error("window.__NUXT__ 参数不匹配")
         val vars = HashMap<String, Any?>()
         names.forEachIndexed { index, name -> vars[name] = args[index] }
         val body = raw.substring(prefix.value.length, end)
         val result = NuxtPayloadParser(body, vars).readBody() as? Map<*, *>
-            ?: error("网页数据内容异常")
+            ?: error("window.__NUXT__ 内容异常")
         val data = result["data"] as? List<*> ?: return null
         return asMap(data.firstOrNull())
     }
@@ -422,18 +871,6 @@ internal object MangaRemote {
     private fun asMap(value: Any?): Map<String, Any?>? {
         @Suppress("UNCHECKED_CAST")
         return value as? Map<String, Any?>
-    }
-
-    private fun asList(value: Any?): List<*>? = value as? List<*>
-
-    private fun asString(value: Any?): String = when (value) {
-        null -> ""
-        is String -> value
-        is Number -> {
-            val d = value.toDouble()
-            if (d.isFinite() && d == d.toLong().toDouble()) d.toLong().toString() else value.toString()
-        }
-        else -> value.toString()
     }
 
     private class NuxtPayloadParser(
@@ -486,7 +923,7 @@ internal object MangaRemote {
                     pos++
                     return c.toString()
                 }
-                else -> error("网页数据字符异常：${c.code}")
+                else -> error("window.__NUXT__ 字符异常：${c.code}")
             }
         }
 
@@ -498,7 +935,7 @@ internal object MangaRemote {
 
         private fun take(expected: String): String {
             val token = take()
-            if (token != expected) error("网页数据格式异常（期望 $expected，实际 $token）")
+            if (token != expected) error("window.__NUXT__ 格式异常（期望 $expected，实际 $token）")
             return token
         }
 
@@ -543,7 +980,7 @@ internal object MangaRemote {
         }
 
         fun value(depth: Int = 0): Any? {
-            if (depth > 100) error("网页数据层级异常")
+            if (depth > 100) error("window.__NUXT__ 层级异常")
             val token = take()
             return when {
                 token == "{" -> {
@@ -594,19 +1031,19 @@ internal object MangaRemote {
                     }
                 }
                 values.containsKey(token) -> values[token]
-                else -> error("网页数据未知标识：$token")
+                else -> error("window.__NUXT__ 未知标识：$token")
             }
         }
 
         fun readBody(): Any? {
             while (next.isNotEmpty() && next != "return") {
                 val name = take()
-                val target = values[name] ?: error("网页数据引用异常：$name")
+                val target = values[name] ?: error("window.__NUXT__ 引用异常：$name")
                 val isIndex = accept("[")
                 val key: Any = if (isIndex) {
                     val indexToken = take()
                     take("]")
-                    indexToken.toIntOrNull() ?: error("网页数据索引异常")
+                    indexToken.toIntOrNull() ?: error("window.__NUXT__ 索引异常")
                 } else {
                     take(".")
                     take()
