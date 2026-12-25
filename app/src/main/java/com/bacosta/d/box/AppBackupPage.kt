@@ -54,6 +54,7 @@ private val STAT_LINE = Regex("^(\\d+)\\s+(\\d+)\\s+(.+)$")
 private val TAR_CODE = Regex("TAR=(\\d+)")
 private val DATA_CODE = Regex("DATA=(\\d+)")
 private val SIZE_CODE = Regex("SIZE=(\\d+)")
+private const val QUOTE_CMD = "__BOX_QUOTE__"
 
 /** 应用列表里的一项。 */
 private data class BackupApp(
@@ -73,6 +74,23 @@ private data class BackupArchive(val path: String, val name: String, val bytes: 
 
 private fun backupDir(context: Context): String =
     BoxPaths.sub(context, "app-backup").also { BoxPaths.ensureDir(it) }
+
+/**
+ * 把一段多行 shell 脚本写进 root 下的临时文件再执行，最后删掉。
+ *
+ * `su -c` 经过多级 shell 解析，脚本里的 `$p` 之类的变量容易在传到 root shell 之前
+ * 就被展开成空串（表现为 `tar: empty archive`、备份全是 0 B）。脚本本体用单引号原样
+ * 交给 root，不经过外层 shell 的变量替换。
+ */
+private fun runRootScript(script: String, timeoutMs: Long): String {
+    val q = { s: String -> BoxShell.quote(s) }
+    val path = "/data/local/tmp/box-backup-script-${System.currentTimeMillis()}-${System.nanoTime()}"
+    val w = BoxShell.exec("cat > ${q(path)} <<${QUOTE_CMD}\n$script\n${QUOTE_CMD}", 30_000)
+    if (!w.ok) return w.output
+    val out = Root.exec("sh ${q(path)}; rm -f ${q(path)}", timeoutMs)
+    Root.exec("rm -f ${q(path)}", 30_000)
+    return out
+}
 
 /** 一条 du 批量收各应用数据目录的大小，避免每个包开一次 su。 */
 private fun appDataSizes(pkgs: List<String>): Map<String, Long> {
@@ -146,9 +164,9 @@ private fun backupApp(context: Context, app: BackupApp): String {
         append("am force-stop ${q(app.pkg)}; ")
         append("pm path ${q(app.pkg)} | sed 's/^package://' > ${q("$stage/paths.txt")}; ")
         append("if [ ! -s ${q("$stage/paths.txt")} ]; then echo ERR_NO_APK; rm -rf ${q(stage)}; exit 0; fi; ")
-        append("first=1; while read -r p; do [ -n \"\$p\" ] || continue; ")
-        append("if [ \$first -eq 1 ]; then cp \"\$p\" ${q("$stage/apk/base.apk")}; first=0; ")
-        append("else n=\$(basename \"\$p\"); cp \"\$p\" ${q("$stage/apk/")}\"\$n\"; fi; ")
+        append("first=1; while read -r path; do [ -n \"\$path\" ] || continue; ")
+        append("if [ \$first -eq 1 ]; then cp \"\$path\" ${q("$stage/apk/base.apk")}; first=0; ")
+        append("else cp \"\$path\" ${q("$stage/apk/")}\"\$(basename \"\$path\")\"; fi; ")
         append("done < ${q("$stage/paths.txt")}; rm -f ${q("$stage/paths.txt")}; ")
         append("printf '%s' ${q(meta)} > ${q("$stage/meta.json")}; ")
         append("if [ -d ${q("/data/data/${app.pkg}")} ]; then ")
@@ -158,12 +176,15 @@ private fun backupApp(context: Context, app: BackupApp): String {
         append("chmod 644 ${q(dst)} 2>/dev/null; rm -rf ${q(stage)}; ")
         append("[ -s ${q(dst)} ] && echo OK; echo SIZE=\$(stat -c '%s' ${q(dst)} 2>/dev/null || echo 0)")
     }
-    val out = Root.exec(cmd, 900_000)
+    val out = runRootScript(cmd, 900_000)
+    val dataCode = DATA_CODE.find(out)?.groupValues?.get(1)
     return when {
         out.contains("ERR_NO_APK") -> "失败：没有找到安装包路径"
         out.contains("TAR=0") && out.contains("OK") -> {
             val size = SIZE_CODE.find(out)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-            "已备份 ${BoxFormat.bytes(size)}"
+            if (size <= 0L) "失败：归档写入后大小为 0"
+            else if (dataCode != null && dataCode != "0") "失败：应用数据打包失败（tar 退出码 $dataCode）"
+            else "已备份 ${BoxFormat.bytes(size)}"
         }
         else -> {
             val code = TAR_CODE.find(out)?.groupValues?.get(1) ?: "?"
@@ -186,7 +207,7 @@ private fun extractData(q: (String) -> String, dataTar: String, pkg: String, sta
         append("else echo DATA=none; fi; ")
         if (stage.isNotEmpty()) append("rm -rf ${q(stage)}")
     }
-    val out = Root.exec(cmd, 900_000)
+    val out = runRootScript(cmd, 900_000)
     return DATA_CODE.find(out)?.groupValues?.get(1) to out
 }
 
