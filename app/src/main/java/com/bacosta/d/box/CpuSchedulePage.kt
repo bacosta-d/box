@@ -511,7 +511,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                         PrismButtonRow {
                             PrismButton(
-                                text = if (busy) "处理中…" else "立即应用当前配置",
+                                text = if (busy) "处理中…" else "应用",
                                 modifier = Modifier.weight(1f),
                                 enabled = current.root && !busy && CpuSchedule.hasProfile(context),
                                 onClick = {
@@ -524,13 +524,13 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                                 },
                             )
                             PrismTonalButton(
-                                text = "还原出厂默认",
+                                text = "还原",
                                 modifier = Modifier.weight(1f),
                                 enabled = current.root && !busy && CpuSchedule.hasFactory(context),
                                 onClick = { action = CpuAction.RestoreFactory(null) },
                             )
                             PrismTonalButton(
-                                text = "查看开机脚本",
+                                text = "查看",
                                 modifier = Modifier.weight(1f),
                                 onClick = { scriptSheet = true },
                             )
