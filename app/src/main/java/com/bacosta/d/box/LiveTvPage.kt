@@ -3,6 +3,7 @@ package com.bacosta.d.box
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -48,6 +52,9 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.bacosta.d.box.core.BoxHttp
 import com.bacosta.d.box.music.MusicCover
 import io.github.prism.ui.LocalPrismColors
@@ -483,7 +490,33 @@ private fun LivePlayerScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var retryTick by remember { mutableIntStateOf(0) }
     var videoAspect by remember { mutableStateOf<Float?>(null) }
-    BackHandler { onBack() }
+    var fullscreen by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    val window = (context as? Activity)?.window
+    BackHandler {
+        if (fullscreen) fullscreen = false else onBack()
+    }
+
+    DisposableEffect(window, view, fullscreen) {
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        if (fullscreen) {
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {}
+    }
+    DisposableEffect(window, view) {
+        onDispose {
+            window?.let { w ->
+                WindowCompat.getInsetsController(w, view).show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 
     val player = remember {
         val dataSourceFactory = DefaultHttpDataSource.Factory()
@@ -563,6 +596,7 @@ private fun LivePlayerScreen(
         Row(
             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
                 .background(Color.Black.copy(alpha = 0.55f))
+                .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -635,6 +669,7 @@ private fun LivePlayerScreen(
         Row(
             modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
                 .background(Color.Black.copy(alpha = 0.5f))
+                .then(if (fullscreen) Modifier else Modifier.navigationBarsPadding())
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -661,6 +696,16 @@ private fun LivePlayerScreen(
                 MochiLucideIcon(
                     name = "rotate-cw",
                     contentDescription = "重连",
+                    tint = Color.White,
+                    size = 22.dp,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            PrismBarButton(onClick = { fullscreen = !fullscreen }) {
+                MochiLucideIcon(
+                    name = if (fullscreen) "minimize" else "maximize",
+                    contentDescription = if (fullscreen) "退出全屏" else "全屏",
                     tint = Color.White,
                     size = 22.dp,
                     modifier = Modifier.size(20.dp),
