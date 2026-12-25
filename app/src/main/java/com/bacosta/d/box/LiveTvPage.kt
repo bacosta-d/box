@@ -325,7 +325,7 @@ fun LiveTvPage(onBack: () -> Unit) {
     }
 
     PrismScaffold(
-        title = "直播源",
+        title = "tv",
         subtitle = "IPTV / M3U 订阅与播放",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,

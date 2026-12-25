@@ -219,8 +219,6 @@ sealed interface Route {
     data object HotBoard : Route
     data object WhiteNoise : Route
     data object Manga : Route
-    data object Bangumi : Route
-    data object Meme : Route
 }
 
 @Composable
@@ -485,8 +483,6 @@ fun BoxApp() {
                                 onOpenHotBoard = { route = Route.HotBoard },
                                 onOpenWhiteNoise = { route = Route.WhiteNoise },
                                 onOpenManga = { route = Route.Manga },
-                                onOpenBangumi = { route = Route.Bangumi },
-                                onOpenMeme = { route = Route.Meme },
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,
@@ -822,14 +818,6 @@ fun BoxApp() {
                 Route.Manga -> {
                     BackHandler { route = Route.Tabs }
                     MangaPage(onBack = { route = Route.Tabs })
-                }
-                Route.Bangumi -> {
-                    BackHandler { route = Route.Tabs }
-                    BangumiPage(onBack = { route = Route.Tabs })
-                }
-                Route.Meme -> {
-                    BackHandler { route = Route.Tabs }
-                    MemePage(onBack = { route = Route.Tabs })
                 }
             }
             }

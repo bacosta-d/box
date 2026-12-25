@@ -118,12 +118,10 @@ private object ToolTint {
         "影视资源" -> pinkPurple
         "rss订阅" -> amberRed
         "小说" -> greenCyan
-        "直播源" -> cyanIndigo
+        "tv" -> cyanIndigo
         "摸鱼热榜" -> orangeAmber
         "白噪音" -> skyCyan
         "漫画" -> purpleCyan
-        "番剧日历" -> pinkPurple
-        "表情包工坊" -> amberRed
         "GitHub 解析" -> violetIndigo
         "GitHub 商店" -> cyanIndigo
         "资源索引" -> greenCyan
@@ -258,8 +256,6 @@ fun ToolsPage(
     onOpenHotBoard: () -> Unit,
     onOpenWhiteNoise: () -> Unit,
     onOpenManga: () -> Unit,
-    onOpenBangumi: () -> Unit,
-    onOpenMeme: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -267,7 +263,7 @@ fun ToolsPage(
 
     // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
     // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation, onOpenScreenshotFrame, onOpenRingtone, onOpenDisplayTweaks, onOpenStatusBar, onOpenPalette, onOpenLiveTv, onOpenHotBoard, onOpenWhiteNoise, onOpenManga, onOpenBangumi, onOpenMeme) {
+    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation, onOpenScreenshotFrame, onOpenRingtone, onOpenDisplayTweaks, onOpenStatusBar, onOpenPalette, onOpenLiveTv, onOpenHotBoard, onOpenWhiteNoise, onOpenManga) {
         listOf(
             ToolItem(
                 title = "默认应用",
@@ -431,7 +427,7 @@ fun ToolsPage(
                 onClick = onOpenNovel,
             ),
             ToolItem(
-                title = "直播源",
+                title = "tv",
                 subtitle = "IPTV / M3U 订阅、分组筛选与播放",
                 category = "娱乐",
                 icon = "tv",
@@ -457,20 +453,6 @@ fun ToolsPage(
                 category = "娱乐",
                 icon = "book-open",
                 onClick = onOpenManga,
-            ),
-            ToolItem(
-                title = "番剧日历",
-                subtitle = "每日番剧与国创更新排期，追番收藏",
-                category = "娱乐",
-                icon = "calendar-days",
-                onClick = onOpenBangumi,
-            ),
-            ToolItem(
-                title = "表情包工坊",
-                subtitle = "图片上下加字，经典描边梗图导出",
-                category = "娱乐",
-                icon = "sticker",
-                onClick = onOpenMeme,
             ),
             ToolItem(
                 title = "GitHub 解析",
