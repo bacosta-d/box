@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,6 +41,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,11 +63,13 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
+import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.PrismValueRow
 import io.github.prism.ui.squircle
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxHttp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,10 +87,18 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
 
     var tab by remember { mutableIntStateOf(0) }
     var keyword by remember { mutableStateOf("") }
+    var submittedKeyword by remember { mutableStateOf("") }
+    var searchStamp by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf<List<GitHubStore.Repo>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var moreError by remember { mutableStateOf<String?>(null) }
     var searched by remember { mutableStateOf(false) }
+    var searchPage by remember { mutableIntStateOf(1) }
+    var searchHasMore by remember { mutableStateOf(false) }
+    var searchToken by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
 
     var minStars by remember { mutableIntStateOf(0) }
     var language by remember { mutableStateOf("") }
@@ -143,16 +155,93 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
             detailFull = link
             return
         }
+        submittedKeyword = word
+        searchStamp += 1
+    }
+
+    // 提交关键词、切换排序或筛选条件时都重新拉第一页：结果跟着排序方式走，不是本地过滤。
+    // LaunchedEffect 会在条件再次变化时取消上一轮请求，token 再兜底拦住迟到结果。
+    LaunchedEffect(submittedKeyword, sort, language, minStars, searchStamp) {
+        val word = submittedKeyword
+        if (word.isEmpty()) return@LaunchedEffect
+        val token = ++searchToken
+        loading = true
+        loadingMore = false
+        searched = true
+        error = null
+        moreError = null
+        results = emptyList()
+        searchPage = 1
+        searchHasMore = false
+        if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
+        val outcome = try {
+            Result.success(
+                GitHubStore.search(
+                    word,
+                    page = 1,
+                    sort = sort,
+                    language = language,
+                    minStars = minStars,
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+        if (token != searchToken) return@LaunchedEffect
+        outcome.onSuccess { list ->
+            results = list
+            searchHasMore = list.size >= GitHubStore.SEARCH_PER_PAGE
+        }.onFailure { error = it.message ?: it.toString() }
+        loading = false
+    }
+
+    /** 搜索结果滚动到底部：按当前关键词、排序与筛选条件取下一页并去重追加。 */
+    fun loadMoreSearch() {
+        if (loading || loadingMore || !searchHasMore || submittedKeyword.isBlank()) return
+        val token = searchToken
+        val word = submittedKeyword
+        val next = searchPage + 1
+        loadingMore = true
+        moreError = null
         scope.launch {
-            loading = true
-            searched = true
-            error = null
-            results = emptyList()
-            runCatching {
-                GitHubStore.search(word, sort = sort, language = language, minStars = minStars)
-            }.onSuccess { results = it }
-                .onFailure { error = it.message ?: it.toString() }
-            loading = false
+            val outcome = try {
+                Result.success(
+                    GitHubStore.search(
+                        word,
+                        page = next,
+                        sort = sort,
+                        language = language,
+                        minStars = minStars,
+                    ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+            if (token != searchToken) return@launch
+            loadingMore = false
+            outcome.onSuccess { list ->
+                val known = results.mapTo(HashSet()) { it.full }
+                val fresh = list.filter { known.add(it.full) }
+                results = results + fresh
+                searchPage = next
+                searchHasMore = list.size >= GitHubStore.SEARCH_PER_PAGE && fresh.isNotEmpty()
+            }.onFailure { moreError = it.message ?: it.toString() }
+        }
+    }
+
+    // 搜索结果滚到底部（倒数 2 项内）自动取下一页；条件或排序变化后由 token 拦住旧分页。
+    LaunchedEffect(listState, tab) {
+        if (tab != 2) return@LaunchedEffect
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            last to info.totalItemsCount
+        }.collect { (last, total) ->
+            if (total > 0 && last >= total - 2) loadMoreSearch()
         }
     }
 
@@ -172,7 +261,8 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         leadingOnClick = onBack,
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize(),
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 4.dp,
                 bottom = 40.dp,
@@ -267,9 +357,15 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     }
 
                     if (loading) {
-                        item { BoxLoadingHint("正在搜索「${keyword.trim()}」…", Modifier.fillMaxWidth()) }
+                        item { BoxLoadingHint("正在搜索「$submittedKeyword」…", Modifier.fillMaxWidth()) }
                     } else if (error != null) {
-                        item { BoxEmptyState(title = "搜索失败", message = error ?: "稍后再试") }
+                        item {
+                            BoxEmptyState(
+                                title = "搜索失败",
+                                message = error ?: "稍后再试",
+                                action = { PrismTonalButton(text = "重试", onClick = { searchStamp += 1 }) },
+                            )
+                        }
                     } else if (results.isNotEmpty()) {
                         item {
                             PrismSectionHeader(title = "结果", caption = "${results.size} 个仓库", first = true)
@@ -281,6 +377,20 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                                 showDivider = index != results.lastIndex,
                                 onClick = { detailFull = repo.full },
                             )
+                        }
+                        item {
+                            when {
+                                loadingMore -> BoxLoadingHint("加载更多搜索结果…", Modifier.fillMaxWidth())
+                                moreError != null -> BoxEmptyState(
+                                    title = "加载更多失败",
+                                    message = moreError ?: "稍后再试",
+                                    action = { PrismTonalButton(text = "重试", onClick = { loadMoreSearch() }) },
+                                )
+                                searchHasMore -> {
+                                    BoxLoadingHint("上滑加载更多搜索结果…", Modifier.fillMaxWidth())
+                                }
+                                else -> PrismListFooter("已加载全部 ${results.size} 个仓库")
+                            }
                         }
                     } else if (searched) {
                         item {

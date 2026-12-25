@@ -24,6 +24,9 @@ object GitHubStore {
     private const val API = "https://api.github.com"
     private val HEADERS = mapOf("Accept" to "application/vnd.github+json")
 
+    /** 搜索结果每页条数：滚动到底部时用同一个页大小取下一页。 */
+    const val SEARCH_PER_PAGE = 20
+
     /** 搜索结果 / 榜单里的一张卡片。 */
     data class Repo(
         val full: String,
@@ -214,7 +217,7 @@ object GitHubStore {
             }
         }
         var path = "/search/repositories?q=" + URLEncoder.encode(q, "UTF-8") +
-            "&per_page=20&page=$page"
+            "&per_page=$SEARCH_PER_PAGE&page=$page"
         if (sort.isNotBlank()) path += "&sort=$sort&order=${if (order == "asc") "asc" else "desc"}"
         parseItems(api(path))
     }
