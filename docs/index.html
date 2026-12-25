@@ -112,7 +112,7 @@
       <img class="hero-app-icon au-reveal" src="icon-home.png" alt="box 应用图标">
       <div class="hero-badge au-reveal">
         <span style="width:8px;height:8px;border-radius:50%;background:var(--au-green);display:inline-block;"></span>
-        <span>v1.9.25 · 正式发布</span>
+        <span>v1.9.26 · 正式发布</span>
       </div>
       <h1 class="au-hero-title au-reveal au-reveal-delay-1">box</h1>
       <p class="au-hero-subtitle au-reveal au-reveal-delay-2">面向 root 用户的 Android 自用工具箱。系统、网络、美化、娱乐与 ROOT 工具集于一身，prism 视觉与种子配色。</p>
@@ -272,10 +272,10 @@
     <div class="au-container">
       <div class="au-card download-card au-reveal">
         <h3>下载 box</h3>
-        <p>最新版本 v1.9.25 · 需要 Android 8.0+（API 26+），部分工具需要 ROOT。</p>
+        <p>最新版本 v1.9.26 · 需要 Android 8.0+（API 26+），部分工具需要 ROOT。</p>
         <div class="hero-actions">
           <a href="https://github.com/bacosta-d/box/releases/latest" class="au-btn au-btn-lg">前往 GitHub Releases</a>
-          <a href="https://github.com/bacosta-d/box/releases/download/1.9.25-release/box-1.9.25-release.apk" class="au-btn au-btn-lg au-btn-secondary">直接下载 APK</a>
+          <a href="https://github.com/bacosta-d/box/releases/download/1.9.26-release/box-1.9.26-release.apk" class="au-btn au-btn-lg au-btn-secondary">直接下载 APK</a>
         </div>
         <div class="download-meta">
           <span>&#128241; Android 8.0+</span>
@@ -293,6 +293,12 @@
         <p class="au-section-desc">新工具与新调整。<a href="https://github.com/bacosta-d/box/releases" style="color:var(--au-text-secondary)">查看全部 Release</a></p>
       </div>
       <div class="au-card au-reveal au-reveal-delay-1" style="text-align:left;max-width:860px;margin:0 auto;">
+        <h3>v1.9.26 · 1.9.26</h3>
+        <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
+        <p class="au-section-desc" style="text-align:left;"><strong>修复</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 20px;padding-left:20px;">
+          <li>修复下载中心点开 APK 提示「自用工具箱没有权限安装」：清单补上 REQUEST_INSTALL_PACKAGES 权限；点开 APK 时未授权会先跳到系统「安装未知应用」授权页，已授权则直接走 PackageInstaller 安装</li>
+        </ul>
         <h3>v1.9.25 · 1.9.25</h3>
         <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
         <p class="au-section-desc" style="text-align:left;"><strong>新工具</strong></p>
