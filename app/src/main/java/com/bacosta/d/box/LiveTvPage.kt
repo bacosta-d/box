@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.bacosta.d.box.core.BoxHttp
 import com.bacosta.d.box.music.MusicCover
@@ -408,6 +410,7 @@ private fun LivePlayerScreen(
     var buffering by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var retryTick by remember { mutableIntStateOf(0) }
+    var videoAspect by remember { mutableStateOf<Float?>(null) }
     BackHandler { onBack() }
 
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -424,6 +427,12 @@ private fun LivePlayerScreen(
                 error = err.errorCodeName
                 buffering = false
             }
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val ratio = if (videoSize.width > 0 && videoSize.height > 0) {
+                    videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+                } else 0f
+                videoAspect = ratio.takeIf { it > 0f }
+            }
         }
         player.addListener(listener)
         onDispose {
@@ -434,6 +443,7 @@ private fun LivePlayerScreen(
 
     LaunchedEffect(channel.url, retryTick) {
         error = null
+        videoAspect = null
         buffering = true
         runCatching {
             player.setMediaItem(MediaItem.fromUri(channel.url))
@@ -442,9 +452,12 @@ private fun LivePlayerScreen(
         }.onFailure { error = it.message ?: "无法播放" }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = videoAspect?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize(),
             factory = { ctx ->
                 android.view.SurfaceView(ctx).apply {
                     keepScreenOn = true
