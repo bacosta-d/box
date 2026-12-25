@@ -42,6 +42,8 @@
         tools:ignore="ScopedStorage" />
     <!-- SIM 国家码：读取当前双卡国家码、运营商与快照 -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- 下载中心点开 APK 时交给系统安装器（没有它系统会提示「没有权限安装」） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 由 root 桥接启动，instrumentation 在 app 进程内临时借用 shell 的电话权限 -->
     <instrumentation

@@ -11,6 +11,7 @@ import androidx.core.content.FileProvider
 import com.bacosta.d.box.copyText
 import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.core.BoxFiles
+import com.bacosta.d.box.toast
 import java.io.File
 
 /**
@@ -63,6 +64,11 @@ object FileOpener {
             openFolder(context, item)
             return true
         }
+        if (item.name.endsWith(".apk", ignoreCase = true)) {
+            if (installApk(context, item)) return true
+            toast(context, "请在系统设置里允许本应用安装未知应用")
+            return true
+        }
         val uri = uriFor(context, item) ?: return false
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mimeOf(item.name))
@@ -105,6 +111,67 @@ object FileOpener {
             if (opened) return
         }
         copyText(context, file.absolutePath, "文件路径")
+    }
+
+    /**
+     * 安装 APK：「安装未知应用」没授权时先跳到系统的授权页，授权后回来再点一次即可安装；
+     * 已授权则直接调起系统安装界面（PackageInstaller）。
+     */
+    private fun installApk(context: Context, item: DownloadItem): Boolean {
+        val uri = uriFor(context, item) ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val pm = context.packageManager
+            if (!pm.canRequestPackageInstalls()) {
+                val settings = Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                return runCatching { context.startActivity(settings); true }.getOrDefault(false)
+            }
+        }
+        // FileProvider / MediaStore 的 content URI 在 targetSdk 30+ 下不能直接给安装器，
+        // 用 FileProvider 给的 URI 也常被 MIUI 安装器拒绝，所以统一走 PackageInstaller。
+        val session = runCatching {
+            val pi = context.packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(
+                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL,
+            )
+            params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            val sessionId = pi.createSession(params)
+            pi.openSession(sessionId).use { s ->
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    s.openWrite("apk", 0, -1).use { output ->
+                        input.copyTo(output)
+                        s.fsync(output)
+                    }
+                }
+                val done = android.app.PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    Intent("com.bacosta.d.box.INSTALL_DONE").setPackage(context.packageName),
+                    android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                ).intentSender
+                val receiver = object : android.content.BroadcastReceiver() {
+                    override fun onReceive(ctx: Context, intent: Intent) {
+                        runCatching { ctx.unregisterReceiver(this) }
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.registerReceiver(receiver, android.content.IntentFilter("com.bacosta.d.box.INSTALL_DONE"),
+                        Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    context.registerReceiver(receiver, android.content.IntentFilter("com.bacosta.d.box.INSTALL_DONE"))
+                }
+                s.commit(done)
+            }
+            true
+        }.getOrDefault(false)
+        if (session) return true
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent); true }.getOrDefault(false)
     }
 
     private fun publicUri(context: Context, file: File): Uri? {
