@@ -81,7 +81,7 @@ internal fun RichDashboardCard(
                 RichCardBackdrop(Modifier.matchParentSize())
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RichIconTile(icon = "icon")
+                        RichIconTile(icon = icon)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
