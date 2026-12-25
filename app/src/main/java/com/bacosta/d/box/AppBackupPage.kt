@@ -174,6 +174,7 @@ private fun backupApp(context: Context, app: BackupApp): String {
         append("else echo DATA=none; fi; ")
         append("tar -czf ${q(dst)} -C ${q(stage)} . 2>/dev/null; echo TAR=\$?; ")
         append("chmod 644 ${q(dst)} 2>/dev/null; rm -rf ${q(stage)}; ")
+
         append("[ -s ${q(dst)} ] && echo OK; echo SIZE=\$(stat -c '%s' ${q(dst)} 2>/dev/null || echo 0)")
     }
     val out = runRootScript(cmd, 900_000)
@@ -194,6 +195,29 @@ private fun backupApp(context: Context, app: BackupApp): String {
 }
 
 private data class RestoreOutcome(val ok: Boolean, val message: String)
+
+/** 删除备份归档，返回失败信息（空表示全部删掉）。只允许删备份目录里的 .tar.gz。 */
+private fun deleteArchives(archives: List<BackupArchive>, dir: String): String? {
+    val safe = archives.filter { it.path.startsWith("$dir/") && it.name.endsWith(".tar.gz") && !it.name.contains('/') }
+    if (safe.isEmpty()) return "没有可删除的备份"
+    val q = { s: String -> BoxShell.quote(s) }
+    val cmd = buildString {
+        append("rc=0; ")
+        safe.forEach { a ->
+            append("rm -f ${q(a.path)} || rc=1; ")
+        }
+        append("for f in ")
+        safe.forEach { a -> append("${q(a.path)} ") }
+        append("; do [ -e \"\$f\" ] && rc=1; done; echo RC=\$rc")
+    }
+    val out = runRootScript(cmd, 60_000)
+    val rc = Regex("RC=(\\d+)").find(out)?.groupValues?.get(1)
+    return when {
+        rc == "0" -> null
+        Root.lastError != null -> Root.lastError
+        else -> "删除失败（退出码 ${rc ?: "?"}）"
+    }
+}
 
 /** 解压数据到 /data/data、按当前 uid 改属主并修正 SELinux 上下文。返回 DATA 退出码（无数据时为 null）。 */
 private fun extractData(q: (String) -> String, dataTar: String, pkg: String, stage: String): Pair<String?, String> {
@@ -295,6 +319,7 @@ fun AppBackupPage(onBack: () -> Unit) {
     var selectedArchives by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingBackup by remember { mutableStateOf<List<BackupApp>?>(null) }
     var pendingRestore by remember { mutableStateOf<List<BackupArchive>?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<BackupArchive>?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<String?>(null) }
 
@@ -360,6 +385,27 @@ fun AppBackupPage(onBack: () -> Unit) {
                 }
             }
             toast(context, "已恢复 $ok/${targets.size} 个备份")
+            reload++
+        }
+    }
+
+    fun runDelete(targets: List<BackupArchive>) {
+        if (targets.isEmpty() || busy != null) return
+        scope.launch {
+            busy = "正在删除 ${targets.size} 份备份"
+            val dir = withContext(Dispatchers.IO) { backupDir(context) }
+            val err = withContext(Dispatchers.IO) {
+                runCatching { deleteArchives(targets, dir) }.getOrElse { it.message ?: "未知错误" }
+            }
+            busy = null
+            selectedArchives = emptySet()
+            if (err == null) {
+                report = "已删除 ${targets.size} 份备份"
+                toast(context, "已删除 ${targets.size} 份备份")
+            } else {
+                report = "删除失败：$err"
+                toast(context, "删除失败：$err")
+            }
             reload++
         }
     }
@@ -535,6 +581,13 @@ fun AppBackupPage(onBack: () -> Unit) {
                                         pendingRestore = if (selectedArchives.isEmpty()) archives else chosenArchives
                                     },
                                 )
+                                if (selectedArchives.isNotEmpty()) {
+                                    PrismTonalButton(
+                                        text = "删除",
+                                        enabled = busy == null,
+                                        onClick = { pendingDelete = chosenArchives },
+                                    )
+                                }
                             }
                         },
                     )
@@ -569,11 +622,18 @@ fun AppBackupPage(onBack: () -> Unit) {
                                         )
                                     },
                                     trailing = {
-                                        PrismTonalButton(
-                                            text = "恢复",
-                                            enabled = busy == null,
-                                            onClick = { pendingRestore = listOf(archive) },
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            PrismTonalButton(
+                                                text = "恢复",
+                                                enabled = busy == null,
+                                                onClick = { pendingRestore = listOf(archive) },
+                                            )
+                                            PrismChip(
+                                                text = "删除",
+                                                selected = false,
+                                                onClick = { if (busy == null) pendingDelete = listOf(archive) },
+                                            )
+                                        }
                                     },
                                     onClick = {
                                         if (busy == null) {
@@ -632,6 +692,23 @@ fun AppBackupPage(onBack: () -> Unit) {
                 runRestore(targets)
             },
             onDismiss = { pendingRestore = null },
+        )
+    }
+
+    pendingDelete?.let { targets ->
+        val names = targets.take(3).joinToString("、") { it.name } +
+            if (targets.size > 3) " 等 ${targets.size} 份" else ""
+        val bytes = targets.sumOf { it.bytes }
+        PrismAlert(
+            title = if (targets.size == 1) "删除 ${targets[0].name}？" else "删除 ${targets.size} 份备份？",
+            message = "$names\n将永久删除 ${BoxFormat.bytes(bytes)} 的备份文件，删除后无法恢复。",
+            confirmText = "删除",
+            destructive = true,
+            onConfirm = {
+                pendingDelete = null
+                runDelete(targets)
+            },
+            onDismiss = { pendingDelete = null },
         )
     }
 
