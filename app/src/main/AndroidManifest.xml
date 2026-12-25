@@ -223,6 +223,16 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".StatusBarBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- 自动化规则：每分钟检查电池 / 定时，执行启用的规则命令 -->
         <service
             android:name=".AutomationService"

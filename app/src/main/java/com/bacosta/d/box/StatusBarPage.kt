@@ -2,12 +2,17 @@ package com.bacosta.d.box
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import ui.feice.mochi.basic.MochiSlider
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,6 +46,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
+import kotlin.math.roundToInt
 
 private data class SettingKey(val ns: String, val key: String) {
     val id: String get() = "$ns|$key"
@@ -67,7 +74,49 @@ private val OPERATOR_KEYS = listOf(
     SettingKey("system", "status_bar_show_operator_name"),
 )
 private val BLACKLIST_KEY = SettingKey("secure", "icon_blacklist")
-private val ALL_KEYS = (SECONDS_KEYS + SPEED_KEYS + BATTERY_KEYS + OPERATOR_KEYS + BLACKLIST_KEY).distinctBy { it.id }
+private val BLUR_ENABLE_KEY = SettingKey("secure", "background_blur_enable")
+private val DISABLE_BLUR_KEY = SettingKey("global", "disable_window_blurs")
+private val ALL_KEYS = (SECONDS_KEYS + SPEED_KEYS + BATTERY_KEYS + OPERATOR_KEYS + BLACKLIST_KEY +
+    BLUR_ENABLE_KEY + DISABLE_BLUR_KEY).distinctBy { it.id }
+
+private const val OVERLAY_PKG = "com.android.shell"
+private const val OVERLAY_TARGET = "com.android.systemui"
+private const val STYLE_PREFS = "statusbar_style"
+private const val DEFAULT_BG_ALPHA = 0x66
+private const val DEFAULT_MASK_ALPHA = 0x4D
+private const val DEFAULT_CCDIM_ALPHA = 0x59
+
+private data class ColorOverlaySpec(
+    val prefKey: String,
+    val overlayName: String,
+    val resource: String,
+    val rgb: Int,
+    val defaultAlpha: Int,
+)
+
+private val OVERLAY_SPECS = listOf(
+    ColorOverlaySpec(
+        prefKey = "bg_alpha",
+        overlayName = "BoxStbBgColor",
+        resource = "status_bar_background_semi_transparent",
+        rgb = 0x000000,
+        defaultAlpha = DEFAULT_BG_ALPHA,
+    ),
+    ColorOverlaySpec(
+        prefKey = "mask_alpha",
+        overlayName = "BoxStbBlurMask",
+        resource = "blur_background_mask",
+        rgb = 0x000000,
+        defaultAlpha = DEFAULT_MASK_ALPHA,
+    ),
+    ColorOverlaySpec(
+        prefKey = "ccdim_alpha",
+        overlayName = "BoxStbCcDim",
+        resource = "notification_control_center_blur_dim_color",
+        rgb = 0x555555,
+        defaultAlpha = DEFAULT_CCDIM_ALPHA,
+    ),
+)
 
 private val ICON_OPTIONS = listOf(
     "alarm_clock" to "闹钟",
@@ -178,8 +227,78 @@ private fun toggleHiddenIcon(context: Context, tag: String, hide: Boolean): Stri
     }
 }
 
+private fun stylePrefs(context: Context) =
+    context.getSharedPreferences(STYLE_PREFS, Context.MODE_PRIVATE)
+
+internal fun hasCustomStatusBarStyle(context: Context): Boolean {
+    val prefs = stylePrefs(context)
+    return OVERLAY_SPECS.any { prefs.contains(it.prefKey) }
+}
+
+private fun applyOverlayRaw(spec: ColorOverlaySpec, alpha: Int): Boolean {
+    val argb = ((alpha and 0xFF) shl 24) or (spec.rgb and 0xFFFFFF)
+    val argbHex = String.format(Locale.US, "0x%08X", argb)
+    val expected = String.format(Locale.US, "#%08X", argb)
+    val cmd = "cmd overlay fabricate --target $OVERLAY_TARGET --name ${spec.overlayName} " +
+        "$OVERLAY_TARGET:color/${spec.resource} color $argbHex; " +
+        "cmd overlay enable --user 0 $OVERLAY_PKG:${spec.overlayName}"
+    Root.exec(cmd, 20_000)
+    val lookup = Root.exec(
+        "cmd overlay lookup $OVERLAY_TARGET $OVERLAY_TARGET:color/${spec.resource}",
+        10_000,
+    ).trim()
+    return lookup.equals(expected, ignoreCase = true)
+}
+
+private fun disableOverlay(spec: ColorOverlaySpec) {
+    Root.exec("cmd overlay disable --user 0 $OVERLAY_PKG:${spec.overlayName}", 10_000)
+}
+
+internal fun replayStatusBarOverlays(context: Context): Boolean {
+    val prefs = stylePrefs(context)
+    var ok = true
+    OVERLAY_SPECS.forEach { spec ->
+        if (prefs.contains(spec.prefKey)) {
+            val alpha = prefs.getInt(spec.prefKey, spec.defaultAlpha).coerceIn(0, 255)
+            if (alpha != spec.defaultAlpha) {
+                ok = applyOverlayRaw(spec, alpha) && ok
+            }
+        }
+    }
+    return ok
+}
+
+private fun applyStatusBarStyle(
+    context: Context,
+    spec: ColorOverlaySpec,
+    alpha: Int,
+): String {
+    val (root, live) = readStatusBarValues()
+    if (!root) return "需要 root 权限"
+    ensureSnapshot(context, live)
+    val prefs = stylePrefs(context)
+    val value = alpha.coerceIn(0, 255)
+    if (value == spec.defaultAlpha) {
+        disableOverlay(spec)
+        prefs.edit().remove(spec.prefKey).apply()
+        return "已恢复默认，重启 SystemUI 后生效"
+    }
+    if (!applyOverlayRaw(spec, value)) return "系统 RRO 覆盖写入失败"
+    prefs.edit().putInt(spec.prefKey, value).apply()
+    return "已应用，重启 SystemUI 后生效"
+}
+
+private fun restartSystemUi(): String {
+    Root.exec("killall com.android.systemui", 10_000)
+    return "已请求重启 SystemUI"
+}
+
 private fun restoreStatusBar(context: Context): String {
     val snap = loadSnapshot(context) ?: return "还没有可还原的备份"
+    OVERLAY_SPECS.forEach { spec ->
+        disableOverlay(spec)
+    }
+    stylePrefs(context).edit().clear().apply()
     val cmd = snap.entries.joinToString("; ") { (id, value) ->
         val ns = id.substringBefore('|')
         val key = id.substringAfter('|')
@@ -195,7 +314,7 @@ private fun restoreStatusBar(context: Context): String {
     }
     if (ok) {
         snapshotFile(context).delete()
-        return "已还原状态栏原始设置"
+        return "已还原状态栏原始设置与外观覆盖，重启 SystemUI 后生效"
     }
     return "还原未完全成功：${out.take(80)}"
 }
@@ -210,6 +329,9 @@ fun StatusBarPage(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    var bgAlpha by remember { mutableIntStateOf(stylePrefs(context).getInt("bg_alpha", DEFAULT_BG_ALPHA)) }
+    var maskAlpha by remember { mutableIntStateOf(stylePrefs(context).getInt("mask_alpha", DEFAULT_MASK_ALPHA)) }
+    var ccdimAlpha by remember { mutableIntStateOf(stylePrefs(context).getInt("ccdim_alpha", DEFAULT_CCDIM_ALPHA)) }
 
     LaunchedEffect(reload) {
         loading = true
@@ -219,6 +341,10 @@ fun StatusBarPage(onBack: () -> Unit) {
                 StatusBarState(root = root, values = values, snapshot = loadSnapshot(context))
             }.getOrNull()
         }
+        val prefs = stylePrefs(context)
+        bgAlpha = prefs.getInt("bg_alpha", DEFAULT_BG_ALPHA)
+        maskAlpha = prefs.getInt("mask_alpha", DEFAULT_MASK_ALPHA)
+        ccdimAlpha = prefs.getInt("ccdim_alpha", DEFAULT_CCDIM_ALPHA)
         loading = false
     }
 
@@ -241,7 +367,7 @@ fun StatusBarPage(onBack: () -> Unit) {
             loading && state == null -> "正在读取状态栏设置…"
             state?.root != true -> "读取与写入需要 ROOT"
             busy -> "正在写入设置…"
-            else -> "显示项开关与隐藏图标"
+            else -> "显示项开关、隐藏图标与外观参数"
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
@@ -337,6 +463,77 @@ fun StatusBarPage(onBack: () -> Unit) {
                 }
 
                 item {
+                    PrismSectionHeader("透明度与模糊")
+                    PrismListGroup {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            StyleSliderRow(
+                                title = "状态栏半透明背景",
+                                subtitle = "状态栏处于半透明模式时的背景浓度，0% 完全透明",
+                                alpha = bgAlpha,
+                                defaultAlpha = DEFAULT_BG_ALPHA,
+                                onChange = { bgAlpha = it },
+                                onFinished = {
+                                    runBg {
+                                        applyStatusBarStyle(context, OVERLAY_SPECS[0], bgAlpha)
+                                    }
+                                },
+                            )
+                            StyleSliderRow(
+                                title = "模糊背景遮罩",
+                                subtitle = "系统模糊层黑色遮罩的浓度，越低越清透",
+                                alpha = maskAlpha,
+                                defaultAlpha = DEFAULT_MASK_ALPHA,
+                                onChange = { maskAlpha = it },
+                                onFinished = {
+                                    runBg {
+                                        applyStatusBarStyle(context, OVERLAY_SPECS[1], maskAlpha)
+                                    }
+                                },
+                            )
+                            StyleSliderRow(
+                                title = "控制中心模糊压暗",
+                                subtitle = "控制中心模糊背景的压暗程度，保留原始灰调",
+                                alpha = ccdimAlpha,
+                                defaultAlpha = DEFAULT_CCDIM_ALPHA,
+                                onChange = { ccdimAlpha = it },
+                                onFinished = {
+                                    runBg {
+                                        applyStatusBarStyle(context, OVERLAY_SPECS[2], ccdimAlpha)
+                                    }
+                                },
+                            )
+                        }
+                        PrismToggleRow(
+                            title = "系统背景模糊",
+                            subtitle = "HyperOS 原生模糊总开关（Settings.Secure）",
+                            checked = st.values[BLUR_ENABLE_KEY.id]?.let { truthy(it) } ?: true,
+                            onCheckedChange = { on ->
+                                runBg { applyFeature(context, listOf(BLUR_ENABLE_KEY), on) }
+                            },
+                            showDivider = true,
+                        )
+                        PrismToggleRow(
+                            title = "禁用窗口模糊",
+                            subtitle = "AOSP 窗口模糊开关（Settings.Global），开启后关闭窗口模糊",
+                            checked = truthy(st.values[DISABLE_BLUR_KEY.id]),
+                            onCheckedChange = { on ->
+                                runBg { applyFeature(context, listOf(DISABLE_BLUR_KEY), on) }
+                            },
+                        )
+                    }
+                    PrismListFooter(
+                        "滑动调整后松开即写入系统 RRO 颜色覆盖（默认值会自动移除）；重启 SystemUI 后生效。",
+                    )
+                    PrismButtonRow(Modifier.padding(vertical = 4.dp)) {
+                        PrismTonalButton(
+                            text = "重启 SystemUI 生效",
+                            onClick = { runBg { restartSystemUi() } },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                item {
                     PrismSectionHeader("隐藏状态栏图标")
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -385,12 +582,64 @@ fun StatusBarPage(onBack: () -> Unit) {
 
                 item {
                     PrismListFooter(
-                        "只通过 root 读写 Settings 数据库里的状态栏相关键，不修改 SystemUI APK、不写系统分区。" +
-                            "若某个开关无效果，通常是当前系统版本没有读取该键，点「还原原始设置」即可恢复。",
+                        "只通过 root 读写 Settings 数据库里的状态栏相关键，并用系统 RRO fabricate 覆盖少量颜色资源，" +
+                            "不修改 SystemUI APK、不写系统分区。若某个开关无效果，通常是当前系统版本没有读取该键，" +
+                            "点「还原原始设置」即可恢复。",
                     )
                     Spacer(Modifier.height(16.dp))
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun StyleSliderRow(
+    title: String,
+    subtitle: String,
+    alpha: Int,
+    defaultAlpha: Int,
+    onChange: (Int) -> Unit,
+    onFinished: () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    val percent = alpha * 100f / 255f
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = PrismType.Body,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = PrismType.Footnote,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = "${percent.roundToInt()}%",
+                style = PrismType.Body,
+                color = if (alpha == defaultAlpha) colors.onSurfaceVariant else colors.primary,
+            )
+        }
+        MochiSlider(
+            value = percent,
+            onValueChange = { p ->
+                onChange((p.coerceIn(0f, 100f) / 100f * 255f).roundToInt().coerceIn(0, 255))
+            },
+            onValueChangeFinished = onFinished,
+            valueRange = 0f..100f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .padding(top = 4.dp),
+        )
     }
 }
