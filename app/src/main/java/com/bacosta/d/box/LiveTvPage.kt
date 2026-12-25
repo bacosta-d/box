@@ -10,6 +10,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -492,6 +494,7 @@ private fun LivePlayerScreen(
     var retryTick by remember { mutableIntStateOf(0) }
     var videoAspect by remember { mutableStateOf<Float?>(null) }
     var fullscreen by remember { mutableStateOf(false) }
+    var overlayVisible by remember { mutableStateOf(true) }
     val view = LocalView.current
     val activity = context as? Activity
     val window = activity?.window
@@ -514,11 +517,12 @@ private fun LivePlayerScreen(
             if (fullscreen) activity?.requestedOrientation = originalOrientation
         }
     }
-    DisposableEffect(window, view, fullscreen) {
+    DisposableEffect(window, view, fullscreen, overlayVisible) {
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.isAppearanceLightStatusBars = false
         controller?.isAppearanceLightNavigationBars = false
-        if (fullscreen) {
+        val hideBars = fullscreen && !overlayVisible
+        if (hideBars) {
             controller?.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
@@ -585,6 +589,12 @@ private fun LivePlayerScreen(
         }
     }
 
+    LaunchedEffect(fullscreen) {
+        if (fullscreen) overlayVisible = true
+    }
+    LaunchedEffect(error) {
+        if (error != null) overlayVisible = true
+    }
     LaunchedEffect(channel.url, retryTick) {
         error = null
         videoAspect = null
@@ -609,11 +619,21 @@ private fun LivePlayerScreen(
                 }
             },
         )
+        if (fullscreen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { overlayVisible = !overlayVisible },
+            )
+        }
         // 顶部返回 / 标题 / 收藏
-        Row(
+        if (!fullscreen || overlayVisible) Row(
             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
                 .background(Color.Black.copy(alpha = 0.55f))
-                .then(if (fullscreen) Modifier else Modifier.statusBarsPadding())
+                .statusBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -683,10 +703,10 @@ private fun LivePlayerScreen(
         }
 
         // 底部控制
-        Row(
+        if (!fullscreen || overlayVisible) Row(
             modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
                 .background(Color.Black.copy(alpha = 0.5f))
-                .then(if (fullscreen) Modifier else Modifier.navigationBarsPadding())
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
