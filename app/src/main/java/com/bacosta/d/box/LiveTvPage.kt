@@ -5,6 +5,7 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -492,11 +493,27 @@ private fun LivePlayerScreen(
     var videoAspect by remember { mutableStateOf<Float?>(null) }
     var fullscreen by remember { mutableStateOf(false) }
     val view = LocalView.current
-    val window = (context as? Activity)?.window
+    val activity = context as? Activity
+    val window = activity?.window
+    val originalOrientation = remember(activity) {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
     BackHandler {
         if (fullscreen) fullscreen = false else onBack()
     }
 
+    DisposableEffect(activity, fullscreen) {
+        if (activity != null) {
+            activity.requestedOrientation = if (fullscreen) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                originalOrientation
+            }
+        }
+        onDispose {
+            if (fullscreen) activity?.requestedOrientation = originalOrientation
+        }
+    }
     DisposableEffect(window, view, fullscreen) {
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.isAppearanceLightStatusBars = false
