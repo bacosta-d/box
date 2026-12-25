@@ -228,7 +228,7 @@ fun PrismSegmentedControl(
         selectedIndex = selected.coerceIn(0, options.lastIndex),
         onSelect = onSelect,
         items = options.toImmutableList(),
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         colors = segmentedColors,
         behavior = MochiSegmentedDefaults.behavior(height = height),
     )
