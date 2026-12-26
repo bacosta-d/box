@@ -220,21 +220,56 @@ private object HotApi {
     }
 
     suspend fun github(): List<HotEntry> = withContext(Dispatchers.IO) {
-        val doc = Jsoup.connect("https://github.com/trending?since=daily")
-            .userAgent(MOBILE_UA)
-            .timeout(20_000)
-            .get()
-        doc.select("article.Box-row").mapNotNull { article ->
-            val link = article.selectFirst("h2 a") ?: return@mapNotNull null
-            val href = link.attr("href").trim('/')
-            val desc = article.selectFirst("p")?.text().orEmpty()
-            val stars = article.selectFirst("a[href$='/stargazers']")?.text().orEmpty()
-            HotEntry(
-                title = href,
-                extra = desc,
-                hot = if (stars.isBlank()) "" else "$stars stars",
-                url = "https://github.com/$href",
-            )
+        val trending = runCatching {
+            val doc = Jsoup.connect("https://github.com/trending?since=daily")
+                .userAgent(MOBILE_UA)
+                .timeout(4_000)
+                .get()
+            doc.select("article.Box-row").mapNotNull { article ->
+                val link = article.selectFirst("h2 a") ?: return@mapNotNull null
+                val href = link.attr("href").trim('/')
+                val desc = article.selectFirst("p")?.text().orEmpty()
+                val stars = article.selectFirst("a[href$='/stargazers']")?.text().orEmpty()
+                HotEntry(
+                    title = href,
+                    extra = desc,
+                    hot = if (stars.isBlank()) "" else "$stars stars",
+                    url = "https://github.com/$href",
+                )
+            }
+        }.getOrNull().orEmpty()
+        if (trending.isNotEmpty()) return@withContext trending
+        githubMirror()
+    }
+
+    /** GitHub 网页直连失败时，走 cdn.gh-proxy.org 镜像请求搜索接口，按近期新建仓库的星标数排行。 */
+    private fun githubMirror(): List<HotEntry> {
+        val cutoff = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(Date(System.currentTimeMillis() - 7 * 86_400_000L))
+        val query = encode("created:>$cutoff stars:>10")
+        val text = getText(
+            "${GitHub.MIRROR}/https://api.github.com/search/repositories?q=$query" +
+                "&sort=stars&order=desc&per_page=25",
+            mapOf("Accept" to "application/vnd.github+json"),
+        )
+        val arr = JSONObject(text).optJSONArray("items") ?: return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val full = o.optString("full_name")
+                if (full.isBlank()) continue
+                val stars = o.optLong("stargazers_count")
+                val desc = o.optString("description").takeUnless { it == "null" }.orEmpty()
+                add(
+                    HotEntry(
+                        title = full,
+                        extra = desc,
+                        hot = if (stars > 0) "${formatHot(stars)} stars" else "",
+                        url = "https://github.com/$full",
+                    ),
+                )
+            }
         }
     }
 }
