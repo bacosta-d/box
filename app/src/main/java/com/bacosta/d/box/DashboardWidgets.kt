@@ -59,7 +59,7 @@ enum class DashboardWidget(
     CPU(
         id = "cpu",
         title = "实时负载",
-        summary = "各核心实时频率与频谱",
+        summary = "各核心实时负载频谱",
         icon = "trending-up",
     ),
     PARSE(

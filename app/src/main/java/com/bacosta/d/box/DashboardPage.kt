@@ -635,7 +635,8 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
 /**
  * CPU 频谱：一排连续的小方格柱，按当前频率点亮；下方是渐隐倒影。
  * 总柱数以 24 为基准按核心数平分，每个核心分到相同数量的连续柱子（如 8 核每核 3 根）。
- * 频谱上方显示每个核心的实时频率（数值在上、MHz 单位在下，分两排），下方显示核心名称。不绘制背景，沿用卡片原有背景色。
+ * 右侧为刻度线（自中线向上对应 0% → 100%），不再显示各核心的频率数值与单位；下方显示核心名称。
+ * 不绘制背景，沿用卡片原有背景色。
  */
 @Composable
 private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier) {
@@ -650,35 +651,9 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
     val totalBars = barsPerCore * coreCount
     val lit = colors.primary
     val dim = colors.primary.copy(alpha = 0.12f)
+    val rulerWidth = 16.dp               // 右侧刻度线预留宽度，柱子与核心名都让出这一段
 
     Column(modifier) {
-        // 上方：每个核心的实时频率，与下方柱子分组对齐。
-        // 每核一列很窄，「数值 + 单位」排一行会被省略号截断，所以数值和 MHz 分两行显示。
-        Row(Modifier.fillMaxWidth()) {
-            cores.forEach { core ->
-                Column(
-                    modifier = Modifier.weight(barsPerCore.toFloat()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "${core.mhz}",
-                        style = PrismType.Caption1.tabular(),
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        softWrap = false,
-                    )
-                    Text(
-                        text = "MHz",
-                        style = PrismType.Caption2,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(2.dp))
         Canvas(Modifier.fillMaxWidth().height(100.dp)) {
             val w = size.width
             val h = size.height
@@ -688,7 +663,8 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
             val rows = 13
             val cellGap = 2.dp.toPx()
             val cellH = (midY - cellGap * (rows + 1)) / rows
-            val barW = w / totalBars                    // 柱子平分总宽、紧密连续
+            val barsW = (w - rulerWidth.toPx()).coerceAtLeast(1f)
+            val barW = barsW / totalBars                // 柱子平分左侧宽度、紧密连续
             val cellW = (barW - 0.5.dp.toPx()).coerceAtLeast(1f)
 
             for (i in 0 until totalBars) {
@@ -716,9 +692,23 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                     )
                 }
             }
+
+            // 右侧刻度线：与上半区对齐，自中线向上为 0% → 100%，只画刻度不标数值。
+            val axisX = barsW + 4.dp.toPx()
+            val axisTop = cellGap
+            val axisBottom = midY - cellGap
+            val tickColor = colors.onSurfaceVariant.copy(alpha = 0.5f)
+            val stroke = 1.dp.toPx()
+            drawLine(tickColor, Offset(axisX, axisTop), Offset(axisX, axisBottom), strokeWidth = stroke)
+            val steps = 4
+            for (i in 0..steps) {
+                val y = axisBottom - (axisBottom - axisTop) * i / steps
+                val tickLen = if (i == 0 || i == steps) 8.dp.toPx() else 4.dp.toPx()
+                drawLine(tickColor, Offset(axisX, y), Offset(axisX + tickLen, y), strokeWidth = stroke)
+            }
         }
         Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(end = rulerWidth)) {
             cores.forEach { core ->
                 Column(
                     modifier = Modifier.weight(barsPerCore.toFloat()),
