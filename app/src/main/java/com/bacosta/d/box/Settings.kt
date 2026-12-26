@@ -15,6 +15,12 @@ enum class ThemeMode(val label: String) {
 /**
  * 轻量偏好存储。只用 SharedPreferences，读写在 UI 线程也是微秒级，
  * 所以这里不做异步包装。
+ *
+ * ★ 派生值（收藏、隐藏卡片、工具次数…）在内存里留一份缓存：
+ *   这些值都是「一串分隔符 → 集合 / 列表」的解析，
+ *   之前每次读都要重新切一次字符串、开一个新集合，
+ *   而本机页与工具箱在组合期就反复读它们。
+ *   现在解析一次就缓存住，写入时同步更新缓存。
  */
 class BoxPrefs(context: Context) {
 
@@ -22,6 +28,17 @@ class BoxPrefs(context: Context) {
 
     private val sp = context.applicationContext
         .getSharedPreferences("box_settings", Context.MODE_PRIVATE)
+
+    /**
+     * 进程内共享的解析缓存。
+     *
+     * 整个 App 只有 `box_settings` 这一个 SharedPreferences 在用（见下），
+     * 而 [BoxPrefs] 在二十来处被各自 new 出来 —— 缓存必须挂在**存储**上，
+     * 不能挂在实例上，否则每个实例都会各解析一次。
+     */
+    private val cache: PrefCache = synchronized(caches) {
+        caches.getOrPut(appContext) { PrefCache() }
+    }
 
     init {
         // 新增卡片默认收起：老版本里只存了 "cpu" 之类的隐藏表，升级后补一次新卡片 id。
@@ -38,6 +55,7 @@ class BoxPrefs(context: Context) {
                 .putString(KEY_DASHBOARD_HIDDEN, current.joinToString(","))
                 .putBoolean(KEY_HIDDEN_DEFAULTS_MIGRATED, true)
                 .apply()
+            cache.hiddenCards = null
         }
     }
 
@@ -78,12 +96,16 @@ class BoxPrefs(context: Context) {
      * 实时负载与新增卡片默认收起，用户可在编辑模式里按需添加。
      */
     var hiddenDashboardCards: Set<String>
-        get() = sp.getString(KEY_DASHBOARD_HIDDEN, DEFAULT_HIDDEN_DASHBOARD_CARDS).orEmpty()
+        get() = cache.hiddenCards ?: sp.getString(KEY_DASHBOARD_HIDDEN, DEFAULT_HIDDEN_DASHBOARD_CARDS).orEmpty()
             .split(',')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toSet()
-        set(value) = sp.edit().putString(KEY_DASHBOARD_HIDDEN, value.joinToString(",")).apply()
+            .also { cache.hiddenCards = it }
+        set(value) {
+            sp.edit().putString(KEY_DASHBOARD_HIDDEN, value.joinToString(",")).apply()
+            cache.hiddenCards = value
+        }
 
     /**
      * 本机页卡片的显示顺序（卡片 id 列表）；不在表里的卡片按枚举默认顺序排在后面。
@@ -91,12 +113,16 @@ class BoxPrefs(context: Context) {
      * 没排过顺序时用 [DEFAULT_DASHBOARD_ORDER]：每日必应 → 万能解析 → 状态 → 工具收藏 → 音乐。
      */
     var dashboardOrder: List<String>
-        get() = sp.getString("dashboard_order", DEFAULT_DASHBOARD_ORDER).orEmpty()
+        get() = cache.dashboardOrder ?: sp.getString("dashboard_order", DEFAULT_DASHBOARD_ORDER).orEmpty()
             .split(',')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .ifEmpty { DEFAULT_DASHBOARD_ORDER.split(',') }
-        set(value) = sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
+            .also { cache.dashboardOrder = it }
+        set(value) {
+            sp.edit().putString("dashboard_order", value.joinToString(",")).apply()
+            cache.dashboardOrder = value
+        }
 
     /** 是否开启后台剪贴板采集（需要 root 给 READ_CLIPBOARD appop）。 */
     var clipWatch: Boolean
@@ -105,12 +131,17 @@ class BoxPrefs(context: Context) {
 
     /** 剪贴板历史（最新的在前）；用 \u0001 分隔，避免条目里的换行破坏结构。 */
     var clipHistory: List<String>
-        get() = sp.getString("clip_history", "").orEmpty()
+        get() = cache.clipHistory ?: sp.getString("clip_history", "").orEmpty()
             .split('\u0001')
             .filter { it.isNotEmpty() }
-        set(value) = sp.edit()
-            .putString("clip_history", value.take(50).joinToString("\u0001"))
-            .apply()
+            .also { cache.clipHistory = it }
+        set(value) {
+            val kept = value.take(50)
+            sp.edit()
+                .putString("clip_history", kept.joinToString("\u0001"))
+                .apply()
+            cache.clipHistory = kept
+        }
 
     /** 网络诊断里默认使用的 DNS；空串表示跟随系统解析。 */
     var defaultDns: String
@@ -161,23 +192,31 @@ class BoxPrefs(context: Context) {
 
     /** 工具使用次数：key 是工具名，用来给工具箱排「常用在前」。 */
     fun toolOpens(): Map<String, Int> {
+        cache.toolOpens?.let { return it }
         val raw = sp.getString("tool_opens", "").orEmpty()
-        if (raw.isBlank()) return emptyMap()
+        if (raw.isBlank()) {
+            cache.toolOpens = emptyMap()
+            return emptyMap()
+        }
         return raw.split('\n').mapNotNull { line ->
             val name = line.substringBefore('=')
             val count = line.substringAfter('=', "").toIntOrNull()
             if (name.isBlank() || count == null) null else name to count
-        }.toMap()
+        }.toMap().also { cache.toolOpens = it }
     }
 
     /** 收藏的工具名（与工具箱卡片标题一致），收藏的工具排在工具箱最前。 */
     var favoriteTools: Set<String>
-        get() = sp.getString("tool_favorites", DEFAULT_FAVORITE_TOOLS).orEmpty()
+        get() = cache.favoriteTools ?: sp.getString("tool_favorites", DEFAULT_FAVORITE_TOOLS).orEmpty()
             .split('\n')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toSet()
-        set(value) = sp.edit().putString("tool_favorites", value.joinToString("\n")).apply()
+            .also { cache.favoriteTools = it }
+        set(value) {
+            sp.edit().putString("tool_favorites", value.joinToString("\n")).apply()
+            cache.favoriteTools = value
+        }
 
     /** 切换收藏；返回 true 表示这次是「加入收藏」。 */
     fun toggleFavoriteTool(name: String): Boolean {
@@ -190,15 +229,18 @@ class BoxPrefs(context: Context) {
 
     /** 最近打开过的工具名，最新的在前，最多 8 个。 */
     var recentTools: List<String>
-        get() = sp.getString("tool_recent", "").orEmpty()
+        get() = cache.recentTools ?: sp.getString("tool_recent", "").orEmpty()
             .split('\n')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
             .take(8)
-        set(value) = sp.edit()
-            .putString("tool_recent", value.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8).joinToString("\n"))
-            .apply()
+            .also { cache.recentTools = it }
+        set(value) {
+            val kept = value.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(8)
+            sp.edit().putString("tool_recent", kept.joinToString("\n")).apply()
+            cache.recentTools = kept
+        }
 
     fun recordToolOpen(name: String) {
         val current = toolOpens().toMutableMap()
@@ -208,6 +250,8 @@ class BoxPrefs(context: Context) {
             .putString("tool_opens", current.entries.joinToString("\n") { "${it.key}=${it.value}" })
             .putString("tool_recent", recent.joinToString("\n"))
             .apply()
+        cache.toolOpens = current
+        cache.recentTools = recent
     }
 
     /** 所有工具共用的输出根目录（设置里可改）。 */
@@ -261,15 +305,10 @@ class BoxPrefs(context: Context) {
      * 登录更容易被要求过验证。生成一次即长期复用。
      */
     var pan123DeviceId: String
-        get() {
-            val saved = sp.getString("pan123_device_id", "").orEmpty()
-            if (saved.length == 32 && saved.all { it in "0123456789abcdefABCDEF" }) return saved
-            val fresh = Pan123Constants.newLoginUuid()
-            sp.edit().putString("pan123_device_id", fresh).apply()
-            return fresh
-        }
+        get() = deviceId(KEY_PAN123_DEVICE_ID, 32) { Pan123Constants.newLoginUuid() }
         set(value) {
-            sp.edit().putString("pan123_device_id", value).apply()
+            sp.edit().putString(KEY_PAN123_DEVICE_ID, value).apply()
+            cache.deviceIds[KEY_PAN123_DEVICE_ID] = value
         }
 
     /**
@@ -279,32 +318,89 @@ class BoxPrefs(context: Context) {
      * 拿别处的设备号配这个 token 会被服务端直接拒。
      */
     var xunleiDeviceId: String
-        get() {
-            val saved = sp.getString("xunlei_device_id", "").orEmpty()
-            if (saved.isNotBlank()) return saved
-            val fresh = XunleiConstants.newDeviceId()
-            sp.edit().putString("xunlei_device_id", fresh).apply()
-            return fresh
-        }
+        get() = deviceId(KEY_XUNLEI_DEVICE_ID, 0) { XunleiConstants.newDeviceId() }
         set(value) {
-            sp.edit().putString("xunlei_device_id", value).apply()
+            sp.edit().putString(KEY_XUNLEI_DEVICE_ID, value).apply()
+            cache.deviceIds[KEY_XUNLEI_DEVICE_ID] = value
         }
 
+    /**
+     * 取（或首次生成）设备标识。
+     *
+     * 之前两个属性各自在 getter 里现写 `sp.edit().apply()`：属性 getter 可能被
+     * 组合期读到，那就会在主线程上做一次磁盘写。现在第一次生成后**记在内存里**，
+     * 后续读同一份，不再每次碰 SharedPreferences。
+     *
+     * @param length 期望长度；0 表示只要非空即可。
+     */
+    private fun deviceId(key: String, length: Int, generate: () -> String): String {
+        cache.deviceIds[key]?.let { return it }
+        val saved = sp.getString(key, "").orEmpty()
+        val valid = if (length > 0) {
+            saved.length == length && saved.all { it in "0123456789abcdefABCDEF" }
+        } else {
+            saved.isNotBlank()
+        }
+        if (valid) {
+            cache.deviceIds[key] = saved
+            return saved
+        }
+        val fresh = generate()
+        sp.edit().putString(key, fresh).apply()
+        cache.deviceIds[key] = fresh
+        return fresh
+    }
+
     /** 终端命令历史，换行分隔，只留最近 50 条。 */
-    var terminalHistory: List<String>        get() = sp.getString("terminal_history", "")
+    var terminalHistory: List<String>
+        get() = cache.terminalHistory ?: sp.getString("terminal_history", "")
             .orEmpty()
             .split('\n')
             .filter { it.isNotBlank() }
-        set(value) = sp.edit()
-            .putString("terminal_history", value.take(50).joinToString("\n"))
-            .apply()
+            .also { cache.terminalHistory = it }
+        set(value) {
+            val kept = value.take(50)
+            sp.edit().putString("terminal_history", kept.joinToString("\n")).apply()
+            cache.terminalHistory = kept
+        }
+
+    /**
+     * 派生值的进程内缓存。
+     *
+     * 每个字段都是「null = 还没缓存」：null 时回 SharedPreferences 读一次并填上。
+     *
+     * 字段标 `@Volatile`：剪贴板采集服务在后台线程写历史，
+     * 页面在主线程读，两边要能看到对方的更新。
+     */
+    private class PrefCache {
+        @Volatile var hiddenCards: Set<String>? = null
+        @Volatile var dashboardOrder: List<String>? = null
+        @Volatile var clipHistory: List<String>? = null
+        @Volatile var toolOpens: Map<String, Int>? = null
+        @Volatile var favoriteTools: Set<String>? = null
+        @Volatile var recentTools: List<String>? = null
+        @Volatile var terminalHistory: List<String>? = null
+
+        /** 设备标识：键是 SharedPreferences 的键名。 */
+        val deviceIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+    }
 
     companion object {
         /** 默认输出根目录：所有工具产物都放在它下面。 */
         const val DEFAULT_OUTPUT_DIR = BoxPaths.DEFAULT_OUTPUT_DIR
 
+        /**
+         * 全进程一份的派生值缓存，按 Context 归类。
+         *
+         * 用 `WeakHashMap`：Context 是 applicationContext，不会被回收，
+         * 但用弱引用是为了不把 Context 泄漏进静态表。
+         */
+        private val caches = java.util.WeakHashMap<Context, PrefCache>()
+
         private const val KEY_DASHBOARD_HIDDEN = "dashboard_hidden"
         private const val KEY_HIDDEN_DEFAULTS_MIGRATED = "dashboard_hidden_new_cards_migrated"
+        private const val KEY_PAN123_DEVICE_ID = "pan123_device_id"
+        private const val KEY_XUNLEI_DEVICE_ID = "xunlei_device_id"
 
         /** 面板页初始默认隐藏的卡片：实时负载与新增卡片默认收起。 */
         const val DEFAULT_HIDDEN_DASHBOARD_CARDS = "cpu,rss,notes,clip,privacy,automation"

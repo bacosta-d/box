@@ -23,6 +23,16 @@ object DownloadStore {
 
     private val prefs get() = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * 落盘用的单线程执行器。
+     *
+     * 序列化 + 写盘放在后台线程：主线程只负责把任务表交出去。
+     * 单线程保证后写的覆盖先写的，不会出现「旧快照后落盘」的错乱。
+     */
+    private val persistExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "box-download-persist").apply { isDaemon = true }
+    }
+
     fun init(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -160,32 +170,45 @@ object DownloadStore {
         }
     }
 
+    /**
+     * 落盘：把当前任务表序列化进 SharedPreferences。
+     *
+     * ★ 序列化放到后台线程：这份 JSON 要把每个任务展开成一个大对象，
+     *   任务多的时候在主线程上序列化会明显卡一下（加任务、删任务都走这里）。
+     *   先把任务表**快照**下来（O(1) 的引用拷贝），再在单线程执行器上慢慢序列化。
+     *
+     * 用单线程执行器而不是并行的：落盘有顺序，后写的必须覆盖先写的。
+     * `sp.edit().apply()` 本身就是异步写盘，这里只是把「拼 JSON」也挪出主线程。
+     */
     fun persist() {
         if (!::appContext.isInitialized) return
-        val array = JSONArray()
-        _items.value.forEach { item ->
-            array.put(
-                JSONObject().apply {
-                    put("id", item.id)
-                    put("name", item.name)
-                    put("url", item.url)
-                    put("path", item.path)
-                    put("size", item.sizeBytes)
-                    put("downloaded", item.downloadedBytes)
-                    put("status", item.status.name)
-                    put("kind", item.kind.name)
-                    put("added", item.addedAt)
-                    put("message", item.message ?: JSONObject.NULL)
-                    // 速度与分片进度不落盘：它们是纯易变值，每 400ms 变一次，
-                    // 落盘只会让每次状态变更都多写一大段 JSON；
-                    // 进程重启后速度归零、分片进度按分片文件大小重算。
-                    put("headers", JSONObject(item.headers))
-                    put("threads", item.threads)
-                    put("chunk", item.chunkBytes)
-                },
-            )
+        val snapshot = _items.value
+        persistExecutor.execute {
+            val array = JSONArray()
+            snapshot.forEach { item ->
+                array.put(
+                    JSONObject().apply {
+                        put("id", item.id)
+                        put("name", item.name)
+                        put("url", item.url)
+                        put("path", item.path)
+                        put("size", item.sizeBytes)
+                        put("downloaded", item.downloadedBytes)
+                        put("status", item.status.name)
+                        put("kind", item.kind.name)
+                        put("added", item.addedAt)
+                        put("message", item.message ?: JSONObject.NULL)
+                        // 速度与分片进度不落盘：它们是纯易变值，每 400ms 变一次，
+                        // 落盘只会让每次状态变更都多写一大段 JSON；
+                        // 进程重启后速度归零、分片进度按分片文件大小重算。
+                        put("headers", JSONObject(item.headers))
+                        put("threads", item.threads)
+                        put("chunk", item.chunkBytes)
+                    },
+                )
+            }
+            runCatching { prefs.edit().putString(KEY_TASKS, array.toString()).apply() }
         }
-        prefs.edit().putString(KEY_TASKS, array.toString()).apply()
     }
 
     private fun load(): List<DownloadItem> {

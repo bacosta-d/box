@@ -30,9 +30,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.core.BoxFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.bacosta.d.box.notes.Note
 import com.bacosta.d.box.notes.NoteImages
 import com.bacosta.d.box.notes.NotesStore
@@ -73,14 +78,22 @@ import io.github.prism.ui.PrismType
 fun NotesPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { NotesStore(context) }
+    val scope = rememberCoroutineScope()
 
-    var notes by remember { mutableStateOf(store.list()) }
+    // 笔记正文落在磁盘上：加载要读索引 + 逐个读 .md 文件（还有目录迁移），
+    // 不能在组合期同步做，否则首帧会被磁盘 IO 卡住。改成先给空列表，
+    // 再在 IO 线程上加载。
+    var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
     var keyword by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Note?>(null) }
     var editingNew by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
     var hasAccess by remember { mutableStateOf(NoteImages.hasPublicAccess(context)) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    LaunchedEffect(Unit) {
+        notes = withContext(Dispatchers.IO) { store.list() }
+    }
     // 用户去系统设置开完「所有文件访问」回来后，重新检查并触发迁移
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -88,8 +101,12 @@ fun NotesPage(onBack: () -> Unit) {
                 val now = NoteImages.hasPublicAccess(context)
                 if (now != hasAccess) {
                     hasAccess = now
-                    store.reload()
-                    notes = store.list()
+                    scope.launch {
+                        notes = withContext(Dispatchers.IO) {
+                            store.reload()
+                            store.list()
+                        }
+                    }
                 }
             }
         }
@@ -97,7 +114,10 @@ fun NotesPage(onBack: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    fun reload() { notes = store.list() }
+    /** 重新从存储读一遍列表（写盘在后台线程，读也放 IO 线程）。 */
+    fun reload() {
+        scope.launch { notes = withContext(Dispatchers.IO) { store.list() } }
+    }
 
     fun closeEditor() {
         val cur = editing
@@ -111,6 +131,7 @@ fun NotesPage(onBack: () -> Unit) {
 
     fun updateEditing(next: Note) {
         editing = next
+        // save 会写文件（已放后台线程）并更新索引，这里直接用返回的列表
         notes = store.save(next)
     }
 
@@ -136,10 +157,17 @@ fun NotesPage(onBack: () -> Unit) {
     }
 
     fun refreshFromDisk() {
-        store.reload()
-        val added = store.importExternal()
-        notes = store.list()
-        toast(context, if (added > 0) "已从目录导入 $added 篇" else "已刷新（没有新的 .md 文件）")
+        // 刷新要从磁盘重读全部正文 + 扫目录收编外部 .md：同样放 IO 线程。
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                store.reload()
+                val added = store.importExternal()
+                added to store.list()
+            }
+            notes = result.second
+            val added = result.first
+            toast(context, if (added > 0) "已从目录导入 $added 篇" else "已刷新（没有新的 .md 文件）")
+        }
     }
 
     BackHandler {

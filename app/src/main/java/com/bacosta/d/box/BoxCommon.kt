@@ -311,7 +311,12 @@ fun BoxDropdownList(
 private fun rememberAnchorWidth(): Pair<Modifier, Dp?> {
     var width by remember { mutableStateOf<Dp?>(null) }
     val density = LocalDensity.current
-    val modifier = Modifier.onGloballyPositioned { width = with(density) { it.size.width.toDp() } }
+    // 只在宽度真的变了才写回 state：
+    // 之前是无条件赋值，每次布局都要触发一次重组（列表里一屏几十个下拉框就是几十次）。
+    val modifier = Modifier.onGloballyPositioned { coords ->
+        val next = with(density) { coords.size.width.toDp() }
+        if (next != width) width = next
+    }
     return modifier to width
 }
 

@@ -235,12 +235,6 @@ fun <T : Any> PrismNavHost(
     val entries = nav.entries
     val lastIndex = entries.lastIndex
     val topEntry = entries.lastOrNull()
-    val topTransitioning by remember(topEntry) {
-        derivedStateOf {
-            val e = topEntry
-            e != null && (e.closing || e.progress.value < 0.999f)
-        }
-    }
 
     Box(
         modifier
@@ -333,8 +327,14 @@ fun <T : Any> PrismNavHost(
                     content(e.route)
                 }
 
-                if (isUnder && topEntry != null && topTransitioning) {
+                if (isUnder && topEntry != null) {
                     // 独立压暗兄弟层：与底层页同平移、同 G2 轮廓，底层复杂页面本身不重绘
+                    //
+                    // ★ 这里不能提前判断「是否在转场」：progress 每帧都在变，
+                    //   在组合期读它会让整个导航栈逐帧重组（每帧都重新组合所有页面）。
+                    //   改成把这个判断挪进绘制阶段：层始终存在，
+                    //   绘制时读 progress —— 与底层页自己的裁剪条件一致，
+                    //   两边都只在真的推开 / 收回时才生效，顶页停稳时不留暗色。
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -350,7 +350,7 @@ fun <T : Any> PrismNavHost(
                             }
                             .drawBehind {
                                 val cover = topEntry.progress.value.coerceIn(0f, 1f)
-                                if (cover > 0.001f) {
+                                if (cover > 0.001f && cover < 0.999f) {
                                     drawRect(Color.Black, alpha = scrimAlpha * cover)
                                 }
                             },

@@ -96,6 +96,19 @@ private class LiveStore(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences("box_live_tv", Context.MODE_PRIVATE)
 
+    /**
+     * 订阅列表的进程内缓存。
+     *
+     * 之前每次 [playlists] 都要把整份 JSON 读出来重新解析，
+     * 而播放页每次切台都会问一次「当前播的是哪个订阅」。缓存后只解析一次。
+     */
+    @Volatile
+    private var playlistCache: List<LivePlaylist>? = null
+
+    /** 收藏的进程内缓存：切台时要反复问「这个台收藏了吗」。 */
+    @Volatile
+    private var favoriteCache: Set<String>? = null
+
     private fun parseList(raw: String): List<LivePlaylist> = runCatching {
         val arr = JSONArray(raw)
         buildList {
@@ -118,6 +131,7 @@ private class LiveStore(context: Context) {
     }.getOrDefault(emptyList())
 
     fun playlists(): List<LivePlaylist> {
+        playlistCache?.let { return it }
         val raw = sp.getString("playlists", null)
         if (raw == null) {
             val defaults = defaultPlaylists()
@@ -126,6 +140,7 @@ private class LiveStore(context: Context) {
                 .putInt("defaults_version", DEFAULTS_VERSION)
                 .putString("last_playlist", PRIMARY.url)
                 .apply()
+            playlistCache = defaults
             return defaults
         }
         var list = parseList(raw)
@@ -141,6 +156,7 @@ private class LiveStore(context: Context) {
             }
             editor.apply()
         }
+        playlistCache = list
         return list
     }
 
@@ -157,6 +173,7 @@ private class LiveStore(context: Context) {
             )
         }
         sp.edit().putString("playlists", arr.toString()).apply()
+        playlistCache = list
     }
 
     private companion object {
@@ -179,8 +196,9 @@ private class LiveStore(context: Context) {
         )
     }
 
-    fun favorites(): Set<String> =
-        sp.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+    fun favorites(): Set<String> = favoriteCache
+        ?: (sp.getStringSet("favorites", emptySet())?.toSet() ?: emptySet())
+            .also { favoriteCache = it }
 
     fun toggleFavorite(key: String): Boolean {
         val set = favorites().toMutableSet()
@@ -192,6 +210,7 @@ private class LiveStore(context: Context) {
             true
         }
         sp.edit().putStringSet("favorites", set).apply()
+        favoriteCache = set
         return added
     }
 
@@ -260,12 +279,9 @@ fun LiveTvPage(onBack: () -> Unit) {
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
     val store = remember { LiveStore(context) }
-    var playlists by remember { mutableStateOf(store.playlists()) }
-    var playlistUrl by remember {
-        mutableStateOf(store.lastPlaylist.takeIf { u -> playlists.any { it.url == u } }?.let { u ->
-            playlists.first { it.url == u }.url
-        } ?: playlists.firstOrNull()?.url.orEmpty())
-    }
+    // 订阅列表要解析整份 JSON（首次还要落一次默认表），放 IO 线程读。
+    var playlists by remember { mutableStateOf<List<LivePlaylist>>(emptyList()) }
+    var playlistUrl by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -273,7 +289,16 @@ fun LiveTvPage(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("全部") }
     var onlyFav by remember { mutableStateOf(false) }
-    var favorites by remember { mutableStateOf(store.favorites()) }
+    var favorites by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) { store.playlists() to store.favorites() }
+        playlists = loaded.first
+        favorites = loaded.second
+        val saved = store.lastPlaylist
+        playlistUrl = saved.takeIf { u -> loaded.first.any { it.url == u } }
+            ?: loaded.first.firstOrNull()?.url.orEmpty()
+    }
     var current by remember { mutableStateOf<LiveChannel?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
@@ -349,7 +374,7 @@ fun LiveTvPage(onBack: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(playlists) { p ->
+                items(playlists, key = { it.url }) { p ->
                     PrismChip(
                         text = p.name,
                         selected = p.url == playlistUrl,
@@ -379,7 +404,7 @@ fun LiveTvPage(onBack: () -> Unit) {
                         onClick = { onlyFav = !onlyFav },
                     )
                 }
-                items(groups) { g ->
+                items(groups, key = { it }) { g ->
                     PrismChip(text = g, selected = group == g, onClick = { group = g })
                 }
             }

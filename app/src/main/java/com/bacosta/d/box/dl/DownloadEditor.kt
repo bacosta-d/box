@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,8 +63,10 @@ fun DownloadEditor(
     var name by rememberSaveable { mutableStateOf(existing?.name ?: autoName) }
     var nameManual by rememberSaveable { mutableStateOf(false) }
     var kindManual by rememberSaveable { mutableStateOf(false) }
-    // 保存目录统一走 box 的输出路径，不给用户挑
-    val defaultFolder = DownloadDirs.current(context)
+    // 保存目录统一走 box 的输出路径，不给用户挑。
+    // 之前这一行在组合体里：DownloadDirs.current 会 mkdirs（一次文件系统调用），
+    // 每次重组都要重做一遍。记住它就好。
+    val defaultFolder = remember { DownloadDirs.current(context) }
     val folder = defaultFolder
     var kindIndex by rememberSaveable {
         mutableStateOf(existing?.kind?.ordinal ?: kindForName(autoName).ordinal)

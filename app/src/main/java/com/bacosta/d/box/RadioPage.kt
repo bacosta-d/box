@@ -25,7 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,8 +96,8 @@ fun RadioPage(onBack: () -> Unit) {
     var hasMore by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
 
-    val playerState by RadioPlayer.state.collectAsState()
-    val current by RadioPlayer.current.collectAsState()
+    val playerState by RadioPlayer.state.collectAsStateWithLifecycle()
+    val current by RadioPlayer.current.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { RadioPlayer.init(context) }
 
@@ -224,7 +224,7 @@ fun RadioPage(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(RadioApi.tags) { entry ->
+                    items(RadioApi.tags, key = { it.first }) { entry ->
                         val (value, label) = entry
                         PrismChip(
                             text = label,

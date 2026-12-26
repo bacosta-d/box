@@ -38,9 +38,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
 
 /**
  * 每日必应壁纸卡的进程级缓存。
@@ -167,7 +165,7 @@ fun BingCard(active: Boolean, onOpenGallery: () -> Unit) {
 
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = LocalDate.now().toString()
         // 进程内已缓存且今天已刷新过：直接用，不重新加载
         if (BingCardCache.loaded && BingCardCache.day == today) {
             bing = BingCardCache.wallpaper

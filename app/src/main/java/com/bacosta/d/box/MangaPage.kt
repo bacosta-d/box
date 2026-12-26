@@ -277,11 +277,12 @@ fun MangaPage(onBack: () -> Unit) {
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
     val store = remember { MangaStore(context) }
-    var library by remember { mutableStateOf(store.list()) }
+    var library by remember { mutableStateOf<List<MangaEntry>>(emptyList()) }
     var opened by remember { mutableStateOf<MangaEntry?>(null) }
     var busy by remember { mutableStateOf(false) }
     var mode by remember { mutableIntStateOf(0) }
-    var sources by remember { mutableStateOf(store.sources()) }
+    // 书源表也要解析整份 JSON（规则比较多），同样放 IO 线程读。
+    var sources by remember { mutableStateOf<List<MangaSource>>(emptyList()) }
     var sourceId by remember { mutableStateOf(sources.firstOrNull()?.id.orEmpty()) }
     var sourceRevision by remember { mutableIntStateOf(0) }
     val source = sources.firstOrNull { it.id == sourceId } ?: sources.firstOrNull()
@@ -300,6 +301,15 @@ fun MangaPage(onBack: () -> Unit) {
     var remoteReading by remember { mutableStateOf<Pair<RemoteComicDetail, RemoteChapter>?>(null) }
     var remoteRequestId by remember { mutableIntStateOf(0) }
     var detailRequestId by remember { mutableIntStateOf(0) }
+
+    // 书架索引与书源规则都要解析整份 JSON，之前在 remember 里同步解析，
+    // 组合期就把主线程占住了。改成 IO 线程读，读完再落到 state。
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) { store.list() to store.sources() }
+        library = loaded.first
+        sources = loaded.second
+        if (sourceId.isBlank()) sourceId = loaded.second.firstOrNull()?.id.orEmpty()
+    }
 
     fun closeRemoteDetail() {
         detailRequestId++

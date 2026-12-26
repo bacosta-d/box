@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismListFooter
@@ -79,17 +80,22 @@ fun BatteryPage(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         curve = withContext(Dispatchers.IO) { BatteryCurve.load(context) }
     }
-    LaunchedEffect(tick) {
-        while (true) {
-            val snapshot = withContext(Dispatchers.IO) {
-                val reading = runCatching { BatteryInfoReader.read(context) }.getOrNull()
-                val added = reading != null &&
-                    runCatching { BatteryCurve.record(context, reading) }.getOrDefault(false)
-                Triple(reading, added, if (added) BatteryCurve.load(context) else null)
+    // 每 3 秒采样一次电量与充电曲线。
+    // 只在页面可见时跑：退到后台后不再每 3 秒读一次电池、落一次曲线文件。
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(tick, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                val snapshot = withContext(Dispatchers.IO) {
+                    val reading = runCatching { BatteryInfoReader.read(context) }.getOrNull()
+                    val added = reading != null &&
+                        runCatching { BatteryCurve.record(context, reading) }.getOrDefault(false)
+                    Triple(reading, added, if (added) BatteryCurve.load(context) else null)
+                }
+                info = snapshot.first
+                snapshot.third?.let { curve = it }
+                delay(3000)
             }
-            info = snapshot.first
-            snapshot.third?.let { curve = it }
-            delay(3000)
         }
     }
 

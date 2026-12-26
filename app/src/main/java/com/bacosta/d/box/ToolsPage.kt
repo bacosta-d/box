@@ -2,6 +2,8 @@ package com.bacosta.d.box
 
 import ui.feice.mochi.icons.MochiLucideIcon
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,42 +11,35 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.text.style.TextAlign
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,13 +48,18 @@ import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismPressable
-import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 
+/**
+ * 工具条目。
+ *
+ * [target] 是工具的稳定标识（也是收藏与搜索用的键），
+ * [onClick] 是打开该工具的回调。
+ */
 data class ToolItem(
     val title: String,
     val subtitle: String,
@@ -68,6 +68,134 @@ data class ToolItem(
     val onClick: () -> Unit,
 )
 
+/**
+ * 工具表里与「打开哪个页面」无关的那部分：标题、说明、分类、图标。
+ *
+ * ★ 这份表是**编译期常量**：不依赖任何回调，所以整张工具表只需要构建一次，
+ *   不必像之前那样把 50 多个回调全列进 `remember` 的 key 里。
+ *   之前每次回调身份变化都要重建 50 多个 ToolItem，并让整张网格重新参与重组。
+ *
+ * 回调统一由 [ToolTarget] → 路由表的映射注入（见 [buildTools]）。
+ */
+private data class ToolSpec(
+    val target: ToolTarget,
+    val title: String,
+    val subtitle: String,
+    val category: String,
+    val icon: String,
+)
+
+/**
+ * 工具的目标页面标识。
+ *
+ * 每个工具只对应一个目标；宿主把 [ToolTarget] 映射到实际的导航动作。
+ */
+enum class ToolTarget {
+    DEFAULT_APPS,
+    CRASH_LOGS,
+    TERMINAL,
+    APP_MANAGER,
+    STORAGE,
+    APP_BACKUP,
+    HOSTS,
+    BATTERY,
+    PRIVACY,
+    AUTOMATION,
+    CPU_SCHEDULE,
+    ACTIVITY_PROCESS,
+    FLASH,
+    PROCESS_TEXT_MANAGER,
+    GHOST_MODE,
+    SIM_COUNTRY,
+    TEMP_MAIL,
+    MUSIC,
+    PODCAST,
+    RADIO,
+    ZHUIJU,
+    RSS,
+    NOVEL,
+    LIVE_TV,
+    HOT_BOARD,
+    WHITE_NOISE,
+    MANGA,
+    GITHUB,
+    GITHUB_STORE,
+    RESOURCE_INDEX,
+    CLOUD_PARSE,
+    VIDEO_PARSE,
+    SPEED,
+    NETWORK_DIAG,
+    APP_STORE,
+    THEME,
+    LAN,
+    CLIP_TEXT,
+    SHARE_SAVE,
+    GLASS_DOCK,
+    WALLPAPER,
+    WALLPAPER_GALLERY,
+    BOOT_ANIM,
+    SCREENSHOT_FRAME,
+    RINGTONE,
+    DISPLAY_TWEAKS,
+    STATUS_BAR,
+    PALETTE,
+    PASSWORD,
+    NOTES,
+}
+
+/** 工具箱的静态工具表：顺序即工具箱里的展示顺序（收藏另算）。 */
+private val toolSpecs: List<ToolSpec> = listOf(
+    ToolSpec(ToolTarget.DEFAULT_APPS, "默认应用", "安装器、下载器与各种打开方式", "系统", "layout-grid"),
+    ToolSpec(ToolTarget.CRASH_LOGS, "系统异常日志", "dropbox、tombstone 与崩溃缓冲区", "系统", "bug"),
+    ToolSpec(ToolTarget.TERMINAL, "终端", "root shell，直接执行系统命令", "系统", "terminal"),
+    ToolSpec(ToolTarget.APP_MANAGER, "应用管理", "卸载、禁用、冻结、导出安装包与签名检查", "系统", "package"),
+    ToolSpec(ToolTarget.STORAGE, "存储分析", "分类清理、空目录、大文件与应用缓存", "系统", "hard-drive"),
+    ToolSpec(ToolTarget.APP_BACKUP, "应用备份", "APK 与应用数据，单个或批量备份恢复", "系统", "cloud-upload"),
+    ToolSpec(ToolTarget.HOSTS, "hosts 去广告", "在线规则订阅、备份还原与 systemless 模块", "系统", "ban"),
+    ToolSpec(ToolTarget.BATTERY, "电池健康", "电量、温度、充电功率与循环次数", "系统", "battery-charging"),
+    ToolSpec(ToolTarget.PRIVACY, "权限与 AppOps", "敏感权限体检、撤销授权与高风险 AppOps", "系统", "shield"),
+    ToolSpec(ToolTarget.AUTOMATION, "自动化规则", "按电量、充电、开机或定时执行 root 命令", "系统", "sparkles"),
+    ToolSpec(ToolTarget.CPU_SCHEDULE, "CPU 调度", "调速器、频率与四档预设", "系统", "sliders-horizontal"),
+    ToolSpec(ToolTarget.ACTIVITY_PROCESS, "Activity 和进程", "直接打开 Activity，管理运行中的进程", "系统", "app-window"),
+    ToolSpec(ToolTarget.FLASH, "分区刷写", "把 img 写入块设备分区", "系统", "cpu"),
+    ToolSpec(ToolTarget.PROCESS_TEXT_MANAGER, "文本选中选项", "删除或恢复菜单里各 App 加的选项", "系统", "square-check-big"),
+    ToolSpec(ToolTarget.GHOST_MODE, "幽灵模式", "来电不可达，移动数据继续可用", "系统", "eye-off"),
+    ToolSpec(ToolTarget.SIM_COUNTRY, "SIM 国家码", "双卡国家码临时改写、查看与还原", "网络", "globe"),
+    ToolSpec(ToolTarget.TEMP_MAIL, "临时邮箱", "一次性邮箱，接收验证码", "网络", "mail"),
+    ToolSpec(ToolTarget.MUSIC, "音乐", "网易云、QQ、酷我、JOOX 搜索播放与下载", "娱乐", "library"),
+    ToolSpec(ToolTarget.PODCAST, "播客", "RSS 订阅、Apple 发现、单集播放与下载", "娱乐", "mic-signal"),
+    ToolSpec(ToolTarget.RADIO, "电台", "国内在线电台，按标签与关键词收听", "娱乐", "radio"),
+    ToolSpec(ToolTarget.ZHUIJU, "影视资源", "在线影视、APP、TVBox 接口与字幕导航", "娱乐", "tv"),
+    ToolSpec(ToolTarget.RSS, "rss订阅", "RSS / Atom 订阅与文章阅读", "娱乐", "rss"),
+    ToolSpec(ToolTarget.NOVEL, "小说", "书源搜索、书架与章节阅读", "娱乐", "book"),
+    ToolSpec(ToolTarget.LIVE_TV, "tv", "IPTV / M3U 订阅、分组筛选与播放", "娱乐", "tv"),
+    ToolSpec(ToolTarget.HOT_BOARD, "摸鱼热榜", "微博、知乎、B站、抖音、百度与 GitHub 热点", "娱乐", "flame"),
+    ToolSpec(ToolTarget.WHITE_NOISE, "白噪音", "离线合成的雨声、海浪、风扇与篝火", "娱乐", "waves-vertical"),
+    ToolSpec(ToolTarget.MANGA, "漫画", "本地 CBZ / ZIP 与图片文件夹，自动记录进度", "娱乐", "book-open"),
+    ToolSpec(ToolTarget.GITHUB, "GitHub 解析", "解析 release 资产与镜像地址", "网络", "cloud-download"),
+    ToolSpec(ToolTarget.GITHUB_STORE, "GitHub 商店", "推荐、星榜、搜索项目与多版本下载", "网络", "store"),
+    ToolSpec(ToolTarget.RESOURCE_INDEX, "资源索引", "书源、订阅、音源与 Token 导航", "网络", "link"),
+    ToolSpec(ToolTarget.CLOUD_PARSE, "云盘解析", "夸克、UC、蓝奏云直链解析", "网络", "folder-open"),
+    ToolSpec(ToolTarget.VIDEO_PARSE, "视频解析", "抖音、快手、微博、B 站直链解析", "网络", "clapperboard"),
+    ToolSpec(ToolTarget.SPEED, "Cloudflare 测速", "延迟、下行与上行的实测带宽", "网络", "gauge"),
+    ToolSpec(ToolTarget.NETWORK_DIAG, "网络诊断", "DNS 查询、局域网扫描与端口探测", "网络", "ethernet-port"),
+    ToolSpec(ToolTarget.APP_STORE, "应用商店", "搜应用宝直链，点了交给系统下载", "网络", "store"),
+    ToolSpec(ToolTarget.THEME, "小米主题", "搜索主题与字体，直链交给系统下载", "美化", "palette"),
+    ToolSpec(ToolTarget.LAN, "局域网会话", "同一 Wi-Fi 下聊天和传文件", "网络", "wifi"),
+    ToolSpec(ToolTarget.CLIP_TEXT, "剪贴板与文本", "剪贴板历史、JSON / Base64 / URL 处理", "系统", "clipboard-paste"),
+    ToolSpec(ToolTarget.SHARE_SAVE, "分享保存", "分享菜单里一键存到指定目录", "系统", "download"),
+    ToolSpec(ToolTarget.GLASS_DOCK, "玻璃 Dock", "给壁纸加一条毛玻璃栏", "美化", "layers"),
+    ToolSpec(ToolTarget.WALLPAPER, "氢壁纸", "主图加底图，合成一张壁纸", "美化", "image"),
+    ToolSpec(ToolTarget.WALLPAPER_GALLERY, "壁纸图库", "4K 高清壁纸，下载或直接设为壁纸", "美化", "images"),
+    ToolSpec(ToolTarget.BOOT_ANIM, "开机动画", "视频 / GIF / 图片序列生成 bootanimation.zip 与模块", "美化", "circle-play"),
+    ToolSpec(ToolTarget.SCREENSHOT_FRAME, "截图套壳", "模糊 / 纯色 / 渐变背景、手机边框与水印", "美化", "image-plus"),
+    ToolSpec(ToolTarget.RINGTONE, "铃声工坊", "截取音频，设为来电 / 通知 / 闹钟铃声", "美化", "audio-lines"),
+    ToolSpec(ToolTarget.DISPLAY_TWEAKS, "显示微调", "DPI 密度、显示尺寸与动画缩放", "美化", "sliders-horizontal"),
+    ToolSpec(ToolTarget.STATUS_BAR, "状态栏美化", "秒数、网速、电量百分比与隐藏图标", "美化", "sparkles"),
+    ToolSpec(ToolTarget.PALETTE, "配色取色", "图片主色卡、点击取色与渐变壁纸", "美化", "palette"),
+    ToolSpec(ToolTarget.PASSWORD, "密码管理", "图案解锁，AES 加密保存账号密码", "其他", "lock"),
+    ToolSpec(ToolTarget.NOTES, "Markdown 笔记", "两列卡片笔记，markdown 编辑与预览", "其他", "file-text"),
+)
 /**
  * vivo 工具箱式工具图标：圆角方块 + 左上到右下的渐变色底 + 白色图形。
  * 渐变取 vivo 工具箱首页/工具页的色对，按工具名固定分配，不随主题或启动变化。
@@ -200,423 +328,38 @@ object ToolsRegistry {
 
 private val toolsSnapshot = androidx.compose.runtime.mutableStateOf<List<ToolItem>>(emptyList())
 
+/**
+ * 把静态工具表与「打开哪个页面」的回调拼成一份可点的工具列表。
+ *
+ * 回调按 [ToolTarget] 分派，调用方只需要给出一张 `目标 → 动作` 的表。
+ */
+private fun buildTools(actions: Map<ToolTarget, () -> Unit>): List<ToolItem> =
+    toolSpecs.map { spec ->
+        ToolItem(
+            title = spec.title,
+            subtitle = spec.subtitle,
+            category = spec.category,
+            icon = spec.icon,
+            onClick = actions[spec.target] ?: {},
+        )
+    }
+
 @Composable
 fun ToolsPage(
     listState: LazyListState = rememberLazyListState(),
     /** 从本机页收藏卡点过来的工具标题：命中即执行它的 onClick。 */
     openTool: String? = null,
     onOpenToolConsumed: () -> Unit = {},
-    onOpenDefaultApps: () -> Unit,
-    onOpenCrashLogs: () -> Unit,
-    onOpenGlassDock: () -> Unit,
-    onOpenTerminal: () -> Unit,
-    onOpenAppManager: () -> Unit,
-    onOpenGithub: () -> Unit,
-    onOpenGithubStore: () -> Unit,
-    onOpenSpeed: () -> Unit,
-    onOpenStorage: () -> Unit,
-    onOpenNetworkDiag: () -> Unit,
-    onOpenClipText: () -> Unit,
-    onOpenActivityProcess: () -> Unit,
-    onOpenFlash: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAppStore: () -> Unit,
-    onOpenLan: () -> Unit,
-    onOpenBootAnim: () -> Unit,
-    onOpenProcessTextManager: () -> Unit,
-    onOpenCloudParse: () -> Unit,
-    onOpenVideoParse: () -> Unit,
-    onOpenWallpaper: () -> Unit,
-    onOpenWallpaperGallery: () -> Unit,
-    onOpenGhostMode: () -> Unit,
-    onOpenTempMail: () -> Unit,
-    onOpenMusic: () -> Unit,
-    onOpenPodcast: () -> Unit,
-    onOpenRadio: () -> Unit,
-    onOpenRss: () -> Unit,
-    onOpenNovel: () -> Unit,
-    onOpenShareSave: () -> Unit,
-    onOpenZhuiju: () -> Unit,
-    onOpenResourceIndex: () -> Unit,
-    onOpenPassword: () -> Unit,
-    onOpenAppBackup: () -> Unit,
-    onOpenHosts: () -> Unit,
-    onOpenCpuSchedule: () -> Unit,
-    onOpenNotes: () -> Unit,
-    onOpenSimCountry: () -> Unit,
-    onOpenBattery: () -> Unit,
-    onOpenPrivacy: () -> Unit,
-    onOpenAutomation: () -> Unit,
-    onOpenScreenshotFrame: () -> Unit,
-    onOpenRingtone: () -> Unit,
-    onOpenDisplayTweaks: () -> Unit,
-    onOpenStatusBar: () -> Unit,
-    onOpenPalette: () -> Unit,
-    onOpenLiveTv: () -> Unit,
-    onOpenHotBoard: () -> Unit,
-    onOpenWhiteNoise: () -> Unit,
-    onOpenManga: () -> Unit,
+    /** 每个工具对应的打开动作；键为 [ToolTarget]。 */
+    actions: Map<ToolTarget, () -> Unit>,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
     var keyword by remember { mutableStateOf("") }
 
-    // 工具表只在回调变化时重建一次；原先每次重组都会重新分配 18 个 ToolItem，
-    // 切页与滑动期间这些新对象会让整张网格参与重组。
-    val tools = remember(onOpenDefaultApps, onOpenCrashLogs, onOpenGlassDock, onOpenTerminal, onOpenAppManager, onOpenGithub, onOpenGithubStore, onOpenSpeed, onOpenStorage, onOpenClipText, onOpenNetworkDiag, onOpenActivityProcess, onOpenFlash, onOpenTheme, onOpenAppStore, onOpenLan, onOpenBootAnim, onOpenProcessTextManager, onOpenCloudParse, onOpenVideoParse, onOpenWallpaper, onOpenWallpaperGallery, onOpenGhostMode, onOpenTempMail, onOpenMusic, onOpenPodcast, onOpenRadio, onOpenRss, onOpenNovel, onOpenShareSave, onOpenZhuiju, onOpenResourceIndex, onOpenPassword, onOpenAppBackup, onOpenHosts, onOpenCpuSchedule, onOpenNotes, onOpenSimCountry, onOpenBattery, onOpenPrivacy, onOpenAutomation, onOpenScreenshotFrame, onOpenRingtone, onOpenDisplayTweaks, onOpenStatusBar, onOpenPalette, onOpenLiveTv, onOpenHotBoard, onOpenWhiteNoise, onOpenManga) {
-        listOf(
-            ToolItem(
-                title = "默认应用",
-                subtitle = "安装器、下载器与各种打开方式",
-                category = "系统",
-                icon = "layout-grid",
-                onClick = onOpenDefaultApps,
-            ),
-            ToolItem(
-                title = "系统异常日志",
-                subtitle = "dropbox、tombstone 与崩溃缓冲区",
-                category = "系统",
-                icon = "bug",
-                onClick = onOpenCrashLogs,
-            ),
-            ToolItem(
-                title = "终端",
-                subtitle = "root shell，直接执行系统命令",
-                category = "系统",
-                icon = "terminal",
-                onClick = onOpenTerminal,
-            ),
-            ToolItem(
-                title = "应用管理",
-                subtitle = "卸载、禁用、冻结、导出安装包与签名检查",
-                category = "系统",
-                icon = "package",
-                onClick = onOpenAppManager,
-            ),
-            ToolItem(
-                title = "存储分析",
-                subtitle = "分类清理、空目录、大文件与应用缓存",
-                category = "系统",
-                icon = "hard-drive",
-                onClick = onOpenStorage,
-            ),
-            ToolItem(
-                title = "应用备份",
-                subtitle = "APK 与应用数据，单个或批量备份恢复",
-                category = "系统",
-                icon = "cloud-upload",
-                onClick = onOpenAppBackup,
-            ),
-            ToolItem(
-                title = "hosts 去广告",
-                subtitle = "在线规则订阅、备份还原与 systemless 模块",
-                category = "系统",
-                icon = "ban",
-                onClick = onOpenHosts,
-            ),
-            ToolItem(
-                title = "电池健康",
-                subtitle = "电量、温度、充电功率与循环次数",
-                category = "系统",
-                icon = "battery-charging",
-                onClick = onOpenBattery,
-            ),
-            ToolItem(
-                title = "权限与 AppOps",
-                subtitle = "敏感权限体检、撤销授权与高风险 AppOps",
-                category = "系统",
-                icon = "shield",
-                onClick = onOpenPrivacy,
-            ),
-            ToolItem(
-                title = "自动化规则",
-                subtitle = "按电量、充电、开机或定时执行 root 命令",
-                category = "系统",
-                icon = "sparkles",
-                onClick = onOpenAutomation,
-            ),
-            ToolItem(
-                title = "CPU 调度",
-                subtitle = "调速器、频率与四档预设",
-                category = "系统",
-                icon = "sliders-horizontal",
-                onClick = onOpenCpuSchedule,
-            ),
-            ToolItem(
-                title = "Activity 和进程",
-                subtitle = "直接打开 Activity，管理运行中的进程",
-                category = "系统",
-                icon = "app-window",
-                onClick = onOpenActivityProcess,
-            ),
-            ToolItem(
-                title = "分区刷写",
-                subtitle = "把 img 写入块设备分区",
-                category = "系统",
-                icon = "cpu",
-                onClick = onOpenFlash,
-            ),
-            ToolItem(
-                title = "文本选中选项",
-                subtitle = "删除或恢复菜单里各 App 加的选项",
-                category = "系统",
-                icon = "square-check-big",
-                onClick = onOpenProcessTextManager,
-            ),
-            ToolItem(
-                title = "幽灵模式",
-                subtitle = "来电不可达，移动数据继续可用",
-                category = "系统",
-                icon = "eye-off",
-                onClick = onOpenGhostMode,
-            ),
-            ToolItem(
-                title = "SIM 国家码",
-                subtitle = "双卡国家码临时改写、查看与还原",
-                category = "网络",
-                icon = "globe",
-                onClick = onOpenSimCountry,
-            ),
-            ToolItem(
-                title = "临时邮箱",
-                subtitle = "一次性邮箱，接收验证码",
-                category = "网络",
-                icon = "mail",
-                onClick = onOpenTempMail,
-            ),
-            ToolItem(
-                title = "音乐",
-                subtitle = "网易云、QQ、酷我、JOOX 搜索播放与下载",
-                category = "娱乐",
-                icon = "library",
-                onClick = onOpenMusic,
-            ),
-            ToolItem(
-                title = "播客",
-                subtitle = "RSS 订阅、Apple 发现、单集播放与下载",
-                category = "娱乐",
-                icon = "mic-signal",
-                onClick = onOpenPodcast,
-            ),
-            ToolItem(
-                title = "电台",
-                subtitle = "国内在线电台，按标签与关键词收听",
-                category = "娱乐",
-                icon = "radio",
-                onClick = onOpenRadio,
-            ),
-            ToolItem(
-                title = "影视资源",
-                subtitle = "在线影视、APP、TVBox 接口与字幕导航",
-                category = "娱乐",
-                icon = "tv",
-                onClick = onOpenZhuiju,
-            ),
-            ToolItem(
-                title = "rss订阅",
-                subtitle = "RSS / Atom 订阅与文章阅读",
-                category = "娱乐",
-                icon = "rss",
-                onClick = onOpenRss,
-            ),
-            ToolItem(
-                title = "小说",
-                subtitle = "书源搜索、书架与章节阅读",
-                category = "娱乐",
-                icon = "book",
-                onClick = onOpenNovel,
-            ),
-            ToolItem(
-                title = "tv",
-                subtitle = "IPTV / M3U 订阅、分组筛选与播放",
-                category = "娱乐",
-                icon = "tv",
-                onClick = onOpenLiveTv,
-            ),
-            ToolItem(
-                title = "摸鱼热榜",
-                subtitle = "微博、知乎、B站、抖音、百度与 GitHub 热点",
-                category = "娱乐",
-                icon = "flame",
-                onClick = onOpenHotBoard,
-            ),
-            ToolItem(
-                title = "白噪音",
-                subtitle = "离线合成的雨声、海浪、风扇与篝火",
-                category = "娱乐",
-                icon = "waves-vertical",
-                onClick = onOpenWhiteNoise,
-            ),
-            ToolItem(
-                title = "漫画",
-                subtitle = "本地 CBZ / ZIP 与图片文件夹，自动记录进度",
-                category = "娱乐",
-                icon = "book-open",
-                onClick = onOpenManga,
-            ),
-            ToolItem(
-                title = "GitHub 解析",
-                subtitle = "解析 release 资产与镜像地址",
-                category = "网络",
-                icon = "cloud-download",
-                onClick = onOpenGithub,
-            ),
-            ToolItem(
-                title = "GitHub 商店",
-                subtitle = "推荐、星榜、搜索项目与多版本下载",
-                category = "网络",
-                icon = "store",
-                onClick = onOpenGithubStore,
-            ),
-            ToolItem(
-                title = "资源索引",
-                subtitle = "书源、订阅、音源与 Token 导航",
-                category = "网络",
-                icon = "link",
-                onClick = onOpenResourceIndex,
-            ),
-            ToolItem(
-                title = "云盘解析",
-                subtitle = "夸克、UC、蓝奏云直链解析",
-                category = "网络",
-                icon = "folder-open",
-                onClick = onOpenCloudParse,
-            ),
-            ToolItem(
-                title = "视频解析",
-                subtitle = "抖音、快手、微博、B 站直链解析",
-                category = "网络",
-                icon = "clapperboard",
-                onClick = onOpenVideoParse,
-            ),
-            ToolItem(
-                title = "Cloudflare 测速",
-                subtitle = "延迟、下行与上行的实测带宽",
-                category = "网络",
-                icon = "gauge",
-                onClick = onOpenSpeed,
-            ),
-            ToolItem(
-                title = "网络诊断",
-                subtitle = "DNS 查询、局域网扫描与端口探测",
-                category = "网络",
-                icon = "ethernet-port",
-                onClick = onOpenNetworkDiag,
-            ),
-            ToolItem(
-                title = "应用商店",
-                subtitle = "搜应用宝直链，点了交给系统下载",
-                category = "网络",
-                icon = "store",
-                onClick = onOpenAppStore,
-            ),
-            ToolItem(
-                title = "小米主题",
-                subtitle = "搜索主题与字体，直链交给系统下载",
-                category = "美化",
-                icon = "palette",
-                onClick = onOpenTheme,
-            ),
-            ToolItem(
-                title = "局域网会话",
-                subtitle = "同一 Wi-Fi 下聊天和传文件",
-                category = "网络",
-                icon = "wifi",
-                onClick = onOpenLan,
-            ),
-            ToolItem(
-                title = "剪贴板与文本",
-                subtitle = "剪贴板历史、JSON / Base64 / URL 处理",
-                category = "系统",
-                icon = "clipboard-paste",
-                onClick = onOpenClipText,
-            ),
-            ToolItem(
-                title = "分享保存",
-                subtitle = "分享菜单里一键存到指定目录",
-                category = "系统",
-                icon = "download",
-                onClick = onOpenShareSave,
-            ),
-            ToolItem(
-                title = "玻璃 Dock",
-                subtitle = "给壁纸加一条毛玻璃栏",
-                category = "美化",
-                icon = "layers",
-                onClick = onOpenGlassDock,
-            ),
-            ToolItem(
-                title = "氢壁纸",
-                subtitle = "主图加底图，合成一张壁纸",
-                category = "美化",
-                icon = "image",
-                onClick = onOpenWallpaper,
-            ),
-            ToolItem(
-                title = "壁纸图库",
-                subtitle = "4K 高清壁纸，下载或直接设为壁纸",
-                category = "美化",
-                icon = "images",
-                onClick = onOpenWallpaperGallery,
-            ),
-            ToolItem(
-                title = "开机动画",
-                subtitle = "视频 / GIF / 图片序列生成 bootanimation.zip 与模块",
-                category = "美化",
-                icon = "circle-play",
-                onClick = onOpenBootAnim,
-            ),
-            ToolItem(
-                title = "截图套壳",
-                subtitle = "模糊 / 纯色 / 渐变背景、手机边框与水印",
-                category = "美化",
-                icon = "image-plus",
-                onClick = onOpenScreenshotFrame,
-            ),
-            ToolItem(
-                title = "铃声工坊",
-                subtitle = "截取音频，设为来电 / 通知 / 闹钟铃声",
-                category = "美化",
-                icon = "audio-lines",
-                onClick = onOpenRingtone,
-            ),
-            ToolItem(
-                title = "显示微调",
-                subtitle = "DPI 密度、显示尺寸与动画缩放",
-                category = "美化",
-                icon = "sliders-horizontal",
-                onClick = onOpenDisplayTweaks,
-            ),
-            ToolItem(
-                title = "状态栏美化",
-                subtitle = "秒数、网速、电量百分比与隐藏图标",
-                category = "美化",
-                icon = "sparkles",
-                onClick = onOpenStatusBar,
-            ),
-            ToolItem(
-                title = "配色取色",
-                subtitle = "图片主色卡、点击取色与渐变壁纸",
-                category = "美化",
-                icon = "palette",
-                onClick = onOpenPalette,
-            ),
-            ToolItem(
-                title = "密码管理",
-                subtitle = "图案解锁，AES 加密保存账号密码",
-                category = "其他",
-                icon = "lock",
-                onClick = onOpenPassword,
-            ),
-            ToolItem(
-                title = "Markdown 笔记",
-                subtitle = "两列卡片笔记，markdown 编辑与预览",
-                category = "其他",
-                icon = "file-text",
-                onClick = onOpenNotes,
-            ),
-        )
-    }
+    // 工具表只在回调表变化时重建一次。回调表由 remember 稳定住，
+    // 因此常态下这份列表是同一个实例，整张网格不会因为重组而重新分配。
+    val tools = remember(actions) { buildTools(actions) }
 
     // 使用频率只在进入页面时读一次 SharedPreferences；不放在重组路径里反复解析字符串
     val prefs = remember { BoxPrefs(context) }
@@ -651,8 +394,10 @@ fun ToolsPage(
         }
     }
 
-    // 本机页的收藏卡要和工具箱用同一份列表，交给宿主按当前回调构建
-    remember(tools) { ToolsRegistry.tools = tools }
+    // 本机页的收藏卡要和工具箱用同一份列表，交给宿主按当前回调构建。
+    // 用 SideEffect 而不是 remember：remember 的块里不该有副作用，
+    // 在组合期写全局 state 会让所有观察者提前重组。
+    SideEffect { ToolsRegistry.tools = tools }
 
     // 本机页的收藏卡直接点名要开某个工具：找到就执行，然后清掉这条请求
     LaunchedEffect(openTool, tools) {
@@ -808,6 +553,8 @@ fun ToolCard(
             callback()
         }
     }
+    // 长按阈值只对这一块网格生效：用 CompositionLocal 覆盖 ViewConfiguration，
+    // 不影响列表行（列表行的长按 500ms 是合适的）。
     val baseConfig = LocalViewConfiguration.current
     CompositionLocalProvider(
         LocalViewConfiguration provides object : ViewConfiguration by baseConfig {

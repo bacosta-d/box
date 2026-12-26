@@ -35,8 +35,9 @@ import androidx.compose.foundation.shape.CircleShape
 import ui.feice.mochi.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -116,9 +117,9 @@ fun PodcastPage(onBack: () -> Unit) {
     var pendingDeleteFeed by remember { mutableStateOf<PodcastFeed?>(null) }
     var pendingClear by remember { mutableStateOf(false) }
 
-    val playerState by PodcastPlayer.state.collectAsState()
-    val currentItem by PodcastPlayer.current.collectAsState()
-    val playerQueue by PodcastPlayer.queueState.collectAsState()
+    val playerState by PodcastPlayer.state.collectAsStateWithLifecycle()
+    val currentItem by PodcastPlayer.current.collectAsStateWithLifecycle()
+    val playerQueue by PodcastPlayer.queueState.collectAsStateWithLifecycle()
 
     // 播放页整屏莫奈渐变：跟随当前单集封面取色。
     val playerCover = currentItem?.episode?.imageUrl?.ifBlank { null }
@@ -139,11 +140,15 @@ fun PodcastPage(onBack: () -> Unit) {
     val playerBackground = playerBrush.takeIf { showPlayer }
     val topBarColors = if (playerBackground != null) playerColors else colors
 
-    LaunchedEffect(Unit) {
+    // 回写续播位置的回调要随页面一起注销：
+    // 之前用 LaunchedEffect(Unit) 登记，页面退出时回调还留着，
+    // 它又捕获了页面的 scope —— 页面被回收后回调仍在被调用。
+    DisposableEffect(Unit) {
         PodcastPlayer.init(context)
         PodcastPlayer.setPositionWriter { origin, uid, pos ->
             scope.launch { feeds = store.savePosition(origin, uid, pos) }
         }
+        onDispose { PodcastPlayer.setPositionWriter(null) }
     }
 
     // 订阅 → 拉取/刷新一个 feed（返回是否成功）
@@ -1040,7 +1045,7 @@ private fun Discover(onPreview: (PodcastPreview) -> Unit) {
         // 分类横排 chip（参考小米壁纸）；切换即按该分类重新拉取
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(PodcastApi.genres) { _, entry ->
+                itemsIndexed(PodcastApi.genres, key = { _, entry -> entry.first }) { _, entry ->
                     val (id, label) = entry
                     PrismChip(
                         text = label,
@@ -1308,8 +1313,16 @@ private fun MiniPlayer(
 
 // ---------------------------------------------------------------- 小工具
 
+/**
+ * 文件名里的非法字符（路径分隔符等）。
+ *
+ * 之前这里每次调用都新建一个 [Regex]：Regex 的编译不便宜，
+ * 而这个名字要走一集一集地算，属于白花的钱。提到顶层只编译一次。
+ */
+private val UNSAFE_FS_NAME = Regex("""[\\/:*?"<>|]""")
+
 private fun safeName(title: String): String = title.trim()
-    .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+    .replace(UNSAFE_FS_NAME, "_")
     .ifBlank { "podcast-episode" }
     .take(120)
 

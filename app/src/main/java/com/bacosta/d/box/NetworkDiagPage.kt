@@ -98,6 +98,7 @@ private val ipv4 = Regex("^(\\d{1,3}\\.){3}\\d{1,3}${'$'}")
 private val IFACE_LINE = Regex("^\\d+:\\s+([^:@]+)")
 private val GATEWAY_VIA = Regex("via\\s+(\\S+)")
 private val DNS_IP = Regex("(\\d{1,3}(?:\\.\\d{1,3}){3})")
+private val WHITESPACE = Regex("\\s+")
 
 private fun systemServer(snapshot: NetSnapshot?): String =
     snapshot?.dns?.firstOrNull { ipv4.matches(it) } ?: "114.114.114.114"
@@ -615,7 +616,7 @@ private fun readArpTable(): Map<String, String> {
     val result = HashMap<String, String>()
     runCatching {
         File("/proc/net/arp").readLines().drop(1).forEach { line ->
-            val parts = line.split(Regex("\\s+"))
+            val parts = line.split(WHITESPACE)
             if (parts.size >= 4) {
                 val ip = parts[0]
                 val mac = parts[3]

@@ -38,6 +38,187 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 
 /**
+ * markdown 的块级结构。
+ *
+ * ★ 解析与渲染分开是这一版的主要改动：
+ *   之前 [MarkdownText] 在组合期把整篇文档重新解析一遍（切行 + 每行跑好几次
+ *   正则 matchEntire + 行内标记扫描），编辑器里每敲一个字就要重来一次。
+ *   现在先用 [parseMarkdown] 把文本解析成这份结构（纯数据、不含颜色），
+ *   再由渲染层按结构出字。解析结果用 remember 缓存，
+ *   只有正文变了才重新解析。
+ */
+private sealed interface MdBlock {
+    /** 标题：`#` / `##` / `###`。 */
+    data class Heading(val level: Int, val text: String) : MdBlock
+
+    /** 普通段落（已把连续行合并）。 */
+    data class Paragraph(val text: String) : MdBlock
+
+    /** 无序列表项。 */
+    data class Bullet(val text: String) : MdBlock
+
+    /** 有序列表项：`[prefix]` 是编号部分（如 `1.`）。 */
+    data class Ordered(val prefix: String, val text: String) : MdBlock
+
+    /** 引用行。 */
+    data class Quote(val text: String) : MdBlock
+
+    /** 任务列表项（`- [ ]` / `- [x]`）。 */
+    data class Task(val checked: Boolean, val text: String) : MdBlock
+
+    /** 代码块（``` 围栏里的原文）。 */
+    data class Code(val text: String) : MdBlock
+
+    /** 块级公式（$$ … $$）。 */
+    data class Formula(val text: String) : MdBlock
+
+    /** 分隔线。 */
+    data object Rule : MdBlock
+
+    /** 图片块。 */
+    data class Image(val src: String, val alt: String) : MdBlock
+
+    /** 表格：若干行，每行若干列。 */
+    data class Table(val rows: List<List<String>>) : MdBlock
+}
+
+/**
+ * 把 markdown 解析成块结构。
+ *
+ * 纯函数，不碰任何 UI 状态，所以可以放心地放在 `remember` 里缓存。
+ */
+private fun parseMarkdown(markdown: String): List<MdBlock> {
+    val lines = markdown.lineSequence().map { it.trimEnd() }.toList()
+    val blocks = mutableListOf<MdBlock>()
+    var i = 0
+    var inCode = false
+    val codeSb = StringBuilder()
+
+    while (i < lines.size) {
+        val line = lines[i]
+
+        // 代码块：``` 之间原样等宽输出
+        if (line.trim().startsWith("```")) {
+            if (!inCode) {
+                inCode = true
+                codeSb.setLength(0)
+            } else {
+                inCode = false
+                blocks += MdBlock.Code(codeSb.toString().trimEnd())
+            }
+            i++
+            continue
+        }
+        if (inCode) {
+            codeSb.append(line).append('\n')
+            i++
+            continue
+        }
+
+        val trimmed = line.trim()
+        when {
+            trimmed.isEmpty() -> {
+                i++ // 空行分段：靠下面的 Text 间距体现，跳过
+            }
+
+            trimmed == "---" || trimmed == "***" -> {
+                blocks += MdBlock.Rule
+                i++
+            }
+
+            IMAGE_LINE.matches(trimmed) -> {
+                val match = IMAGE_LINE.matchEntire(trimmed)!!
+                blocks += MdBlock.Image(src = match.groupValues[2], alt = match.groupValues[1])
+                i++
+            }
+
+            trimmed.startsWith("# ") || trimmed.startsWith("## ") || trimmed.startsWith("### ") -> {
+                val level = trimmed.takeWhile { it == '#' }.length
+                val text = trimmed.removePrefix("#".repeat(level)).trim()
+                blocks += MdBlock.Heading(level, text)
+                i++
+            }
+
+            trimmed == "$$" && !inCode -> {
+                // 块级公式：$$ ... $$ 之间按等宽 + 主色居中展示
+                val end = (i + 1 until lines.size).firstOrNull { lines[it].trim() == "$$" } ?: lines.size
+                val expr = lines.subList(i + 1, end).joinToString("\n").trim()
+                if (expr.isNotEmpty()) blocks += MdBlock.Formula(expr)
+                i = if (end < lines.size) end + 1 else lines.size
+            }
+
+            TASK_LINE.matchEntire(trimmed) != null -> {
+                val match = TASK_LINE.matchEntire(trimmed)!!
+                val checked = match.groupValues[1].equals("x", ignoreCase = true)
+                blocks += MdBlock.Task(checked, match.groupValues[2])
+                i++
+            }
+
+            TABLE_ROW.matches(trimmed) -> {
+                // 收集连续的表格行（含分隔行 | --- |），渲染成多行对齐文本
+                val rows = mutableListOf<String>()
+                var j = i
+                while (j < lines.size && TABLE_ROW.matches(lines[j].trim())) {
+                    rows += lines[j].trim()
+                    j++
+                }
+                val cells = rows
+                    .filterNot { TABLE_SEP.matches(it) }
+                    .map { row ->
+                        row.removePrefix("|").removeSuffix("|")
+                            .split("|").map { it.trim() }
+                    }
+                if (cells.isNotEmpty()) blocks += MdBlock.Table(cells)
+                i = j
+            }
+
+            trimmed == "-" || trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                val body = trimmed.removePrefix("- ").removePrefix("* ").removePrefix("-")
+                blocks += MdBlock.Bullet(body)
+                i++
+            }
+
+            ORDERED.matchEntire(trimmed) != null -> {
+                val body = trimmed.substringAfter(". ")
+                blocks += MdBlock.Ordered(trimmed.substringBefore(". ") + ". ", body)
+                i++
+            }
+
+            trimmed.startsWith("> ") || trimmed == ">" -> {
+                val body = trimmed.removePrefix("> ").removePrefix(">")
+                blocks += MdBlock.Quote(body)
+                i++
+            }
+
+            else -> {
+                // 连续普通行合并成一段，遇空行或结构行停止
+                val sb = StringBuilder(line.trim())
+                var j = i + 1
+                while (j < lines.size) {
+                    val next = lines[j].trim()
+                    if (next.isEmpty() || next.startsWith("#") || next.startsWith("```") ||
+                        IMAGE_LINE.matches(next) || next == "$$" ||
+                        TASK_LINE.matchEntire(next) != null || TABLE_ROW.matches(next) ||
+                        next == "-" || next.startsWith("- ") || next.startsWith("* ") ||
+                        next.startsWith("> ") || next == ">" || next == "---" ||
+                        ORDERED.matchEntire(next) != null
+                    ) break
+                    sb.append(' ').append(next)
+                    j++
+                }
+                blocks += MdBlock.Paragraph(sb.toString())
+                i = j
+            }
+        }
+    }
+    // 代码块没闭合时也把已收集的内容显示出来
+    if (inCode && codeSb.isNotEmpty()) {
+        blocks += MdBlock.Code(codeSb.toString().trimEnd())
+    }
+    return blocks
+}
+
+/**
  * 共用的轻量 markdown 渲染（不引第三方依赖，离线可编译）。
  *
  * 更新弹窗的 GitHub Release body 和笔记工具正文都走这一份，不再各写一套。
@@ -50,220 +231,114 @@ import io.github.prism.ui.squircle
 @Composable
 fun MarkdownText(markdown: String, modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
-    val lines = markdown.lineSequence().map { it.trimEnd() }.toList()
-    var i = 0
-    var inCode = false
-    val codeSb = StringBuilder()
+    // 解析结果只在正文变化时重算；重组（滚动、主题切换）不再重跑一遍正则。
+    val blocks = remember(markdown) { parseMarkdown(markdown) }
 
     Column(modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        while (i < lines.size) {
-            val line = lines[i]
-
-            // 代码块：``` 之间原样等宽输出
-            if (line.trim().startsWith("```")) {
-                if (!inCode) {
-                    inCode = true
-                    codeSb.setLength(0)
-                } else {
-                    inCode = false
-                    Text(
-                        text = codeSb.toString().trimEnd(),
-                        style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
-                        color = colors.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    )
-                }
-                i++
-                continue
-            }
-            if (inCode) {
-                codeSb.append(line).append('\n')
-                i++
-                continue
-            }
-
-            val trimmed = line.trim()
-            when {
-                trimmed.isEmpty() -> {
-                    i++ // 空行分段：靠下面的 Text 间距体现，跳过
-                }
-
-                trimmed == "---" || trimmed == "***" -> {
-                    Text(
-                        text = "──────────",
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    )
-                    i++
-                }
-
-                IMAGE_LINE.matches(trimmed) -> {
-                    val match = IMAGE_LINE.matchEntire(trimmed)!!
-                    val alt = match.groupValues[1]
-                    val src = match.groupValues[2]
-                    MarkdownImage(src = src, alt = alt)
-                    i++
-                }
-
-                trimmed.startsWith("# ") || trimmed.startsWith("## ") || trimmed.startsWith("### ") -> {
-                    val level = trimmed.takeWhile { it == '#' }.length
-                    val text = trimmed.removePrefix("#".repeat(level)).trim()
+        blocks.forEach { block ->
+            when (block) {
+                is MdBlock.Heading -> {
                     // 标题走语义字阶，保留各自行高，避免只改字号把 22sp 标题压进 22sp 行高。
-                    val headingStyle = when (level) {
+                    val headingStyle = when (block.level) {
                         1 -> PrismType.Title2
                         2 -> PrismType.Title3
                         else -> PrismType.Headline
                     }
                     PrismAnnotatedText(
-                        text = annotateInline(text, colors.primary),
+                        text = annotateInline(block.text, colors.primary),
                         style = headingStyle,
                         color = colors.onSurface,
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                     )
-                    i++
                 }
 
-                trimmed == "$$" && !inCode -> {
-                    // 块级公式：$$ ... $$ 之间按等宽 + 主色居中展示
-                    val end = (i + 1 until lines.size).firstOrNull { lines[it].trim() == "$$" } ?: lines.size
-                    val expr = lines.subList(i + 1, end).joinToString("\n").trim()
-                    if (expr.isNotEmpty()) {
-                        Text(
-                            text = expr,
-                            style = PrismType.Body.copy(fontFamily = FontFamily.Monospace),
-                            color = colors.primary,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                is MdBlock.Paragraph -> PrismAnnotatedText(
+                    text = annotateInline(block.text, colors.primary),
+                    style = PrismType.Subheadline,
+                    color = colors.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                )
+
+                is MdBlock.Bullet -> PrismAnnotatedText(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = colors.primary)) { append("• ") }
+                        append(annotateInline(block.text, colors.primary))
+                    },
+                    style = PrismType.Subheadline,
+                    color = colors.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                )
+
+                is MdBlock.Ordered -> PrismAnnotatedText(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = colors.primary)) { append(block.prefix) }
+                        append(annotateInline(block.text, colors.primary))
+                    },
+                    style = PrismType.Subheadline,
+                    color = colors.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                )
+
+                is MdBlock.Quote -> PrismAnnotatedText(
+                    text = annotateInline(block.text, colors.primary),
+                    style = PrismType.Subheadline.copy(fontStyle = FontStyle.Italic),
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                )
+
+                is MdBlock.Task -> PrismAnnotatedText(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = colors.primary)) {
+                            append(if (block.checked) "☑ " else "☐ ")
+                        }
+                        append(annotateInline(block.text, colors.primary))
+                    },
+                    style = PrismType.Subheadline,
+                    color = if (block.checked) colors.onSurfaceVariant else colors.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                )
+
+                is MdBlock.Code -> Text(
+                    text = block.text,
+                    style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
+                    color = colors.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                )
+
+                is MdBlock.Formula -> Text(
+                    text = block.text,
+                    style = PrismType.Body.copy(fontFamily = FontFamily.Monospace),
+                    color = colors.primary,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                )
+
+                MdBlock.Rule -> Text(
+                    text = "──────────",
+                    style = PrismType.Footnote,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                )
+
+                is MdBlock.Image -> MarkdownImage(src = block.src, alt = block.alt)
+
+                is MdBlock.Table -> Column(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                ) {
+                    block.rows.forEachIndexed { r, cols ->
+                        val line = cols.joinToString("  |  ")
+                        PrismAnnotatedText(
+                            text = annotateInline(line, colors.primary),
+                            style = if (r == 0) PrismType.FootnoteEmphasized
+                            else PrismType.Footnote,
+                            color = colors.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(colors.onSurface.copy(alpha = if (r == 0) 0.06f else 0.02f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
-                    i = if (end < lines.size) end + 1 else lines.size
-                }
-
-                TASK_LINE.matchEntire(trimmed) != null -> {
-                    val match = TASK_LINE.matchEntire(trimmed)!!
-                    val checked = match.groupValues[1].equals("x", ignoreCase = true)
-                    val body = match.groupValues[2]
-                    PrismAnnotatedText(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = colors.primary)) {
-                                append(if (checked) "☑ " else "☐ ")
-                            }
-                            append(annotateInline(body, colors.primary))
-                        },
-                        style = PrismType.Subheadline,
-                        color = if (checked) colors.onSurfaceVariant else colors.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
-                    )
-                    i++
-                }
-
-                TABLE_ROW.matches(trimmed) -> {
-                    // 收集连续的表格行（含分隔行 | --- |），渲染成多行对齐文本
-                    val rows = mutableListOf<String>()
-                    var j = i
-                    while (j < lines.size && TABLE_ROW.matches(lines[j].trim())) {
-                        rows += lines[j].trim()
-                        j++
-                    }
-                    val cells = rows
-                        .filterNot { TABLE_SEP.matches(it) }
-                        .map { row ->
-                            row.removePrefix("|").removeSuffix("|")
-                                .split("|").map { it.trim() }
-                        }
-                    if (cells.isNotEmpty()) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            cells.forEachIndexed { r, cols ->
-                                val line = cols.joinToString("  |  ")
-                                PrismAnnotatedText(
-                                    text = annotateInline(line, colors.primary),
-                                    style = if (r == 0) PrismType.FootnoteEmphasized
-                                    else PrismType.Footnote,
-                                    color = colors.onSurface,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(colors.onSurface.copy(alpha = if (r == 0) 0.06f else 0.02f))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-                    }
-                    i = j
-                }
-
-                trimmed == "-" || trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
-                    val body = trimmed.removePrefix("- ").removePrefix("* ").removePrefix("-")
-                    PrismAnnotatedText(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = colors.primary)) { append("• ") }
-                            append(annotateInline(body, colors.primary))
-                        },
-                        style = PrismType.Subheadline,
-                        color = colors.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
-                    )
-                    i++
-                }
-
-                ORDERED.matchEntire(trimmed) != null -> {
-                    val body = trimmed.substringAfter(". ")
-                    PrismAnnotatedText(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = colors.primary)) { append(trimmed.substringBefore(". ") + ". ") }
-                            append(annotateInline(body, colors.primary))
-                        },
-                        style = PrismType.Subheadline,
-                        color = colors.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
-                    )
-                    i++
-                }
-
-                trimmed.startsWith("> ") || trimmed == ">" -> {
-                    val body = trimmed.removePrefix("> ").removePrefix(">")
-                    PrismAnnotatedText(
-                        text = annotateInline(body, colors.primary),
-                        style = PrismType.Subheadline.copy(fontStyle = FontStyle.Italic),
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
-                    )
-                    i++
-                }
-
-                else -> {
-                    // 连续普通行合并成一段，遇空行或结构行停止
-                    val sb = StringBuilder(line.trim())
-                    var j = i + 1
-                    while (j < lines.size) {
-                        val next = lines[j].trim()
-                        if (next.isEmpty() || next.startsWith("#") || next.startsWith("```") ||
-                            IMAGE_LINE.matches(next) || next == "$$" ||
-                            TASK_LINE.matchEntire(next) != null || TABLE_ROW.matches(next) ||
-                            next == "-" || next.startsWith("- ") || next.startsWith("* ") ||
-                            next.startsWith("> ") || next == ">" || next == "---" ||
-                            ORDERED.matchEntire(next) != null
-                        ) break
-                        sb.append(' ').append(next)
-                        j++
-                    }
-                    PrismAnnotatedText(
-                        text = annotateInline(sb.toString(), colors.primary),
-                        style = PrismType.Subheadline,
-                        color = colors.onSurface,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                    )
-                    i = j
                 }
             }
-        }
-        // 代码块没闭合时也把已收集的内容显示出来
-        if (inCode && codeSb.isNotEmpty()) {
-            Text(
-                text = codeSb.toString().trimEnd(),
-                style = PrismType.Footnote.copy(fontFamily = FontFamily.Monospace),
-                color = colors.onSurface,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            )
         }
     }
 }

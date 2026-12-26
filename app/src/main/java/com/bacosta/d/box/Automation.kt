@@ -4,10 +4,8 @@ import android.content.Context
 import com.bacosta.d.box.core.BoxShell
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 /**
  * 自动化规则：按电池 / 充电 / 开机 / 每日时刻触发一条 root 命令。
@@ -255,7 +253,7 @@ object AutomationEngine {
         val p = prefs(context)
         val cal = Calendar.getInstance()
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = LocalDate.now().toString()
         val rules = list(context)
         for (rule in rules) {
             if (!rule.enabled || !rule.trigger.needsTime) continue

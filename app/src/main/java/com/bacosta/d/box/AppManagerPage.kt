@@ -468,6 +468,14 @@ private fun AppActionSheet(
     }
 }
 
+/**
+ * 文件名里不能出现的字符（含空白）。
+ *
+ * 之前这里每次导出都新建一个 [Regex]，导出多个应用时是逐个编译。
+ * 提到顶层只编译一次。
+ */
+private val UNSAFE_APK_NAME = Regex("""[\\/:*?"<>|\s]""")
+
 /** 导出已安装的 base.apk 与 split，放进输出目录的 apk/ 下。 */
 private fun exportInstalledApk(context: Context, app: AppEntry): String {
     val paths = Root.exec("pm path ${app.pkg}", 15_000)
@@ -478,7 +486,7 @@ private fun exportInstalledApk(context: Context, app: AppEntry): String {
     if (paths.isEmpty()) return "没有找到 ${app.pkg} 的安装包路径"
 
     val dir = File(BoxPaths.outputRoot(context), "apk").apply { mkdirs() }
-    val safe = app.label.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_").take(40).ifEmpty { app.pkg }
+    val safe = app.label.replace(UNSAFE_APK_NAME, "_").take(40).ifEmpty { app.pkg }
     var exported = 0
     paths.forEachIndexed { index, source ->
         val name = if (index == 0) "$safe.apk" else "$safe-${source.substringAfterLast('/')}"

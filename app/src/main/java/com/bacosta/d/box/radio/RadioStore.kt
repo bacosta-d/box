@@ -15,16 +15,43 @@ class RadioStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences("box_radio", Context.MODE_PRIVATE)
 
+    /**
+     * 进程内缓存的收藏列表与 uid 集合。
+     *
+     * 之前每次 [favorites] 都要把整份 JSON 从 SharedPreferences 读出来重新解析，
+     * 而列表页每渲染一个电台就要问一次「是不是收藏」，收藏多了就是 O(n²) 次解析。
+     * 缓存后收藏只解析一次，[isFavorite] 也变成集合查找。
+     */
+    @Volatile
+    private var favoritesCache: List<RadioStation>? = null
+
+    @Volatile
+    private var favoriteIdsCache: Set<String>? = null
+
     /** 收藏按加入时间倒序：新加的排在最前。 */
     fun favorites(): List<RadioStation> {
-        val raw = prefs.getString(KEY_FAVORITES, null) ?: return emptyList()
-        return runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::fromJson) }
-        }.getOrDefault(emptyList())
+        favoritesCache?.let { return it }
+        val raw = prefs.getString(KEY_FAVORITES, null)
+        val parsed = if (raw.isNullOrBlank()) {
+            emptyList()
+        } else {
+            runCatching {
+                val array = JSONArray(raw)
+                (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(::fromJson) }
+            }.getOrDefault(emptyList())
+        }
+        favoritesCache = parsed
+        favoriteIdsCache = parsed.mapTo(HashSet(parsed.size)) { it.uid }
+        return parsed
     }
 
-    fun isFavorite(uid: String): Boolean = favorites().any { it.uid == uid }
+    fun isFavorite(uid: String): Boolean {
+        val ids = favoriteIdsCache ?: run {
+            favorites()
+            favoriteIdsCache ?: emptySet()
+        }
+        return uid in ids
+    }
 
     /** 返回操作后是否处于收藏状态。 */
     fun toggleFavorite(station: RadioStation): Boolean {
@@ -38,6 +65,8 @@ class RadioStore(context: Context) {
         val array = JSONArray()
         list.forEach { array.put(toJson(it)) }
         prefs.edit().putString(KEY_FAVORITES, array.toString()).apply()
+        favoritesCache = list
+        favoriteIdsCache = list.mapTo(HashSet(list.size)) { it.uid }
         return !wasFavorite
     }
 

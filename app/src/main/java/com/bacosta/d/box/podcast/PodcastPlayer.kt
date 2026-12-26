@@ -250,8 +250,8 @@ object PodcastPlayer {
         }
     }
 
-    /** 供页面回写续播位置。 */
-    fun setPositionWriter(writer: (origin: String, uid: String, positionMs: Long) -> Unit) {
+    /** 供页面回写续播位置。传 null 表示取消登记。 */
+    fun setPositionWriter(writer: ((origin: String, uid: String, positionMs: Long) -> Unit)?) {
         positionWriter = writer
     }
     private var positionWriter: ((String, String, Long) -> Unit)? = null

@@ -157,6 +157,9 @@ class ShareSaveActivity : ComponentActivity() {
 
     private fun openDownloads(url: String) {
         MainActivity.pendingEditorUrl = url
+        // MainActivity 可能已经在前台：推一条事件让它立刻切到下载中心，
+        // 不必等它下一次轮询（事件驱动，见 MainActivity.events）。
+        MainActivity.emit(MainEvent.OpenDownload(url))
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),

@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.bacosta.d.box.core.BoxFormat
 import com.bacosta.d.box.notes.Note
 import com.bacosta.d.box.notes.NoteImages
 import com.bacosta.d.box.notes.NotesStore
@@ -45,9 +46,6 @@ import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private val NOTE_MD_IMAGE = Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""")
 private val NOTE_HTML_IMAGE = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
@@ -171,7 +169,8 @@ fun RssDashboardCard(
                     Spacer(Modifier.height(2.dp))
                     val time = remember(article.timestamp) {
                         if (article.timestamp > 0) {
-                            SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(article.timestamp))
+                            // 共用的时间格式化（内部有线程内的 SimpleDateFormat 复用）
+                            BoxFormat.shortTime(article.timestamp)
                         } else article.pubDate.take(16)
                     }
                     Text(

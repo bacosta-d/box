@@ -2,6 +2,7 @@ package com.bacosta.d.box.core
 
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -44,14 +45,32 @@ object BoxHttp {
      *
      * `newBuilder()` 会共享连接池与线程池，只是换掉超时值，
      * 不会因为「派生」而多开一套资源。
+     *
+     * ★ 派生结果按超时三元组缓存：每次请求都新建一个 OkHttpClient 虽然不占
+     *   额外连接池，但每次都要走一遍 Builder 与 `newBuilder()` 的内部拷贝，
+     *   高频请求（下载分片、壁纸缩略图）时这笔开销是白花的。
+     *   缓存后同一组超时只建一次，之后直接复用。
      */
+    private val derived = ConcurrentHashMap<Timeouts, OkHttpClient>()
+
+    /** 超时三元组：作为派生客户端的缓存键。 */
+    private data class Timeouts(val connect: Long, val read: Long, val write: Long)
+
     fun withTimeouts(
         connectMs: Long = CONNECT_TIMEOUT_MS,
         readMs: Long = READ_TIMEOUT_MS,
         writeMs: Long = WRITE_TIMEOUT_MS,
-    ): OkHttpClient = client.newBuilder()
-        .connectTimeout(connectMs, TimeUnit.MILLISECONDS)
-        .readTimeout(readMs, TimeUnit.MILLISECONDS)
-        .writeTimeout(writeMs, TimeUnit.MILLISECONDS)
-        .build()
+    ): OkHttpClient {
+        val key = Timeouts(connectMs, readMs, writeMs)
+        derived[key]?.let { return it }
+        // 用 computeIfAbsent 而不是 getOrPut：前者在 ConcurrentHashMap 上是原子的，
+        // 两个线程同时请求同一组超时时只会建一个客户端。
+        return derived.computeIfAbsent(key) { k ->
+            client.newBuilder()
+                .connectTimeout(k.connect, TimeUnit.MILLISECONDS)
+                .readTimeout(k.read, TimeUnit.MILLISECONDS)
+                .writeTimeout(k.write, TimeUnit.MILLISECONDS)
+                .build()
+        }
+    }
 }

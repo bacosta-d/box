@@ -66,6 +66,7 @@ import io.github.prism.ui.isSystemInDarkThemeCompat
 import io.github.prism.ui.rememberPrismNavigator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.MutableSharedFlow
 import com.bacosta.d.box.novel.NovelReadPlayer
 
 class MainActivity : FragmentActivity() {
@@ -110,11 +111,13 @@ class MainActivity : FragmentActivity() {
      * 按 [com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback] 决定。
      *
      * MainActivity 是 singleTask，所以已在前台时走 onNewIntent，
-     * 冷启动走 onCreate；两处都要认，统一交给 BoxApp 轮询消费
+     * 冷启动走 onCreate；两处都要认，统一交给 BoxApp 消费
      * （与 pendingEditorUrl 同一套做法）。
      */
     private fun handleMusicIntent(intent: Intent?) {
-        if (intent?.action == ACTION_OPEN_MUSIC) pendingOpenMusic = true
+        if (intent?.action != ACTION_OPEN_MUSIC) return
+        pendingOpenMusic = true
+        emit(MainEvent.OpenMusic)
     }
 
     /**
@@ -149,18 +152,52 @@ class MainActivity : FragmentActivity() {
             }
         }
         pendingEditorUrl = url
+        emit(MainEvent.OpenDownload(url))
     }
 
     companion object {
-        /** 冷启动 / onNewIntent 提取到的待编辑链接，由 BoxApp 消费。 */
+        /**
+         * 冷启动 / onNewIntent 提取到的待编辑链接，由 BoxApp 消费。
+         *
+         * 写入方可能在 BoxApp 组合之前就写好了（冷启动时 onCreate 里先写、
+         * setContent 之后才组合），所以这里既保留字段（供冷启动读取），
+         * 也发一条事件（供已经在运行的 BoxApp 立刻响应）。
+         */
+        @Volatile
         var pendingEditorUrl: String? = null
 
         /** 媒体通知栏点回来的请求，由 BoxApp 消费后打开音乐/播客播放器页。 */
+        @Volatile
         var pendingOpenMusic: Boolean = false
+
+        /**
+         * 进程内事件总线：外部链接与通知栏回跳都从这里推给 BoxApp。
+         *
+         * 之前 BoxApp 每 300ms 轮询一次这两个静态字段：即使什么都没发生，
+         * 也会把主线程唤醒三次每秒。改成事件驱动后，平时**完全不占 CPU**。
+         *
+         * 用 [MutableSharedFlow] 且 replay = 0：事件只在有订阅者时送达，
+         * 冷启动那一次由 [pendingEditorUrl] 字段兜底，不靠重放。
+         */
+        val events = MutableSharedFlow<MainEvent>(extraBufferCapacity = 4)
 
         /** 音乐与播客共用通知栏用的动作；点通知时带上它，MainActivity 据此直达播放器。 */
         const val ACTION_OPEN_MUSIC = "com.bacosta.d.box.action.OPEN_MUSIC"
+
+        /** 推一条事件给正在运行的 BoxApp。 */
+        internal fun emit(event: MainEvent) {
+            events.tryEmit(event)
+        }
     }
+}
+
+/** MainActivity 交给 BoxApp 的进程内事件。 */
+sealed interface MainEvent {
+    /** 外部链接：进下载中心的编辑面板。 */
+    data class OpenDownload(val url: String) : MainEvent
+
+    /** 媒体通知栏点回来：进音乐 / 播客 / 电台页。 */
+    data object OpenMusic : MainEvent
 }
 
 sealed interface Route {
@@ -243,40 +280,126 @@ fun BoxApp() {
     var bootUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
     // 默认下载器拦截：外部 http(s) / 分享链接先进编辑面板
     var editorPrefill by remember { mutableStateOf<String?>(null) }
+    /**
+     * 工具箱每个工具对应的打开动作。
+     *
+     * 用 `remember` 稳住这张表：工具箱据此构建工具列表，表不变就说明
+     * 工具列表不用重建，整张网格也不必因为回调身份变化而重新组合。
+     */
+    val toolActions: Map<ToolTarget, () -> Unit> = remember {
+        mapOf(
+            ToolTarget.DEFAULT_APPS to { route = Route.DefaultApps },
+            ToolTarget.CRASH_LOGS to { route = Route.CrashLogs },
+            ToolTarget.GLASS_DOCK to { route = Route.GlassDock },
+            ToolTarget.TERMINAL to { route = Route.Terminal },
+            ToolTarget.APP_MANAGER to { route = Route.AppManager },
+            ToolTarget.STORAGE to { route = Route.Storage },
+            ToolTarget.APP_BACKUP to { route = Route.AppBackup },
+            ToolTarget.HOSTS to { route = Route.Hosts },
+            ToolTarget.BATTERY to { route = Route.Battery },
+            ToolTarget.PRIVACY to { route = Route.Privacy },
+            ToolTarget.AUTOMATION to { route = Route.Automation },
+            ToolTarget.CPU_SCHEDULE to { route = Route.CpuSchedule },
+            ToolTarget.ACTIVITY_PROCESS to { route = Route.ActivityProcess },
+            ToolTarget.FLASH to { route = Route.Flash },
+            ToolTarget.PROCESS_TEXT_MANAGER to { route = Route.ProcessTextManager },
+            ToolTarget.GHOST_MODE to { route = Route.GhostMode },
+            ToolTarget.SIM_COUNTRY to { route = Route.SimCountry },
+            ToolTarget.TEMP_MAIL to { route = Route.TempMail },
+            ToolTarget.MUSIC to { route = Route.Music },
+            ToolTarget.PODCAST to { route = Route.Podcast },
+            ToolTarget.RADIO to { route = Route.Radio },
+            ToolTarget.ZHUIJU to { route = Route.Zhuiju },
+            ToolTarget.RSS to { route = Route.Rss },
+            ToolTarget.NOVEL to { route = Route.Novel },
+            ToolTarget.LIVE_TV to { route = Route.LiveTv },
+            ToolTarget.HOT_BOARD to { route = Route.HotBoard },
+            ToolTarget.WHITE_NOISE to { route = Route.WhiteNoise },
+            ToolTarget.MANGA to { route = Route.Manga },
+            ToolTarget.GITHUB to { route = Route.Github },
+            ToolTarget.GITHUB_STORE to { route = Route.GithubStore },
+            ToolTarget.RESOURCE_INDEX to { route = Route.ResourceIndex },
+            ToolTarget.CLOUD_PARSE to { route = Route.CloudParse },
+            ToolTarget.VIDEO_PARSE to { route = Route.VideoParse },
+            ToolTarget.SPEED to { route = Route.Speed },
+            ToolTarget.NETWORK_DIAG to { route = Route.NetworkDiag },
+            ToolTarget.APP_STORE to { route = Route.AppStore },
+            ToolTarget.THEME to { route = Route.Theme },
+            ToolTarget.LAN to { route = Route.Lan },
+            ToolTarget.CLIP_TEXT to { route = Route.ClipText },
+            ToolTarget.SHARE_SAVE to { route = Route.ShareSave },
+            ToolTarget.WALLPAPER to { route = Route.Wallpaper },
+            ToolTarget.WALLPAPER_GALLERY to { route = Route.WallpaperGallery },
+            ToolTarget.BOOT_ANIM to { route = Route.BootAnim },
+            ToolTarget.SCREENSHOT_FRAME to { route = Route.ScreenshotFrame },
+            ToolTarget.RINGTONE to { route = Route.Ringtone },
+            ToolTarget.DISPLAY_TWEAKS to { route = Route.DisplayTweaks },
+            ToolTarget.STATUS_BAR to { route = Route.StatusBar },
+            ToolTarget.PALETTE to { route = Route.Palette },
+            ToolTarget.PASSWORD to { route = Route.Password },
+            ToolTarget.NOTES to { route = Route.Notes },
+        )
+    }
     /** 更新弹窗点「下载」：跳到下载中心的编辑器，预填 APK 链接。 */
     fun openUpdateDownload(url: String) {
         editorPrefill = url
         tab = 2
         route = Route.Tabs
     }
+
+    /** 媒体通知栏回跳：进当前在播的那个工具页，音乐则落到播放器。 */
+    fun openMusicTarget() {
+        route = when {
+            com.bacosta.d.box.radio.RadioPlayer.ownsPlayback -> Route.Radio
+            com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback -> Route.Podcast
+            else -> {
+                // 音乐工具默认落在发现页；通知栏点回来的语义是「回到播放器」，
+                // 这里置一次性标记，让 MusicPage 进页直接切到播放器。
+                com.bacosta.d.box.music.MusicPlayer.requestOpenPlayer()
+                Route.Music
+            }
+        }
+    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    LaunchedEffect(Unit) {
-        // 冷启动与 onNewIntent 递来的链接。
-        // 用 withFrameNanos 之外的低频轮询，且只在界面可见时跑：
-        // 退到后台 / 切走时不再每 300ms 唤醒主线程。
+    // 冷启动与 onNewIntent 递来的链接：事件驱动，不再每 300ms 轮询。
+    // 冷启动那一次由 pendingEditorUrl 字段兜底（onCreate 在组合之前写的），
+    // 已在运行的时候由 MainActivity.events 立刻推过来。
+    LaunchedEffect(lifecycleOwner) {
+        /**
+         * 吃掉「字段里」那一份待处理请求。
+         *
+         * 字段是事件的兜底：事件只在有订阅者时送达，退到后台期间推的事件会被丢弃，
+         * 这时字段还在，回到前台（repeatOnLifecycle 重新进块）就能捡回来。
+         */
+        fun consumePending() {
+            MainActivity.pendingEditorUrl?.let {
+                editorPrefill = it
+                MainActivity.pendingEditorUrl = null
+                tab = 2
+                route = Route.Tabs
+            }
+            if (MainActivity.pendingOpenMusic) {
+                MainActivity.pendingOpenMusic = false
+                openMusicTarget()
+            }
+        }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                MainActivity.pendingEditorUrl?.let {
-                    editorPrefill = it
-                    MainActivity.pendingEditorUrl = null
-                    tab = 2
-                    route = Route.Tabs
-                }
-                if (MainActivity.pendingOpenMusic) {
-                    MainActivity.pendingOpenMusic = false
-                    // 共用通知：当前是谁在播就进谁的页面
-                    route = when {
-                        com.bacosta.d.box.radio.RadioPlayer.ownsPlayback -> Route.Radio
-                        com.bacosta.d.box.podcast.PodcastPlayer.ownsPlayback -> Route.Podcast
-                        else -> {
-                            // 音乐工具默认落在发现页；通知栏点回来的语义是「回到播放器」，
-                            // 这里置一次性标记，让 MusicPage 进页直接切到播放器。
-                            com.bacosta.d.box.music.MusicPlayer.requestOpenPlayer()
-                            Route.Music
-                        }
+            consumePending()
+            MainActivity.events.collect { event ->
+                when (event) {
+                    is MainEvent.OpenDownload -> {
+                        editorPrefill = event.url
+                        MainActivity.pendingEditorUrl = null
+                        tab = 2
+                        route = Route.Tabs
+                    }
+                    MainEvent.OpenMusic -> {
+                        // 事件已经处理过，字段要一起清掉：
+                        // 否则回到前台时 consumePending() 会再跳一次音乐页。
+                        MainActivity.pendingOpenMusic = false
+                        openMusicTarget()
                     }
                 }
-                kotlinx.coroutines.delay(300)
             }
         }
     }
@@ -317,19 +440,23 @@ fun BoxApp() {
         }
 
         // 启动时检查更新（静默）：6 小时内不重复请求；发现新版本且未被用户忽略才提示。
+        // 时间戳在**发请求前**就写：之前是请求回来才写，
+        // 于是旋转屏幕 / 快速切页会连着发好几次同样的请求。
         LaunchedEffect(Unit) {
             kotlinx.coroutines.delay(1200)  // 让首屏先起来，不与启动动画抢主线程
             val now = System.currentTimeMillis()
             if (now - prefs.lastUpdateCheckMs < 6L * 60 * 60 * 1000) return@LaunchedEffect
+            prefs.lastUpdateCheckMs = now
             when (val result = AppUpdate.check(context)) {
                 is AppUpdate.Result.Available -> {
-                    prefs.lastUpdateCheckMs = now
                     if (result.versionName != prefs.ignoredUpdateVersion) {
                         bootUpdate = result
                     }
                 }
-                is AppUpdate.Result.UpToDate -> prefs.lastUpdateCheckMs = now
-                is AppUpdate.Result.Failed -> { // 失败不记时间，下次启动再试
+                is AppUpdate.Result.UpToDate -> {}
+                is AppUpdate.Result.Failed -> {
+                    // 失败不记时间，下次启动再试
+                    prefs.lastUpdateCheckMs = 0L
                 }
             }
         }
@@ -433,56 +560,7 @@ fun BoxApp() {
                                 listState = toolsScroll,
                                 openTool = mainScrollWanted.value,
                                 onOpenToolConsumed = { mainScrollWanted.value = null },
-                                onOpenDefaultApps = { route = Route.DefaultApps },
-                                onOpenCrashLogs = { route = Route.CrashLogs },
-                                onOpenGlassDock = { route = Route.GlassDock },
-                                onOpenTerminal = { route = Route.Terminal },
-                                onOpenAppManager = { route = Route.AppManager },
-                                onOpenStorage = { route = Route.Storage },
-                                onOpenClipText = { route = Route.ClipText },
-                                onOpenNetworkDiag = { route = Route.NetworkDiag },
-                                onOpenGithub = { route = Route.Github },
-                                onOpenGithubStore = { route = Route.GithubStore },
-                                onOpenSpeed = { route = Route.Speed },
-                                onOpenActivityProcess = { route = Route.ActivityProcess },
-                                onOpenFlash = { route = Route.Flash },
-                                onOpenTheme = { route = Route.Theme },
-                                onOpenAppStore = { route = Route.AppStore },
-                                onOpenLan = { route = Route.Lan },
-                                onOpenBootAnim = { route = Route.BootAnim },
-                                onOpenProcessTextManager = { route = Route.ProcessTextManager },
-                                onOpenCloudParse = { route = Route.CloudParse },
-                                onOpenVideoParse = { route = Route.VideoParse },
-                                onOpenWallpaper = { route = Route.Wallpaper },
-                                onOpenWallpaperGallery = { route = Route.WallpaperGallery },
-                                onOpenGhostMode = { route = Route.GhostMode },
-                                onOpenTempMail = { route = Route.TempMail },
-                                onOpenMusic = { route = Route.Music },
-                                onOpenPodcast = { route = Route.Podcast },
-                                onOpenRadio = { route = Route.Radio },
-                                onOpenRss = { route = Route.Rss },
-                                onOpenNovel = { route = Route.Novel },
-                                onOpenShareSave = { route = Route.ShareSave },
-                                onOpenZhuiju = { route = Route.Zhuiju },
-                                onOpenResourceIndex = { route = Route.ResourceIndex },
-                                onOpenPassword = { route = Route.Password },
-                                onOpenAppBackup = { route = Route.AppBackup },
-                                onOpenHosts = { route = Route.Hosts },
-                                onOpenCpuSchedule = { route = Route.CpuSchedule },
-                                onOpenNotes = { route = Route.Notes },
-                                onOpenSimCountry = { route = Route.SimCountry },
-                                onOpenBattery = { route = Route.Battery },
-                                onOpenPrivacy = { route = Route.Privacy },
-                                onOpenAutomation = { route = Route.Automation },
-                                onOpenScreenshotFrame = { route = Route.ScreenshotFrame },
-                                onOpenRingtone = { route = Route.Ringtone },
-                                onOpenDisplayTweaks = { route = Route.DisplayTweaks },
-                                onOpenStatusBar = { route = Route.StatusBar },
-                                onOpenPalette = { route = Route.Palette },
-                                onOpenLiveTv = { route = Route.LiveTv },
-                                onOpenHotBoard = { route = Route.HotBoard },
-                                onOpenWhiteNoise = { route = Route.WhiteNoise },
-                                onOpenManga = { route = Route.Manga },
+                                actions = toolActions,
                             )
                             2 -> DownloadsPage(
                                 listState = downloadsScroll,

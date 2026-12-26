@@ -109,6 +109,9 @@ fun DashboardPage(
     // 卡片列表只取决于 hidden 与 order；把它们作为 key 缓存住，
     // 避免每次重组都重跑一遍 filter + sort（sortBy 里的 indexOf 是 O(n²)）。
     val visibleWidgets = remember(hidden, order) { DashboardWidget.shown(hidden, order) }
+    // 收藏工具的过滤同理：之前写在 LazyColumn 的 item 里，每次重组都要
+    // 拿 50 多个工具逐个查一次集合。
+    val favoriteTools = remember(tools, favorites) { tools.filter { it.title in favorites } }
 
     fun persistOrder(next: List<DashboardWidget>) {
         val ids = next.map { it.id }
@@ -335,7 +338,7 @@ fun DashboardPage(
                                 active = isCurrent,
                             )
                             DashboardWidget.FAVORITES -> FavoritesCard(
-                                tools = tools.filter { it.title in favorites },
+                                tools = favoriteTools,
                                 onOpenTools = { onOpenTool(null) },
                                 onOpenTool = { onOpenTool(it.title) },
                             )
@@ -647,8 +650,11 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
 private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier) {
     val colors = LocalPrismColors.current
     val topMhz = cores.maxOfOrNull { it.maxMhz } ?: 0
-    val fractions = cores.map { core ->
-        if (topMhz > 0) (core.mhz.toFloat() / topMhz).coerceIn(0.08f, 1f) else 0.08f
+    // 柱高比例：只在核心数据变了才重算（之前每次重组都重新 map 一遍）。
+    val fractions = remember(cores, topMhz) {
+        cores.map { core ->
+            if (topMhz > 0) (core.mhz.toFloat() / topMhz).coerceIn(0.08f, 1f) else 0.08f
+        }
     }
     val coreCount = cores.size.coerceAtLeast(1)
     // 24 根柱子平分给各核心，每核心柱数相同；核心数超过 24 时至少分到 1 根。

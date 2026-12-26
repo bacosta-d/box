@@ -6,14 +6,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -62,7 +60,10 @@ fun PrismPressable(
     // 兼容旧的 pressScale：< 1 用 mochi 的按下缩放；= 1 保持不缩（行列表保持铺满，避免滑动时整列在抖）；
     // > 1 的放大按压走下面这层，mochi 的形变只有缩。
     val deformScale = if (pressScale < 1f) pressScale else 1f
-    var pressed by remember { mutableStateOf(false) }
+    // 按下状态用 foundation 自带的 collectIsPressedAsState：
+    // 之前这里额外开了一条 LaunchedEffect 收集 interaction 流，每个可点区域
+    // 多一个协程、每次按下多一次派发；改用官方实现后省掉这部分开销。
+    val pressed by interaction.collectIsPressedAsState()
     val grow by animateFloatAsState(
         targetValue = if (pressed && pressScale > 1f && !reduceMotion) pressScale else 1f,
         animationSpec = when {
@@ -72,19 +73,10 @@ fun PrismPressable(
         },
         label = "pressGrow",
     )
-    val indication = mochiPressIndication(
-        shape = shape,
-        overlay = colors.onSurface.copy(alpha = inkAlpha),
-    )
-    LaunchedEffect(interaction) {
-        interaction.interactions.collect { event ->
-            when (event) {
-                is androidx.compose.foundation.interaction.PressInteraction.Press -> pressed = true
-                is androidx.compose.foundation.interaction.PressInteraction.Release,
-                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> pressed = false
-            }
-        }
-    }
+    // overlay 只是颜色的拷贝，记住它就够：每次重组都 new 一个 Color 没有意义。
+    // mochiPressIndication 本身是 @Composable，不能塞进 remember 里。
+    val overlay = remember(colors.onSurface) { colors.onSurface.copy(alpha = inkAlpha) }
+    val indication = mochiPressIndication(shape = shape, overlay = overlay)
     Box(
         modifier
             .graphicsLayer {

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
@@ -66,6 +67,13 @@ private data class CpuUi(
     val guard: Boolean,
     val bootScript: Boolean,
 )
+
+/**
+ * 空白分隔：解析 `availGov` 之类以空格分隔的列表时用。
+ *
+ * 之前每处都现建一个 [Regex]：编译一次不便宜，而这两处都在循环里。
+ */
+private val WHITESPACE = Regex("\\s+")
 
 private fun loadCpuUi(context: Context): CpuUi {
     val list = CpuSchedule.clusters()
@@ -130,22 +138,26 @@ fun CpuSchedulePage(onBack: () -> Unit) {
         loading = false
     }
 
-    // 实时频率：单独轻量轮询，不触发整页重扫
-    LaunchedEffect(ui != null) {
+    // 实时频率：单独轻量轮询，不触发整页重扫。
+    // 只在页面可见时跑：退到后台后不再每 2 秒读一次文件（读不到还要起一次 shell）。
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(ui != null, lifecycleOwner) {
         if (ui == null) return@LaunchedEffect
-        while (true) {
-            val list = ui?.clusters
-            if (list != null) {
-                liveMhz = withContext(Dispatchers.IO) {
-                    list.map { c ->
-                        val cur = runCatching {
-                            java.io.File("${c.path}/scaling_cur_freq").readText().trim().toLongOrNull()
-                        }.getOrNull() ?: Root.exec("cat ${com.bacosta.d.box.core.BoxShell.quote("${c.path}/scaling_cur_freq")} 2>/dev/null").trim().toLongOrNull() ?: c.cur
-                        c.label() to cur
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                val list = ui?.clusters
+                if (list != null) {
+                    liveMhz = withContext(Dispatchers.IO) {
+                        list.map { c ->
+                            val cur = runCatching {
+                                java.io.File("${c.path}/scaling_cur_freq").readText().trim().toLongOrNull()
+                            }.getOrNull() ?: Root.exec("cat ${com.bacosta.d.box.core.BoxShell.quote("${c.path}/scaling_cur_freq")} 2>/dev/null").trim().toLongOrNull() ?: c.cur
+                            c.label() to cur
+                        }
                     }
                 }
+                delay(2000)
             }
-            delay(2000)
         }
     }
 
@@ -607,7 +619,7 @@ fun CpuSchedulePage(onBack: () -> Unit) {
 
     val pickingGov = pickGovernor
     if (pickingGov != null) {
-        val govs = pickingGov.availGov.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val govs = pickingGov.availGov.trim().split(WHITESPACE).filter { it.isNotEmpty() }
         PrismModalSheet(onDismissRequest = { pickGovernor = null }) {
             PrismSheetHeader(title = "调速器：${pickingGov.label()}", subtitle = "当前：${pickingGov.gov.ifEmpty { "未读到" }}")
             LazyColumn(Modifier.fillMaxWidth()) {

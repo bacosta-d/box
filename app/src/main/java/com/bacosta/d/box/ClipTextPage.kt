@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import com.bacosta.d.box.core.BoxFormat
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
@@ -73,14 +74,18 @@ fun ClipTextPage(onBack: () -> Unit) {
     var watching by remember { mutableStateOf(prefs.clipWatch || ClipWatchService.running) }
     var watchNote by remember { mutableStateOf<String?>(null) }
 
-    // 服务在后台写历史，页面每 1.5 秒同步一次，复制完立刻能看到
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1500)
-            val latest = prefs.clipHistory
-            if (latest != history) history = latest
-            val running = ClipWatchService.running
-            if (running != watching) watching = running
+    // 服务在后台写历史，页面定时同步一次，复制完立刻能看到。
+    // 只在页面可见时轮询：退到后台后不再每 1.5 秒唤醒主线程。
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(1500)
+                val latest = prefs.clipHistory
+                if (latest != history) history = latest
+                val running = ClipWatchService.running
+                if (running != watching) watching = running
+            }
         }
     }
 

@@ -172,11 +172,17 @@ object Net {
 
     /**
      * 统一的错误文案：优先取 JSON 里的 message 字段，其次取正文开头。
+     *
+     * 只有正文看着像 JSON 时才去解析：很多接口的错误页是 HTML，
+     * 对着几百 KB 的 HTML 跑一次 JSONObject 纯属浪费。
      */
     fun errorMessage(code: Int, body: String): String {
         if (body.isBlank()) return "HTTP $code"
-        val message = runCatching { JSONObject(body).optString("message") }.getOrNull().orEmpty()
-        if (message.isNotBlank()) return "HTTP $code · $message"
+        val trimmed = body.trimStart()
+        if (trimmed.startsWith("{")) {
+            val message = runCatching { JSONObject(trimmed).optString("message") }.getOrNull().orEmpty()
+            if (message.isNotBlank()) return "HTTP $code · $message"
+        }
         return "HTTP $code · ${body.take(120)}"
     }
 }

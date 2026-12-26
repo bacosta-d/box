@@ -174,8 +174,11 @@ fun DashboardMusicCard(
         brush = cardBrush,
     ) {
         // ---- 第一行：左封面；右侧歌名 / 歌手 + 控制按钮
+        // 收藏判断：先取一次收藏的 uid 集合（集合查找），再比单个 uid。
+        // 之前在 remember 里用 any{} 扫整份收藏列表 —— 收藏多了就是每次重组扫一遍。
+        val favoriteIds = remember { library.favorites().mapTo(HashSet()) { it.uid } }
         var favorite by remember(musicTrack?.uid) {
-            mutableStateOf(musicTrack?.let { library.favorites().any { f -> f.uid == it.uid } } == true)
+            mutableStateOf(musicTrack?.let { it.uid in favoriteIds } == true)
         }
         Layout(
             modifier = Modifier.fillMaxWidth(),

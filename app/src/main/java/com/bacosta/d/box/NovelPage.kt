@@ -117,6 +117,14 @@ import java.io.File
 import kotlin.math.abs
 
 /**
+ * 文件名里的非法字符（路径分隔符等）。
+ *
+ * 之前这里每次调用都新建一个 [Regex]：Regex 的编译不便宜，
+ * 而这个名字要走书名、章节名逐个地算，属于白花的钱。提到顶层只编译一次。
+ */
+private val UNSAFE_FS_NAME = Regex("""[\\/:*?"<>|]""")
+
+/**
  * 「小说」：书源驱动的小说阅读器。
  *
  * 书源 JSON 与规则语法沿用阅读（Legado），见 novel/NovelRule.kt。
@@ -133,6 +141,9 @@ fun NovelPage(onBack: () -> Unit) {
     var sources by remember { mutableStateOf(store.sources()) }
     var shelf by remember { mutableStateOf(store.shelf()) }
     var tab by remember { mutableIntStateOf(0) }
+    // 书架按最近阅读排序：之前排序写在 LazyColumn 的 itemsIndexed 参数里，
+    // 每次重组都要重排整架书。提到组合期用 remember 缓存。
+    val shelfSorted = remember(shelf) { shelf.sortedByDescending { it.lastReadAt } }
 
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<NovelBook>>(emptyList()) }
@@ -192,10 +203,16 @@ fun NovelPage(onBack: () -> Unit) {
 
     val sourcePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val text = runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        }.getOrNull().orEmpty()
-        if (text.isBlank()) toast(context, "文件读取失败") else importSourceText(text)
+        // 书源文件可能有好几 MB，之前在回调里同步读完整个文件（主线程），
+        // 组合外的 IO 也会卡住首帧。改到 IO 线程读。
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull().orEmpty()
+            }
+            if (text.isBlank()) toast(context, "文件读取失败") else importSourceText(text)
+        }
     }
 
     fun runSearch() {
@@ -267,7 +284,7 @@ fun NovelPage(onBack: () -> Unit) {
     fun downloadCurrentChapter() {
         val entry = reading ?: return
         val chapter = entry.chapters.getOrNull(readIndex) ?: return
-        val safe = { s: String -> s.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(60) }
+        val safe = { s: String -> s.replace(UNSAFE_FS_NAME, "_").take(60) }
         val display = "${safe(entry.book.name)}-${readIndex + 1}-${safe(chapter.title)}.txt"
         val body = "${entry.book.name}\n${chapter.title}\n\n${readText}"
         val saved = runCatching {
@@ -516,7 +533,7 @@ fun NovelPage(onBack: () -> Unit) {
                     }
                     when (tab) {
                         0 -> shelfTab(
-                            shelf = shelf,
+                            shelf = shelfSorted,
                             onOpen = { openShelfBook(it) },
                             onDelete = { pendingDeleteBook = it },
                             onGoSearch = { tab = 1 },
@@ -623,7 +640,9 @@ private fun LazyListScope.shelfTab(
         return
     }
     item { PrismSectionHeader("最近阅读") }
-    itemsIndexed(shelf.sortedByDescending { it.lastReadAt }, key = { _, it -> it.book.key }) { _, item ->
+    // 排序由调用方算好传进来（[LazyListScope] 不是组合上下文，不能用 remember）：
+    // 之前排序写在 itemsIndexed 的参数里，每次重组都要重排一遍整架书。
+    itemsIndexed(shelf, key = { _, it -> it.book.key }) { _, item ->
         ShelfCard(item, onOpen = { onOpen(item) }, onLongClick = { onDelete(item) })
     }
 }
