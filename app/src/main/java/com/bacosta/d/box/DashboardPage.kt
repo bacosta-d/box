@@ -684,12 +684,10 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
     // 轴区宽度：柱子区与核心名都让出这一段。
     val rulerWidthPx = with(density) { axisGap.toPx() + textWidth }
     val rulerWidth = with(density) { rulerWidthPx.toDp() }
-    // 顶部留白：最上面一行放单位，其下是满量程那档数字。
+    // 顶部留白：最上面那档数字居中贴在轴顶，不能被裁。
     val unitH = unitLayout.size.height.toFloat()
-    val unitTopPad = 1.dp
-    val axisInset = with(density) {
-        (unitTopPad.toPx() + unitH + 2.dp.toPx() + labelH / 2f).toDp()
-    }
+    val unitGap = 2.dp   // 0 档数字与单位之间的距离
+    val axisInset = with(density) { (labelH / 2f).toDp() }
     val plotHeight = 100.dp
 
     Column(modifier) {
@@ -756,11 +754,11 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                     size = Size(layout.size.width.toFloat(), layout.size.height.toFloat()),
                 )
             }
-            // 单位单独一行放在最上方，与数字列左对齐。
+            // 单位单独一行放在轴底（0 那一档下面），与数字列左对齐。
             drawText(
                 textMeasurer = measurer,
                 text = unitLabel,
-                topLeft = Offset(textLeft, unitTopPad.toPx()),
+                topLeft = Offset(textLeft, midY + labelH / 2f + unitGap.toPx()),
                 style = axisStyle,
                 maxLines = 1,
                 softWrap = false,
