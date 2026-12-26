@@ -197,7 +197,59 @@ class XunleiCloud {
         val trace = data.optJSONObject("params")?.optString("trace_file_ids").orEmpty()
         runCatching { JSONObject(trace) }.getOrNull()?.optString(fileIds.firstOrNull().orEmpty())
             ?.takeIf { it.isNotBlank() }
+            ?: data.optString("file_id").takeIf { it.isNotBlank() }
             ?: throw ParseException(ParseErrorKind.UNKNOWN, "转存没有返回文件")
+    }
+
+    /**
+     * 确保「box临时转存」目录存在并返回其 id。
+     *
+     * 迅雷个人网盘的根目录 `parent_id` 是空串而非 `"0"`：传 `"0"` 会被服务端拒成
+     * `file_not_found`（文件(夹)不存在）。转存接口也要求目标父目录真实存在，
+     * 所以先翻根目录找现成的临时目录，没有就创建一个。
+     */
+    suspend fun ensureTempDir(): String = withContext(Dispatchers.IO) {
+        requireLogin()
+        val filters = URLEncoder.encode("""{"trashed":{"eq":false}}""", "UTF-8")
+        var pageToken = ""
+        for (page in 0 until 100) {
+            val url = buildString {
+                append(XunleiConstants.FILES_URL)
+                append("?parent_id=")
+                append("&page_token=").append(URLEncoder.encode(pageToken, "UTF-8"))
+                append("&limit=100&with_audit=true&filters=").append(filters)
+                append("&thumbnail_size=SIZE_SMALL")
+            }
+            val data = panCall(
+                panRequest(url, accessToken, deviceIdOrGuest()),
+                "GET:/drive/v1/files",
+            )
+            val files = data.optJSONArray("files")?.let(::parseFileArray).orEmpty()
+            files.firstOrNull { it.isdir && it.fname == XunleiConstants.TEMP_DIR_NAME }
+                ?.fid
+                ?.takeIf { it.isNotBlank() }
+                ?.let { return@withContext it }
+            val next = data.optString("next_page_token")
+            if (next.isBlank()) break
+            pageToken = next
+        }
+        createTempDir()
+    }
+
+    private suspend fun createTempDir(): String {
+        val body = JSONObject()
+            .put("kind", "drive#folder")
+            .put("name", XunleiConstants.TEMP_DIR_NAME)
+            .put("parent_id", "")
+            .put("space", "")
+            .toString()
+        val request = panRequest(XunleiConstants.FILES_URL, accessToken, deviceIdOrGuest(), body)
+        val data = panCall(request, "POST:/drive/v1/files")
+        // 建目录接口返回 {"file":{"id":…},"task":…}；旧版/其它通道直接在顶层给 id。
+        val id = data.optJSONObject("file")?.optString("id").orEmpty()
+            .ifBlank { data.optString("id") }
+        return id.takeIf { it.isNotBlank() }
+            ?: throw ParseException(ParseErrorKind.UNKNOWN, "创建临时转存目录失败")
     }
 
     /**
@@ -320,6 +372,15 @@ class XunleiCloud {
         }.getOrNull()
     }
 
+    /** 解析 JWT 的 sub（迅雷 user_id）；解析失败返回空串。 */
+    fun jwtUserId(token: String): String = runCatching {
+        val payload = token.split(".").getOrNull(1) ?: return@runCatching ""
+        val json = String(
+            android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING),
+        )
+        JSONObject(json).optString("sub")
+    }.getOrDefault("")
+
     /** 解析 JWT 的 exp（秒）；解析失败返回 0。 */
     fun jwtExp(token: String): Long = runCatching {
         val payload = token.split(".").getOrNull(1) ?: return@runCatching 0L
@@ -403,7 +464,8 @@ class XunleiCloud {
                     )
                 }
                 if (response.isSuccessful && !json.has("error")) {
-                    return@withContext json
+                    // 有的接口把结果包在 data 里，有的直接放顶层；统一按 YunX 口径拆一层。
+                    return@withContext json.optJSONObject("data") ?: json
                 }
                 val err = json.optString("error")
                 if (err == "captcha_invalid" && attempt == 0) {
@@ -457,7 +519,9 @@ class XunleiCloud {
                         .put("client_version", XunleiConstants.WEB_CLIENT_VERSION)
                         .put("captcha_sign", sign)
                         .put("timestamp", ts.toString())
-                        .put("user_id", ""),
+                        // 登录态必须带 JWT 里的 user_id：匿名签名换到的 captcha 只能读，
+                        // 转存/取直链/建目录这类写接口会被判 captcha_invalid。
+                        .put("user_id", jwtUserId(accessToken)),
                 )
                 .toString()
             val request = Request.Builder()

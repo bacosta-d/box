@@ -501,7 +501,7 @@ object CloudResolver {
      * 迅雷的转存接口要求父目录已存在，所以每次先列根目录找一个现成的可用目录；
      * 找不到就用分享根目录（转存到根目录同样可行，只是不整齐）。
      */
-    private suspend fun xunleiTempDir(): String = "0"
+    private suspend fun xunleiTempDir(): String = xunlei.ensureTempDir()
 
     /**
      * 蓝奏云的分享地址由原始链接还原（域名不固定，shareId 里不含域名）。
