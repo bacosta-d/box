@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -398,7 +399,7 @@ fun LiveTvPage(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 24.dp),
                     ) {
-                        items(shown, key = { it.url + "|" + it.name }) { ch ->
+                        itemsIndexed(shown, key = { index, ch -> "$index|${ch.url}|${ch.name}" }) { _, ch ->
                             val fav = ch.url in favorites
                             PrismListRow(
                                 title = ch.name,
