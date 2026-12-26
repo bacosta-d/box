@@ -164,6 +164,41 @@
     </div>
   </section>
 
+  <section class="section" id="changelog">
+    <div class="au-container">
+      <div class="section-header au-reveal">
+        <h2 class="au-section-title">更新日志</h2>
+        <p class="au-section-desc">新工具与新调整。<a href="https://github.com/bacosta-d/box/releases" style="color:var(--au-text-secondary)">查看全部 Release</a></p>
+      </div>
+      <div class="au-card au-reveal au-reveal-delay-1" style="text-align:left;max-width:860px;margin:0 auto;">
+        <h3>v1.9.26 · 1.9.26</h3>
+        <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
+        <p class="au-section-desc" style="text-align:left;"><strong>修复</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 20px;padding-left:20px;">
+          <li>修复下载中心点开 APK 提示「自用工具箱没有权限安装」：清单补上 REQUEST_INSTALL_PACKAGES 权限；点开 APK 时未授权会先跳到系统「安装未知应用」授权页，已授权则直接走 PackageInstaller 安装</li>
+        </ul>
+        <h3>v1.9.25 · 1.9.25</h3>
+        <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
+        <p class="au-section-desc" style="text-align:left;"><strong>新工具</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 16px;padding-left:20px;">
+          <li>截图套壳：默认内置手机壳图，可选模糊 / 纯色 / 渐变背景，按壳图 alpha 裁切截图并加圆角、水印</li>
+          <li>铃声工坊：截取音频片段，设为来电 / 通知 / 闹钟铃声</li>
+          <li>显示微调：DPI 密度、显示尺寸与系统动画缩放</li>
+          <li>状态栏美化：时钟秒数、网速、电量百分比与隐藏图标，支持透明度与模糊参数调节，可备份与还原设置</li>
+          <li>配色取色：主色卡提取、mochi 颜色选择器点击取色与渐变壁纸导出</li>
+          <li>电池健康、权限与 AppOps、自动化规则、SIM 国家码、Markdown 笔记汇总到工具箱</li>
+        </ul>
+        <p class="au-section-desc" style="text-align:left;"><strong>新调整</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0;padding-left:20px;">
+          <li>修复应用备份 0 B：备份/恢复脚本改为写入 root 临时脚本执行，避免 shell 变量丢失导致空归档</li>
+          <li>备份文件支持单个与批量删除</li>
+          <li>prism 组件整体切换到 mochi-compose 0.7.0 iOS 风格，工具页转场改用 IosPush 导航</li>
+          <li>应用备份、hosts 去广告、CPU 调度、玻璃 Dock、资源索引等页面修复与细节优化</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="screenshots" style="background: var(--au-bg-tertiary);">
     <div class="au-container">
       <div class="section-header au-reveal">
@@ -286,41 +321,6 @@
           <span>&#128295; 包名 <code class="code">com.bacosta.d.box</code></span>
           <span>&#128230; 约 5.4 MB</span>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="changelog">
-    <div class="au-container">
-      <div class="section-header au-reveal">
-        <h2 class="au-section-title">更新日志</h2>
-        <p class="au-section-desc">新工具与新调整。<a href="https://github.com/bacosta-d/box/releases" style="color:var(--au-text-secondary)">查看全部 Release</a></p>
-      </div>
-      <div class="au-card au-reveal au-reveal-delay-1" style="text-align:left;max-width:860px;margin:0 auto;">
-        <h3>v1.9.26 · 1.9.26</h3>
-        <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
-        <p class="au-section-desc" style="text-align:left;"><strong>修复</strong></p>
-        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 20px;padding-left:20px;">
-          <li>修复下载中心点开 APK 提示「自用工具箱没有权限安装」：清单补上 REQUEST_INSTALL_PACKAGES 权限；点开 APK 时未授权会先跳到系统「安装未知应用」授权页，已授权则直接走 PackageInstaller 安装</li>
-        </ul>
-        <h3>v1.9.25 · 1.9.25</h3>
-        <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-25</p>
-        <p class="au-section-desc" style="text-align:left;"><strong>新工具</strong></p>
-        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 16px;padding-left:20px;">
-          <li>截图套壳：默认内置手机壳图，可选模糊 / 纯色 / 渐变背景，按壳图 alpha 裁切截图并加圆角、水印</li>
-          <li>铃声工坊：截取音频片段，设为来电 / 通知 / 闹钟铃声</li>
-          <li>显示微调：DPI 密度、显示尺寸与系统动画缩放</li>
-          <li>状态栏美化：时钟秒数、网速、电量百分比与隐藏图标，支持透明度与模糊参数调节，可备份与还原设置</li>
-          <li>配色取色：主色卡提取、mochi 颜色选择器点击取色与渐变壁纸导出</li>
-          <li>电池健康、权限与 AppOps、自动化规则、SIM 国家码、Markdown 笔记汇总到工具箱</li>
-        </ul>
-        <p class="au-section-desc" style="text-align:left;"><strong>新调整</strong></p>
-        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0;padding-left:20px;">
-          <li>修复应用备份 0 B：备份/恢复脚本改为写入 root 临时脚本执行，避免 shell 变量丢失导致空归档</li>
-          <li>备份文件支持单个与批量删除</li>
-          <li>prism 组件整体切换到 mochi-compose 0.7.0 iOS 风格，工具页转场改用 IosPush 导航</li>
-          <li>应用备份、hosts 去广告、CPU 调度、玻璃 Dock、资源索引等页面修复与细节优化</li>
-        </ul>
       </div>
     </div>
   </section>
