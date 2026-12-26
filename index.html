@@ -11,7 +11,7 @@
     body { min-height: 100vh; overflow-x: hidden; }
 
     /* Hero */
-    .hero { position: relative; padding: 150px 0 110px; text-align: center; overflow: hidden; }
+    .hero { position: relative; padding: 120px 0 90px; text-align: center; overflow: hidden; }
     .hero-orb-1 { width: 520px; height: 520px; background: linear-gradient(135deg, var(--au-blue-light), var(--au-blue)); top: -130px; right: -110px; opacity: 0.25; }
     .hero-orb-2 { width: 420px; height: 420px; background: linear-gradient(135deg, var(--au-purple), var(--au-pink)); bottom: -90px; left: -90px; opacity: 0.2; }
     .hero-orb-3 { width: 320px; height: 320px; background: linear-gradient(135deg, var(--au-teal), var(--au-green)); top: 42%; left: 58%; opacity: 0.15; }
@@ -19,48 +19,14 @@
     [data-theme="dark"] .hero-orb-2, [data-theme="frosted-glass"] .hero-orb-2 { opacity: 0.12; }
     [data-theme="dark"] .hero-orb-3, [data-theme="frosted-glass"] .hero-orb-3 { opacity: 0.1; }
     .hero-content { position: relative; z-index: 1; }
-    .hero-app-icon { width: 92px; height: 92px; border-radius: 24px; margin: 0 auto 28px; box-shadow: var(--au-shadow-lg); display: block; }
     .hero-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--au-bg-tertiary); border: 1px solid var(--au-border); border-radius: var(--au-radius-full); font-size: 13px; font-weight: 500; color: var(--au-text-secondary); margin-bottom: 28px; }
-    .hero h1 { margin-bottom: 20px; }
-    .hero p { margin: 0 auto 40px; }
-    .hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .hero-banner { display: block; width: 100%; height: auto; border-radius: 28px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.16); }
 
     /* Sections */
     .section { padding: 100px 0; position: relative; }
     .section-header { text-align: center; margin-bottom: 64px; }
     .section-header h2 { margin-bottom: 16px; }
     .section-header p { margin: 0 auto; }
-
-    /* Feature cards */
-    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1000px; margin: 0 auto; }
-    .feature-card { padding: 36px 28px; border-radius: var(--au-radius-xl); text-align: center; transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.4s ease; }
-    .feature-card:hover { transform: translateY(-6px); box-shadow: var(--au-shadow-lg); }
-    .feature-icon { width: 56px; height: 56px; border-radius: var(--au-radius-lg); display: flex; align-items: center; justify-content: center; margin: 0 auto 22px; font-size: 26px; background: var(--au-bg-tertiary); }
-    .feature-card h3 { font-size: 21px; font-weight: 600; margin-bottom: 10px; letter-spacing: -0.02em; }
-    .feature-card p { font-size: 15px; color: var(--au-text-secondary); line-height: 1.6; }
-
-    /* Screenshots */
-    .shots-wrap { display: flex; justify-content: center; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
-    .phone { width: 258px; padding: 10px; border-radius: 40px; background: #1d1d1f; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.08) inset; transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1); }
-    .phone:hover { transform: translateY(-10px) rotate(-0.5deg); }
-    .phone img { display: block; width: 100%; border-radius: 32px; }
-    .phone.main { width: 286px; }
-    .shot-caption { text-align: center; font-size: 13px; color: var(--au-text-tertiary); margin-top: 16px; }
-
-    /* Tool pills */
-    .tool-cloud { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 820px; margin: 0 auto; }
-    .tool-pill { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: var(--au-radius-full); background: var(--au-bg-secondary); border: 1px solid var(--au-border); box-shadow: var(--au-shadow-xs); font-size: 14px; color: var(--au-text); transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.25s ease; }
-    .tool-pill:hover { transform: translateY(-2px); box-shadow: var(--au-shadow); }
-    .tool-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-    /* Theme showcase */
-    .theme-showcase { max-width: 640px; margin: 0 auto; padding: 48px; border-radius: var(--au-radius-xl); text-align: center; transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1); }
-    .theme-showcase h3 { font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; }
-    .theme-showcase p { color: var(--au-text-secondary); margin-bottom: 24px; }
-    .theme-selector { display: flex; gap: 12px; justify-content: center; margin-top: 48px; flex-wrap: wrap; }
-    .theme-btn { padding: 12px 24px; border-radius: var(--au-radius-full); border: 1px solid var(--au-border); background: var(--au-bg-secondary); cursor: pointer; font-size: 15px; font-weight: 500; color: var(--au-text); transition: all var(--au-transition-fast); font-family: var(--au-font); }
-    .theme-btn:hover { background: var(--au-bg-tertiary); transform: translateY(-1px); }
-    .theme-btn.active { background: var(--au-primary); color: var(--au-text-inverse); border-color: var(--au-primary); box-shadow: var(--au-shadow-glow); }
 
     /* Download */
     .download-card { max-width: 720px; margin: 0 auto; padding: 44px 36px; border-radius: var(--au-radius-xl); text-align: center; }
@@ -77,13 +43,9 @@
     .footer-links a:hover { color: var(--au-primary); }
 
     @media (max-width: 900px) {
-      .feature-grid { grid-template-columns: 1fr; padding: 0 20px; }
-      .hero { padding: 120px 0 80px; }
-      .hero h1 { font-size: clamp(44px, 14vw, 72px); }
+      .hero { padding: 96px 0 64px; }
       .section { padding: 64px 0; }
-      .phone { width: 220px; }
-      .phone.main { width: 240px; }
-      .theme-showcase, .download-card { margin: 0 20px; padding: 32px 24px; }
+      .download-card { margin: 0 20px; padding: 32px 24px; }
     }
   </style>
 </head>
@@ -96,9 +58,7 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
     </button>
     <ul class="au-navbar-menu" id="navbarMenu">
-      <li><a href="#features" class="au-navbar-link">特性</a></li>
-      <li><a href="#screenshots" class="au-navbar-link">界面</a></li>
-      <li><a href="#themes" class="au-navbar-link">主题</a></li>
+      <li><a href="#changelog" class="au-navbar-link">更新日志</a></li>
       <li><a href="#download" class="au-navbar-link">下载</a></li>
       <li><a href="https://github.com/bacosta-d/box" class="au-navbar-link">GitHub</a></li>
     </ul>
@@ -109,184 +69,15 @@
     <div class="au-gradient-orb hero-orb-2"></div>
     <div class="au-gradient-orb hero-orb-3"></div>
     <div class="au-container hero-content">
-      <img class="hero-app-icon au-reveal" src="icon-home.png" alt="box 应用图标">
       <div class="hero-badge au-reveal">
         <span style="width:8px;height:8px;border-radius:50%;background:var(--au-green);display:inline-block;"></span>
         <span>v1.9.26 · 正式发布</span>
       </div>
-      <h1 class="au-hero-title au-reveal au-reveal-delay-1">box</h1>
-      <p class="au-hero-subtitle au-reveal au-reveal-delay-2">面向 root 用户的 Android 自用工具箱。系统、网络、美化、娱乐与 ROOT 工具集于一身，prism 视觉与种子配色。</p>
-      <div class="hero-actions au-reveal au-reveal-delay-3">
-        <a href="#download" class="au-btn au-btn-lg">下载 APK</a>
-        <a href="https://github.com/bacosta-d/box" class="au-btn au-btn-lg au-btn-outline">GitHub 仓库</a>
-      </div>
+      <img class="hero-banner au-reveal au-reveal-delay-1" src="banner.png" alt="box 自用工具箱主页横幅">
     </div>
   </section>
 
-  <section class="section" id="features">
-    <div class="au-container">
-      <div class="section-header au-reveal">
-        <h2 class="au-section-title">为 root 玩家而生</h2>
-        <p class="au-section-desc">从状态面板到 46 个实用工具，把常用的系统操作收进一个应用。</p>
-      </div>
-      <div class="feature-grid">
-        <div class="au-card feature-card au-reveal au-reveal-delay-1">
-          <div class="feature-icon">&#128202;</div>
-          <h3>面板一览</h3>
-          <p>设备状态、Root 授权、内存存储、电池温度与 CPU 调度预设，一屏掌握；还支持音乐卡片与每日必应壁纸。</p>
-        </div>
-        <div class="au-card feature-card au-reveal au-reveal-delay-2">
-          <div class="feature-icon">&#129520;</div>
-          <h3>ROOT 工具箱</h3>
-          <p>CPU 调度、分区刷写、应用管理、hosts 去广告、应用备份（APK 与应用数据，单个/批量备份恢复与删除）、终端 shell、幽灵模式——写入前回读校验，支持恢复出厂。</p>
-        </div>
-        <div class="au-card feature-card au-reveal au-reveal-delay-3">
-          <div class="feature-icon">&#127912;</div>
-          <h3>prism 视觉</h3>
-          <p>iOS 度量 + 种子配色 + 表面层级，参考 vivo 工具箱的字重与字号；支持浅色、深色、纯黑与四种主题风格。</p>
-        </div>
-        <div class="au-card feature-card au-reveal au-reveal-delay-1">
-          <div class="feature-icon">&#127911;</div>
-          <h3>影音与阅读</h3>
-          <p>音乐、播客、电台、rss 订阅、小说阅读器与影视资源导航，后台播放与下载中心统一管理所有任务。</p>
-        </div>
-        <div class="au-card feature-card au-reveal au-reveal-delay-2">
-          <div class="feature-icon">&#128273;</div>
-          <h3>解析与下载</h3>
-          <p>云盘、视频、GitHub release 直链解析，应用商店与小米主题搜索；多线程分片下载器支持断点续传与分段进度。</p>
-        </div>
-        <div class="au-card feature-card au-reveal au-reveal-delay-3">
-          <div class="feature-icon">&#128274;</div>
-          <h3>本地优先</h3>
-          <p>密码库使用系统锁屏 + Android Keystore AES-256-GCM 加密落盘；所有数据留在本机，无统计与广告。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="screenshots" style="background: var(--au-bg-tertiary);">
-    <div class="au-container">
-      <div class="section-header au-reveal">
-        <h2 class="au-section-title">界面预览</h2>
-        <p class="au-section-desc">面板、工具箱与 CPU 调度页实机截图。</p>
-      </div>
-      <div class="shots-wrap au-reveal au-reveal-delay-1">
-        <div>
-          <div class="phone main"><img src="screenshots/box-home.webp" alt="box 面板页截图" loading="lazy"></div>
-          <div class="shot-caption">面板 · 状态与快捷入口</div>
-        </div>
-        <div>
-          <div class="phone"><img src="screenshots/box-tools.webp" alt="box 工具箱页截图" loading="lazy"></div>
-          <div class="shot-caption">工具箱 · 纯图标网格</div>
-        </div>
-        <div>
-          <div class="phone"><img src="screenshots/box-downloads.webp" alt="box 下载中心截图" loading="lazy"></div>
-          <div class="shot-caption">下载中心 · 分段进度</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="au-container">
-      <div class="section-header au-reveal">
-        <h2 class="au-section-title">46 个工具，一个入口</h2>
-        <p class="au-section-desc">长按任意图标即可收藏到面板。</p>
-      </div>
-      <div class="tool-cloud au-reveal au-reveal-delay-1">
-        <span class="tool-pill"><span class="tool-dot" style="background:#4A6CFF"></span>默认应用</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#EF4444"></span>系统异常日志</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#FF5C6C"></span>终端</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#9B5CFF"></span>应用管理</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#2ED08A"></span>存储分析</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#A78BFA"></span>应用备份</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#10B981"></span>hosts 去广告</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#34D399"></span>电池健康</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#FB7185"></span>权限与 AppOps</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F59E0B"></span>自动化规则</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#FFB020"></span>CPU 调度</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F97316"></span>Activity 和进程</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#14B8A6"></span>分区刷写</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#64748B"></span>文本选中选项</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#8B5CF6"></span>幽灵模式</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#0EA5E9"></span>SIM 国家码</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#0EA5E9"></span>临时邮箱</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#A855F7"></span>音乐</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#38BDF8"></span>播客</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F472B6"></span>电台</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#0EA5E9"></span>影视资源</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F59E0B"></span>rss订阅</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#2ED08A"></span>小说</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#8B5CF6"></span>GitHub 解析</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#22C55E"></span>GitHub 商店</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F59E0B"></span>资源索引</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#06B6D4"></span>云盘解析</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#EC4899"></span>视频解析</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F38020"></span>Cloudflare 测速</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#06B6D4"></span>网络诊断</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#16A34A"></span>应用商店</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#EC4899"></span>小米主题</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#6366F1"></span>局域网会话</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#0EA5E9"></span>剪贴板与文本</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#14B8A6"></span>分享保存</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#94A3B8"></span>玻璃 Dock</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#38BDF8"></span>氢壁纸</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#FB7185"></span>壁纸图库</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F59E0B"></span>开机动画</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F472B6"></span>截图套壳</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#FB923C"></span>铃声工坊</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#38BDF8"></span>显示微调</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#A855F7"></span>状态栏美化</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#F43F5E"></span>配色取色</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#FF5C6C"></span>密码管理</span>
-        <span class="tool-pill"><span class="tool-dot" style="background:#64748B"></span>Markdown 笔记</span>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="themes" style="background: var(--au-bg-tertiary);">
-    <div class="au-container">
-      <div class="section-header au-reveal">
-        <h2 class="au-section-title">四种主题</h2>
-        <p class="au-section-desc">从白天到黑夜，从液体玻璃到磨砂玻璃，随心切换。</p>
-      </div>
-      <div class="au-card theme-showcase au-reveal au-reveal-delay-1" id="themePreviewCard">
-        <h3 id="themePreviewTitle">白天模式</h3>
-        <p id="themePreviewDesc">清新明亮的浅色主题，适合日常使用。</p>
-        <div class="au-flex au-justify-center au-gap-3 au-mt-4">
-          <button class="au-btn">省电</button>
-          <button class="au-btn au-btn-secondary">均衡</button>
-          <button class="au-btn au-btn-outline">性能</button>
-        </div>
-      </div>
-      <div class="theme-selector au-reveal au-reveal-delay-2">
-        <button class="theme-btn active" data-theme="light" onclick="switchTheme('light')">白天</button>
-        <button class="theme-btn" data-theme="dark" onclick="switchTheme('dark')">黑夜</button>
-        <button class="theme-btn" data-theme="liquid-glass" onclick="switchTheme('liquid-glass')">液体玻璃</button>
-        <button class="theme-btn" data-theme="frosted-glass" onclick="switchTheme('frosted-glass')">磨砂玻璃</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="download">
-    <div class="au-container">
-      <div class="au-card download-card au-reveal">
-        <h3>下载 box</h3>
-        <p>最新版本 v1.9.26 · 需要 Android 8.0+（API 26+），部分工具需要 ROOT。</p>
-        <div class="hero-actions">
-          <a href="https://github.com/bacosta-d/box/releases/latest" class="au-btn au-btn-lg">前往 GitHub Releases</a>
-          <a href="https://github.com/bacosta-d/box/releases/download/1.9.26-release/box-1.9.26-release.apk" class="au-btn au-btn-lg au-btn-secondary">直接下载 APK</a>
-        </div>
-        <div class="download-meta">
-          <span>&#128241; Android 8.0+</span>
-          <span>&#128295; 包名 <code class="code">com.bacosta.d.box</code></span>
-          <span>&#128230; 约 5.4 MB</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="changelog">
+  <section class="section" id="changelog" style="background: var(--au-bg-tertiary);">
     <div class="au-container">
       <div class="section-header au-reveal">
         <h2 class="au-section-title">更新日志</h2>
@@ -321,12 +112,29 @@
     </div>
   </section>
 
+  <section class="section" id="download">
+    <div class="au-container">
+      <div class="au-card download-card au-reveal">
+        <h3>下载 box</h3>
+        <p>最新版本 v1.9.26 · 需要 Android 8.0+（API 26+），部分工具需要 ROOT。</p>
+        <div class="hero-actions">
+          <a href="https://github.com/bacosta-d/box/releases/latest" class="au-btn au-btn-lg">前往 GitHub Releases</a>
+          <a href="https://github.com/bacosta-d/box/releases/download/1.9.26-release/box-1.9.26-release.apk" class="au-btn au-btn-lg au-btn-secondary">直接下载 APK</a>
+        </div>
+        <div class="download-meta">
+          <span>&#128241; Android 8.0+</span>
+          <span>&#128295; 包名 <code class="code">com.bacosta.d.box</code></span>
+          <span>&#128230; 约 5.4 MB</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer>
     <div class="au-container">
       <div class="footer-links">
-        <a href="#features">特性</a>
-        <a href="#screenshots">界面</a>
         <a href="#changelog">更新日志</a>
+        <a href="#download">下载</a>
         <a href="https://github.com/bacosta-d/box">GitHub</a>
         <a href="https://github.com/bacosta-d/box/releases">Releases</a>
       </div>
@@ -335,29 +143,12 @@
   </footer>
 
   <script>
-    const themeLabels = {
-      'light': ['白天模式', '清新明亮的浅色主题，适合日常使用。'],
-      'dark': ['黑夜模式', '纯黑深邃的夜间主题，省电又护眼。'],
-      'liquid-glass': ['液体玻璃', '通透的玻璃质感，随背景流动的光影。'],
-      'frosted-glass': ['磨砂玻璃', '柔和的磨砂模糊，兼顾可读性与层次。']
-    };
-
-    function switchTheme(mode) {
-      document.documentElement.setAttribute('data-theme', mode);
-      try { localStorage.setItem('box-theme', mode); } catch (e) {}
-      document.querySelectorAll('.theme-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.theme === mode);
-      });
-      const meta = themeLabels[mode] || themeLabels.light;
-      document.getElementById('themePreviewTitle').textContent = meta[0];
-      document.getElementById('themePreviewDesc').textContent = meta[1];
-    }
-
-    // Restore saved theme and sync buttons/labels
+    // Restore saved theme
     (function () {
-      let saved = 'light';
-      try { saved = localStorage.getItem('box-theme') || 'light'; } catch (e) {}
-      switchTheme(saved);
+      try {
+        const saved = localStorage.getItem('box-theme');
+        if (saved) document.documentElement.setAttribute('data-theme', saved);
+      } catch (e) {}
     })();
 
     // Scroll reveal
