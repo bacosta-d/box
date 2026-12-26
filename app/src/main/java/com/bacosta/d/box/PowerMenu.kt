@@ -26,6 +26,11 @@ enum class PowerAction(
         command = "svc power shutdown",
         icon = "power",
     ),
+    Reboot(
+        label = "重启",
+        command = "reboot",
+        icon = "refresh-cw",
+    ),
     SoftReboot(
         label = "软重启",
         command = "setprop ctl.restart zygote",
