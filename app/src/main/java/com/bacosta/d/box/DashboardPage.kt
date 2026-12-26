@@ -635,7 +635,7 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
 /**
  * CPU 频谱：一排连续的小方格柱，按当前频率点亮；下方是渐隐倒影。
  * 总柱数以 24 为基准按核心数平分，每个核心分到相同数量的连续柱子（如 8 核每核 3 根）。
- * 频谱上方显示每个核心的实时频率（带 MHz 单位），下方显示核心名称。不绘制背景，沿用卡片原有背景色。
+ * 频谱上方显示每个核心的实时频率（数值在上、MHz 单位在下，分两排），下方显示核心名称。不绘制背景，沿用卡片原有背景色。
  */
 @Composable
 private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier) {
@@ -652,7 +652,8 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
     val dim = colors.primary.copy(alpha = 0.12f)
 
     Column(modifier) {
-        // 上方：每个核心的实时频率（带 MHz 单位），与下方柱子分组对齐
+        // 上方：每个核心的实时频率，与下方柱子分组对齐。
+        // 每核一列很窄，「数值 + 单位」排一行会被省略号截断，所以数值和 MHz 分两行显示。
         Row(Modifier.fillMaxWidth()) {
             cores.forEach { core ->
                 Column(
@@ -660,11 +661,18 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = "${core.mhz} MHz",
+                        text = "${core.mhz}",
                         style = PrismType.Caption1.tabular(),
                         color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = "MHz",
+                        style = PrismType.Caption2,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
                         softWrap = false,
                     )
                 }
