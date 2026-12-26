@@ -6,7 +6,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
 
 ## 截图
 
-![box 主页横幅](docs/banner.png)
+![box 主页横幅](docs/banner.webp)
 
 ## 功能
 
