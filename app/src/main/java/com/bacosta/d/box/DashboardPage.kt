@@ -44,6 +44,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,7 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSegmentedControl
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.tabular
+import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -635,8 +639,9 @@ private fun CpuCard(device: DeviceSnapshot?, cores: List<CpuCoreFreq>) {
 /**
  * CPU 频谱：一排连续的小方格柱，按当前频率点亮；下方是渐隐倒影。
  * 总柱数以 24 为基准按核心数平分，每个核心分到相同数量的连续柱子（如 8 核每核 3 根）。
- * 右侧为刻度线（自中线向上对应 0% → 100%），不再显示各核心的频率数值与单位；下方显示核心名称。
- * 不绘制背景，沿用卡片原有背景色。
+ * 右侧是频率 Y 轴：沿用 mochi 图表的样式——绘图区与轴标签之间留一段空隙、不画竖直轴线，
+ * 三档刻度（0 / 一半 / 满量程）各带一条横向网格线，数字垂直居中贴在网格线右端。
+ * 下方显示核心名称。不绘制背景，沿用卡片原有背景色。
  */
 @Composable
 private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier) {
@@ -651,19 +656,54 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
     val totalBars = barsPerCore * coreCount
     val lit = colors.primary
     val dim = colors.primary.copy(alpha = 0.12f)
-    val rulerWidth = 16.dp               // 右侧刻度线预留宽度，柱子与核心名都让出这一段
+
+    // 频率 Y 轴：三档刻度（0 / 一半 / 满量程）；满量程 ≥ 1GHz 用 GHz，否则 MHz。
+    val measurer = rememberTextMeasurer()
+    val axisStyle = PrismType.Caption2.tabular().copy(color = colors.onSurfaceVariant)
+    val useGhz = topMhz >= 1000
+    val unitLabel = if (useGhz) "GHz" else "MHz"
+    val axisLabels = remember(topMhz, useGhz) {
+        listOf(0, topMhz / 2, topMhz).map { mhz ->
+            if (useGhz) String.format(java.util.Locale.US, "%.1f", mhz / 1000f) else mhz.toString()
+        }
+    }
+    val labelLayouts = remember(axisLabels, axisStyle) {
+        axisLabels.map { measurer.measure(it, axisStyle, maxLines = 1, softWrap = false) }
+    }
+    val unitLayout = remember(unitLabel, axisStyle) {
+        measurer.measure(unitLabel, axisStyle, maxLines = 1, softWrap = false)
+    }
+    val density = LocalDensity.current
+    // mochi 图表的间距：绘图区到纵轴标签 6dp，横轴标签 4dp。
+    val axisGap = 6.dp          // 柱子区到轴数字的距离
+    val labelH = labelLayouts.maxOf { it.size.height }.toFloat()
+    val textWidth = maxOf(
+        labelLayouts.maxOf { it.size.width },
+        unitLayout.size.width,
+    ).toFloat()
+    // 轴区宽度：柱子区与核心名都让出这一段。
+    val rulerWidthPx = with(density) { axisGap.toPx() + textWidth }
+    val rulerWidth = with(density) { rulerWidthPx.toDp() }
+    // 顶部留白：最上面一行放单位，其下是满量程那档数字。
+    val unitH = unitLayout.size.height.toFloat()
+    val unitTopPad = 1.dp
+    val axisInset = with(density) {
+        (unitTopPad.toPx() + unitH + 2.dp.toPx() + labelH / 2f).toDp()
+    }
+    val plotHeight = 100.dp
 
     Column(modifier) {
-        Canvas(Modifier.fillMaxWidth().height(100.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(axisInset + plotHeight)) {
             val w = size.width
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val midY = h / 2f
+            val top = axisInset.toPx()
+            val midY = top + plotHeight.toPx() / 2f
             val rows = 13
             val cellGap = 2.dp.toPx()
-            val cellH = (midY - cellGap * (rows + 1)) / rows
-            val barsW = (w - rulerWidth.toPx()).coerceAtLeast(1f)
+            val cellH = (plotHeight.toPx() / 2f - cellGap * (rows + 1)) / rows
+            val barsW = (w - rulerWidthPx).coerceAtLeast(1f)
             val barW = barsW / totalBars                // 柱子平分左侧宽度、紧密连续
             val cellW = (barW - 0.5.dp.toPx()).coerceAtLeast(1f)
 
@@ -673,39 +713,59 @@ private fun CpuSpectrum(cores: List<CpuCoreFreq>, modifier: Modifier = Modifier)
                 val x = i * barW + (barW - cellW) / 2f
                 // 上半：方格自中线向上堆叠，未点亮的画暗格形成轮廓
                 for (r in 0 until rows) {
-                    val top = midY - cellGap - (r + 1) * cellH - r * cellGap
+                    val cellTop = midY - cellGap - (r + 1) * cellH - r * cellGap
                     drawRect(
                         if (r < litRows) lit else dim,
-                        topLeft = Offset(x, top),
+                        topLeft = Offset(x, cellTop),
                         size = Size(cellW, cellH),
                     )
                 }
                 // 下半：完整镜像倒影，高度与上半一致，颜色越往下越淡
                 for (r in 0 until rows) {
-                    val top = midY + cellGap + r * (cellH + cellGap)
+                    val cellTop = midY + cellGap + r * (cellH + cellGap)
                     val base = if (r < litRows) lit else dim
                     val fade = (0.42f * (1f - r.toFloat() / rows)).coerceIn(0.05f, 0.42f)
                     drawRect(
                         base.copy(alpha = base.alpha * fade),
-                        topLeft = Offset(x, top),
+                        topLeft = Offset(x, cellTop),
                         size = Size(cellW, cellH),
                     )
                 }
             }
 
-            // 右侧刻度线：与上半区对齐，自中线向上为 0% → 100%，只画刻度不标数值。
-            val axisX = barsW + 4.dp.toPx()
-            val axisTop = cellGap
-            val axisBottom = midY - cellGap
-            val tickColor = colors.onSurfaceVariant.copy(alpha = 0.5f)
-            val stroke = 1.dp.toPx()
-            drawLine(tickColor, Offset(axisX, axisTop), Offset(axisX, axisBottom), strokeWidth = stroke)
-            val steps = 4
-            for (i in 0..steps) {
-                val y = axisBottom - (axisBottom - axisTop) * i / steps
-                val tickLen = if (i == 0 || i == steps) 8.dp.toPx() else 4.dp.toPx()
-                drawLine(tickColor, Offset(axisX, y), Offset(axisX + tickLen, y), strokeWidth = stroke)
+            // 频率 Y 轴：横向网格线 + 右侧数字，不画竖直轴线（与 mochi 图表一致）。
+            val gridColor = colors.outlineVariant.copy(alpha = 0.5f)
+            val gridWidth = max(1f, 0.5.dp.toPx())
+            val textLeft = barsW + axisGap.toPx()
+            axisLabels.forEachIndexed { i, label ->
+                val y = midY - (midY - top) * i / 2f
+                drawLine(
+                    gridColor,
+                    Offset(0f, y),
+                    Offset(barsW, y),
+                    strokeWidth = gridWidth,
+                )
+                val layout = labelLayouts[i]
+                drawText(
+                    textMeasurer = measurer,
+                    text = label,
+                    topLeft = Offset(textLeft, y - layout.size.height / 2f),
+                    style = axisStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    size = Size(layout.size.width.toFloat(), layout.size.height.toFloat()),
+                )
             }
+            // 单位单独一行放在最上方，与数字列左对齐。
+            drawText(
+                textMeasurer = measurer,
+                text = unitLabel,
+                topLeft = Offset(textLeft, unitTopPad.toPx()),
+                style = axisStyle,
+                maxLines = 1,
+                softWrap = false,
+                size = Size(unitLayout.size.width.toFloat(), unitH),
+            )
         }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth().padding(end = rulerWidth)) {
