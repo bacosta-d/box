@@ -4,8 +4,6 @@ import ui.feice.mochi.icons.MochiLucideIcon
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,42 +104,6 @@ fun SettingsPage(
     var cacheBytes by remember { mutableStateOf(0L) }
     var confirmClearCache by remember { mutableStateOf(false) }
     var exportingDiagnostics by remember { mutableStateOf(false) }
-    var backupMessage by remember { mutableStateOf<String?>(null) }
-    val backupExporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(BoxPrefs(context).exportBackup().toByteArray(Charsets.UTF_8))
-                    } ?: error("无法写入文件")
-                }
-            }.onSuccess { toast(context, "设置备份已导出") }
-                .onFailure { toast(context, "导出失败：${it.message ?: "未知错误"}") }
-        }
-    }
-    val backupImporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)
-                        ?.use { it.readText() } ?: error("无法读取文件")
-                    BoxPrefs(context).importBackup(raw)
-                }
-            }.onSuccess { count ->
-                if (count < 0) {
-                    backupMessage = "备份文件格式不支持或版本不兼容"
-                } else {
-                    backupMessage = "已恢复 $count 项设置，重启应用后全部生效"
-                }
-            }.onFailure { toast(context, "导入失败：${it.message ?: "未知错误"}") }
-        }
-    }
 
     LaunchedEffect(Unit) {
         versionName = withContext(Dispatchers.IO) {
@@ -252,21 +214,7 @@ fun SettingsPage(
                         title = "清理应用缓存",
                         subtitle = if (cacheBytes > 0L) BoxFormat.bytes(cacheBytes) else "暂无缓存",
                         leading = { BoxLeadingGlyph("trash-2") },
-                        showDivider = true,
                         onClick = { confirmClearCache = true },
-                    )
-                    PrismListRow(
-                        title = "导出设置备份",
-                        subtitle = "只含外观、工具收藏与下载器设置",
-                        leading = { BoxLeadingGlyph("download") },
-                        showDivider = true,
-                        onClick = { backupExporter.launch("box-settings-backup.json") },
-                    )
-                    PrismListRow(
-                        title = "导入设置备份",
-                        subtitle = "校验 schema 后只恢复允许的非敏感设置",
-                        leading = { BoxLeadingGlyph("upload") },
-                        onClick = { backupImporter.launch(arrayOf("application/json", "text/plain")) },
                     )
                 }
             }
@@ -393,17 +341,6 @@ fun SettingsPage(
                 }
             },
             onDismiss = { confirmClearCache = false },
-        )
-    }
-
-    backupMessage?.let { message ->
-        PrismAlert(
-            title = "设置备份",
-            message = message,
-            confirmText = "好",
-            dismissText = null,
-            onConfirm = { backupMessage = null },
-            onDismiss = { backupMessage = null },
         )
     }
 
