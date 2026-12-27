@@ -52,17 +52,16 @@ internal object RichCardSeeds {
 /**
  * 新卡片统一外壳：莫奈渐变底 + 玻璃图标 + 半透明内容块。
  * 标题栏不再放「打开 / 查看」按钮，整张卡片点击即可进入工具页。
+ * 不传 [title] 时不渲染标题栏，只保留渐变外壳和内容（如纯图标网格的快捷开关卡）。
  */
 @Composable
 internal fun RichDashboardCard(
     seed: Color,
-    icon: String,
-    title: String,
-    subtitle: String,
+    icon: String? = null,
+    title: String? = null,
+    subtitle: String? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    /** 标题行末尾的附加操作（如「进入工具」的箭头）。 */
-    trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val base = LocalPrismColors.current
@@ -83,30 +82,30 @@ internal fun RichDashboardCard(
             Box(Modifier.fillMaxWidth()) {
                 RichCardBackdrop(Modifier.matchParentSize())
                 Column(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RichIconTile(icon = icon)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                style = PrismType.Headline,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = subtitle,
-                                // 卡片副标题：footnote 13/18，和面板其它卡片副标题统一。
-                                style = PrismType.Footnote,
-                                color = Color.White.copy(alpha = 0.78f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        if (trailing != null) {
-                            Spacer(Modifier.width(8.dp))
-                            trailing()
+                    if (title != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (icon != null) RichIconTile(icon = icon)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = PrismType.Headline,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (subtitle != null) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = subtitle,
+                                        // 卡片副标题：footnote 13/18，和面板其它卡片副标题统一。
+                                        style = PrismType.Footnote,
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                     content()

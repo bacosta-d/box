@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
@@ -54,10 +53,7 @@ private const val GRID_COLUMNS = 3
  * 开关本身就在网格里，不必进二级页。
  */
 @Composable
-fun QuickTogglesDashboardCard(
-    active: Boolean,
-    onOpenQuickToggles: () -> Unit,
-) {
+fun QuickTogglesDashboardCard(active: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -95,32 +91,9 @@ fun QuickTogglesDashboardCard(
     }
 
     val specs = QuickToggles.specs
-    val onCount = specs.count { states[it.key] == true }
-    val subtitle = when {
-        !loaded -> "读取中…"
-        readError != null -> "读不到开关状态"
-        onCount == 0 -> "${specs.size} 项全部关闭"
-        onCount == specs.size -> "${specs.size} 项全部开启"
-        else -> "$onCount/${specs.size} 项已开启"
-    }
 
-    RichDashboardCard(
-        seed = RichCardSeeds.Toggles,
-        icon = "toggle-left",
-        title = "快捷开关",
-        subtitle = subtitle,
-        onClick = onOpenQuickToggles,
-        trailing = {
-            MochiLucideIcon(
-                name = "chevron-right",
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.55f),
-                size = 22.dp,
-                modifier = Modifier.size(18.dp),
-            )
-        },
-    ) {
-        Spacer(Modifier.height(12.dp))
+    // 无标题栏：整张卡片就是图标网格，点图标直接拨开关。
+    RichDashboardCard(seed = RichCardSeeds.Toggles) {
         // 读不到状态：只说发生了什么、怎么恢复，不摆一排假开关。
         val failure = readError
         if (failure != null) {
