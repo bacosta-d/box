@@ -198,7 +198,7 @@ private val toolSpecs: List<ToolSpec> = listOf(
     ToolSpec(ToolTarget.PALETTE, "配色取色", "图片主色卡、点击取色与渐变壁纸", "美化", "palette"),
     ToolSpec(ToolTarget.PASSWORD, "密码管理", "图案解锁，AES 加密保存账号密码", "其他", "lock"),
     ToolSpec(ToolTarget.NOTES, "Markdown 笔记", "两列卡片笔记，markdown 编辑与预览", "其他", "file-text"),
-    ToolSpec(ToolTarget.QUICK_TOGGLES, "快捷开关", "USB 调试、开发者选项、无线调试等系统开关", "系统", "toggle-left"),
+    ToolSpec(ToolTarget.QUICK_TOGGLES, "快捷开关", "USB 调试、开发者选项、5G 网络、屏幕常亮等系统开关", "系统", "toggle-left"),
     ToolSpec(ToolTarget.WEB_DAV, "WebDAV 网盘", "连接 WebDAV 浏览与下载", "网络", "server"),
     ToolSpec(ToolTarget.IMAGE_BATCH, "图片批量处理", "多图压缩、改尺寸、转格式", "美化", "image-plus"),
 )
