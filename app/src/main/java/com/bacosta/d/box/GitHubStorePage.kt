@@ -790,13 +790,18 @@ private fun GitHubStoreDetailScreen(
                                     onClick = {
                                         SystemDownload.file(
                                             context,
-                                            GitHub.mirrored(asset.url),
+                                            GitHub.mirrored(asset.url, BoxPrefs(context).githubMirror),
                                             asset.name,
                                             SystemDownload.Sub.GITHUB,
                                         )
                                         onOpenDownloads()
                                     },
-                                    trailing = { BoxCopyButton(GitHub.mirrored(asset.url), "复制") },
+                                    trailing = {
+                                        BoxCopyButton(
+                                            GitHub.mirrored(asset.url, BoxPrefs(context).githubMirror),
+                                            "复制",
+                                        )
+                                    },
                                 )
                             }
                         }

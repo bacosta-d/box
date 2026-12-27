@@ -9,7 +9,7 @@ import kotlin.math.min
  *
  * 网络抖动、CDN 限速、代理超时在移动网络下很常见；原先单个分片一次异常就
  * 取消整个 coroutineScope，表现为「速度掉到 0 / 直接失败」。现在按退避重试，
- * 每次都从 `.partN` 已落盘字节继续，并且可在镜像与源站之间切换地址。
+ * 每次都从 `.partN` 已落盘字节继续，下载通道始终以任务创建时选定的地址为准。
  */
 object DownloadRetry {
     /** 单个分片最多尝试几次（含首次）。 */
@@ -17,12 +17,6 @@ object DownloadRetry {
 
     /** 首次探测直链最多尝试几次。 */
     const val MAX_PROBE_ATTEMPTS = 3
-
-    /** 同一地址连续失败几次后切换候选地址（镜像 ↔ 源站 / 刷新过期签名）。 */
-    const val FAILURES_BEFORE_SWITCH = 2
-
-    /** 单个任务最多切换几次地址，避免死循环。 */
-    const val MAX_URL_SWITCHES = 4
 
     /** 第 [attempt] 次失败后的等待毫秒数：500 / 1000 / 2000 / 4000 / 6000。 */
     fun backoffMs(attempt: Int): Long =

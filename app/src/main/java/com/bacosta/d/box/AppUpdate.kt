@@ -95,7 +95,7 @@ object AppUpdate {
             sizeBytes = apk.optLong("size"),
             notes = release.optString("body"),
             // GitHub 直链在国内经常超时：和 GitHub 工具 / 商店一样改走加速镜像
-            apkUrl = GitHub.mirrored(apk.optString("browser_download_url")),
+            apkUrl = GitHub.mirrored(apk.optString("browser_download_url"), BoxPrefs(context).githubMirror),
             releaseUrl = release.optString("html_url"),
             integrity = UpdateIntegrity(
                 sha256 = digest,
@@ -110,7 +110,7 @@ object AppUpdate {
         val integrity = update.integrity
         return SystemDownload.file(
             context = context,
-            url = GitHub.mirrored(update.apkUrl),
+            url = GitHub.mirrored(update.apkUrl, BoxPrefs(context).githubMirror),
             fileName = "box-${update.versionName}.apk",
             subDir = SystemDownload.Sub.UPDATE,
             integrity = integrity,

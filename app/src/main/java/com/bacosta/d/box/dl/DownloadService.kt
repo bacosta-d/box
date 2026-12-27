@@ -12,7 +12,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
-import com.bacosta.d.box.GitHub
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxFiles
 import com.bacosta.d.box.UpdateVerifier
@@ -31,8 +30,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.File
@@ -165,9 +162,8 @@ class DownloadService : Service() {
         }
         // 先探测：Content-Disposition 和重定向后的最终 URL 往往才是真名，
         // 而调用方给的 URL 可能是 `/export` 这类无扩展名路径。
-        // GitHub 资产在「镜像 ↔ 源站」之间自动选通，探测失败就换下一条。
-        val urlPool = DownloadUrlPool(id, item)
-        val probe = urlPool.probeInitial()
+        // 下载通道完全以设置里选定的 URL 为准，中途不自动换镜像/源站。
+        val probe = probeWithRetry(item.url, item.headers)
         val resolvedName = resolveFileName(item, probe)
 
         var requested = File(
@@ -284,7 +280,8 @@ class DownloadService : Service() {
                             val index = next.getAndIncrement()
                             if (index >= chunkCount) break
                             downloadChunk(
-                                urlPool = urlPool,
+                                url = probe.finalUrl ?: item.url,
+                                sourceUrl = item.url,
                                 headers = item.headers,
                                 part = part(index),
                                 start = index.toLong() * chunkBytes,
@@ -342,74 +339,6 @@ class DownloadService : Service() {
             }
         } finally {
             progressJob.cancel()
-        }
-    }
-
-    /**
-     * 任务的候选地址池。
-     *
-     * GitHub 资产自动在「镜像 ↔ 源站」之间互备：镜像卡住或反复超时
-     * 时可以切到源站，反之亦然；切换后按 Range 从 `.partN` 续传，不会重头下。
-     * 其它任务只有原地址，403/410 时仍能重新探测刷新过期签名。
-     */
-    private inner class DownloadUrlPool(
-        private val taskId: Long,
-        private val item: DownloadItem,
-    ) {
-        private val candidates: List<String> = buildCandidates(item.url)
-        private val lock = Mutex()
-        private var index = 0
-        private var resolved: String = item.url
-        private var switches = 0
-
-        val canSwitch: Boolean get() = candidates.size > 1
-
-        private fun buildCandidates(url: String): List<String> {
-            val list = mutableListOf<String>()
-            fun add(candidate: String) {
-                if (candidate.isNotBlank() && candidate !in list) list += candidate
-            }
-            add(url)
-            add(runCatching { GitHub.unmirrored(url) }.getOrDefault(url))
-            add(runCatching { GitHub.mirrored(url) }.getOrDefault(url))
-            return list
-        }
-
-        /** 首轮探测：挨个候选试，直到拿到可用的直链与元信息。 */
-        suspend fun probeInitial(): Probe = lock.withLock {
-            var last: Exception? = null
-            repeat(candidates.size) {
-                try {
-                    val found = probeWithRetry(candidates[index], item.headers)
-                    resolved = found.finalUrl ?: candidates[index]
-                    return found
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    last = e
-                    index = (index + 1) % candidates.size
-                }
-            }
-            throw last ?: IOException("无法探测下载地址")
-        }
-
-        suspend fun current(): String = lock.withLock { resolved }
-
-        /** 当前地址失效时切到下一个候选并重探直链；并发时只推进一次。 */
-        suspend fun switchFrom(failed: String): String = lock.withLock {
-            if (resolved == failed) {
-                if (switches >= DownloadRetry.MAX_URL_SWITCHES) {
-                    throw IOException("下载地址多次中断，请重新解析或更换网络")
-                }
-                switches++
-                index = (index + 1) % candidates.size
-                resolved = probeWithRetry(candidates[index], item.headers).finalUrl
-                    ?: candidates[index]
-                DownloadStore.update(taskId, persist = false) {
-                    it.copy(message = "正在切换下载通道…")
-                }
-            }
-            resolved
         }
     }
 
@@ -598,17 +527,18 @@ class DownloadService : Service() {
     /** 不可重试的 HTTP 错误（如 404）：继续重试或切通道都没意义。 */
     private class FatalHttpException(message: String) : IOException(message)
 
-    /** 签名直链过期（403/410）：需要重新解析或切换镜像 / 源站。 */
+    /** 签名直链过期（403/410）：从原地址重新探测刷新同一通道的签名。 */
     private class UrlExpiredException(message: String) : IOException(message)
 
     /**
      * 下载一个分片：失败时保留 `.partN` 已落盘字节并自动重试，不会取消其它分片。
      *
-     * 连续失败或签名过期时通过 [DownloadUrlPool] 切换镜像 / 源站，
-     * 已完成的其它分片与当前分片的断点都保留，避免「反复重头」。
+     * 通道以任务 URL 为准，中途不自动换镜像 / 源站（换通道会导致已下分片失效）；
+     * 仅当签名过期时从原地址重取一次同通道的跳转地址，断点仍然保留。
      */
     private suspend fun downloadChunk(
-        urlPool: DownloadUrlPool,
+        url: String,
+        sourceUrl: String,
         headers: Map<String, String>,
         part: File,
         start: Long,
@@ -627,8 +557,7 @@ class DownloadService : Service() {
             return
         }
         var attempt = 0
-        var failuresOnUrl = 0
-        var currentUrl = urlPool.current()
+        var currentUrl = url
         while (true) {
             currentCoroutineContext().ensureActive()
             attempt++
@@ -705,18 +634,10 @@ class DownloadService : Service() {
             } catch (e: Exception) {
                 if (e is FatalHttpException || !DownloadRetry.isTransient(e)) throw e
                 if (attempt >= DownloadRetry.MAX_CHUNK_ATTEMPTS) throw e
-                failuresOnUrl++
-                if (urlPool.canSwitch &&
-                    (e is UrlExpiredException || failuresOnUrl >= DownloadRetry.FAILURES_BEFORE_SWITCH)
-                ) {
-                    val next = urlPool.switchFrom(currentUrl)
-                    failuresOnUrl = 0
-                    if (next != currentUrl) {
-                        currentUrl = next
-                        onRetry(attempt)
-                        delay(DownloadRetry.backoffMs(attempt))
-                        continue
-                    }
+                if (e is UrlExpiredException) {
+                    // 只刷新同一通道的过期签名，绝不改走其它镜像或直连
+                    currentUrl = runCatching { probeWithRetry(sourceUrl, headers).finalUrl }
+                        .getOrNull() ?: sourceUrl
                 }
                 onRetry(attempt)
                 delay(DownloadRetry.backoffMs(attempt))

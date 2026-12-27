@@ -181,7 +181,7 @@ object UniversalParse {
                     is Result.Source.Github -> source.assets[id]?.let { asset ->
                         SystemDownload.file(
                             context,
-                            GitHub.mirrored(asset.url),
+                            GitHub.mirrored(asset.url, BoxPrefs(context).githubMirror),
                             asset.name,
                             SystemDownload.Sub.GITHUB,
                         )

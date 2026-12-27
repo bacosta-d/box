@@ -417,6 +417,7 @@ fun BoxApp() {
     // 下载器参数要进 state：直读 prefs 的话改完设置项界面不会刷新
     var downloadThreads by remember { mutableIntStateOf(prefs.downloadThreads) }
     var downloadChunkBytes by remember { mutableStateOf(prefs.downloadChunkBytes) }
+    var githubMirror by remember { mutableStateOf(prefs.githubMirror) }
     var paletteIndex by remember { mutableIntStateOf(prefs.paletteIndex.coerceIn(0, PrismPalettes.all.lastIndex)) }
     var colorStyle by remember { mutableIntStateOf(prefs.colorStyle) }
     var customSeed by remember { mutableIntStateOf(prefs.customSeed) }
@@ -598,6 +599,8 @@ fun BoxApp() {
                                 onDownloadThreads = { downloadThreads = it; prefs.downloadThreads = it },
                                 downloadChunkBytes = downloadChunkBytes,
                                 onDownloadChunk = { downloadChunkBytes = it; prefs.downloadChunkBytes = it },
+                                githubMirror = githubMirror,
+                                onGithubMirror = { githubMirror = it; prefs.githubMirror = it },
                             )
                         }
                         }

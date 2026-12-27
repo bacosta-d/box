@@ -90,6 +90,8 @@ fun SettingsPage(
     onDownloadThreads: (Int) -> Unit,
     downloadChunkBytes: Long,
     onDownloadChunk: (Long) -> Unit,
+    githubMirror: String,
+    onGithubMirror: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
@@ -236,10 +238,21 @@ fun SettingsPage(
                         title = "分片大小",
                         subtitle = "每个分片多大，支持 Range 才生效",
                         leading = { BoxLeadingGlyph("square-check-big") },
+                        showDivider = true,
                         value = "${downloadChunkBytes / 1024 / 1024} MiB",
                         options = (1..64).map { it.toString() to "$it MiB" },
                         selected = (downloadChunkBytes / 1024 / 1024).toString(),
                         onPick = { onDownloadChunk(it.toLong() * 1024 * 1024) },
+                    )
+                    BoxDropdownRow(
+                        title = "GitHub 下载通道",
+                        subtitle = "按网络选直连或镜像，仅影响新建下载",
+                        leading = { BoxLeadingGlyph("globe") },
+                        value = GitHub.MIRRORS.firstOrNull { it.id == githubMirror }?.label
+                            ?: "直连 GitHub",
+                        options = GitHub.MIRRORS.map { it.id to it.label },
+                        selected = githubMirror,
+                        onPick = onGithubMirror,
                     )
                 }
             }

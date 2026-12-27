@@ -176,6 +176,11 @@ class BoxPrefs(context: Context) {
         get() = normalizeDownloadThreads(sp.getInt("download_threads", 8))
         set(value) = sp.edit().putInt("download_threads", normalizeDownloadThreads(value)).apply()
 
+    /** 下载器：GitHub 下载通道，空串 = 直连，其余为镜像根地址。 */
+    var githubMirror: String
+        get() = sp.getString("github_mirror", GitHub.MIRROR) ?: GitHub.MIRROR
+        set(value) = sp.edit().putString("github_mirror", value).apply()
+
     /** 下载器：分片大小（字节，1–64 MiB，步进 1 MiB）。 */
     var downloadChunkBytes: Long
         get() = sp.getLong("download_chunk_bytes", 4L * 1024 * 1024).coerceIn(

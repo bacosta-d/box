@@ -20,6 +20,23 @@ object GitHub {
 
     const val MIRROR = "https://cdn.gh-proxy.org"
 
+    /** 直连 GitHub 源站（设置里镜像选择为空串）。 */
+    const val DIRECT = ""
+
+    /** 一个可选的 GitHub 下载通道。 */
+    data class Mirror(val id: String, val label: String) {
+        val isDirect: Boolean get() = id == DIRECT
+    }
+
+    /** 设置页可选的下载通道：直连 + 多个镜像，由用户按自身网络决定。 */
+    val MIRRORS = listOf(
+        Mirror(DIRECT, "直连 GitHub"),
+        Mirror(MIRROR, "cdn.gh-proxy.org"),
+        Mirror("https://gh-proxy.com", "gh-proxy.com"),
+        Mirror("https://ghproxy.net", "ghproxy.net"),
+        Mirror("https://gh-proxy.org", "gh-proxy.org"),
+    )
+
     private const val API = "https://api.github.com"
     private const val USER_AGENT = com.bacosta.d.box.core.BoxAgents.BOX
 
@@ -50,34 +67,47 @@ object GitHub {
 
     fun isGithubUrl(url: String): Boolean = parse(url) != null
 
-    /** 把 release 资产 / 代码包地址改写成镜像地址；仓库页面和其它链接原样返回。 */
-    fun mirrored(url: String): String {
+    /**
+     * 按用户选定的通道改写 release 资产 / 代码包地址。
+     *
+     * [mirror] 为空串表示直连，原样返回 GitHub 地址；否则加上对应镜像前缀。
+     * 已是镜像地址时先还原再改写，避免重复叠加前缀。
+     * 非资产链接（仓库页面等）原样返回。
+     */
+    fun mirrored(url: String, mirror: String = MIRROR): String {
         val trimmed = url.trim()
         if (trimmed.isEmpty()) return trimmed
-        if (trimmed.startsWith(MIRROR, ignoreCase = true)) return trimmed
-        val ref = parse(trimmed) ?: return trimmed
+        if (mirror.isBlank()) return unmirrored(trimmed)
+        val prefix = mirror.trimEnd('/') + "/"
+        if (trimmed.startsWith(prefix, ignoreCase = true)) return trimmed
+        val raw = unmirrored(trimmed)
+        val ref = parse(raw) ?: return trimmed
         if (ref.directAsset == null && ref.archive == null) return trimmed
-        val normalized = if (trimmed.startsWith("http://", ignoreCase = true)) {
-            "https://" + trimmed.substring("http://".length)
+        val normalized = if (raw.startsWith("http://", ignoreCase = true)) {
+            "https://" + raw.substring("http://".length)
         } else {
-            trimmed
+            raw
         }
-        return "$MIRROR/$normalized"
+        return "$prefix$normalized"
     }
 
-    /** 把镜像地址还原成 GitHub 原地址；非镜像地址原样返回。供下载失败时源站回退用。 */
+    /** 把已知镜像地址还原成 GitHub 原地址；非镜像地址原样返回。 */
     fun unmirrored(url: String): String {
         val trimmed = url.trim()
-        val prefix = "$MIRROR/"
-        if (!trimmed.startsWith(prefix, ignoreCase = true)) return trimmed
-        val rest = trimmed.substring(prefix.length).trimStart('/')
-        return if (rest.startsWith("http://", ignoreCase = true) ||
-            rest.startsWith("https://", ignoreCase = true)
-        ) {
-            rest
-        } else {
-            "https://$rest"
+        for (mirror in MIRRORS) {
+            if (mirror.isDirect) continue
+            val prefix = mirror.id.trimEnd('/') + "/"
+            if (!trimmed.startsWith(prefix, ignoreCase = true)) continue
+            val rest = trimmed.substring(prefix.length).trimStart('/')
+            return if (rest.startsWith("http://", ignoreCase = true) ||
+                rest.startsWith("https://", ignoreCase = true)
+            ) {
+                rest
+            } else {
+                "https://$rest"
+            }
         }
+        return trimmed
     }
 
     fun parse(url: String): Ref? {
