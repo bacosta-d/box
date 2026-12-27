@@ -141,6 +141,18 @@ enum class ToolTarget {
     PALETTE,
     PASSWORD,
     NOTES,
+    LOGCAT,
+    QUICK_TOGGLES,
+    PERF_MONITOR,
+    APP_COMPONENTS,
+    FILE_MANAGER,
+    TEXT_EDITOR,
+    WEB_DAV,
+    TLS_CERT,
+    SUBSCRIPTION_MERGE,
+    LOCAL_MUSIC,
+    IMAGE_BATCH,
+    DEVICE_REPORT,
 }
 
 /** 工具箱的静态工具表：顺序即工具箱里的展示顺序（收藏另算）。 */
@@ -195,6 +207,18 @@ private val toolSpecs: List<ToolSpec> = listOf(
     ToolSpec(ToolTarget.PALETTE, "配色取色", "图片主色卡、点击取色与渐变壁纸", "美化", "palette"),
     ToolSpec(ToolTarget.PASSWORD, "密码管理", "图案解锁，AES 加密保存账号密码", "其他", "lock"),
     ToolSpec(ToolTarget.NOTES, "Markdown 笔记", "两列卡片笔记，markdown 编辑与预览", "其他", "file-text"),
+    ToolSpec(ToolTarget.LOGCAT, "Logcat 实时日志", "按级别与关键字过滤的实时日志", "系统", "scroll-text"),
+    ToolSpec(ToolTarget.QUICK_TOGGLES, "快捷开关", "USB 调试、动画、飞行模式等系统开关", "系统", "toggle-left"),
+    ToolSpec(ToolTarget.PERF_MONITOR, "性能监控", "CPU 频率、温度、内存与电池", "系统", "gauge"),
+    ToolSpec(ToolTarget.APP_COMPONENTS, "应用组件", "导出组件与签名证书链速查", "系统", "package"),
+    ToolSpec(ToolTarget.FILE_MANAGER, "文件管理", "root 浏览与编辑文件系统", "系统", "folder"),
+    ToolSpec(ToolTarget.TEXT_EDITOR, "文本编辑器", "打开任意文本 / Markdown 文件", "其他", "square-pen"),
+    ToolSpec(ToolTarget.WEB_DAV, "WebDAV 网盘", "连接 WebDAV 浏览与下载", "网络", "server"),
+    ToolSpec(ToolTarget.TLS_CERT, "TLS 证书", "查看站点证书链与到期时间", "网络", "certificate"),
+    ToolSpec(ToolTarget.SUBSCRIPTION_MERGE, "订阅合并", "合并多个 hosts 去广告订阅", "系统", "git-merge"),
+    ToolSpec(ToolTarget.LOCAL_MUSIC, "本地音乐", "扫描本机音频，点开即播", "娱乐", "audio-lines"),
+    ToolSpec(ToolTarget.IMAGE_BATCH, "图片批量处理", "多图压缩、改尺寸、转格式", "美化", "image-plus"),
+    ToolSpec(ToolTarget.DEVICE_REPORT, "设备报告", "设备信息汇总导出 Markdown", "其他", "file-down"),
 )
 /**
  * vivo 工具箱式工具图标：圆角方块 + 左上到右下的渐变色底 + 白色图形。

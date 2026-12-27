@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.Base64
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.repeatOnLifecycle
 import com.bacosta.d.box.core.BoxFormat
+import com.bacosta.d.box.core.BoxPaths
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.withContext
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
@@ -54,6 +61,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 剪贴板与文本工具：读当前剪贴板、保留最近 20 条历史，
@@ -66,13 +77,34 @@ fun ClipTextPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val prefs = remember { BoxPrefs(context) }
-
+    val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(prefs.clipHistory) }
     var watching by remember { mutableStateOf(prefs.clipWatch || ClipWatchService.running) }
     var watchNote by remember { mutableStateOf<String?>(null) }
+    var qrBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var qrNote by remember { mutableStateOf<String?>(null) }
+    // 从相册选一张二维码图片识别内容（zxing MultiFormatReader）
+    val scanPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val decoded = withContext(Dispatchers.IO) {
+                QrCode.decode(context, uri)
+            }
+            if (decoded == null) {
+                qrNote = "没有识别到二维码 / 条形码"
+            } else {
+                input = decoded
+                output = ""
+                note = "已从图片识别出 ${decoded.length} 个字符"
+            }
+        }
+    }
+
 
     // 服务在后台写历史，页面定时同步一次，复制完立刻能看到。
     // 只在页面可见时轮询：退到后台后不再每 1.5 秒唤醒主线程。
@@ -263,6 +295,45 @@ fun ClipTextPage(onBack: () -> Unit) {
                         PrismChip("URL 解码", false, onClick = {
                             applyTransform { URLDecoder.decode(it, "UTF-8") }
                         })
+                        PrismChip("去空白", false, onClick = {
+                            applyTransform { text -> text.lines().joinToString("\n") { it.trim() }.trim() }
+                        })
+                        PrismChip("去空行", false, onClick = {
+                            applyTransform { text -> text.lines().filter { it.isNotBlank() }.joinToString("\n") }
+                        })
+                        PrismChip("转大小写", false, onClick = {
+                            applyTransform { text ->
+                                if (text.any { it.isUpperCase() }) text.lowercase() else text.uppercase()
+                            }
+                        })
+                        PrismChip("行首加序号", false, onClick = {
+                            applyTransform { text ->
+                                text.lines().mapIndexedNotNull { index, line ->
+                                    if (line.isBlank()) null else "${index + 1}. $line"
+                                }.joinToString("\n")
+                            }
+                        })
+                        PrismChip("提取链接", false, onClick = {
+                            applyTransform { text ->
+                                Regex("""https?://[^\s"'<>]+""").findAll(text)
+                                    .joinToString("\n") { it.value }
+                            }
+                        })
+                        PrismChip("MD5", false, onClick = {
+                            applyTransform { text -> digest(text, "MD5") }
+                        })
+                        PrismChip("SHA-1", false, onClick = {
+                            applyTransform { text -> digest(text, "SHA-1") }
+                        })
+                        PrismChip("SHA-256", false, onClick = {
+                            applyTransform { text -> digest(text, "SHA-256") }
+                        })
+                        PrismChip("时间戳", false, onClick = {
+                            val now = Date()
+                            output = "秒：${now.time / 1000}\n毫秒：${now.time}\n" +
+                                "时间：${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(now)}"
+                            note = "已生成当前时间戳"
+                        })
                     }
                     Spacer(Modifier.height(10.dp))
                     if (output.isEmpty()) {
@@ -286,6 +357,76 @@ fun ClipTextPage(onBack: () -> Unit) {
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
+                }
+            }
+
+            item {
+                PrismSectionHeader("二维码", caption = "把输入文本生成二维码，保存到输出目录")
+            }
+            item {
+                PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "文本 / 链接二维码",
+                                style = PrismType.Headline,
+                                color = colors.onSurface,
+                            )
+                            Text(
+                                text = "点下面按钮用当前输入生成，保存到 ${BoxPaths.displayPath(BoxPaths.sub(context, "qrcode"))}",
+                                style = PrismType.Caption2,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrismChip("生成二维码", false, onClick = {
+                            if (input.isBlank()) {
+                                qrNote = "先在文本里输入或粘贴内容"
+                                qrBitmap = null
+                            } else {
+                                val bmp = runCatching { QrCode.encode(input, 720) }.getOrNull()
+                                qrBitmap = bmp
+                                qrNote = if (bmp == null) "生成失败（内容过长或编码异常）" else "已生成，可保存到输出目录"
+                            }
+                        })
+                        if (qrBitmap != null) {
+                            PrismChip("保存图片", false, onClick = {
+                                scope.launch {
+                                    val noteText = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            QrCode.savePng(context, qrBitmap!!, BoxPaths.sub(context, "qrcode"))
+                                        }
+                                    }.getOrNull()
+                                    qrNote = noteText?.let { "已保存到 $it" } ?: "保存失败（无 root 或存储权限）"
+                                }
+                            })
+                        }
+                        PrismChip("从相册识别", false, onClick = {
+                            runCatching { scanPicker.launch("image/*") }
+                                .onFailure { qrNote = "没有可用的图片选择器" }
+                        })
+                    }
+                    if (qrBitmap != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Image(
+                            bitmap = qrBitmap!!.asImageBitmap(),
+                            contentDescription = "二维码",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                    }
+                    val qn = qrNote
+                    if (qn != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(text = qn, style = PrismType.Caption2, color = colors.onSurfaceVariant)
+                    }
                 }
             }
 
@@ -400,4 +541,9 @@ private fun minifyJson(text: String): String {
     } else {
         JSONObject(trimmed).toString()
     }
+}
+
+private fun digest(text: String, algorithm: String): String {
+    val bytes = MessageDigest.getInstance(algorithm).digest(text.toByteArray(Charsets.UTF_8))
+    return bytes.joinToString("") { "%02x".format(it) }
 }

@@ -79,6 +79,8 @@ dependencies {
     implementation("com.jayway.jsonpath:json-path:2.9.0")
     implementation("cn.wanghaomiao:JsoupXpath:2.5.2")
     implementation("androidx.palette:palette:1.0.0")
+    // 二维码生成：只用 zxing core，不引 CameraX / ML Kit
+    implementation("com.google.zxing:core:3.5.3")
     // 音乐工具（musicsquare 移植）的播放器：ExoPlayer 走 MediaCodec 硬解，
     // session 给后台播放与系统媒体通知；guava 只为 MediaController.buildAsync 的 ListenableFuture。
     implementation("androidx.media3:media3-exoplayer:1.5.1")

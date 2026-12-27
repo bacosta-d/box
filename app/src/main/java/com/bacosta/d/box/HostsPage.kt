@@ -1,6 +1,7 @@
 package com.bacosta.d.box
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +61,10 @@ private const val DEFAULT_URL = "https://raw.githubusercontent.com/StevenBlack/h
 /** 在线列表可能很大：解析上限 30000 条，下载上限 4 MiB。 */
 private const val MAX_RULES = 30_000
 private const val MAX_DOWNLOAD = 4 * 1024 * 1024
+/** 订阅合并：一次最多抓 5 个源，每个源最多 20000 条，合并上限 60000 条。 */
+private const val MAX_SOURCES = 5
+private const val MAX_PER_SOURCE = 20_000
+private const val MAX_MERGED = 60_000
 
 private val HOSTS_TIME = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
 private val STATE_FIELD = Regex("^([A-Z])=(.*)$", RegexOption.MULTILINE)
@@ -313,6 +319,8 @@ fun HostsPage(onBack: () -> Unit) {
     var domains by remember { mutableStateOf<List<String>>(emptyList()) }
     var ruleNote by remember { mutableStateOf("尚未载入规则。在线列表可能较大，解析上限 $MAX_RULES 条。") }
     var busy by remember { mutableStateOf(false) }
+    var multiUrl by remember { mutableStateOf("") }
+    var multiNote by remember { mutableStateOf("每行一个订阅地址，最多 $MAX_SOURCES 个；合并后去重，结果写入下面的规则列表。") }
     var confirm by remember { mutableStateOf<HostsAction?>(null) }
     var showHosts by remember { mutableStateOf(false) }
     var hostsText by remember { mutableStateOf("") }
@@ -352,6 +360,42 @@ fun HostsPage(onBack: () -> Unit) {
                 }
             }.onFailure {
                 ruleNote = "下载/解析失败：${it.message ?: it}\n可改用内置规则，或换一个可访问的 hosts 源。"
+            }
+        }
+    }
+
+    fun fetchMerged() {
+        val urls = multiUrl.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (urls.isEmpty()) {
+            toast(context, "请每行填一个订阅地址")
+            return
+        }
+        if (urls.size > MAX_SOURCES) {
+            toast(context, "一次最多合并 $MAX_SOURCES 个订阅")
+            return
+        }
+        busy = true
+        multiNote = "下载合并中…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val all = LinkedHashSet<String>()
+                var failed = 0
+                for (u in urls) {
+                    runCatching { parseDomains(fetchText(u), MAX_PER_SOURCE) }
+                        .onSuccess { all.addAll(it) }
+                        .onFailure { failed++ }
+                    if (all.size >= MAX_MERGED) break
+                }
+                Triple(all.take(MAX_MERGED), failed, urls.size)
+            }
+            busy = false
+            val (merged, failed, total) = result
+            if (merged.isEmpty()) {
+                multiNote = "合并失败：没有解析到任何域名规则（${failed}/${total} 个源失败）"
+            } else {
+                domains = merged
+                ruleNote = "已合并 $total 个订阅、去重后 ${merged.size} 个唯一域名（${failed} 个源失败）。"
+                multiNote = "已写入规则列表，可直接选择写入方式。"
             }
         }
     }
@@ -499,6 +543,29 @@ fun HostsPage(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(ruleNote, style = PrismType.Footnote, color = colors.onSurfaceVariant)
+                    Spacer(Modifier.height(14.dp))
+                    Text("合并多个订阅", style = PrismType.Headline, color = colors.onSurface)
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = multiUrl,
+                        onValueChange = { multiUrl = it },
+                        textStyle = PrismType.Footnote.copy(color = colors.onSurface),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .background(colors.onSurface.copy(alpha = 0.04f))
+                            .padding(10.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PrismTonalButton(
+                        text = if (busy) "处理中…" else "下载并合并去重",
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { fetchMerged() },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(multiNote, style = PrismType.Caption2, color = colors.onSurfaceVariant)
                 }
             }
 
