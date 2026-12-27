@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -95,7 +94,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {
     val specs = QuickToggles.specs
 
     // 无标题栏：整张卡片就是图标网格，点图标直接拨开关。
-    RichDashboardCard(accent = RichCardAccents.Toggles) {
+    RichDashboardCard {
         // 读不到状态：只说发生了什么、怎么恢复，不摆一排假开关。
         val failure = readError
         if (failure != null) {
@@ -112,7 +111,6 @@ fun QuickTogglesDashboardCard(active: Boolean) {
                 rowSpecs.forEach { spec ->
                     ToggleGridItem(
                         spec = spec,
-                        accent = RichCardAccents.Toggles,
                         on = states[spec.key] == true,
                         enabled = loaded && busyKey == null,
                         busy = busyKey == spec.key,
@@ -130,13 +128,12 @@ fun QuickTogglesDashboardCard(active: Boolean) {
 /**
  * 网格里的一个开关：图标块 + 名称。
  *
- * 开启时图标块填强调色、图标用白，关闭时是普通内容块底色：
- * 两种状态一眼分得开。名称单行省略。
+ * 开启时图标块填主题强调色 `primary`、图标用 `onPrimary`，
+ * 关闭时是普通内容块底色：两种状态一眼分得开，不引入额外颜色。名称单行省略。
  */
 @Composable
 private fun ToggleGridItem(
     spec: QuickToggleSpec,
-    accent: Color,
     on: Boolean,
     enabled: Boolean,
     busy: Boolean,
@@ -145,14 +142,14 @@ private fun ToggleGridItem(
 ) {
     val colors = LocalPrismColors.current
     val offFill = LocalPrismSurface.current.next.colorOf(colors)
-    // 开启时用强调色实心块 + 白色图标；关闭时是内容块底色。
+    // 开启时用主题强调色实心块 + 对应前景色；关闭时是内容块底色。
     // 颜色跟着开关状态过渡，不硬切。
     val fill by animateColorAsState(
-        targetValue = if (on) accent else offFill,
+        targetValue = if (on) colors.primary else offFill,
         label = "toggleFill",
     )
     val iconTint by animateColorAsState(
-        targetValue = if (on) Color.White else colors.onSurfaceVariant,
+        targetValue = if (on) colors.onPrimary else colors.onSurfaceVariant,
         label = "toggleIcon",
     )
     // 开启时图标块轻微放大，状态变化有视觉反馈。

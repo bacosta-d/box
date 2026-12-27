@@ -39,7 +39,6 @@ internal object RichCardAccents {
     val Clip = Color(0xFF3578E5)
     val Privacy = Color(0xFF6857D9)
     val Automation = Color(0xFF8A55D6)
-    val Toggles = Color(0xFF1F8A8C)
 }
 
 /**
@@ -48,7 +47,7 @@ internal object RichCardAccents {
  */
 @Composable
 internal fun RichDashboardCard(
-    accent: Color,
+    accent: Color? = null,
     icon: String? = null,
     title: String? = null,
     subtitle: String? = null,
@@ -66,7 +65,7 @@ internal fun RichDashboardCard(
         Column(Modifier.fillMaxWidth()) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (icon != null) RichIconTile(icon = icon, accent = accent)
+                    if (icon != null) RichIconTile(icon = icon, accent = accent ?: colors.primary)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
