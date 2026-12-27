@@ -592,22 +592,20 @@ fun MangaPage(onBack: () -> Unit) {
             )
             return@PrismScaffold
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = padding.calculateTopPadding() + 6.dp,
-                bottom = 40.dp,
-            ),
-        ) {
-            item {
-                PrismSegmentedControl(
-                    options = listOf("本地漫画", "网络漫画"),
-                    selected = mode,
-                    onSelect = { mode = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            if (mode == 0) {
+        BoxSwipeTabs(
+            options = listOf("本地漫画", "网络漫画"),
+            selected = mode,
+            onSelect = { mode = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding() + 6.dp),
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp),
+            ) {
+                if (page == 0) {
                 item {
                     PrismCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -698,7 +696,8 @@ fun MangaPage(onBack: () -> Unit) {
                         )
                     }
                 }
-            } else {
+                }
+                if (page == 1) {
                 if (sources.isEmpty()) {
                     item {
                         PrismCard(
@@ -843,6 +842,7 @@ fun MangaPage(onBack: () -> Unit) {
                             }
                         }
                     }
+                }
                 }
             }
         }

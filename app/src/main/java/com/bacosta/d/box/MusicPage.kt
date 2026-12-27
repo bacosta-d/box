@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ui.feice.mochi.basic.Text
@@ -42,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -1057,124 +1060,141 @@ private fun MusicDiscover(
         }.collect { atEnd -> if (atEnd) loadMoreSearch() }
     }
 
-    if (mode == 1) {
-        LazyColumn(
-            state = chartState,
-            modifier = modifier,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "mode") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrismChip(text = "榜单", selected = true, onClick = {})
-                    PrismChip(text = "搜索", selected = false, onClick = {
-                        mode = 0
-                        if (query.isNotBlank()) scope.launch { runSearch() }
-                    })
-                }
-            }
-            item(key = "caption") {
-                Text(
-                    text = if (charts.all { it.loading }) "读取榜单中…"
-                    else "网易云官方榜，每榜前 $CHART_PREVIEW 首",
-                    style = PrismType.Caption2,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            itemsIndexed(charts, key = { _, s -> s.id }) { _, section ->
-                ChartCard(
-                    section = section,
-                    onRetry = {
-                        scope.launch {
-                            charts = charts.map {
-                                if (it.id == section.id) it.copy(loading = true, failed = false) else it
-                            }
-                            val tracks = withContext(Dispatchers.IO) {
-                                runCatching { MusicApi.topChart(section.id, CHART_PREVIEW, force = true) }
-                                    .getOrDefault(emptyList())
-                            }
-                            charts = charts.map {
-                                if (it.id == section.id) it.copy(
-                                    tracks = tracks,
-                                    loading = false,
-                                    failed = tracks.isEmpty(),
-                                ) else it
-                            }
-                        }
-                    },
-                    onPlay = onPlay,
-                )
-            }
+    val pagerState = rememberPagerState(initialPage = 1) { 2 }
+    LaunchedEffect(mode) {
+        val target = if (mode == 1) 1 else 0
+        if (pagerState.currentPage != target) pagerState.scrollToPage(target)
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
+            val target = if (page == 1) 1 else 0
+            if (mode != target) mode = target
         }
-        return
     }
 
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Fixed(2),
+    HorizontalPager(
+        state = pagerState,
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // 榜单 / 搜索 切换
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrismChip(text = "榜单", selected = false, onClick = { mode = 1 })
-                PrismChip(text = "搜索", selected = true, onClick = {})
-            }
-        }
-
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            PrismSearchField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = "搜索歌名或歌手，回车搜索",
-                onSearch = { scope.launch { runSearch() } },
-            )
-        }
-
-        // 计数 / 数据源说明
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                text = buildString {
-                    append(if (loading) "读取中…" else "已显示 ${results.size} 首")
-                    append("，五平台搜索")
-                },
-                style = PrismType.Caption2,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 2.dp),
-            )
-        }
-
-        when {
-            loading && results.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                BoxLoadingHint("正在搜索五个平台…")
-            }
-            results.isEmpty() && searched -> item(span = { GridItemSpan(maxLineSpan) }) {
-                PrismEmptyState(title = "没有结果", message = "换个榜单或关键词试试")
-            }
-            results.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                PrismEmptyState(title = "搜点什么", message = "输入歌名或歌手，点一下卡片播放")
-            }
-            else -> {
-                gridItemsIndexed(results, key = { _, t -> t.uid }) { index, track ->
-                    MusicGridCell(track = track, onClick = { onPlay(results, index) })
+        beyondViewportPageCount = 1,
+    ) { page ->
+        if (page == 1) {
+            LazyColumn(
+                state = chartState,
+                modifier = modifier,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "mode") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrismChip(text = "榜单", selected = true, onClick = {})
+                        PrismChip(text = "搜索", selected = false, onClick = {
+                            mode = 0
+                            if (query.isNotBlank()) scope.launch { runSearch() }
+                        })
+                    }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    when {
-                        loadingMore -> BoxLoadingHint("加载更多…")
-                        hasMore -> BoxLoadingHint("继续下滑加载更多")
-                        results.isNotEmpty() -> Text(
-                            text = "已加载全部 ${results.size} 首",
-                            style = PrismType.Caption2,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                        )
+                item(key = "caption") {
+                    Text(
+                        text = if (charts.all { it.loading }) "读取榜单中…"
+                        else "网易云官方榜，每榜前 $CHART_PREVIEW 首",
+                        style = PrismType.Caption2,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                itemsIndexed(charts, key = { _, s -> s.id }) { _, section ->
+                    ChartCard(
+                        section = section,
+                        onRetry = {
+                            scope.launch {
+                                charts = charts.map {
+                                    if (it.id == section.id) it.copy(loading = true, failed = false) else it
+                                }
+                                val tracks = withContext(Dispatchers.IO) {
+                                    runCatching { MusicApi.topChart(section.id, CHART_PREVIEW, force = true) }
+                                        .getOrDefault(emptyList())
+                                }
+                                charts = charts.map {
+                                    if (it.id == section.id) it.copy(
+                                        tracks = tracks,
+                                        loading = false,
+                                        failed = tracks.isEmpty(),
+                                    ) else it
+                                }
+                            }
+                        },
+                        onPlay = onPlay,
+                    )
+                }
+            }
+        } else {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(2),
+            modifier = modifier,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // 榜单 / 搜索 切换
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrismChip(text = "榜单", selected = false, onClick = { mode = 1 })
+                    PrismChip(text = "搜索", selected = true, onClick = {})
+                }
+            }
+
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                PrismSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "搜索歌名或歌手，回车搜索",
+                    onSearch = { scope.launch { runSearch() } },
+                )
+            }
+
+            // 计数 / 数据源说明
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    text = buildString {
+                        append(if (loading) "读取中…" else "已显示 ${results.size} 首")
+                        append("，五平台搜索")
+                    },
+                    style = PrismType.Caption2,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+            }
+
+            when {
+                loading && results.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    BoxLoadingHint("正在搜索五个平台…")
+                }
+                results.isEmpty() && searched -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    PrismEmptyState(title = "没有结果", message = "换个榜单或关键词试试")
+                }
+                results.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    PrismEmptyState(title = "搜点什么", message = "输入歌名或歌手，点一下卡片播放")
+                }
+                else -> {
+                    gridItemsIndexed(results, key = { _, t -> t.uid }) { index, track ->
+                        MusicGridCell(track = track, onClick = { onPlay(results, index) })
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        when {
+                            loadingMore -> BoxLoadingHint("加载更多…")
+                            hasMore -> BoxLoadingHint("继续下滑加载更多")
+                            results.isNotEmpty() -> Text(
+                                text = "已加载全部 ${results.size} 首",
+                                style = PrismType.Caption2,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            )
+                        }
                     }
                 }
             }
         }
+    }
     }
 }
 

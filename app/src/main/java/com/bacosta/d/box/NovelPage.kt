@@ -516,44 +516,43 @@ fun NovelPage(onBack: () -> Unit) {
                     }
                 },
             ) { padding ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding() + 8.dp,
-                        bottom = 32.dp,
-                    ),
-                ) {
-                    item {
-                        PrismSegmentedControl(
-                            options = listOf("书架", "搜索", "书源"),
-                            selected = tab,
-                            onSelect = { tab = it },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        )
-                    }
-                    when (tab) {
-                        0 -> shelfTab(
-                            shelf = shelfSorted,
-                            onOpen = { openShelfBook(it) },
-                            onDelete = { pendingDeleteBook = it },
-                            onGoSearch = { tab = 1 },
-                        )
-                        1 -> searchTab(
-                            query = query,
-                            onQuery = { query = it },
-                            searching = searching,
-                            results = results,
-                            onSearch = { runSearch() },
-                            onOpen = { openBook(it) },
-                        )
-                        else -> sourcesTab(
-                            sources = sources,
-                            onImport = { showImport = true },
-                            onNetImport = { showNetImport = true },
-                            onPickFile = { sourcePicker.launch(arrayOf("*/*")) },
-                            onToggle = { url, enabled -> sources = store.setSourceEnabled(url, enabled) },
-                            onDelete = { pendingDeleteSource = it },
-                        )
+                BoxSwipeTabs(
+                    options = listOf("书架", "搜索", "书源"),
+                    selected = tab,
+                    onSelect = { tab = it },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = padding.calculateTopPadding() + 8.dp),
+                    pageModifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+                    ) {
+                        when (page) {
+                            0 -> shelfTab(
+                                shelf = shelfSorted,
+                                onOpen = { openShelfBook(it) },
+                                onDelete = { pendingDeleteBook = it },
+                                onGoSearch = { tab = 1 },
+                            )
+                            1 -> searchTab(
+                                query = query,
+                                onQuery = { query = it },
+                                searching = searching,
+                                results = results,
+                                onSearch = { runSearch() },
+                                onOpen = { openBook(it) },
+                            )
+                            else -> sourcesTab(
+                                sources = sources,
+                                onImport = { showImport = true },
+                                onNetImport = { showNetImport = true },
+                                onPickFile = { sourcePicker.launch(arrayOf("*/*")) },
+                                onToggle = { url, enabled -> sources = store.setSourceEnabled(url, enabled) },
+                                onDelete = { pendingDeleteSource = it },
+                            )
+                        }
                     }
                 }
             }

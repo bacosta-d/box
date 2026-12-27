@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -46,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -565,21 +567,29 @@ private fun Library(
         }
             .sortedByDescending { (_, ep) -> ep.pubDate }
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
-        // 每项是一张独立卡片：用 prism 统一的卡片间距，别让它们贴在一起
-        verticalArrangement = Arrangement.spacedBy(PrismMetrics.listCardGap),
-    ) {
-        item(key = "tabs") {
-            PrismSegmentedControl(
-                options = listOf("订阅", "播放列表"),
-                selected = tab,
-                onSelect = onTab,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+    val pagerState = rememberPagerState(initialPage = tab.coerceIn(0, 1)) { 2 }
+    LaunchedEffect(tab) {
+        if (pagerState.currentPage != tab) pagerState.scrollToPage(tab)
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
+            if (page != tab) onTab(page)
         }
-        if (tab == 0) {
+    }
+
+    BoxSwipeTabs(
+        options = listOf("订阅", "播放列表"),
+        selected = tab,
+        onSelect = { onTab(it) },
+        modifier = Modifier.fillMaxSize(),
+        pageModifier = Modifier.fillMaxSize(),
+    ) { page ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(PrismMetrics.listCardGap),
+        ) {
+            if (page == 0) {
             // 订阅：对应音乐的「收藏」，一行一个节目
             item(key = "sub-header") {
                 PrismSectionHeader(title = "订阅", caption = "${feeds.size} 个节目", first = true)
@@ -592,7 +602,7 @@ private fun Library(
                         action = { PrismButton(text = "添加订阅", onClick = onAdd) },
                     )
                 }
-            } else {
+                } else {
                 item(key = "sub-list") {
                     PrismListGroup {
                         feeds.forEachIndexed { i, feed ->
@@ -716,7 +726,7 @@ private fun Library(
                         )
                     }
                 }
-            }
+            }            }
         }
     }
 }

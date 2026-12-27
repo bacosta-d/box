@@ -260,25 +260,21 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = 40.dp,
-            ),
-        ) {
-            item {
-                PrismSegmentedControl(
-                    options = listOf("推荐", "星榜", "搜索"),
-                    selected = tab,
-                    onSelect = { tab = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-            }
-
-            when (tab) {
-                0 -> {
+        BoxSwipeTabs(
+            options = listOf("推荐", "星榜", "搜索"),
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding()),
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            LazyColumn(
+                state = if (page == 2) listState else rememberLazyListState(),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp),
+            ) {
+                if (page == 0) {
                     item {
                         PrismSectionHeader(
                             title = "推荐",
@@ -299,8 +295,7 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                         BoxLoadingHint("上滑加载更多推荐…", Modifier.fillMaxWidth())
                     }
                 }
-
-                1 -> {
+                if (page == 1) {
                     item {
                         PrismSectionHeader(
                             title = "星榜",
@@ -328,10 +323,9 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                         }
                     }
                 }
-
-                else -> {
+                if (page == 2) {
                     item {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                             PrismSearchField(
                                 value = keyword,
                                 onValueChange = { keyword = it },

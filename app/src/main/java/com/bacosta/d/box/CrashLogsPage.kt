@@ -91,77 +91,84 @@ fun CrashLogsPage(
             BoxRefreshButton { load() }
         },
     ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = withBottom(padding),
-        ) {
-            item {
-                androidx.compose.foundation.layout.Box(
-                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    PrismSegmentedControl(
-                        options = listOf("全部", "应用", "系统", "原生"),
-                        selected = filter,
-                        onSelect = { filter = it },
-                        height = 38.dp,
-                    )
-                }
-            }
-
-            val errorText = error
-            if (errorText != null) {
-                item {
-                    BoxEmptyState(
-                        title = "读取失败",
-                        message = "$errorText\n\n确认 root 已授权，然后点右上角刷新。",
-                    )
-                }
-            }
-
-            if (loading) {
-                item {
-                    BoxLoadingHint("正在扫描 /data/system/dropbox 与 /data/tombstones…")
-                }
-            } else if (shown.isEmpty() && error == null) {
-                item {
-                    BoxEmptyState(
-                        title = "没有异常记录",
-                        message = "系统 dropbox 和 tombstone 里都没有崩溃、ANR 或看门狗记录。",
-                    )
-                }
-            }
-
-            if (shown.isNotEmpty()) {
-                item {
-                    PrismSectionHeader("记录", caption = "按时间倒序", first = true)
-                    PrismListGroup {
-                        shown.forEachIndexed { index, entry ->
-                            PrismListRow(
-                                title = entry.title,
-                                subtitle = entrySubtitle(entry),
-                                showDivider = index != shown.lastIndex,
-                                onClick = { onOpen(entry) },
-                                leading = {
-                                    MochiLucideIcon(
-                                        name = iconFor(entry),
-                                        contentDescription = null,
-                                        tint = colors.onSurfaceVariant,
-                                        size = 22.dp,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                },
-                                trailing = {
-                                    Text(
-                                        text = entry.sizeBytes.formatBytes(),
-                                        style = PrismType.Caption2,
-                                        color = colors.onSurfaceVariant,
-                                    )
-                                },
-                            )
-                        }
+        BoxSwipeTabs(
+            options = listOf("全部", "应用", "系统", "原生"),
+            selected = filter,
+            onSelect = { filter = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding()),
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val pageShown = remember(entries, showSystemLogs, page) {
+                entries.filter { e ->
+                    if (!showSystemLogs && isSystemEntry(e)) return@filter false
+                    when (page) {
+                        1 -> e.rawName.startsWith("data_app")
+                        2 -> e.rawName.startsWith("system_")
+                        3 -> e.source == CrashLogs.Source.Tombstone ||
+                            e.rawName.contains("native_crash")
+                        else -> true
                     }
-                    PrismListFooter("只读：不会删除或修改系统日志。点一条查看全文。")
-                    Spacer(Modifier.height(32.dp))
+                }
+            }
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 40.dp),
+            ) {
+                val errorText = error
+                if (errorText != null) {
+                    item {
+                        BoxEmptyState(
+                            title = "读取失败",
+                            message = "$errorText\n\n确认 root 已授权，然后点右上角刷新。",
+                        )
+                    }
+                }
+                if (loading) {
+                    item {
+                        BoxLoadingHint("正在扫描 /data/system/dropbox 与 /data/tombstones…")
+                    }
+                } else if (pageShown.isEmpty() && error == null) {
+                    item {
+                        BoxEmptyState(
+                            title = "没有异常记录",
+                            message = "系统 dropbox 和 tombstone 里都没有崩溃、ANR 或看门狗记录。",
+                        )
+                    }
+                }
+                if (pageShown.isNotEmpty()) {
+                    item {
+                        PrismSectionHeader("记录", caption = "按时间倒序", first = true)
+                        PrismListGroup {
+                            pageShown.forEachIndexed { index, entry ->
+                                PrismListRow(
+                                    title = entry.title,
+                                    subtitle = entrySubtitle(entry),
+                                    showDivider = index != pageShown.lastIndex,
+                                    onClick = { onOpen(entry) },
+                                    leading = {
+                                        MochiLucideIcon(
+                                            name = iconFor(entry),
+                                            contentDescription = null,
+                                            tint = colors.onSurfaceVariant,
+                                            size = 22.dp,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                    trailing = {
+                                        Text(
+                                            text = entry.sizeBytes.formatBytes(),
+                                            style = PrismType.Caption2,
+                                            color = colors.onSurfaceVariant,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                        PrismListFooter("只读：不会删除或修改系统日志。点一条查看全文。")
+                        Spacer(Modifier.height(32.dp))
+                    }
                 }
             }
         }

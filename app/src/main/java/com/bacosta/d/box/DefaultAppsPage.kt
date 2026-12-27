@@ -68,7 +68,6 @@ fun DefaultAppsPage(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val apkPath = remember { context.applicationInfo.sourceDir }
     val bridge = remember { RootBridge(apkPath) }
-    val listState = rememberLazyListState()
 
     var mode by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
@@ -103,7 +102,6 @@ fun DefaultAppsPage(onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { reload() }
-    LaunchedEffect(mode) { listState.scrollToItem(0) }
 
     fun setRole(role: Catalog.RoleCategory, pkg: String) {
         scope.launch {
@@ -170,20 +168,20 @@ fun DefaultAppsPage(onBack: () -> Unit) {
             BoxRefreshButton { reload() }
         },
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 40.dp),
-        ) {
-            item {
-                PrismSegmentedControl(
-                    options = listOf("默认应用", "打开方式"),
-                    selected = mode,
-                    onSelect = { mode = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-
+        BoxSwipeTabs(
+            options = listOf("默认应用", "打开方式"),
+            selected = mode,
+            onSelect = { mode = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding()),
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            LazyColumn(
+                state = rememberLazyListState(),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp),
+            ) {
             if (!loading && !rootOk) {
                 item {
                     BoxErrorGroup(
@@ -194,7 +192,7 @@ fun DefaultAppsPage(onBack: () -> Unit) {
                 }
             }
 
-            if (mode == 0) {
+                if (page == 0) {
                 item {
                     PrismSectionHeader("系统角色", first = true)
                     if (roles.isEmpty()) {
@@ -231,7 +229,8 @@ fun DefaultAppsPage(onBack: () -> Unit) {
                         "桌面、浏览器、电话、短信等由系统角色接管；列表只展示本机存在的角色。",
                     )
                 }
-            } else {
+                }
+                if (page == 1) {
                 RULE_GROUPS.forEachIndexed { groupIndex, (title, keys) ->
                     val group = Catalog.rules.filter { it.key in keys }
                     if (group.isEmpty()) return@forEachIndexed
@@ -277,9 +276,9 @@ fun DefaultAppsPage(onBack: () -> Unit) {
                         "「每次询问」表示没有首选应用；设置后会写入系统的首选 Activity 记录。",
                     )
                 }
+                }
+                item { Spacer(Modifier.height(24.dp)) }
             }
-
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 

@@ -205,21 +205,17 @@ fun CloudParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
-        Column(
-            Modifier
+        BoxSwipeTabs(
+            options = listOf("解析", "登录"),
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-        ) {
-            PrismSegmentedControl(
-                options = listOf("解析", "登录"),
-                selected = tab,
-                onSelect = { tab = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            when (tab) {
-                0 -> CloudParseTab(
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            if (page == 0) {
+                CloudParseTab(
                     input = input,
                     onInput = { input = it },
                     loading = loading,
@@ -230,12 +226,13 @@ fun CloudParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     progressText = progressText,
                     onParse = { run() },
                     onDownload = { download(it) },
-                    canGoUp = dirStack.size > 1,                    pathNames = dirStack.filterNotNull().map { it.fname },
+                    canGoUp = dirStack.size > 1,
+                    pathNames = dirStack.filterNotNull().map { it.fname },
                     onOpenFolder = { openFolder(it) },
                     onGoUp = { goUp() },
                 )
-
-                else -> CloudLoginTab(
+            } else {
+                CloudLoginTab(
                     prefs = prefs,
                     onLogin = { loginEntry = it },
                 )

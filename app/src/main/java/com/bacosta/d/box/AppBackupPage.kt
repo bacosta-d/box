@@ -422,22 +422,19 @@ fun AppBackupPage(onBack: () -> Unit) {
         leadingOnClick = onBack,
         actions = { BoxRefreshButton { if (busy == null) reload++ } },
     ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = 40.dp,
-            ),
-        ) {
-            item {
-                PrismSegmentedControl(
-                    options = listOf("应用", "备份文件"),
-                    selected = tab,
-                    onSelect = { tab = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-
+        BoxSwipeTabs(
+            options = listOf("应用", "备份文件"),
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding() + 4.dp),
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 40.dp),
+            ) {
             report?.let { text ->
                 item {
                     PrismCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -446,7 +443,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                 }
             }
 
-            if (tab == 0) {
+                if (page == 0) {
                 item {
                     PrismSectionHeader(
                         "应用",
@@ -550,7 +547,8 @@ fun AppBackupPage(onBack: () -> Unit) {
                         Spacer(Modifier.height(16.dp))
                     }
                 }
-            } else {
+                }
+                if (page == 1) {
                 item {
                     PrismSectionHeader(
                         "已有备份",
@@ -656,6 +654,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                             "跨 Android 大版本恢复可能不兼容，仍闪退时去系统设置里清除该应用数据。",
                     )
                     Spacer(Modifier.height(12.dp))
+                }
                 }
             }
         }

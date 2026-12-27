@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,9 +43,7 @@ import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -288,26 +289,16 @@ fun HotBoardPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     val scope = rememberCoroutineScope()
-    var sourceIndex by remember { mutableIntStateOf(0) }
-    var items by remember { mutableStateOf(emptyList<HotEntry>()) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var stamp by remember { mutableIntStateOf(0) }
-    var updatedAt by remember { mutableStateOf("") }
+    val pagerState = rememberPagerState(initialPage = 0) { hotSources.size }
 
-    val source = hotSources[sourceIndex]
-    LaunchedEffect(sourceIndex, stamp) {
-        loading = true
-        error = null
-        items = emptyList()
-        runCatching { source.loader() }
-            .onSuccess {
-                items = it
-                updatedAt = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-                if (it.isEmpty()) error = "这个榜单暂时没有内容"
-            }
-            .onFailure { error = it.message ?: "网络请求失败" }
-        loading = false
+    // 每个榜单各自缓存：滑回看过的榜单不重新请求，刷新时统一作废。
+    val boards = remember { List(hotSources.size) { BoardState() } }
+    var stamp by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
+            boards[page].ensureLoad(page, stamp)
+        }
     }
 
     PrismScaffold(
@@ -316,7 +307,11 @@ fun HotBoardPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            BoxRefreshButton(onClick = { stamp++ })
+            BoxRefreshButton(onClick = {
+                stamp++
+                boards.forEach { it.reset() }
+                scope.launch { boards[pagerState.settledPage].ensureLoad(pagerState.settledPage, stamp) }
+            })
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -328,65 +323,107 @@ fun HotBoardPage(onBack: () -> Unit) {
                 items(hotSources) { s ->
                     PrismChip(
                         text = s.label,
-                        selected = s.key == source.key,
+                        selected = s.key == hotSources[pagerState.currentPage].key,
                         onClick = {
                             val idx = hotSources.indexOf(s)
-                            if (idx >= 0) sourceIndex = idx
+                            if (idx >= 0) scope.launch { pagerState.animateScrollToPage(idx) }
                         },
                     )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    loading && items.isEmpty() -> BoxLoadingHint("正在刷新 ${source.label} …")
-                    error != null && items.isEmpty() -> BoxEmptyState(
-                        title = "${source.label} 读取失败",
-                        message = error ?: "检查网络后再试",
-                    )
-                    items.isEmpty() -> BoxEmptyState(title = "没有内容", message = "点右上角刷新")
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-                    ) {
-                        itemsIndexed(items) { index, entry ->
-                            PrismListRow(
-                                title = entry.title,
-                                subtitle = listOfNotNull(
-                                    entry.hot.takeIf { it.isNotBlank() },
-                                    entry.extra.takeIf { it.isNotBlank() },
-                                ).joinToString(" · "),
-                                leading = {
-                                    Text(
-                                        text = "${index + 1}",
-                                        style = PrismType.Headline,
-                                        color = if (index < 3) colors.primary else colors.onSurfaceVariant,
-                                    )
-                                },
-                                showDivider = index < items.lastIndex,
-                                onClick = {
-                                    if (entry.url.isNotBlank()) {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(entry.url))
-                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                            )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                beyondViewportPageCount = 1,
+            ) { page ->
+                val source = hotSources[page]
+                val state = boards[page]
+                LaunchedEffect(page) { state.ensureLoad(page, stamp) }
+                Box(Modifier.fillMaxSize()) {
+                    when {
+                        state.loading && state.items.isEmpty() -> BoxLoadingHint("正在刷新 ${source.label} …")
+                        state.error != null && state.items.isEmpty() -> BoxEmptyState(
+                            title = "${source.label} 读取失败",
+                            message = state.error ?: "检查网络后再试",
+                        )
+                        state.items.isEmpty() -> BoxEmptyState(title = "没有内容", message = "点右上角刷新")
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                        ) {
+                            itemsIndexed(state.items) { index, entry ->
+                                PrismListRow(
+                                    title = entry.title,
+                                    subtitle = listOfNotNull(
+                                        entry.hot.takeIf { it.isNotBlank() },
+                                        entry.extra.takeIf { it.isNotBlank() },
+                                    ).joinToString(" · "),
+                                    leading = {
+                                        Text(
+                                            text = "${index + 1}",
+                                            style = PrismType.Headline,
+                                            color = if (index < 3) colors.primary else colors.onSurfaceVariant,
+                                        )
+                                    },
+                                    showDivider = index < state.items.lastIndex,
+                                    onClick = {
+                                        if (entry.url.isNotBlank()) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(entry.url))
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                )
+                                            }
                                         }
-                                    }
-                                },
-                            )
-                        }
-                        item {
-                            Text(
-                                text = if (updatedAt.isBlank()) "共 ${items.size} 条"
-                                else "共 ${items.size} 条 · $updatedAt 更新",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            )
+                                    },
+                                )
+                            }
+                            item {
+                                Text(
+                                    text = if (state.updatedAt.isBlank()) "共 ${state.items.size} 条"
+                                    else "共 ${state.items.size} 条 · ${state.updatedAt} 更新",
+                                    style = PrismType.Footnote,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private class BoardState {
+    var items by mutableStateOf(emptyList<HotEntry>())
+    var loading by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var updatedAt by mutableStateOf("")
+    var loadKey by mutableStateOf(-1)
+
+    fun reset() {
+        loadKey = -1
+        items = emptyList()
+        loading = false
+        error = null
+        updatedAt = ""
+    }
+
+    /** 仅当该榜单尚未按当前刷新代加载时才真正发请求。 */
+    suspend fun ensureLoad(page: Int, stamp: Int) {
+        if (loadKey == stamp && (loading || items.isNotEmpty() || error != null)) return
+        loadKey = stamp
+        loading = true
+        error = null
+        val source = hotSources[page]
+        runCatching { source.loader() }
+            .onSuccess {
+                items = it
+                updatedAt = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                if (it.isEmpty()) error = "这个榜单暂时没有内容"
+            }
+            .onFailure { error = it.message ?: "网络请求失败" }
+        loading = false
     }
 }

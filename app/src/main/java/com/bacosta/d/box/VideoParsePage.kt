@@ -115,21 +115,17 @@ fun VideoParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
     ) { padding ->
-        Column(
-            Modifier
+        BoxSwipeTabs(
+            options = listOf("解析", "登录"),
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-        ) {
-            PrismSegmentedControl(
-                options = listOf("解析", "登录"),
-                selected = tab,
-                onSelect = { tab = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            when (tab) {
-                0 -> VideoParseTab(
+            pageModifier = Modifier.fillMaxSize(),
+        ) { page ->
+            if (page == 0) {
+                VideoParseTab(
                     input = input,
                     onInput = { input = it },
                     loading = loading,
@@ -140,8 +136,8 @@ fun VideoParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                     onParse = { run() },
                     onDownload = { download(it) },
                 )
-
-                else -> VideoLoginTab(
+            } else {
+                VideoLoginTab(
                     prefs = prefs,
                     onLogin = { loginEntry = it },
                 )

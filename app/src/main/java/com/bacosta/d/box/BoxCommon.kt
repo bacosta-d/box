@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
@@ -36,6 +38,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
@@ -419,5 +426,53 @@ fun BoxDropdownAnchor(
             yOffset = yOffset,
             width = anchorWidth?.coerceAtLeast(160.dp),
         )
+    }
+}
+
+/**
+ * 分段控件 + 横向 Pager：点分段切换，左右滑动也能切到相邻分段。
+ * 选中态由 pager 的 settledPage 回写，两个方向始终一致。
+ */
+@Composable
+fun BoxSwipeTabs(
+    options: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    pageModifier: Modifier = Modifier,
+    content: @Composable (page: Int) -> Unit,
+) {
+    if (options.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(initialPage = selected.coerceIn(0, options.lastIndex)) {
+        options.size
+    }
+
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        val target = selected.coerceIn(0, options.lastIndex)
+        if (pagerState.currentPage != target) pagerState.scrollToPage(target)
+    }
+    androidx.compose.runtime.LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
+            if (page != selected) onSelect(page)
+        }
+    }
+
+    Column(modifier) {
+        io.github.prism.ui.PrismSegmentedControl(
+            options = options,
+            selected = selected.coerceIn(0, options.lastIndex),
+            onSelect = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+        HorizontalPager(
+            state = pagerState,
+            modifier = pageModifier.fillMaxWidth(),
+            beyondViewportPageCount = 1,
+        ) { page ->
+            content(page)
+        }
     }
 }
