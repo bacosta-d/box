@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -41,6 +40,8 @@ import com.bacosta.d.box.rss.RssArticle
 import com.bacosta.d.box.rss.RssFeed
 import com.bacosta.d.box.rss.RssStore
 import com.bacosta.d.box.wall.WallpaperImageLoader
+import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
@@ -71,13 +72,14 @@ private fun loadNoteThumb(context: Context, path: String): Bitmap? {
     return runCatching { BitmapFactory.decodeFile(file.absolutePath, options) }.getOrNull()
 }
 
-/** RSS 未读卡：氛围渐变 + 最新未读文章缩略图 / 来源徽标。 */
+/** RSS 未读卡：最新未读文章缩略图 / 来源徽标。 */
 @Composable
 fun RssDashboardCard(
     active: Boolean,
     onOpenRss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val colors = LocalPrismColors.current
     var feeds by remember { mutableStateOf<List<RssFeed>>(emptyList()) }
     var readKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loaded by remember { mutableStateOf(false) }
@@ -129,7 +131,7 @@ fun RssDashboardCard(
     }
 
     RichDashboardCard(
-        seed = RichCardSeeds.Rss,
+        accent = RichCardAccents.Rss,
         icon = "rss",
         title = "RSS 未读",
         subtitle = subtitle,
@@ -154,14 +156,14 @@ fun RssDashboardCard(
                                 Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFFFD166)),
+                                    .background(colors.primary),
                             )
                             Spacer(Modifier.width(5.dp))
                         }
                         Text(
                             text = article.title.ifBlank { "无标题" },
                             style = PrismType.FootnoteEmphasized,
-                            color = Color.White,
+                            color = colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -178,7 +180,7 @@ fun RssDashboardCard(
                             .filter { it.isNotBlank() }
                             .joinToString(" · "),
                         style = PrismType.Caption1,
-                        color = Color.White.copy(alpha = 0.68f),
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -201,19 +203,16 @@ private fun RssThumb(feedTitle: String, bitmap: Bitmap?) {
         )
         return
     }
+    val colors = LocalPrismColors.current
     val letter = feedTitle.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "R"
     Box(
         Modifier
             .size(46.dp)
             .clip(squircle(PrismCorners.md))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.13f)),
-                ),
-            ),
+            .background(LocalPrismSurface.current.next.colorOf(colors)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = letter, style = PrismType.Headline, color = Color.White)
+        Text(text = letter, style = PrismType.Headline, color = colors.onSurfaceVariant)
     }
 }
 
@@ -224,6 +223,7 @@ fun NotesDashboardCard(
     onOpenNotes: () -> Unit,
 ) {
     val context = LocalContext.current
+    val colors = LocalPrismColors.current
     var notes by remember { mutableStateOf<List<Note>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var thumbs by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
@@ -261,7 +261,7 @@ fun NotesDashboardCard(
     }
 
     RichDashboardCard(
-        seed = RichCardSeeds.Notes,
+        accent = RichCardAccents.Notes,
         icon = "file-text",
         title = "笔记",
         subtitle = subtitle,
@@ -285,7 +285,7 @@ fun NotesDashboardCard(
                             MochiLucideIcon(
                                 name = "pin",
                                 contentDescription = null,
-                                tint = Color(0xFFFFE08A),
+                                tint = colors.warning,
                                 size = 22.dp,
                                 modifier = Modifier.size(14.dp),
                             )
@@ -294,7 +294,7 @@ fun NotesDashboardCard(
                         Text(
                             text = note.title.ifBlank { "无标题" },
                             style = PrismType.FootnoteEmphasized,
-                            color = Color.White,
+                            color = colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -303,7 +303,7 @@ fun NotesDashboardCard(
                     Text(
                         text = note.preview,
                         style = PrismType.Caption1,
-                        color = Color.White.copy(alpha = 0.70f),
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -326,21 +326,18 @@ private fun NoteThumb(bitmap: Bitmap?) {
         )
         return
     }
+    val colors = LocalPrismColors.current
     Box(
         Modifier
             .size(46.dp)
             .clip(squircle(PrismCorners.md))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.12f)),
-                ),
-            ),
+            .background(LocalPrismSurface.current.next.colorOf(colors)),
         contentAlignment = Alignment.Center,
     ) {
         MochiLucideIcon(
             name = "file-text",
             contentDescription = null,
-            tint = Color.White,
+            tint = colors.onSurfaceVariant,
             size = 22.dp,
             modifier = Modifier.size(22.dp),
         )
@@ -354,6 +351,7 @@ fun ClipboardDashboardCard(
     onOpenClipText: () -> Unit,
 ) {
     val context = LocalContext.current
+    val colors = LocalPrismColors.current
     val prefs = remember { BoxPrefs(context) }
     var history by remember { mutableStateOf<List<String>>(emptyList()) }
 
@@ -363,7 +361,7 @@ fun ClipboardDashboardCard(
     }
 
     RichDashboardCard(
-        seed = RichCardSeeds.Clip,
+        accent = RichCardAccents.Clip,
         icon = "clipboard-paste",
         title = "剪贴板",
         subtitle = if (history.isEmpty()) "还没有历史" else "最近 ${history.size} 条，点条目复制",
@@ -384,13 +382,13 @@ fun ClipboardDashboardCard(
                     Modifier
                         .size(34.dp)
                         .clip(squircle(10.dp))
-                        .background(Color.White.copy(alpha = 0.16f)),
+                        .background(LocalPrismSurface.current.next.colorOf(colors)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MochiLucideIcon(
                         name = "clipboard-paste",
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = colors.onSurfaceVariant,
                         size = 22.dp,
                         modifier = Modifier.size(18.dp),
                     )
@@ -399,7 +397,7 @@ fun ClipboardDashboardCard(
                 Text(
                     text = text.replace('\n', ' '),
                     style = PrismType.Footnote,
-                    color = Color.White,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -408,7 +406,7 @@ fun ClipboardDashboardCard(
                 Text(
                     text = "复制",
                     style = PrismType.Caption1,
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = colors.onSurfaceVariant,
                 )
             }
         }

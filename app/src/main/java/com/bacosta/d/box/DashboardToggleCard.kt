@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismPressable
 import io.github.prism.ui.PrismSpinner
@@ -93,7 +95,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {
     val specs = QuickToggles.specs
 
     // 无标题栏：整张卡片就是图标网格，点图标直接拨开关。
-    RichDashboardCard(seed = RichCardSeeds.Toggles) {
+    RichDashboardCard(accent = RichCardAccents.Toggles) {
         // 读不到状态：只说发生了什么、怎么恢复，不摆一排假开关。
         val failure = readError
         if (failure != null) {
@@ -110,7 +112,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {
                 rowSpecs.forEach { spec ->
                     ToggleGridItem(
                         spec = spec,
-                        seed = RichCardSeeds.Toggles,
+                        accent = RichCardAccents.Toggles,
                         on = states[spec.key] == true,
                         enabled = loaded && busyKey == null,
                         busy = busyKey == spec.key,
@@ -128,27 +130,29 @@ fun QuickTogglesDashboardCard(active: Boolean) {
 /**
  * 网格里的一个开关：图标块 + 名称。
  *
- * 开启时图标块填成实心白、图标用卡片主色，关闭时是半透明玻璃块：
+ * 开启时图标块填强调色、图标用白，关闭时是普通内容块底色：
  * 两种状态一眼分得开。名称单行省略。
  */
 @Composable
 private fun ToggleGridItem(
     spec: QuickToggleSpec,
-    seed: Color,
+    accent: Color,
     on: Boolean,
     enabled: Boolean,
     busy: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 开启时用实心白块 + 主色图标；关闭时是半透明白玻璃块。
+    val colors = LocalPrismColors.current
+    val offFill = LocalPrismSurface.current.next.colorOf(colors)
+    // 开启时用强调色实心块 + 白色图标；关闭时是内容块底色。
     // 颜色跟着开关状态过渡，不硬切。
     val fill by animateColorAsState(
-        targetValue = if (on) Color.White else Color.White.copy(alpha = 0.12f),
+        targetValue = if (on) accent else offFill,
         label = "toggleFill",
     )
     val iconTint by animateColorAsState(
-        targetValue = if (on) seed else Color.White.copy(alpha = 0.82f),
+        targetValue = if (on) Color.White else colors.onSurfaceVariant,
         label = "toggleIcon",
     )
     // 开启时图标块轻微放大，状态变化有视觉反馈。
@@ -197,7 +201,7 @@ private fun ToggleGridItem(
                         Modifier
                             .size(46.dp)
                             .clip(squircle(PrismCorners.md))
-                            .background(Color.Black.copy(alpha = 0.3f)),
+                            .background(colors.surface.copy(alpha = 0.6f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         PrismSpinner(
@@ -211,7 +215,7 @@ private fun ToggleGridItem(
             Text(
                 text = spec.title,
                 style = PrismType.Caption1,
-                color = Color.White.copy(alpha = if (on) 0.95f else 0.68f),
+                color = if (on) colors.onSurface else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -1,6 +1,5 @@
 package com.bacosta.d.box
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,44 +18,37 @@ import androidx.compose.foundation.shape.CircleShape
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
 import io.github.prism.ui.PrismType
 import io.github.prism.ui.squircle
 
-/** 新增面板卡片的主题色：与原有音乐卡的莫奈渐变保持同一套质感，但每张卡有自己的色相。 */
-internal object RichCardSeeds {
+/** 新增面板卡片的强调色：只给图标块上色，卡片本身用统一的系统卡片底色。 */
+internal object RichCardAccents {
     val Rss = Color(0xFFE86A2C)
     val Notes = Color(0xFF2C9C74)
     val Clip = Color(0xFF3578E5)
     val Privacy = Color(0xFF6857D9)
     val Automation = Color(0xFF8A55D6)
-    val GitHub = Color(0xFF8957E5)
     val Toggles = Color(0xFF1F8A8C)
 }
 
 /**
- * 新卡片统一外壳：莫奈渐变底 + 玻璃图标 + 半透明内容块。
- * 标题栏不再放「打开 / 查看」按钮，整张卡片点击即可进入工具页。
- * 不传 [title] 时不渲染标题栏，只保留渐变外壳和内容（如纯图标网格的快捷开关卡）。
+ * 新卡片统一外壳：与面板其它卡片同底色，不铺彩色渐变；只有图标块带一点强调色。
+ * 不传 [title] 时不渲染标题栏，只保留外壳和内容（如纯图标网格的快捷开关卡）。
  */
 @Composable
 internal fun RichDashboardCard(
-    seed: Color,
+    accent: Color,
     icon: String? = null,
     title: String? = null,
     subtitle: String? = null,
@@ -64,91 +56,50 @@ internal fun RichDashboardCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val base = LocalPrismColors.current
-    val scheme = remember(seed, base.dark) { CoverMonet.whiteInkScheme(seed, base.dark) }
-    val brush = remember(seed, base.dark) {
-        CoverMonet.gradient(seed, base.dark) ?: Brush.linearGradient(
-            listOf(Color(0xFF18171D), seed.copy(alpha = 0.92f), seed),
-        )
-    }
-    CompositionLocalProvider(LocalPrismColors provides scheme) {
-        PrismCard(
-            modifier = modifier.padding(horizontal = 16.dp),
-            padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            radius = PrismCorners.card,
-            brush = brush,
-            onClick = onClick,
-        ) {
-            Box(Modifier.fillMaxWidth()) {
-                RichCardBackdrop(Modifier.matchParentSize())
-                Column(Modifier.fillMaxWidth()) {
-                    if (title != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (icon != null) RichIconTile(icon = icon)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = title,
-                                    style = PrismType.Headline,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (subtitle != null) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = subtitle,
-                                        // 卡片副标题：footnote 13/18，和面板其它卡片副标题统一。
-                                        style = PrismType.Footnote,
-                                        color = Color.White.copy(alpha = 0.78f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+    val colors = LocalPrismColors.current
+    PrismCard(
+        modifier = modifier.padding(horizontal = 16.dp),
+        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        radius = PrismCorners.card,
+        onClick = onClick,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            if (title != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) RichIconTile(icon = icon, accent = accent)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = PrismType.Headline,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle != null) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = subtitle,
+                                // 卡片副标题：footnote 13/18，和面板其它卡片副标题统一。
+                                style = PrismType.Footnote,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                    content()
                 }
             }
+            content()
         }
     }
 }
 
-/** 渐变卡片上的装饰图形：右上大圆环、左下柔光与零星小圆点。 */
-@Composable
-private fun RichCardBackdrop(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawCircle(
-            color = Color.White.copy(alpha = 0.08f),
-            radius = 86.dp.toPx(),
-            center = Offset(w * 0.94f, h * 0.10f),
-            style = Stroke(width = 16.dp.toPx()),
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.055f),
-            radius = 64.dp.toPx(),
-            center = Offset(w * 0.04f, h * 1.04f),
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.10f),
-            radius = 7.dp.toPx(),
-            center = Offset(w * 0.73f, h * 0.18f),
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.075f),
-            radius = 4.dp.toPx(),
-            center = Offset(w * 0.82f, h * 0.30f),
-        )
-    }
-}
-
-/** 卡片头部的玻璃图标块。 */
+/** 卡片头部的图标块：浅色强调底 + 强调色图标。 */
 @Composable
 internal fun RichIconTile(
     icon: String,
+    accent: Color,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
 ) {
@@ -157,38 +108,33 @@ internal fun RichIconTile(
             .size(size)
             // 44dp 图标块：mochi 内层 12dp 连续圆角。
             .clip(squircle(PrismCorners.md))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.10f)),
-                    start = Offset.Zero,
-                    end = Offset.Infinite,
-                ),
-            ),
+            .background(accent.copy(alpha = if (LocalPrismColors.current.dark) 0.22f else 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
         MochiLucideIcon(
             name = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = accent,
             size = size * 0.50f,
             modifier = Modifier.size(size * 0.50f),
         )
     }
 }
 
-/** 卡片内容里的半透明条目块：mochi 的内层 12dp 连续圆角。 */
+/** 卡片内容里的条目块：卡片下一层填充，mochi 的内层 12dp 连续圆角。 */
 @Composable
 internal fun RichRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val colors = LocalPrismColors.current
     val shape = squircle(PrismCorners.md)
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(LocalPrismSurface.current.next.colorOf(colors))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +142,7 @@ internal fun RichRow(
     )
 }
 
-/** 卡片内容里的半透明统计格。 */
+/** 卡片内容里的统计格。 */
 @Composable
 internal fun RichStat(
     label: String,
@@ -204,17 +150,18 @@ internal fun RichStat(
     modifier: Modifier = Modifier,
     centered: Boolean = true,
 ) {
+    val colors = LocalPrismColors.current
     Column(
         modifier
             .clip(squircle(PrismCorners.md))
-            .background(Color.White.copy(alpha = 0.10f))
+            .background(LocalPrismSurface.current.next.colorOf(colors))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Text(
             text = label,
             style = PrismType.Caption1,
-            color = Color.White.copy(alpha = 0.68f),
+            color = colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -223,7 +170,7 @@ internal fun RichStat(
             text = value,
             // 统计值：subhead 15/20 Medium，和状态卡数值同级。
             style = PrismType.SubheadlineEmphasized,
-            color = Color.White,
+            color = colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -235,12 +182,12 @@ internal fun RichStat(
 internal fun RichPill(
     text: String,
     modifier: Modifier = Modifier,
-    tint: Color = Color.White,
+    tint: Color = LocalPrismColors.current.primary,
 ) {
     Row(
         modifier
             .clip(CircleShape)
-            .background(tint.copy(alpha = 0.18f))
+            .background(tint.copy(alpha = 0.14f))
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -255,19 +202,20 @@ internal fun RichPill(
     }
 }
 
-/** 卡片空态 / 加载 / 引导文字的统一半透明块。 */
+/** 卡片空态 / 加载 / 引导文字的统一条目块。 */
 @Composable
 internal fun RichHint(
     text: String,
     modifier: Modifier = Modifier,
     icon: String? = null,
 ) {
+    val colors = LocalPrismColors.current
     Row(
         modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
             .clip(squircle(PrismCorners.md))
-            .background(Color.White.copy(alpha = 0.09f))
+            .background(LocalPrismSurface.current.next.colorOf(colors))
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -275,7 +223,7 @@ internal fun RichHint(
             MochiLucideIcon(
                 name = icon,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.82f),
+                tint = colors.onSurfaceVariant,
                 size = 19.dp,
                 modifier = Modifier.size(19.dp),
             )
@@ -284,7 +232,7 @@ internal fun RichHint(
         Text(
             text = text,
             style = PrismType.Footnote,
-            color = Color.White.copy(alpha = 0.80f),
+            color = colors.onSurfaceVariant,
         )
     }
 }

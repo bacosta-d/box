@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
@@ -535,8 +536,9 @@ fun AutomationDashboardCard(
         rules.filter { it.lastRunAt > 0L }.sortedByDescending { it.lastRunAt }.take(2)
     }
 
+    val colors = LocalPrismColors.current
     RichDashboardCard(
-        seed = RichCardSeeds.Automation,
+        accent = RichCardAccents.Automation,
         icon = "sparkles",
         title = "自动化",
         subtitle = when {
@@ -577,13 +579,13 @@ fun AutomationDashboardCard(
                     Modifier
                         .size(30.dp)
                         .clip(squircle(PrismCorners.md))
-                        .background(Color.White.copy(alpha = 0.16f)),
+                        .background(LocalPrismSurface.current.next.colorOf(colors)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MochiLucideIcon(
                         name = "sparkles",
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = colors.onSurfaceVariant,
                         size = 22.dp,
                         modifier = Modifier.size(16.dp),
                     )
@@ -593,14 +595,14 @@ fun AutomationDashboardCard(
                     Text(
                         text = rule.name.ifBlank { rule.trigger.label },
                         style = PrismType.FootnoteEmphasized,
-                        color = Color.White,
+                        color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${formatRunAt(rule.lastRunAt)}，${rule.summary}",
                         style = PrismType.Caption1,
-                        color = Color.White.copy(alpha = 0.68f),
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -608,7 +610,7 @@ fun AutomationDashboardCard(
                 Spacer(Modifier.width(8.dp))
                 RichPill(
                     text = if (ok) "成功" else "失败",
-                    tint = if (ok) Color(0xFFB9F6CA) else Color(0xFFFFB4AB),
+                    tint = if (ok) colors.success else colors.error,
                 )
             }
         }

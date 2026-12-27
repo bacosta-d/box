@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.github.prism.ui.LocalPrismColors
+import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
@@ -444,8 +445,9 @@ fun PrivacyDashboardCard(
     }
 
     val summary = remember(apps) { PermissionAudit.summarize(apps) }
+    val colors = LocalPrismColors.current
     RichDashboardCard(
-        seed = RichCardSeeds.Privacy,
+        accent = RichCardAccents.Privacy,
         icon = "shield",
         title = "隐私体检",
         subtitle = when {
@@ -491,13 +493,13 @@ fun PrivacyDashboardCard(
                         Modifier
                             .size(34.dp)
                             .clip(squircle(PrismCorners.md))
-                            .background(Color.White.copy(alpha = 0.16f)),
+                            .background(LocalPrismSurface.current.next.colorOf(colors)),
                         contentAlignment = Alignment.Center,
                     ) {
                         MochiLucideIcon(
                             name = "shield",
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = colors.onSurfaceVariant,
                             size = 22.dp,
                             modifier = Modifier.size(17.dp),
                         )
@@ -508,20 +510,20 @@ fun PrivacyDashboardCard(
                     Text(
                         text = app.label,
                         style = PrismType.FootnoteEmphasized,
-                        color = Color.White,
+                        color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = app.packageName,
                         style = PrismType.Caption1,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                RichPill(text = "${app.grantedCount} 项", tint = Color(0xFFFFE08A))
+                RichPill(text = "${app.grantedCount} 项", tint = colors.warning)
             }
         }
     }
