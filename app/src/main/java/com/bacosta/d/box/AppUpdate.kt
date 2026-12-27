@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
+import com.bacosta.d.box.core.BoxVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -19,8 +20,8 @@ import org.json.JSONObject
  * 1. APK 资产名里的版本号，例如 `box-1.2.7.apk`
  * 2. release 的 tag 或 name，例如 `v1.2.7`
  *
- * 下载和安装都交给系统：本应用不申请安装权限，
- * 只把 APK 链接交给系统下载器 / 浏览器，下载完由用户自己确认安装。
+ * 下载交给内置下载器，完成时校验 SHA-256、包名、版本和签名；
+ * 安装仍由系统确认，应用不会自动覆盖安装。
  */
 object AppUpdate {
 
@@ -43,6 +44,7 @@ object AppUpdate {
             val notes: String,
             val apkUrl: String,
             val releaseUrl: String,
+            val integrity: UpdateIntegrity? = null,
         ) : Result
 
         /** 检查失败。 */
@@ -81,9 +83,12 @@ object AppUpdate {
             return@withContext Result.Failed("无法解析最新版本号")
         }
 
-        if (compareVersions(remoteName, installed.versionName) <= 0) {
+        if (BoxVersion.compare(remoteName, installed.versionName) <= 0) {
             return@withContext Result.UpToDate(installed.versionName)
         }
+
+        val digest = UpdateVerifier.parseDigest(apk.optString("digest"))
+            ?: return@withContext Result.Failed("最新版缺少 APK SHA-256 摘要，已拒绝自动下载")
 
         Result.Available(
             versionName = remoteName,
@@ -92,14 +97,24 @@ object AppUpdate {
             // GitHub 直链在国内经常超时：和 GitHub 工具 / 商店一样改走加速镜像
             apkUrl = GitHub.mirrored(apk.optString("browser_download_url")),
             releaseUrl = release.optString("html_url"),
+            integrity = UpdateIntegrity(
+                sha256 = digest,
+                packageName = context.packageName,
+                versionName = remoteName,
+            ),
         )
     }
 
-    /**
-     * 把 APK 链接交给系统下载器（存到 公共下载/box/）。
-     */
-    fun openDownload(context: Context, apkUrl: String) {
-        SystemDownload.file(context, GitHub.mirrored(apkUrl), subDir = SystemDownload.Sub.UPDATE)
+    /** 把已校验的 APK 任务交给内置下载器（存到 公共下载/box/）。 */
+    fun openDownload(context: Context, update: Result.Available): Long {
+        val integrity = update.integrity
+        return SystemDownload.file(
+            context = context,
+            url = GitHub.mirrored(update.apkUrl),
+            fileName = "box-${update.versionName}.apk",
+            subDir = SystemDownload.Sub.UPDATE,
+            integrity = integrity,
+        )
     }
 
     /** 打开 release 页面。 */
@@ -144,25 +159,4 @@ object AppUpdate {
         return match.groupValues[1]
     }
 
-    /**
-     * 按数字分段比较两个版本号。
-     * 返回正数表示 a 更新，负数表示 a 更旧，0 表示相同。
-     * "1.10" > "1.9"，不能直接比字符串。
-     */
-    private fun compareVersions(a: String, b: String): Int {
-        val left = versionParts(a)
-        val right = versionParts(b)
-        for (index in 0 until maxOf(left.size, right.size)) {
-            val l = left.getOrElse(index) { 0 }
-            val r = right.getOrElse(index) { 0 }
-            if (l != r) return l - r
-        }
-        return 0
-    }
-
-    /** 把版本号拆成数字段：`1.2.7-beta` → [1, 2, 7]。 */
-    private fun versionParts(version: String): List<Int> {
-        val core = version.trim().removePrefix("v").substringBefore('-').substringBefore('+')
-        return core.split('.').map { it.toIntOrNull() ?: 0 }
-    }
 }

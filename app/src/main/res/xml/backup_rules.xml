@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- 密码、剪贴板、下载队列、临时邮箱和登录状态不进入系统云备份。 -->
+    <exclude domain="sharedpref" path="box_password_auth.xml" />
+    <exclude domain="sharedpref" path="box_downloads.xml" />
+    <exclude domain="sharedpref" path="box_temp_mail.xml" />
+    <exclude domain="sharedpref" path="box_clip.xml" />
+    <exclude domain="database" path="box_passwords.db" />
+    <exclude domain="file" path="work/" />
+</full-backup-content>

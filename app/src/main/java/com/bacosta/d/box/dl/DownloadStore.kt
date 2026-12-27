@@ -204,6 +204,13 @@ object DownloadStore {
                         put("headers", JSONObject(item.headers))
                         put("threads", item.threads)
                         put("chunk", item.chunkBytes)
+                        item.integrity?.let { integrity ->
+                            put("integrity", JSONObject().apply {
+                                put("sha256", integrity.sha256)
+                                put("packageName", integrity.packageName)
+                                put("versionName", integrity.versionName)
+                            })
+                        }
                     },
                 )
             }
@@ -241,6 +248,13 @@ object DownloadStore {
                     } ?: emptyMap(),
                     threads = obj.optInt("threads", 0),
                     chunkBytes = obj.optLong("chunk", 0L),
+                    integrity = obj.optJSONObject("integrity")?.let { integrity ->
+                        DownloadIntegrity(
+                            sha256 = integrity.optString("sha256"),
+                            packageName = integrity.optString("packageName"),
+                            versionName = integrity.optString("versionName"),
+                        )
+                    },
                 )
             }
         }.getOrDefault(emptyList()).let { migrateNested(it) }
@@ -302,6 +316,7 @@ object DownloadStore {
         fileName: String,
         subDir: String,
         headers: Map<String, String> = emptyMap(),
+        integrity: DownloadIntegrity? = null,
     ): Long {
         val id = nextId()
         val dir = downloadDir(subDir)
@@ -318,6 +333,7 @@ object DownloadStore {
                 status = DownloadStatus.Queued,
                 kind = kindForName(name),
                 headers = headers,
+                integrity = integrity,
             ),
         )
         startDownload(context, id)

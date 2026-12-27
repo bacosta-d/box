@@ -1,0 +1,43 @@
+package com.bacosta.d.box.index.feed
+
+import com.bacosta.d.box.index.IndexEntry
+
+internal fun chunk38(): List<IndexEntry> = chunk(
+    idPrefix = "feed-so-medium-01",
+    lang = "社交",
+    group = "Medium",
+    items = listOf(
+        f("Android Developers - Medium", "https://medium.com/feed/androiddevelopers", "https://medium.com/androiddevelopers?source=rss----95b274b437c2---4"),
+        f("Criteo Tech Blog - Medium", "https://medium.com/feed/criteo-engineering", "https://medium.com/criteo-engineering?source=rss----fc3ea5a64a12---4"),
+        f("Expedia Group Technology - Medium", "https://medium.com/feed/expedia-group-tech", "https://medium.com/expedia-group-tech?source=rss----38998a53046f---4"),
+        f("Stories by Md Faizan Alam on Medium", "https://medium.com/feed/@faizan711", "https://medium.com/@faizan711?source=rss-68973638c35a------2"),
+        f("Android in The Airbnb Tech Blog on Medium", "https://medium.com/feed/airbnb-engineering/tagged/android", "https://medium.com/airbnb-engineering/tagged/android?source=rss----53c7c27702d5--android"),
+        f("Thumbtack Engineering - Medium", "https://medium.com/feed/thumbtack-engineering", "https://medium.com/thumbtack-engineering?source=rss----1199c607a13f---4"),
+        f("GumGum Tech Blog - Medium", "https://medium.com/feed/gumgum-tech", "https://medium.com/gumgum-tech?source=rss----d4c1dee0f87b---4"),
+        f("Stories by Vincent on Medium", "https://medium.com/@vincentlambert0/feed", "https://medium.com/@vincentlambert0?source=rss-ee47b85f2541------2"),
+        f("Better Practices - Medium", "https://medium.com/feed/better-practices", "https://medium.com/better-practices?source=rss----410f2fbc015d---4"),
+        f("Android in MindOrks on Medium", "https://medium.com/feed/mindorks/tagged/android", "https://medium.com/mindorks/tagged/android?source=rss----f1a763fc7443--android"),
+        f("Xandr-Tech - Medium", "https://medium.com/feed/xandr-tech", "https://medium.com/xandr-tech?source=rss----8205519eb4c3---4"),
+        f("Tinder Tech Blog - Medium", "https://medium.com/feed/tinder", "https://medium.com/tinder?source=rss----906928af8599---4"),
+        f("Medium Engineering - Medium", "https://medium.engineering/feed", "https://medium.engineering?source=rss----2817475205d3---4/"),
+        f("VNGRS - Medium", "https://medium.com/feed/vngrs", "https://medium.com/vngrs?source=rss----da694b2aecfb---4"),
+        f("The PayPal Technology Blog - Medium", "https://medium.com/feed/paypal-tech", "https://medium.com/paypal-tech?source=rss----6423323524ba---4"),
+        f("UX Collective - Medium", "https://uxdesign.cc/feed", "https://uxdesign.cc?source=rss----138adf9c44c---4/"),
+        f("Stories by Pinterest Engineering on Medium", "https://medium.com/feed/@Pinterest_Engineering", "https://medium.com/@Pinterest_Engineering?source=rss-ef81ef829bcb------2"),
+        f("BBC Product &amp; Technology - Medium", "https://medium.com/feed/bbc-design-engineering", "https://medium.com/bbc-product-technology?source=rss----ccd524e1760a---4"),
+        f("Stories by Skyscanner Engineering on Medium", "https://medium.com/feed/@SkyscannerEng", "https://medium.com/@SkyscannerEng?source=rss-401f3b3c958f------2"),
+        f("Building Panorama Education - Medium", "https://medium.com/feed/building-panorama-education", "https://medium.com/building-panorama-education?source=rss----9b022488f892---4"),
+        f("Myntra Engineering - Medium", "https://medium.com/feed/myntra-engineering", "https://medium.com/myntra-engineering?source=rss----7484818e9f88---4"),
+        f("PicCollage Company Blog - Medium", "https://tech.pic-collage.com/feed", "https://tech.pic-collage.com?source=rss----3819a69148cb---4/"),
+        f("Feedzai Techblog - Medium", "https://medium.com/feed/feedzaitech", "https://medium.com/feedzaitech?source=rss----e11168e7fe6b---4"),
+        f("JobTeaser Engineering - Medium", "https://medium.com/feed/jobteaser-dev-team", "https://medium.com/jobteaser-dev-team?source=rss----bd77d16a0035---4"),
+        f("Wise Engineering - Medium", "https://medium.com/feed/wise-engineering", "https://medium.com/wise-engineering?source=rss----f2565bbe9c46---4"),
+        f("JavaScript Scene - Medium", "https://medium.com/feed/javascript-scene", "https://medium.com/javascript-scene?source=rss----c0aeac5284ad---4"),
+        f("Bumble Tech - Medium", "https://medium.com/feed/bumble-tech", "https://medium.com/bumble-tech?source=rss----6353b5325b1a---4"),
+        f("helpshift-engineering - Medium", "https://medium.com/feed/helpshift-engineering", "https://medium.com/helpshift-engineering?source=rss----3229f31ca4f4---4"),
+        f("Palantir Blog - Medium", "https://blog.palantir.com/feed", "https://blog.palantir.com?source=rss----3c87dc14372f---4/"),
+        f("strava-engineering - Medium", "https://medium.com/feed/strava-engineering", "https://medium.com/strava-engineering?source=rss----89d4108ce2a3---4"),
+        f("Hootsuite Engineering - Medium", "https://medium.com/feed/hootsuite-engineering", "https://medium.com/hootsuite-engineering?source=rss----bd76b18d2917---4"),
+        f("tech-at-instacart - Medium", "https://tech.instacart.com/feed", "https://tech.instacart.com?source=rss----587883b5d2ee---4/"),
+    ),
+)

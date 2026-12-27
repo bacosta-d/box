@@ -4,6 +4,8 @@ import ui.feice.mochi.icons.MochiLucideIcon
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import com.bacosta.d.box.core.BoxFormat
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.ListInset
 import io.github.prism.ui.PrismAlert
@@ -82,7 +85,7 @@ fun SettingsPage(
     glassDock: Boolean,
     onGlassDock: (Boolean) -> Unit,
     onOpenSources: () -> Unit,
-    onOpenDownloadCenter: (String) -> Unit,
+    onOpenDownloadCenter: (AppUpdate.Result.Available) -> Unit,
     outputDir: String,
     onOutputDir: (String) -> Unit,
     downloadThreads: Int,
@@ -100,6 +103,45 @@ fun SettingsPage(
     var checking by remember { mutableStateOf(false) }
     var updateNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingUpdate by remember { mutableStateOf<AppUpdate.Result.Available?>(null) }
+    var cacheBytes by remember { mutableStateOf(0L) }
+    var confirmClearCache by remember { mutableStateOf(false) }
+    var exportingDiagnostics by remember { mutableStateOf(false) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val backupExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(BoxPrefs(context).exportBackup().toByteArray(Charsets.UTF_8))
+                    } ?: error("无法写入文件")
+                }
+            }.onSuccess { toast(context, "设置备份已导出") }
+                .onFailure { toast(context, "导出失败：${it.message ?: "未知错误"}") }
+        }
+    }
+    val backupImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)
+                        ?.use { it.readText() } ?: error("无法读取文件")
+                    BoxPrefs(context).importBackup(raw)
+                }
+            }.onSuccess { count ->
+                if (count < 0) {
+                    backupMessage = "备份文件格式不支持或版本不兼容"
+                } else {
+                    backupMessage = "已恢复 $count 项设置，重启应用后全部生效"
+                }
+            }.onFailure { toast(context, "导入失败：${it.message ?: "未知错误"}") }
+        }
+    }
 
     LaunchedEffect(Unit) {
         versionName = withContext(Dispatchers.IO) {
@@ -107,6 +149,10 @@ fun SettingsPage(
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull() ?: "1.0"
         }
+    }
+
+    LaunchedEffect(Unit) {
+        cacheBytes = withContext(Dispatchers.IO) { BoxCacheManager.totalBytes(context) }
     }
 
     fun checkUpdate() {
@@ -202,6 +248,26 @@ fun SettingsPage(
                         leading = { BoxLeadingGlyph("rotate-ccw-clock") },
                         onClick = { onOutputDir(BoxPrefs.DEFAULT_OUTPUT_DIR) },
                     )
+                    PrismListRow(
+                        title = "清理应用缓存",
+                        subtitle = if (cacheBytes > 0L) BoxFormat.bytes(cacheBytes) else "暂无缓存",
+                        leading = { BoxLeadingGlyph("trash-2") },
+                        showDivider = true,
+                        onClick = { confirmClearCache = true },
+                    )
+                    PrismListRow(
+                        title = "导出设置备份",
+                        subtitle = "只含外观、工具收藏与下载器设置",
+                        leading = { BoxLeadingGlyph("download") },
+                        showDivider = true,
+                        onClick = { backupExporter.launch("box-settings-backup.json") },
+                    )
+                    PrismListRow(
+                        title = "导入设置备份",
+                        subtitle = "校验 schema 后只恢复允许的非敏感设置",
+                        leading = { BoxLeadingGlyph("upload") },
+                        onClick = { backupImporter.launch(arrayOf("application/json", "text/plain")) },
+                    )
                 }
             }
 
@@ -266,6 +332,23 @@ fun SettingsPage(
                         leading = { BoxLeadingGlyph("newspaper") },
                         onClick = onOpenSources,
                     )
+                    PrismListRow(
+                        title = if (exportingDiagnostics) "生成诊断包…" else "导出脱敏诊断包",
+                        subtitle = "版本、设备、Root、下载与崩溃状态；不含登录与数据源配置",
+                        leading = { BoxLeadingGlyph("file-text") },
+                        enabled = !exportingDiagnostics,
+                        onClick = {
+                            if (exportingDiagnostics) return@PrismListRow
+                            exportingDiagnostics = true
+                            scope.launch {
+                                runCatching {
+                                    val file = Diagnostics.create(context)
+                                    Diagnostics.share(context, file)
+                                }.onFailure { toast(context, "诊断包生成失败：${it.message ?: "未知错误"}") }
+                                exportingDiagnostics = false
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -288,10 +371,39 @@ fun SettingsPage(
             current = versionName,
             onLater = { pendingUpdate = null },
             onDownload = {
-                onOpenDownloadCenter(update.apkUrl)
+                onOpenDownloadCenter(update)
                 pendingUpdate = null
             },
             onDismiss = { pendingUpdate = null },
+        )
+    }
+
+    if (confirmClearCache) {
+        PrismAlert(
+            title = "清理应用缓存？",
+            message = "将删除约 ${BoxFormat.bytes(cacheBytes)} 的应用缓存。笔记、密码、登录状态、数据源配置和下载续传不会删除。",
+            confirmText = "清理",
+            destructive = true,
+            onConfirm = {
+                confirmClearCache = false
+                scope.launch {
+                    val before = withContext(Dispatchers.IO) { BoxCacheManager.clear(context) }
+                    cacheBytes = withContext(Dispatchers.IO) { BoxCacheManager.totalBytes(context) }
+                    toast(context, "已清理 ${BoxFormat.bytes(before)} 缓存")
+                }
+            },
+            onDismiss = { confirmClearCache = false },
+        )
+    }
+
+    backupMessage?.let { message ->
+        PrismAlert(
+            title = "设置备份",
+            message = message,
+            confirmText = "好",
+            dismissText = null,
+            onConfirm = { backupMessage = null },
+            onDismiss = { backupMessage = null },
         )
     }
 

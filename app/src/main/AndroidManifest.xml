@@ -58,6 +58,9 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Box"
         android:usesCleartextTraffic="true"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true">
 

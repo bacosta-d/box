@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.bacosta.d.box.core.BoxArguments
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -110,7 +111,9 @@ fun ProcessTextManagerPage(onBack: () -> Unit) {
         scope.launch {
             val action = if (entry.enabled) "disable" else "enable"
             val result = withContext(Dispatchers.IO) {
-                Root.exec("pm $action ${entry.component}", 20000)
+                val component = BoxArguments.component(entry.component)
+                    ?: return@withContext "组件名不合法，已取消"
+                Root.exec("pm $action $component", 20000)
             }
             val ok = result.contains("new state", ignoreCase = true) ||
                 result.contains("success", ignoreCase = true) ||

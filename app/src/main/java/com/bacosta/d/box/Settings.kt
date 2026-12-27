@@ -5,6 +5,7 @@ import com.bacosta.d.box.parse.cloud.Pan123Constants
 import com.bacosta.d.box.parse.cloud.XunleiConstants
 
 import android.content.Context
+import com.bacosta.d.box.core.BoxBackup
 
 enum class ThemeMode(val label: String) {
     System("跟随系统"),
@@ -28,6 +29,28 @@ class BoxPrefs(context: Context) {
 
     private val sp = context.applicationContext
         .getSharedPreferences("box_settings", Context.MODE_PRIVATE)
+
+    fun exportBackup(): String {
+        val values = LinkedHashMap<String, Any?>()
+        sp.all.forEach { (key, value) -> values[key] = value }
+        return BoxBackup.export(values)
+    }
+
+    fun importBackup(raw: String): Int {
+        val values = BoxBackup.parse(raw) ?: return -1
+        val edit = sp.edit()
+        values.forEach { (key, value) ->
+            when (value) {
+                is String -> edit.putString(key, value)
+                is Boolean -> edit.putBoolean(key, value)
+                is Int -> edit.putInt(key, value)
+                is Long -> edit.putLong(key, value)
+            }
+        }
+        edit.apply()
+        cache.clear()
+        return values.size
+    }
 
     /**
      * 进程内共享的解析缓存。
@@ -383,6 +406,17 @@ class BoxPrefs(context: Context) {
 
         /** 设备标识：键是 SharedPreferences 的键名。 */
         val deviceIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+        fun clear() {
+            hiddenCards = null
+            dashboardOrder = null
+            clipHistory = null
+            toolOpens = null
+            favoriteTools = null
+            recentTools = null
+            terminalHistory = null
+            deviceIds.clear()
+        }
     }
 
     companion object {

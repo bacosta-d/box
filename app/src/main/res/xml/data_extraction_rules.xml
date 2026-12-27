@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="box_password_auth.xml" />
+        <exclude domain="sharedpref" path="box_downloads.xml" />
+        <exclude domain="sharedpref" path="box_temp_mail.xml" />
+        <exclude domain="sharedpref" path="box_clip.xml" />
+        <exclude domain="database" path="box_passwords.db" />
+        <exclude domain="file" path="work/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="box_password_auth.xml" />
+        <exclude domain="sharedpref" path="box_downloads.xml" />
+        <exclude domain="sharedpref" path="box_temp_mail.xml" />
+        <exclude domain="sharedpref" path="box_clip.xml" />
+        <exclude domain="database" path="box_passwords.db" />
+        <exclude domain="file" path="work/" />
+    </device-transfer>
+</data-extraction-rules>

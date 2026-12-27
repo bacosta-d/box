@@ -60,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.bacosta.d.box.core.BoxFormat
+import com.bacosta.d.box.core.BoxArguments
 import com.bacosta.d.box.core.BoxPaths
 import com.bacosta.d.box.core.BoxShell
 import java.io.File
@@ -478,7 +479,8 @@ private val UNSAFE_APK_NAME = Regex("""[\\/:*?"<>|\s]""")
 
 /** 导出已安装的 base.apk 与 split，放进输出目录的 apk/ 下。 */
 private fun exportInstalledApk(context: Context, app: AppEntry): String {
-    val paths = Root.exec("pm path ${app.pkg}", 15_000)
+    val pkg = BoxArguments.packageName(app.pkg) ?: return "包名不合法，已取消"
+    val paths = Root.exec("pm path $pkg", 15_000)
         .lineSequence()
         .map { it.trim().removePrefix("package:") }
         .filter { it.isNotEmpty() }

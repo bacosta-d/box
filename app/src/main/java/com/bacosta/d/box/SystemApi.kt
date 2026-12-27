@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Base64
 import com.bacosta.d.box.core.BoxShell
+import com.bacosta.d.box.core.BoxArguments
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -215,10 +216,12 @@ object Roles {
 
     /** 设置角色并读回校验，失败时抛异常（避免“点了没反应”却提示成功） */
     fun set(role: String, pkg: String): String {
-        Root.exec("cmd role add-role-holder $role $pkg")
+        val safeRole = BoxArguments.role(role) ?: error("角色名不合法")
+        val safePkg = BoxArguments.packageName(pkg) ?: error("包名不合法")
+        Root.exec("cmd role add-role-holder $safeRole $safePkg")
         if (holders(listOf(role))[role] == pkg) return "ok"
         Root.exec("cmd role set-bypassing-role-qualification true")
-        Root.exec("cmd role add-role-holder $role $pkg")
+        Root.exec("cmd role add-role-holder $safeRole $safePkg")
         Root.exec("cmd role set-bypassing-role-qualification false")
         if (holders(listOf(role))[role] == pkg) return "ok-bypass"
         throw IllegalStateException("系统没有接受这个角色：该角色在本机不存在，或应用没有声明对应能力")
@@ -226,9 +229,11 @@ object Roles {
 
     /** 移除当前持有者；先 remove，失败再尝试清空该角色。 */
     fun clear(role: String, pkg: String): String {
-        Root.exec("cmd role remove-role-holder $role $pkg")
+        val safeRole = BoxArguments.role(role) ?: error("角色名不合法")
+        val safePkg = BoxArguments.packageName(pkg) ?: error("包名不合法")
+        Root.exec("cmd role remove-role-holder $safeRole $safePkg")
         if (holders(listOf(role))[role] == null) return "ok"
-        Root.exec("cmd role clear-role-holders $role")
+        Root.exec("cmd role clear-role-holders $safeRole")
         if (holders(listOf(role))[role] == null) return "ok-clear"
         throw IllegalStateException("系统没有移除这个角色；该角色可能由系统固定持有")
     }

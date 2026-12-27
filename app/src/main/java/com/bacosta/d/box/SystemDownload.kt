@@ -6,6 +6,7 @@ import com.bacosta.d.box.dl.DownloadDirs
 import com.bacosta.d.box.dl.DownloadStore
 import com.bacosta.d.box.parse.DownloadLink
 import com.bacosta.d.box.parse.Media
+import com.bacosta.d.box.dl.DownloadIntegrity
 
 /**
  * 全 App 唯一的下载出口：交给**自建下载器**（`dl` 包，移植自 ADM-COUI 引擎）。
@@ -76,11 +77,19 @@ object SystemDownload {
         url: String,
         fileName: String = "",
         subDir: String = "",
+        integrity: UpdateIntegrity? = null,
     ): Long = enqueue(
         context = context,
         url = url,
         fileName = fileName.ifBlank { BoxFiles.fileNameFromUrl(url, fallback = "download") },
         subDir = subDir,
+        integrity = integrity?.let {
+            DownloadIntegrity(
+                sha256 = it.sha256,
+                packageName = it.packageName,
+                versionName = it.versionName,
+            )
+        },
     )
 
     /**
@@ -97,6 +106,7 @@ object SystemDownload {
         fileName: String,
         subDir: String,
         headers: Map<String, String> = emptyMap(),
+        integrity: DownloadIntegrity? = null,
     ): Long {
         DownloadStore.init(context)
         return DownloadStore.enqueue(
@@ -105,6 +115,7 @@ object SystemDownload {
             fileName = sanitize(fileName),
             subDir = subDir,
             headers = headers,
+            integrity = integrity,
         )
     }
 

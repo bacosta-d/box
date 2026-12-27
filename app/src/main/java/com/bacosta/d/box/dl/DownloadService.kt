@@ -14,6 +14,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxFiles
+import com.bacosta.d.box.UpdateVerifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -301,6 +302,20 @@ class DownloadService : Service() {
             }
             if (total > 0 && finalSize != total) {
                 throw IOException("合并后大小不符：$finalSize/$total")
+            }
+            item.integrity?.let { integrity ->
+                val file = requested.takeIf { it.exists() } ?: dest
+                val error = UpdateVerifier.validateApk(
+                    context = applicationContext,
+                    file = file,
+                    expectedSha256 = integrity.sha256,
+                    expectedPackage = integrity.packageName,
+                    expectedVersion = integrity.versionName,
+                )
+                if (error != null) {
+                    runCatching { file.delete() }
+                    throw IOException(error)
+                }
             }
             DownloadStore.update(id) {
                 it.copy(
@@ -601,14 +616,11 @@ class DownloadService : Service() {
     }
 
     private fun chunkLength(index: Int, total: Long, chunkBytes: Long): Long {
-        if (total <= 0) return -1L
-        val start = index.toLong() * chunkBytes
-        return min(chunkBytes, total - start)
+        return DownloadSegments.length(index, total, chunkBytes)
     }
 
     private fun chunkEnd(index: Int, total: Long, chunkBytes: Long): Long {
-        if (total <= 0) return -1L
-        return min(total - 1, (index + 1).toLong() * chunkBytes - 1)
+        return DownloadSegments.end(index, total, chunkBytes)
     }
 
     private fun open(url: String, headers: Map<String, String>): HttpURLConnection =

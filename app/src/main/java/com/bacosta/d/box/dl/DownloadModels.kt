@@ -48,6 +48,8 @@ data class DownloadItem(
     val threads: Int = 0,
     /** 本任务的分片大小（字节）；0 = 跟随全局设置。 */
     val chunkBytes: Long = 0L,
+    /** 仅应用更新等受信任任务使用；普通下载保持为空。 */
+    val integrity: DownloadIntegrity? = null,
 ) {
     val progress: Float
         get() = if (sizeBytes <= 0L) 0f else (downloadedBytes.toFloat() / sizeBytes).coerceIn(0f, 1f)
@@ -58,6 +60,13 @@ data class DownloadItem(
     val etaSeconds: Long?
         get() = if (status == DownloadStatus.Downloading && speedBps > 0L) remainingBytes / speedBps else null
 }
+
+/** 下载完成时执行的包完整性约束。 */
+data class DownloadIntegrity(
+    val sha256: String,
+    val packageName: String = "",
+    val versionName: String = "",
+)
 
 /** 体积文案（`273 MB`）；实现见 [BoxFormat.bytes]。 */
 fun formatSize(bytes: Long): String = BoxFormat.bytes(bytes)

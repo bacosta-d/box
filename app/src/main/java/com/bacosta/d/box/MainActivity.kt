@@ -340,9 +340,9 @@ fun BoxApp() {
             ToolTarget.NOTES to { route = Route.Notes },
         )
     }
-    /** 更新弹窗点「下载」：跳到下载中心的编辑器，预填 APK 链接。 */
-    fun openUpdateDownload(url: String) {
-        editorPrefill = url
+    /** 更新弹窗点「下载」：创建带完整性校验的下载任务并跳到下载中心。 */
+    fun openUpdateDownload(update: AppUpdate.Result.Available) {
+        AppUpdate.openDownload(context, update)
         tab = 2
         route = Route.Tabs
     }
@@ -514,7 +514,7 @@ fun BoxApp() {
                         prefs.ignoredUpdateVersion = update.versionName
                         bootUpdate = null
                     },
-                    onDownload = { openUpdateDownload(update.apkUrl) },
+                    onDownload = { openUpdateDownload(update) },
                     onDismiss = { bootUpdate = null },
                 )
             }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.bacosta.d.box.core.BoxArguments
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -227,7 +228,9 @@ private fun ProcActionSheet(
                     title = "结束进程",
                     subtitle = "kill ${proc.pid}，进程立即退出",
                     onClick = {
-                        runCatching { Root.exec("kill -9 ${proc.pid}", 8000) }
+                        BoxArguments.pid(proc.pid)?.let { pid ->
+                            runCatching { Root.exec("kill -9 $pid", 8000) }
+                        }
                         toast(context, "已结束 ${proc.name}")
                         onChanged()
                         onDismiss()
@@ -238,7 +241,9 @@ private fun ProcActionSheet(
                         title = "结束整个应用",
                         subtitle = "am force-stop ${proc.pkg}",
                         onClick = {
-                            runCatching { Root.exec("am force-stop ${proc.pkg}", 10000) }
+                            BoxArguments.packageName(proc.pkg)?.let { pkg ->
+                                runCatching { Root.exec("am force-stop $pkg", 10000) }
+                            }
                             toast(context, "已结束 ${proc.pkg}")
                             onChanged()
                             onDismiss()
@@ -249,7 +254,9 @@ private fun ProcActionSheet(
                     title = "结束进程组",
                     subtitle = "kill -9 -${proc.ppid}，连带结束同组进程",
                     onClick = {
-                        runCatching { Root.exec("kill -9 -${proc.ppid}", 8000) }
+                        BoxArguments.pid(proc.ppid)?.let { ppid ->
+                            runCatching { Root.exec("kill -9 -$ppid", 8000) }
+                        }
                         toast(context, "已结束进程组")
                         onChanged()
                         onDismiss()
