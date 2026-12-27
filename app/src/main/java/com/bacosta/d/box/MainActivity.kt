@@ -244,7 +244,6 @@ sealed interface Route {
     data object CpuSchedule : Route
     data object Notes : Route
     data object QuickToggles : Route
-    data object FileManager : Route
     data object WebDav : Route
     data object ImageBatch : Route
     data object SimCountry : Route
@@ -343,7 +342,6 @@ fun BoxApp() {
             ToolTarget.PASSWORD to { route = Route.Password },
             ToolTarget.NOTES to { route = Route.Notes },
             ToolTarget.QUICK_TOGGLES to { route = Route.QuickToggles },
-            ToolTarget.FILE_MANAGER to { route = Route.FileManager },
             ToolTarget.WEB_DAV to { route = Route.WebDav },
             ToolTarget.IMAGE_BATCH to { route = Route.ImageBatch },
         )
@@ -703,11 +701,6 @@ fun BoxApp() {
                 Route.QuickToggles -> {
                     BackHandler { route = Route.Tabs }
                     QuickTogglesPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.FileManager -> {
-                    BackHandler { route = Route.Tabs }
-                    FileManagerPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.WebDav -> {

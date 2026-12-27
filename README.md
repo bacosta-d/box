@@ -52,8 +52,7 @@ root 级 Android 工具箱，Kotlin + Jetpack Compose，界面用 prism 视觉�
     - 自动化规则：按电量、充电、开机或定时执行 root 命令
     - SIM 国家码：双卡国家码临时改写、查看与还原
     - Markdown 笔记：两列卡片笔记，markdown 编辑与预览
-    - 快捷开关：USB 调试、开发者选项、无线调试、动画缩放、指针位置、NFC、飞行模式等，读写 settings / svc / cmd 并回读确认
-    - 文件管理：root 视角浏览 /sdcard、/data、/system，新建文件 / 文件夹、重命名、删除、只读预览文本
+    - 快捷开关：USB 调试、开发者选项、无线调试、USB 调试通知四个开关，读写 settings 并回读确认
     - WebDAV 网盘：连接 WebDAV（PROPFIND 列目录、GET 下载）浏览与下载到输出目录
     - 图片批量处理：多图压缩、改尺寸、转 JPEG / PNG / WebP
   - hosts 去广告：读 `/system/etc/hosts` 的规则条数、大小、修改时间与前 10 行预览；规则来源可在线订阅（默认 StevenBlack 源，解析上限 30000 条）、合并最多 5 个订阅去重，或内置 21 条精简规则；写入方式二选一——先备份再原子写 `/system/etc/hosts`（回读校验，只读分区会明确报错），或写成 `/data/adb/modules/box_hosts` 的 systemless 模块（不改只读分区，重启生效）；支持还原最近备份（只读分区自动改走模块）、移除模块与查看当前 hosts
