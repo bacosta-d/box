@@ -561,6 +561,7 @@ fun BoxApp() {
                                 onOpenClipText = { route = Route.ClipText },
                                 onOpenPrivacy = { route = Route.Privacy },
                                 onOpenAutomation = { route = Route.Automation },
+                                onOpenQuickToggles = { route = Route.QuickToggles },
                             )
                             1 -> ToolsPage(
                                 listState = toolsScroll,

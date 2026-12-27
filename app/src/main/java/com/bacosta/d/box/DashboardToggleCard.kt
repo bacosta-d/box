@@ -1,0 +1,247 @@
+package com.bacosta.d.box
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismPressable
+import io.github.prism.ui.PrismSpinner
+import io.github.prism.ui.PrismType
+import io.github.prism.ui.squircle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * 快捷开关卡的网格列数。
+ *
+ * 三列而不是四列：最长的开关名「USB 调试通知」在四列窄格子里会被截断。
+ */
+private const val GRID_COLUMNS = 3
+
+/**
+ * 面板快捷开关卡：图标网格，每个图标就是一个开关，点一下直接拨。
+ *
+ * 开关项与读写逻辑来自 [QuickToggles]，与「快捷开关」工具页是同一份定义。
+ * 开关本身就在网格里，不必进二级页。
+ */
+@Composable
+fun QuickTogglesDashboardCard(
+    active: Boolean,
+    onOpenQuickToggles: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var states by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var loaded by remember { mutableStateOf(false) }
+    var readError by remember { mutableStateOf<String?>(null) }
+    var busyKey by remember { mutableStateOf<String?>(null) }
+
+    // 面板不是当前页时不读：root 调用要弹授权窗，后台轮询只会打扰用户。
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        val result = withContext(Dispatchers.IO) { QuickToggles.read() }
+        states = result.states
+        readError = result.error
+        loaded = true
+    }
+
+    fun toggle(spec: QuickToggleSpec, next: Boolean) {
+        if (busyKey != null) return
+        busyKey = spec.key
+        scope.launch {
+            val error = withContext(Dispatchers.IO) { QuickToggles.writeOne(spec, next) }
+            if (error == null) {
+                // 写成功：直接按预期更新，不回读，省一次 root 调用。
+                states = states + (spec.key to next)
+            } else {
+                // 写失败：回读真实状态，不让卡片显示「以为成功」的样子。
+                toast(context, "${spec.title}：$error")
+                val result = withContext(Dispatchers.IO) { QuickToggles.read() }
+                states = result.states
+                readError = result.error
+            }
+            busyKey = null
+        }
+    }
+
+    val specs = QuickToggles.specs
+    val onCount = specs.count { states[it.key] == true }
+    val subtitle = when {
+        !loaded -> "读取中…"
+        readError != null -> "读不到开关状态"
+        onCount == 0 -> "${specs.size} 项全部关闭"
+        onCount == specs.size -> "${specs.size} 项全部开启"
+        else -> "$onCount/${specs.size} 项已开启"
+    }
+
+    RichDashboardCard(
+        seed = RichCardSeeds.Toggles,
+        icon = "toggle-left",
+        title = "快捷开关",
+        subtitle = subtitle,
+        onClick = onOpenQuickToggles,
+        trailing = {
+            MochiLucideIcon(
+                name = "chevron-right",
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.55f),
+                size = 22.dp,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+    ) {
+        Spacer(Modifier.height(12.dp))
+        // 读不到状态：只说发生了什么、怎么恢复，不摆一排假开关。
+        val failure = readError
+        if (failure != null) {
+            RichHint(text = failure, icon = "triangle-alert")
+            return@RichDashboardCard
+        }
+        // 图标网格：一屏放得下全部开关，不用滚动。
+        specs.chunked(GRID_COLUMNS).forEachIndexed { rowIndex, rowSpecs ->
+            if (rowIndex > 0) Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowSpecs.forEach { spec ->
+                    ToggleGridItem(
+                        spec = spec,
+                        seed = RichCardSeeds.Toggles,
+                        on = states[spec.key] == true,
+                        enabled = loaded && busyKey == null,
+                        busy = busyKey == spec.key,
+                        onToggle = { next -> toggle(spec, next) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                // 末行不满时补等宽空位，保持网格对齐。
+                repeat(GRID_COLUMNS - rowSpecs.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * 网格里的一个开关：图标块 + 名称。
+ *
+ * 开启时图标块填成实心白、图标用卡片主色，关闭时是半透明玻璃块：
+ * 两种状态一眼分得开。名称单行省略。
+ */
+@Composable
+private fun ToggleGridItem(
+    spec: QuickToggleSpec,
+    seed: Color,
+    on: Boolean,
+    enabled: Boolean,
+    busy: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // 开启时用实心白块 + 主色图标；关闭时是半透明白玻璃块。
+    // 颜色跟着开关状态过渡，不硬切。
+    val fill by animateColorAsState(
+        targetValue = if (on) Color.White else Color.White.copy(alpha = 0.12f),
+        label = "toggleFill",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (on) seed else Color.White.copy(alpha = 0.82f),
+        label = "toggleIcon",
+    )
+    // 开启时图标块轻微放大，状态变化有视觉反馈。
+    val scale by animateFloatAsState(
+        targetValue = if (on) 1f else 0.94f,
+        label = "toggleScale",
+    )
+
+    PrismPressable(
+        shape = squircle(PrismCorners.md),
+        modifier = modifier,
+        enabled = enabled,
+        // 卡片在滚动列表里：按下反馈延迟 90ms，开始滚动立即收回。
+        delay = true,
+        pressScale = 0.94f,
+        onClick = { onToggle(!on) },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin.Center
+                    }
+                    .clip(squircle(PrismCorners.md))
+                    .background(fill),
+                contentAlignment = Alignment.Center,
+            ) {
+                MochiLucideIcon(
+                    name = spec.icon,
+                    contentDescription = spec.title,
+                    tint = iconTint,
+                    size = 22.dp,
+                    modifier = Modifier.size(22.dp),
+                )
+                // 正在写：叠一层压暗 + 转圈，避免用户以为没生效。
+                if (busy) {
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(squircle(PrismCorners.md))
+                            .background(Color.Black.copy(alpha = 0.3f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PrismSpinner(
+                            modifier = Modifier.size(20.dp),
+                            diameter = 20.dp,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = spec.title,
+                style = PrismType.Caption1,
+                color = Color.White.copy(alpha = if (on) 0.95f else 0.68f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

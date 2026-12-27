@@ -95,6 +95,8 @@ fun DashboardPage(
     onOpenClipText: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenAutomation: () -> Unit = {},
+    /** 快捷开关卡片：点标题栏进入快捷开关工具页。 */
+    onOpenQuickToggles: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { BoxPrefs(context) }
@@ -370,6 +372,10 @@ fun DashboardPage(
                             DashboardWidget.AUTOMATION -> AutomationDashboardCard(
                                 active = isCurrent,
                                 onOpenAutomation = onOpenAutomation,
+                            )
+                            DashboardWidget.TOGGLES -> QuickTogglesDashboardCard(
+                                active = isCurrent,
+                                onOpenQuickToggles = onOpenQuickToggles,
                             )
                         }
                     }

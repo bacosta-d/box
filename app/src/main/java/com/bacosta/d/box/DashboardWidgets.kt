@@ -115,6 +115,12 @@ enum class DashboardWidget(
         title = "自动化",
         summary = "规则开关与最近一次触发结果",
         icon = "sparkles",
+    ),
+    TOGGLES(
+        id = "toggles",
+        title = "快捷开关",
+        summary = "常用系统开关，点图标直接拨",
+        icon = "toggle-left",
     );
 
     companion object {

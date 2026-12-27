@@ -46,6 +46,7 @@ internal object RichCardSeeds {
     val Privacy = Color(0xFF6857D9)
     val Automation = Color(0xFF8A55D6)
     val GitHub = Color(0xFF8957E5)
+    val Toggles = Color(0xFF1F8A8C)
 }
 
 /**
@@ -60,6 +61,8 @@ internal fun RichDashboardCard(
     subtitle: String,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** 标题行末尾的附加操作（如「进入工具」的箭头）。 */
+    trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val base = LocalPrismColors.current
@@ -100,6 +103,10 @@ internal fun RichDashboardCard(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        if (trailing != null) {
+                            Spacer(Modifier.width(8.dp))
+                            trailing()
                         }
                     }
                     content()
