@@ -65,6 +65,21 @@ object GitHub {
         return "$MIRROR/$normalized"
     }
 
+    /** 把镜像地址还原成 GitHub 原地址；非镜像地址原样返回。供下载失败时源站回退用。 */
+    fun unmirrored(url: String): String {
+        val trimmed = url.trim()
+        val prefix = "$MIRROR/"
+        if (!trimmed.startsWith(prefix, ignoreCase = true)) return trimmed
+        val rest = trimmed.substring(prefix.length).trimStart('/')
+        return if (rest.startsWith("http://", ignoreCase = true) ||
+            rest.startsWith("https://", ignoreCase = true)
+        ) {
+            rest
+        } else {
+            "https://$rest"
+        }
+    }
+
     fun parse(url: String): Ref? {
         val trimmed = url.trim()
         if (trimmed.isEmpty()) return null

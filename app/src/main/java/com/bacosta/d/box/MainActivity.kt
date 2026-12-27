@@ -91,6 +91,8 @@ class MainActivity : FragmentActivity() {
         // BoxApp 轮询会立刻把 pendingEditorUrl 交给下载中心建任务，
         // 漏掉这行会 lateinit appContext 崩溃（ADM 原版在 MainActivity 里 init）。
         com.bacosta.d.box.dl.DownloadStore.init(this)
+        // 进程被杀后残留的下载中任务自动从分片断点续传，避免停在 0 速度
+        com.bacosta.d.box.dl.DownloadStore.recoverInterrupted(this)
         // 默认下载器拦截（ADM 方式）：VIEW http(s) / SEND 分享的链接先进编辑面板
         handleDownloadIntent(intent)
         handleMusicIntent(intent)

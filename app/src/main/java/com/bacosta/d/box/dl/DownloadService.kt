@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import com.bacosta.d.box.GitHub
 import com.bacosta.d.box.core.BoxAgents
 import com.bacosta.d.box.core.BoxFiles
 import com.bacosta.d.box.UpdateVerifier
@@ -30,7 +31,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.BufferedInputStream
+import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -161,7 +165,9 @@ class DownloadService : Service() {
         }
         // 先探测：Content-Disposition 和重定向后的最终 URL 往往才是真名，
         // 而调用方给的 URL 可能是 `/export` 这类无扩展名路径。
-        val probe = probe(item.url, item.headers)
+        // GitHub 资产在「镜像 ↔ 源站」之间自动选通，探测失败就换下一条。
+        val urlPool = DownloadUrlPool(id, item)
+        val probe = urlPool.probeInitial()
         val resolvedName = resolveFileName(item, probe)
 
         var requested = File(
@@ -264,6 +270,11 @@ class DownloadService : Service() {
             }
         }
 
+        val onRetry = { attempt: Int ->
+            DownloadStore.update(id, persist = false) {
+                it.copy(message = "连接中断，自动续传中…（第 $attempt 次）")
+            }
+        }
         try {
             coroutineScope {
                 val next = AtomicInteger(0)
@@ -273,15 +284,17 @@ class DownloadService : Service() {
                             val index = next.getAndIncrement()
                             if (index >= chunkCount) break
                             downloadChunk(
-                                url = probe.finalUrl ?: item.url,
+                                urlPool = urlPool,
                                 headers = item.headers,
                                 part = part(index),
                                 start = index.toLong() * chunkBytes,
                                 end = chunkEnd(index, total, chunkBytes),
                                 expected = chunkLength(index, total, chunkBytes),
                                 chunked = chunkCount > 1,
+                                rangesSupported = probe.ranges,
                                 written = written,
                                 chunkWritten = chunkWritten[index],
+                                onRetry = onRetry,
                             )
                         }
                     }
@@ -329,6 +342,89 @@ class DownloadService : Service() {
             }
         } finally {
             progressJob.cancel()
+        }
+    }
+
+    /**
+     * 任务的候选地址池。
+     *
+     * GitHub 资产自动在「镜像 ↔ 源站」之间互备：镜像卡住或反复超时
+     * 时可以切到源站，反之亦然；切换后按 Range 从 `.partN` 续传，不会重头下。
+     * 其它任务只有原地址，403/410 时仍能重新探测刷新过期签名。
+     */
+    private inner class DownloadUrlPool(
+        private val taskId: Long,
+        private val item: DownloadItem,
+    ) {
+        private val candidates: List<String> = buildCandidates(item.url)
+        private val lock = Mutex()
+        private var index = 0
+        private var resolved: String = item.url
+        private var switches = 0
+
+        val canSwitch: Boolean get() = candidates.size > 1
+
+        private fun buildCandidates(url: String): List<String> {
+            val list = mutableListOf<String>()
+            fun add(candidate: String) {
+                if (candidate.isNotBlank() && candidate !in list) list += candidate
+            }
+            add(url)
+            add(runCatching { GitHub.unmirrored(url) }.getOrDefault(url))
+            add(runCatching { GitHub.mirrored(url) }.getOrDefault(url))
+            return list
+        }
+
+        /** 首轮探测：挨个候选试，直到拿到可用的直链与元信息。 */
+        suspend fun probeInitial(): Probe = lock.withLock {
+            var last: Exception? = null
+            repeat(candidates.size) {
+                try {
+                    val found = probeWithRetry(candidates[index], item.headers)
+                    resolved = found.finalUrl ?: candidates[index]
+                    return found
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    last = e
+                    index = (index + 1) % candidates.size
+                }
+            }
+            throw last ?: IOException("无法探测下载地址")
+        }
+
+        suspend fun current(): String = lock.withLock { resolved }
+
+        /** 当前地址失效时切到下一个候选并重探直链；并发时只推进一次。 */
+        suspend fun switchFrom(failed: String): String = lock.withLock {
+            if (resolved == failed) {
+                if (switches >= DownloadRetry.MAX_URL_SWITCHES) {
+                    throw IOException("下载地址多次中断，请重新解析或更换网络")
+                }
+                switches++
+                index = (index + 1) % candidates.size
+                resolved = probeWithRetry(candidates[index], item.headers).finalUrl
+                    ?: candidates[index]
+                DownloadStore.update(taskId, persist = false) {
+                    it.copy(message = "正在切换下载通道…")
+                }
+            }
+            resolved
+        }
+    }
+
+    private suspend fun probeWithRetry(url: String, headers: Map<String, String>): Probe {
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                return probe(url, headers)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (attempt >= DownloadRetry.MAX_PROBE_ATTEMPTS || !DownloadRetry.isTransient(e)) throw e
+                delay(DownloadRetry.backoffMs(attempt))
+            }
         }
     }
 
@@ -499,16 +595,30 @@ class DownloadService : Service() {
         }
     }
 
+    /** 不可重试的 HTTP 错误（如 404）：继续重试或切通道都没意义。 */
+    private class FatalHttpException(message: String) : IOException(message)
+
+    /** 签名直链过期（403/410）：需要重新解析或切换镜像 / 源站。 */
+    private class UrlExpiredException(message: String) : IOException(message)
+
+    /**
+     * 下载一个分片：失败时保留 `.partN` 已落盘字节并自动重试，不会取消其它分片。
+     *
+     * 连续失败或签名过期时通过 [DownloadUrlPool] 切换镜像 / 源站，
+     * 已完成的其它分片与当前分片的断点都保留，避免「反复重头」。
+     */
     private suspend fun downloadChunk(
-        url: String,
+        urlPool: DownloadUrlPool,
         headers: Map<String, String>,
         part: File,
         start: Long,
         end: Long,
         expected: Long,
         chunked: Boolean,
+        rangesSupported: Boolean,
         written: AtomicLong,
         chunkWritten: AtomicLong,
+        onRetry: (Int) -> Unit,
     ) {
         if (expected > 0 && part.length() >= expected) {
             if (part.length() > expected) {
@@ -516,61 +626,103 @@ class DownloadService : Service() {
             }
             return
         }
-        var offset = if (part.exists()) part.length() else 0L
-        chunkWritten.set(offset)
-        if (offset > 0 && (end < 0 || offset >= (end - start + 1))) {
-            if (end < 0) {
-                // 总长未知：不完整流无法安全续传。
-                part.delete()
-                written.addAndGet(-offset)
-                offset = 0
-            } else {
-                return
-            }
-        }
-
-        val followed = connectFollowing(
-            url = url,
-            headers = headers,
-            range = "bytes=${start + offset}-${if (end >= 0) end else ""}",
-        )
-        val connection = followed.connection
-        try {
-            val code = connection.responseCode
-            if (code == 200 && (offset > 0 || start > 0 || chunked)) {
-                throw IOException("服务器不支持 Range 请求")
-            }
-            if (code !in 200..299) {
-                throw IOException("HTTP $code ${connection.responseMessage ?: ""}".trim())
-            }
-            if (offset > 0 && code != 206) {
-                throw IOException("续传被拒绝（HTTP $code）")
-            }
-            if (offset == 0L && part.exists()) part.delete()
-
-            BufferedInputStream(connection.inputStream, BUFFER_SIZE).use { input ->
-                FileOutputStream(part, offset > 0).use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    // 别信服务端真会停在 range 末尾：到分片边界就停。
-                    var remaining = if (expected > 0) expected - offset else Long.MAX_VALUE
-                    while (remaining > 0) {
-                        currentCoroutineContext().ensureActive()
-                        val request = min(buffer.size.toLong(), remaining).toInt()
-                        val read = input.read(buffer, 0, request)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        written.addAndGet(read.toLong())
-                        chunkWritten.addAndGet(read.toLong())
-                        remaining -= read
-                    }
-                    output.flush()
+        var attempt = 0
+        var failuresOnUrl = 0
+        var currentUrl = urlPool.current()
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            attempt++
+            var connection: HttpURLConnection? = null
+            var offset = if (part.exists()) part.length() else 0L
+            // 总长未知、或服务器不支持 Range：半截分片无法安全续传，重下这一片。
+            if (offset > 0 && (end < 0 || !rangesSupported || offset >= end - start + 1)) {
+                if (end < 0 || !rangesSupported) {
+                    part.delete()
+                    written.addAndGet(-offset)
+                    offset = 0
+                } else {
+                    return
                 }
             }
-            if (expected > 0 && part.length() != expected) {
-                throw IOException("分片不完整：${part.length()}/$expected")
+            chunkWritten.set(offset)
+            val range = if (rangesSupported) {
+                "bytes=${start + offset}-${if (end >= 0) end else ""}"
+            } else null
+
+            try {
+                val followed = connectFollowing(currentUrl, headers, range)
+                connection = followed.connection
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val message = "HTTP $code ${connection.responseMessage ?: ""}".trim()
+                    if (DownloadRetry.expiredStatus(code)) throw UrlExpiredException(message)
+                    if (!DownloadRetry.retryableStatus(code)) throw FatalHttpException(message)
+                    throw IOException(message)
+                }
+                // 服务器忽略了 Range 却返回 200：若长度吻合整份文件，跳过前缀照样续上这一片。
+                val fullBody = code == 200 && (offset > 0 || start > 0 || chunked)
+                if (fullBody) {
+                    val bodyLength = connection.contentLengthLong
+                    if (bodyLength <= 0 || expected <= 0 || bodyLength != start + expected) {
+                        throw IOException("服务器返回内容异常（HTTP 200，长度 $bodyLength）")
+                    }
+                }
+                if (offset == 0L && part.exists()) part.delete()
+
+                BufferedInputStream(connection.inputStream, BUFFER_SIZE).use { input ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    if (fullBody) {
+                        var skip = start + offset
+                        while (skip > 0) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer, 0, min(buffer.size.toLong(), skip).toInt())
+                            if (read < 0) throw EOFException("响应提前结束")
+                            skip -= read
+                        }
+                    }
+                    FileOutputStream(part, offset > 0).use { output ->
+                        // 别信服务端真会停在 range 末尾：到分片边界就停。
+                        var remaining = if (expected > 0) expected - offset else Long.MAX_VALUE
+                        while (remaining > 0) {
+                            currentCoroutineContext().ensureActive()
+                            val request = min(buffer.size.toLong(), remaining).toInt()
+                            val read = input.read(buffer, 0, request)
+                            if (read < 0) throw EOFException("连接提前结束")
+                            output.write(buffer, 0, read)
+                            written.addAndGet(read.toLong())
+                            chunkWritten.addAndGet(read.toLong())
+                            remaining -= read
+                        }
+                        output.flush()
+                    }
+                }
+                if (expected > 0 && part.length() != expected) {
+                    throw IOException("分片不完整：${part.length()}/$expected")
+                }
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is FatalHttpException || !DownloadRetry.isTransient(e)) throw e
+                if (attempt >= DownloadRetry.MAX_CHUNK_ATTEMPTS) throw e
+                failuresOnUrl++
+                if (urlPool.canSwitch &&
+                    (e is UrlExpiredException || failuresOnUrl >= DownloadRetry.FAILURES_BEFORE_SWITCH)
+                ) {
+                    val next = urlPool.switchFrom(currentUrl)
+                    failuresOnUrl = 0
+                    if (next != currentUrl) {
+                        currentUrl = next
+                        onRetry(attempt)
+                        delay(DownloadRetry.backoffMs(attempt))
+                        continue
+                    }
+                }
+                onRetry(attempt)
+                delay(DownloadRetry.backoffMs(attempt))
+            } finally {
+                connection?.disconnect()
             }
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -606,11 +758,25 @@ class DownloadService : Service() {
         }
     }
 
+    /**
+     * 先归并到临时文件再原子替换目标，最后才删分片。
+     * 归并途中进程被杀时分片仍然完整，下次续传直接重新归并，不会整包重下。
+     */
     private fun merge(dest: File, part: (Int) -> File, chunkCount: Int) {
-        FileOutputStream(dest, false).use { output ->
-            for (i in 0 until chunkCount) {
-                part(i).inputStream().use { it.copyTo(output, BUFFER_SIZE) }
+        val temp = File(dest.parentFile, "${dest.name}.merging")
+        try {
+            FileOutputStream(temp, false).use { output ->
+                for (i in 0 until chunkCount) {
+                    part(i).inputStream().use { it.copyTo(output, BUFFER_SIZE) }
+                }
             }
+            if (dest.exists() && !dest.delete()) throw IOException("无法覆盖目标文件")
+            if (!temp.renameTo(dest)) {
+                temp.copyTo(dest, overwrite = true)
+                temp.delete()
+            }
+        } finally {
+            runCatching { temp.delete() }
         }
         for (i in 0 until chunkCount) part(i).delete()
     }
@@ -626,7 +792,8 @@ class DownloadService : Service() {
     private fun open(url: String, headers: Map<String, String>): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
-            readTimeout = 20_000
+            // 读超时短一点：CDN 卡住时尽快断开并换通道续传，而不是干等
+            readTimeout = 15_000
             // 跳转自己跟：vivo / 应用汇 都会 302 到 `http://` 的 CDN，
             // HttpURLConnection 遇到跨协议跳转不会跟，只会把 302 原样返回。
             instanceFollowRedirects = false

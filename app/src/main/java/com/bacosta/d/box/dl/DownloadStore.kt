@@ -18,6 +18,7 @@ object DownloadStore {
     private const val KEY_TASKS = "tasks"
 
     private lateinit var appContext: Context
+    private var recovered = false
     private val _items = MutableStateFlow<List<DownloadItem>>(emptyList())
     val items: StateFlow<List<DownloadItem>> = _items.asStateFlow()
 
@@ -138,6 +139,27 @@ object DownloadStore {
             )
         }
         startDownload(context, id)
+    }
+
+    /**
+     * 进程被系统杀掉后，任务表里会残留 `Downloading` / `Queued`，
+     * 但服务已经不在了，进度会永远停在 0 且点不了「继续」。
+     * 冷启动时把它们重新排队，从已落盘的 `.partN` 断点续传。
+     */
+    fun recoverInterrupted(context: Context) {
+        // 每个进程只恢复一次：Activity 重建时服务可能仍在跑，别把下载中状态改回排队
+        if (recovered) return
+        recovered = true
+        val interrupted = _items.value.filter {
+            it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued
+        }
+        if (interrupted.isEmpty()) return
+        interrupted.forEach { item ->
+            update(item.id) {
+                it.copy(status = DownloadStatus.Queued, speedBps = 0L, slots = emptyList())
+            }
+            startDownload(context, item.id)
+        }
     }
 
     fun startAll(context: Context) {
