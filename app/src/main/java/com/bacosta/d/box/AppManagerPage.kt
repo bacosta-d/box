@@ -505,12 +505,10 @@ private fun exportInstalledApk(context: Context, app: AppEntry): String {
 
 private data class AppInspect(
     val sha256: String?,
-    val certChain: List<String>,
     val minSdk: Int,
     val targetSdk: Int,
     val permissions: List<String>,
     val dangerous: List<String>,
-    val exported: List<String>,
 )
 
 private fun loadInspect(context: Context, pkg: String): AppInspect {
@@ -532,10 +530,9 @@ private fun loadInspect(context: Context, pkg: String): AppInspect {
             info.signatures?.toList().orEmpty()
         }
     }.getOrDefault(emptyList()).map { it.toByteArray() }
-    val certChain = signers.map { bytes ->
+    val digest = signers.firstOrNull()?.let { bytes ->
         BoxFormat.hex(MessageDigest.getInstance("SHA-256").digest(bytes), upper = true, separator = ":")
     }
-    val digest = certChain.firstOrNull()
 
     val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
     val permissions = runCatching {
@@ -548,24 +545,12 @@ private fun loadInspect(context: Context, pkg: String): AppInspect {
             (level and 0xf) == PermissionInfo.PROTECTION_DANGEROUS
         }.getOrDefault(false)
     }
-    val exported = runCatching {
-        val pkgInfo = pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or
-            PackageManager.GET_SERVICES or PackageManager.GET_PROVIDERS)
-        buildList {
-            pkgInfo.activities?.forEach { if (it.exported) add("Activity  ${it.name}") }
-            pkgInfo.receivers?.forEach { if (it.exported) add("Receiver  ${it.name}") }
-            pkgInfo.services?.forEach { if (it.exported) add("Service   ${it.name}") }
-            pkgInfo.providers?.forEach { if (it.exported) add("Provider  ${it.name}") }
-        }.take(120)
-    }.getOrDefault(emptyList())
     return AppInspect(
         sha256 = digest,
-        certChain = certChain,
         minSdk = appInfo?.minSdkVersion ?: 0,
         targetSdk = appInfo?.targetSdkVersion ?: 0,
         permissions = permissions,
         dangerous = dangerous,
-        exported = exported,
     )
 }
 
@@ -608,21 +593,6 @@ private fun AppInspectSheet(app: AppEntry, onDismiss: () -> Unit) {
                             if (fp.isNotEmpty()) copyText(context, fp, "签名指纹")
                         },
                     )
-                    if (inspect.certChain.size > 1) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "签名历史 ${inspect.certChain.size} 个证书",
-                            style = PrismType.Caption2,
-                            color = colors.onSurfaceVariant,
-                        )
-                        inspect.certChain.drop(1).forEach { fp ->
-                            Text(
-                                text = fp,
-                                style = PrismType.Caption2,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 PrismListGroup {
@@ -639,26 +609,7 @@ private fun AppInspectSheet(app: AppEntry, onDismiss: () -> Unit) {
                     PrismListRow(
                         title = "申请的权限",
                         subtitle = "共 ${inspect.permissions.size} 个，其中危险权限 ${inspect.dangerous.size} 个",
-                        showDivider = true,
                     )
-                    PrismListRow(
-                        title = "导出的组件",
-                        subtitle = if (inspect.exported.isEmpty()) "没有 exported 组件"
-                        else "共 ${inspect.exported.size} 个（Activity / Receiver / Service / Provider）",
-                    )
-                }
-                if (inspect.exported.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    PrismSectionHeader("exported 组件", caption = "其他应用可调用的入口")
-                    PrismListGroup {
-                        inspect.exported.forEachIndexed { index, name ->
-                            PrismListRow(
-                                title = name.substringAfterLast('.').ifBlank { name },
-                                subtitle = name,
-                                showDivider = index != inspect.exported.lastIndex,
-                            )
-                        }
-                    }
                 }
                 if (inspect.dangerous.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))

@@ -243,18 +243,10 @@ sealed interface Route {
     data object Hosts : Route
     data object CpuSchedule : Route
     data object Notes : Route
-    data object Logcat : Route
     data object QuickToggles : Route
-    data object PerfMonitor : Route
-    data object AppComponents : Route
     data object FileManager : Route
-    data object TextEditor : Route
     data object WebDav : Route
-    data object TlsCert : Route
-    data object SubscriptionMerge : Route
-    data object LocalMusic : Route
     data object ImageBatch : Route
-    data object DeviceReport : Route
     data object SimCountry : Route
     data object Battery : Route
     data object Privacy : Route
@@ -350,18 +342,10 @@ fun BoxApp() {
             ToolTarget.PALETTE to { route = Route.Palette },
             ToolTarget.PASSWORD to { route = Route.Password },
             ToolTarget.NOTES to { route = Route.Notes },
-            ToolTarget.LOGCAT to { route = Route.Logcat },
             ToolTarget.QUICK_TOGGLES to { route = Route.QuickToggles },
-            ToolTarget.PERF_MONITOR to { route = Route.PerfMonitor },
-            ToolTarget.APP_COMPONENTS to { route = Route.AppComponents },
             ToolTarget.FILE_MANAGER to { route = Route.FileManager },
-            ToolTarget.TEXT_EDITOR to { route = Route.TextEditor },
             ToolTarget.WEB_DAV to { route = Route.WebDav },
-            ToolTarget.TLS_CERT to { route = Route.TlsCert },
-            ToolTarget.SUBSCRIPTION_MERGE to { route = Route.SubscriptionMerge },
-            ToolTarget.LOCAL_MUSIC to { route = Route.LocalMusic },
             ToolTarget.IMAGE_BATCH to { route = Route.ImageBatch },
-            ToolTarget.DEVICE_REPORT to { route = Route.DeviceReport },
         )
     }
     /** 更新弹窗点「下载」：创建带完整性校验的下载任务并跳到下载中心。 */
@@ -716,24 +700,9 @@ fun BoxApp() {
                     NotesPage(onBack = { route = Route.Tabs })
                 }
 
-                Route.Logcat -> {
-                    BackHandler { route = Route.Tabs }
-                    LogcatPage(onBack = { route = Route.Tabs })
-                }
-
                 Route.QuickToggles -> {
                     BackHandler { route = Route.Tabs }
                     QuickTogglesPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.PerfMonitor -> {
-                    BackHandler { route = Route.Tabs }
-                    PerfMonitorPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.AppComponents -> {
-                    BackHandler { route = Route.Tabs }
-                    AppManagerPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.FileManager -> {
@@ -741,39 +710,14 @@ fun BoxApp() {
                     FileManagerPage(onBack = { route = Route.Tabs })
                 }
 
-                Route.TextEditor -> {
-                    BackHandler { route = Route.Tabs }
-                    NotesPage(onBack = { route = Route.Tabs })
-                }
-
                 Route.WebDav -> {
                     BackHandler { route = Route.Tabs }
                     WebDavPage(onBack = { route = Route.Tabs })
                 }
 
-                Route.TlsCert -> {
-                    BackHandler { route = Route.Tabs }
-                    TlsCertPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.SubscriptionMerge -> {
-                    BackHandler { route = Route.Tabs }
-                    HostsPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.LocalMusic -> {
-                    BackHandler { route = Route.Tabs }
-                    LocalMusicPage(onBack = { route = Route.Tabs })
-                }
-
                 Route.ImageBatch -> {
                     BackHandler { route = Route.Tabs }
                     ImageBatchPage(onBack = { route = Route.Tabs })
-                }
-
-                Route.DeviceReport -> {
-                    BackHandler { route = Route.Tabs }
-                    DeviceReportPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.SimCountry -> {

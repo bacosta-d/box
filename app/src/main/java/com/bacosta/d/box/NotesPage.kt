@@ -52,8 +52,6 @@ import kotlinx.coroutines.withContext
 import com.bacosta.d.box.notes.Note
 import com.bacosta.d.box.notes.NoteImages
 import com.bacosta.d.box.notes.NotesStore
-import com.bacosta.d.box.notes.NoteStore
-import com.bacosta.d.box.notes.ExternalNoteWriter
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismBarButton
@@ -89,27 +87,8 @@ fun NotesPage(onBack: () -> Unit) {
     var keyword by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Note?>(null) }
     var editingNew by remember { mutableStateOf(false) }
-    var editingUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
     var hasAccess by remember { mutableStateOf(NoteImages.hasPublicAccess(context)) }
-    // 打开任意文本 / Markdown 文件：读进来直接落成一条笔记（内容为纯文本，按 markdown 渲染）。
-    val openPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { NoteStore.open(context, uri) }
-            }
-            result.onSuccess { note ->
-                notes = store.save(note)
-                editing = note
-                editingNew = false
-                editingUri = uri
-                toast(context, "已打开并导入 ${note.title}")
-            }.onFailure {
-                toast(context, "读取失败：${it.message ?: it}")
-            }
-        }
-    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
     LaunchedEffect(Unit) {
@@ -147,7 +126,6 @@ fun NotesPage(onBack: () -> Unit) {
         }
         editing = null
         editingNew = false
-        editingUri = null
         reload()
     }
 
@@ -203,22 +181,8 @@ fun NotesPage(onBack: () -> Unit) {
             onChange = ::updateEditing,
             onBack = ::closeEditor,
             onDelete = { pendingDelete = current },
-            storageHint = editingUri?.let { "已关联文件，可保存回原位置" }
-                ?: if (hasAccess) NoteImages.publicNotesPath(context) else null,
+            storageHint = if (hasAccess) NoteImages.publicNotesPath(context) else null,
             onRequestAccess = { requestAccess() },
-            externalUri = editingUri,
-            onSaveExternal = {
-                val target = editingUri
-                if (target != null) {
-                    scope.launch {
-                        val latest = editing ?: current
-                        val ok = withContext(Dispatchers.IO) {
-                            ExternalNoteWriter.save(context, target, latest.content)
-                        }
-                        toast(context, if (ok) "已保存回原文件" else "保存回原文件失败")
-                    }
-                }
-            },
         )
     } else {
         NotesListScreen(
@@ -241,10 +205,6 @@ fun NotesPage(onBack: () -> Unit) {
             hasAccess = hasAccess,
             onRequestAccess = { requestAccess() },
             onRefresh = { refreshFromDisk() },
-            onOpenFile = {
-                runCatching { openPicker.launch(arrayOf("text/*", "application/octet-stream")) }
-                    .onFailure { toast(context, "没有可用的文件选择器") }
-            },
         )
     }
 
@@ -282,7 +242,6 @@ private fun NotesListScreen(
     hasAccess: Boolean,
     onRequestAccess: () -> Unit,
     onRefresh: () -> Unit,
-    onOpenFile: () -> Unit,
 ) {
     val colors = LocalPrismColors.current
     val context = LocalContext.current
@@ -301,15 +260,6 @@ private fun NotesListScreen(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            PrismBarButton(onClick = onOpenFile) {
-                MochiLucideIcon(
-                    name = "file-input",
-                    contentDescription = "打开文本文件",
-                    tint = colors.onSurface,
-                    size = 22.dp,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
             PrismBarButton(onClick = onRefresh) {
                 MochiLucideIcon(
                     name = "rotate-cw",
@@ -483,8 +433,6 @@ private fun NoteEditorScreen(
     onDelete: () -> Unit,
     storageHint: String?,
     onRequestAccess: () -> Unit,
-    externalUri: android.net.Uri? = null,
-    onSaveExternal: () -> Unit = {},
 ) {
     val colors = LocalPrismColors.current
     var preview by remember(note.id) { mutableStateOf(false) }
@@ -534,17 +482,6 @@ private fun NoteEditorScreen(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
-            if (externalUri != null) {
-                PrismBarButton(onClick = onSaveExternal) {
-                    MochiLucideIcon(
-                        name = "save",
-                        contentDescription = "保存回原文件",
-                        tint = colors.onSurface,
-                        size = 22.dp,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
             PrismBarButton(onClick = onDelete) {
                 MochiLucideIcon(
                     name = "trash",
