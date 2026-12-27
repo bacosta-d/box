@@ -135,6 +135,16 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "资源索引",
+                    sections = listOf(
+                        helpText(
+                            "外部资源可能执行脚本或请求第三方接口，只使用可信来源；本工具只做索引与转交。",
+                        ),
+                    ),
+                ),
+            )
             PrismBarButton(onClick = onOpenNovel) {
                 MochiLucideIcon(
                     name = "book",
@@ -179,22 +189,7 @@ fun ResourceIndexPage(onBack: () -> Unit, onOpenNovel: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "外部资源可能执行脚本或请求第三方接口，只使用可信来源；本工具只做索引与转交。",
-                        style = PrismType.Caption1,
-                        color = colors.onSurfaceVariant,
-                    )
                 }
-            }
-
-            item {
-                PrismListFooter(
-                    if (shown.size == all.size) {
-                        "${all.size} 条资源，数据来自公开索引仓库"
-                    } else {
-                        "筛选出 ${shown.size} / ${all.size} 条资源"
-                    },
-                )
             }
 
             if (shown.isEmpty()) {
@@ -417,15 +412,15 @@ private fun ResourceIndexDetail(
                     when {
                         entry.isImportable -> "导入时从首选开始，失败会自动尝试下一个镜像。"
                         entry.category == IndexCategory.GKD_SUBSCRIPTION ->
-                            "复制任一地址，到 GKD 订阅界面的右下角 + 号粘贴导入。"
+                            "复制地址，到 GKD 订阅界面的 + 号粘贴导入。"
                         entry.category == IndexCategory.LX_SOURCES && entry.download ->
-                            "复制地址到浏览器下载；解压后把 .js 文件导入 LX Music 的本地音源。"
+                            "复制地址到浏览器下载，解压后把 .js 文件导入 LX Music 本地音源。"
                         entry.category == IndexCategory.LX_SOURCES ->
-                            "复制地址，到 LX Music 的音源导入里选在线导入并粘贴；badge 是仓库健康检查的最新结果。"
+                            "复制地址，在 LX Music 音源导入里选在线导入并粘贴。"
                         entry.category == IndexCategory.ADBLOCK ->
-                            "复制地址后到 AdGuard 等广告拦截器的订阅/规则导入处添加。"
+                            "复制地址，到 AdGuard 等应用的规则导入处添加。"
                         entry.category == IndexCategory.FEED ->
-                            "复制订阅地址，打开 box 的「rss订阅」，点右上角 + 粘贴添加。"
+                            "复制地址，在「rss订阅」点右上角 + 粘贴添加。"
                         else -> "复制地址后到对应应用里导入。"
                     },
                 )

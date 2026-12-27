@@ -34,7 +34,6 @@ import com.bacosta.d.box.parse.video.VideoPlatform
 import com.bacosta.d.box.parse.video.VideoResolver
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -114,6 +113,23 @@ fun VideoParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         title = "视频解析",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "视频解析",
+                    sections = listOf(
+                        helpText(
+                            "小红书与 B 站高清需要登录态，在「登录」标签页里登录；" +
+                                "下载由内置下载器完成（多线程续传），任务在「下载中心」查看。",
+                        ),
+                        helpText(
+                            "小红书匿名访问会被登录墙拦下；B 站未登录只能拿到低清；" +
+                                "抖音、快手、微博、AcFun 完全匿名可用。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         BoxSwipeTabs(
             options = listOf("解析", "登录"),
@@ -283,12 +299,6 @@ private fun VideoParseTab(
                 }
             }
         }
-        item {
-            PrismListFooter(
-                "小红书与 B 站高清需要登录态，在「登录」标签页里登录；" +
-                    "下载由内置下载器完成（多线程续传），任务在「下载中心」查看。",
-            )
-        }
     }
 }
 
@@ -333,12 +343,6 @@ private fun VideoLoginTab(
                     )
                 }
             }
-        }
-        item {
-            PrismListFooter(
-                "小红书匿名访问会被登录墙拦下；B 站未登录只能拿到低清；" +
-                    "抖音、快手、微博、AcFun 完全匿名可用。",
-            )
         }
     }
 }

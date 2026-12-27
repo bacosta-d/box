@@ -21,7 +21,6 @@ import com.bacosta.d.box.core.BoxShell
 import com.bacosta.d.box.ghost.domain.NetworkMask
 import io.github.prism.ui.LocalPrismColors
 import ui.feice.mochi.basic.Text
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -56,7 +55,8 @@ private const val FIVE_G_SLOT = 0
 private data class ToggleSpec(
     val key: String,
     val title: String,
-    val subtitle: String,
+    /** 行内的补充说明；为空就不出副标题，说明放帮助里。 */
+    val subtitle: String = "",
     /** 常规开关读写的 settings 命名空间；5G 项为 null。 */
     val namespace: String?,
     val settingsKey: String?,
@@ -75,27 +75,27 @@ private data class ToggleSpec(
 
 private val TOGGLES = listOf(
     ToggleSpec(
-        "adb", "USB 调试", "设置里的 adb_enabled，改完需重新插拔线",
+        "adb", "USB 调试", "改完需重新插拔数据线",
         "global", "adb_enabled", "1", "0",
     ),
     ToggleSpec(
-        "dev_options", "开发者选项", "设置里的 development_settings_enabled",
+        "dev_options", "开发者选项", "",
         "global", "development_settings_enabled", "1", "0",
     ),
     ToggleSpec(
-        "wireless_debug", "无线调试", "设置里的 adb_wifi_enabled（Android 11+）",
+        "wireless_debug", "无线调试", "需要 Android 11 以上",
         "global", "adb_wifi_enabled", "1", "0",
     ),
     ToggleSpec(
-        "usb_config", "USB 调试通知", "设置里的 adb_notify",
+        "usb_config", "USB 调试通知", "",
         "global", "adb_notify", "1", "0",
     ),
     ToggleSpec(
-        FIVE_G_KEY, "5G 网络", "改主卡 allowed network types 的 NR 位（cmd phone）",
+        FIVE_G_KEY, "5G 网络", "只改主卡的 5G 开关",
         null, null, null, null,
     ),
     ToggleSpec(
-        "stay_on", "屏幕常亮", "充电时保持屏幕常亮（stay_on_while_plugged_in）",
+        "stay_on", "屏幕常亮", "充电时保持屏幕不熄",
         "global", "stay_on_while_plugged_in", "7", "0",
         // 位掩码：非 0 即为已开启（与 vivo 工具箱同一口径）
         isOn = { it.isNotEmpty() && it != "0" && it != "null" },
@@ -141,7 +141,20 @@ fun QuickTogglesPage(onBack: () -> Unit) {
         subtitle = if (loading) "读取中…" else "共 ${TOGGLES.size} 项",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "快捷开关",
+                    sections = listOf(
+                        helpText(
+                            "这些开关直接改系统设置：改完会立即生效，部分需要重启对应服务或设备。" +
+                                "误改可在此页再拨回来，或用终端手动写回。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -156,7 +169,7 @@ fun QuickTogglesPage(onBack: () -> Unit) {
                     TOGGLES.forEachIndexed { index, spec ->
                         PrismListRow(
                             title = spec.title,
-                            subtitle = spec.subtitle,
+                            subtitle = spec.subtitle.ifBlank { null },
                             showDivider = index != TOGGLES.lastIndex,
                             enabled = busyKey != spec.key,
                             trailing = {
@@ -180,13 +193,7 @@ fun QuickTogglesPage(onBack: () -> Unit) {
                     )
                 }
             }
-            item {
-                PrismListFooter(
-                    "这些开关直接改系统设置：改完会立即生效，部分需要重启对应服务或设备。" +
-                        "误改可在此页再拨回来，或用终端手动写回。",
-                )
-                Spacer(Modifier.height(16.dp))
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

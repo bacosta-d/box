@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -76,6 +75,25 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         subtitle = repo ?: "release 资产与镜像",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "GitHub 解析",
+                    sections = listOf(
+                        helpText(
+                            "点一条开始下载；右侧「复制」只复制地址。",
+                        ),
+                        helpText(
+                            "解析失败时自动改走加速镜像。",
+                        ),
+                        helpSection(
+                            "支持哪些链接",
+                            "仓库、/releases、/releases/tag/x、/releases/download/x/file、/archive/…",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -179,19 +197,7 @@ fun GitHubPage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
                             )
                         }
                     }
-                    PrismListFooter("点一条开始下载（内置下载器）；右侧「复制」只复制地址。")
                     Spacer(Modifier.height(24.dp))
-                }
-            } else if (!loading && error == null) {
-                item {
-                    PrismSectionHeader("说明", first = true)
-                    PrismListGroup {
-                        PrismListRow(
-                            title = "支持哪些链接",
-                            subtitle = "仓库、/releases、/releases/tag/x、/releases/download/x/file、/archive/…",
-                        )
-                    }
-                    PrismListFooter("解析走 GitHub API，失败时自动改走 cdn.gh-proxy.org 镜像。")
                 }
             }
         }

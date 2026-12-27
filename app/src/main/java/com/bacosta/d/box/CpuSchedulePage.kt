@@ -35,7 +35,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -194,7 +193,21 @@ fun CpuSchedulePage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "CPU 调度",
+                    sections = listOf(
+                        helpText(
+                            "锁定只能挡住普通写入，挡不住厂商驱动。" +
+                                "真正稳定的组合是「开机脚本 + 锁定 + 守护」三项一起开。" +
+                                "卸载前先关掉开机脚本，否则重启后仍会应用一次。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -503,19 +516,18 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                         PrismListGroup {
                             PrismListRow(
                                 title = "锁定调速器文件",
-                                subtitle = "chmod 444，让 vendor 服务写不进去",
                                 trailing = { PrismSwitch(checked = current.lock, onCheckedChange = { toggleLock() }) },
                                 onClick = { toggleLock() },
                             )
                             PrismListRow(
                                 title = "开机自动应用",
-                                subtitle = if (current.bootScript) "已写入 Magisk service.d 脚本" else "需要 ROOT + Magisk / KernelSU",
+                                subtitle = if (current.bootScript) "已写入开机脚本" else "需要 ROOT + Magisk / KernelSU",
                                 trailing = { PrismSwitch(checked = current.boot, onCheckedChange = { toggleBoot() }) },
                                 onClick = { toggleBoot() },
                             )
                             PrismListRow(
                                 title = "后台守护回写",
-                                subtitle = if (current.guard) "前台服务每 60 秒校验一次" else "被系统改回时自动恢复",
+                                subtitle = if (current.guard) "被系统改回时自动恢复" else null,
                                 trailing = { PrismSwitch(checked = current.guard, onCheckedChange = { toggleGuard() }) },
                                 onClick = { toggleGuard() },
                             )
@@ -551,11 +563,6 @@ fun CpuSchedulePage(onBack: () -> Unit) {
                 }
 
                 item {
-                    PrismListFooter(
-                        "chmod 444 只能让普通写入失败，挡不住以内核态改寄存器的厂商驱动；" +
-                            "真正稳定的组合是「开机脚本 + 锁定 + 守护」三项一起开。卸载前先关掉开机脚本，" +
-                            "否则重启后仍会应用一次。",
-                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }

@@ -566,6 +566,24 @@ fun MangaPage(onBack: () -> Unit) {
             if (detailOpen) closeRemoteDetail() else onBack()
         },
         actions = {
+            if (!detailOpen) {
+                BoxHelpButton(
+                    ToolHelp(
+                        title = "漫画",
+                        sections = listOf(
+                            helpText(
+                                "CBZ / ZIP 会复制到应用私有目录，翻页无需再次授权；" +
+                                    "文件夹保留读取权限。阅读进度自动保存。",
+                            ),
+                            helpText(
+                                "应用不内置任何在线漫画站点。请自行添加网络源 JSON，" +
+                                    "填写列表、详情与章节图片规则后即可搜索阅读。" +
+                                    "支持 html（CSS 选择器 @text/@href/@src）、json / nuxt（JSONPath 与管道）。",
+                            ),
+                        ),
+                    ),
+                )
+            }
             if (mode == 1 && !detailOpen) {
                 PrismBarButton(onClick = { showImportSource = true }) {
                     MochiLucideIcon(
@@ -615,12 +633,6 @@ fun MangaPage(onBack: () -> Unit) {
                             text = "本地漫画库",
                             style = PrismType.Headline,
                             color = colors.onSurface,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "CBZ / ZIP 会复制到应用私有目录，翻页无需再次授权；文件夹保留读取权限。阅读进度自动保存。",
-                            style = PrismType.Footnote,
-                            color = colors.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -708,12 +720,6 @@ fun MangaPage(onBack: () -> Unit) {
                                 text = "还没有网络漫画源",
                                 style = PrismType.Headline,
                                 color = colors.onSurface,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "应用不内置任何在线漫画站点。请自行添加网络源 JSON，填写列表、详情与章节图片规则后即可搜索阅读。",
-                                style = PrismType.Footnote,
-                                color = colors.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -896,7 +902,7 @@ private fun MangaSourceManagerSheet(
 ) {
     val colors = LocalPrismColors.current
     PrismModalSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
-        PrismSheetHeader(title = "网络漫画源", subtitle = "管理自行添加的网络源，不内置任何站点")
+        PrismSheetHeader(title = "网络漫画源")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrismTonalButton(text = "粘贴 JSON", onClick = onAddPaste, modifier = Modifier.weight(1f))
@@ -992,12 +998,6 @@ private fun MangaImportSheet(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "支持 format：html（CSS 选择器 @text/@href/@src）、json / nuxt（JSONPath 与管道）。示例模板可修改为实际站点规则。",
-                style = PrismType.Caption1,
-                color = colors.onSurfaceVariant,
-            )
             Spacer(Modifier.height(12.dp))
             PrismButton(
                 text = "添加",

@@ -259,6 +259,18 @@ fun GitHubStorePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         subtitle = "开源项目浏览与下载",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "GitHub 商店",
+                    sections = listOf(
+                        helpText(
+                            "只显示最新版本，点一条开始下载。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         BoxSwipeTabs(
             options = listOf("推荐", "星榜", "搜索"),
@@ -788,7 +800,6 @@ private fun GitHubStoreDetailScreen(
                                 )
                             }
                         }
-                        PrismListFooter("只显示最新版本，点一条开始下载（内置下载器，自动走加速镜像）")
                     }
                 }
 

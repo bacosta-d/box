@@ -141,6 +141,16 @@ fun TempMailPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "临时邮箱",
+                    sections = listOf(
+                        helpText(
+                            "基于公共邮箱服务，仅供临时接收验证码，请勿用于重要或敏感通信。",
+                        ),
+                    ),
+                ),
+            )
             if (busy) PrismBarButton(onClick = {}) { PrismSpinner() }
             if (session != null) {
                 PrismBarButton(onClick = {
@@ -285,14 +295,6 @@ fun TempMailPage(onBack: () -> Unit) {
                 }
             }
 
-            item(key = "footer") {
-                Text(
-                    text = "基于 Mail.tm 公共服务，仅供临时接收验证码，请勿用于重要或敏感通信。",
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                )
-            }
         }
     }
 

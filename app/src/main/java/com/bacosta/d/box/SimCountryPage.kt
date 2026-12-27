@@ -189,7 +189,20 @@ fun SimCountryPage(onBack: () -> Unit) {
         subtitle = busy ?: "临时改写，重启后恢复",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { if (busy == null) reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "SIM 国家码",
+                    sections = listOf(
+                        helpText(
+                            "只改写当前订阅，不改 SIM 卡本身，重启后自动恢复。写入前会保存原值，可随时还原。" +
+                                "部分运营商服务（如 IMS / VoLTE）可能短暂受影响。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { if (busy == null) reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -206,12 +219,6 @@ fun SimCountryPage(onBack: () -> Unit) {
                         "临时改写 SIM 报告的国家/地区",
                         style = PrismType.Headline,
                         color = colors.onSurface,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "通过 CarrierConfig 只改写当前订阅，不改 SIM 卡本身，重启后自动恢复。写入前会保存原值，可随时还原。部分运营商服务（如 IMS / VoLTE）可能短暂受影响。",
-                        style = PrismType.Footnote,
-                        color = colors.onSurfaceVariant,
                     )
                 }
             }

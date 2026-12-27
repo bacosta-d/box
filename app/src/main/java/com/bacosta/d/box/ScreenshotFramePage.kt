@@ -60,7 +60,6 @@ import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
@@ -201,6 +200,17 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "截图套壳",
+                    sections = listOf(
+                        helpText(
+                            "按原图分辨率导出 PNG，存到统一输出路径的 screenshot 目录并通知相册。" +
+                                "图片只在本地处理，不上传。",
+                        ),
+                    ),
+                ),
+            )
             PrismBarButton(onClick = { export() }) {
                 MochiLucideIcon(
                     name = "download",
@@ -291,10 +301,6 @@ fun ScreenshotFramePage(onBack: () -> Unit) {
             }
 
             item {
-                PrismListFooter(
-                    "按原图分辨率导出 PNG，存到统一输出路径的 screenshot 目录并通知相册。" +
-                        "图片只在本地处理，不上传。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

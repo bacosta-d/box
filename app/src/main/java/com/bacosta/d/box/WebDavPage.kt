@@ -2,7 +2,6 @@ package com.bacosta.d.box
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,12 +30,10 @@ import io.github.prism.ui.LocalPrismColors
 import okhttp3.MediaType.Companion.toMediaType
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.Text
-import io.github.prism.ui.PrismBarButton
 import androidx.compose.foundation.layout.size
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -146,6 +143,16 @@ fun WebDavPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = { if (page == 1 || loggedIn) page = 0 else onBack() },
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "WebDAV 网盘",
+                    sections = listOf(
+                        helpText(
+                            "下载的文件落到输出目录的 webdav/ 下。账号密码只存本机，不参与同步。",
+                        ),
+                    ),
+                ),
+            )
             if (loggedIn) BoxRefreshButton { load() }
         },
     ) { padding ->
@@ -259,10 +266,6 @@ fun WebDavPage(onBack: () -> Unit) {
                 }
             }
             item {
-                PrismListFooter(
-                    "WebDAV 使用 PROPFIND 列目录、GET 下载，下载文件落到输出目录的 webdav/ 下。" +
-                        "账号密码只存本机，不参与同步。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

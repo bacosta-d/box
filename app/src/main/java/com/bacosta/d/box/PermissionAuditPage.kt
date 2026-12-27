@@ -45,7 +45,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -113,7 +112,22 @@ fun PermissionAuditPage(onBack: () -> Unit) {
         subtitle = if (loading) "正在扫描…" else "${summary.appsWithGrant} 个应用，${summary.grantedTotal} 项敏感权限已授权",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { rootChecked = false; reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "权限与 AppOps",
+                    sections = listOf(
+                        helpText(
+                            "权限修改通过 pm grant / pm revoke 在后台完成，应用可能需要重启后生效。",
+                        ),
+                        helpText(
+                            "AppOps 修改通过 cmd appops set 完成；部分权限仍需应用自身处理或重启后生效。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { rootChecked = false; reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -325,7 +339,6 @@ private fun PermissionAppSheet(
                     )
                 }
             }
-            PrismListFooter("权限修改通过 pm grant / pm revoke 在后台完成，应用可能需要重启后生效。")
 
             PrismSectionHeader("高风险 AppOps")
             if (!rootReady) {
@@ -375,7 +388,6 @@ private fun PermissionAppSheet(
                         )
                     }
                 }
-                PrismListFooter("AppOps 修改通过 cmd appops set 完成；部分权限仍需应用自身处理或重启后生效。")
             }
         }
     }

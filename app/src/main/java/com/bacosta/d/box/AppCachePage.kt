@@ -31,7 +31,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismCheckbox
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -119,7 +118,20 @@ fun AppCachePage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "应用缓存",
+                    sections = listOf(
+                        helpText(
+                            "只删 cache / code_cache 目录里的内容，应用的数据库、聊天记录、" +
+                                "图片与下载文件都不动。微信、QQ 的 MicroMsg / Tencent 目录不在清理范围。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -193,10 +205,6 @@ fun AppCachePage(onBack: () -> Unit) {
                     }
                 }
                 item {
-                    PrismListFooter(
-                        "只删 cache / code_cache 目录里的内容，应用的数据库、聊天记录、" +
-                            "图片与下载文件都不动。微信、QQ 的 MicroMsg / Tencent 目录不在清理范围。",
-                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }

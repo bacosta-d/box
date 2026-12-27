@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -165,6 +164,19 @@ fun DefaultAppsPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "默认应用",
+                    sections = listOf(
+                        helpText(
+                            "桌面、浏览器、电话、短信等由系统角色接管；列表只展示本机存在的角色。",
+                        ),
+                        helpText(
+                            "「每次询问」表示没有首选应用；设置后会写入系统的首选 Activity 记录。",
+                        ),
+                    ),
+                ),
+            )
             BoxRefreshButton { reload() }
         },
     ) { padding ->
@@ -225,9 +237,6 @@ fun DefaultAppsPage(onBack: () -> Unit) {
                             }
                         }
                     }
-                    PrismListFooter(
-                        "桌面、浏览器、电话、短信等由系统角色接管；列表只展示本机存在的角色。",
-                    )
                 }
                 }
                 if (page == 1) {
@@ -270,11 +279,6 @@ fun DefaultAppsPage(onBack: () -> Unit) {
                             }
                         }
                     }
-                }
-                item {
-                    PrismListFooter(
-                        "「每次询问」表示没有首选应用；设置后会写入系统的首选 Activity 记录。",
-                    )
                 }
                 }
                 item { Spacer(Modifier.height(24.dp)) }

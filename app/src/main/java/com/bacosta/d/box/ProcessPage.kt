@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -106,7 +105,19 @@ fun ProcessPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
         subtitle = "结束、冻结与优先级",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { version++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "进程",
+                    sections = listOf(
+                        helpText(
+                            "点进程行可结束、冻结或调整优先级。强杀系统进程可能触发重启，谨慎操作。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { version++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -171,10 +182,7 @@ fun ProcessPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
                     }
                 }
             }
-            item {
-                PrismListFooter("点进程行可结束、冻结或调整优先级。强杀系统进程可能触发重启，谨慎操作。")
-                Spacer(Modifier.height(16.dp))
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 
@@ -226,7 +234,6 @@ private fun ProcActionSheet(
             PrismListGroup {
                 PrismListRow(
                     title = "结束进程",
-                    subtitle = "kill ${proc.pid}，进程立即退出",
                     onClick = {
                         BoxArguments.pid(proc.pid)?.let { pid ->
                             runCatching { Root.exec("kill -9 $pid", 8000) }
@@ -239,7 +246,6 @@ private fun ProcActionSheet(
                 if (proc.pkg != null) {
                     PrismListRow(
                         title = "结束整个应用",
-                        subtitle = "am force-stop ${proc.pkg}",
                         onClick = {
                             BoxArguments.packageName(proc.pkg)?.let { pkg ->
                                 runCatching { Root.exec("am force-stop $pkg", 10000) }
@@ -252,7 +258,6 @@ private fun ProcActionSheet(
                 }
                 PrismListRow(
                     title = "结束进程组",
-                    subtitle = "kill -9 -${proc.ppid}，连带结束同组进程",
                     onClick = {
                         BoxArguments.pid(proc.ppid)?.let { ppid ->
                             runCatching { Root.exec("kill -9 -$ppid", 8000) }
@@ -264,7 +269,6 @@ private fun ProcActionSheet(
                 )
                 PrismListRow(
                     title = if (frozen == true) "解冻进程" else "冻结进程",
-                    subtitle = if (frozen == true) "恢复被冻结的进程" else "挂起进程，不占用 CPU",
                     onClick = {
                         val target = if (frozen == true) "0" else "1"
                         val wasFrozen = frozen == true
@@ -278,7 +282,6 @@ private fun ProcActionSheet(
                 )
                 PrismListRow(
                     title = "降低优先级",
-                    subtitle = "更容易被系统回收（oom_score_adj +200）",
                     onClick = {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { writeOomAdj(proc.pid, 200) }
@@ -290,7 +293,6 @@ private fun ProcActionSheet(
                 )
                 PrismListRow(
                     title = "恢复默认优先级",
-                    subtitle = "oom_score_adj 归零",
                     onClick = {
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { writeOomAdj(proc.pid, 0) }

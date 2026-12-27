@@ -33,7 +33,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -461,7 +460,21 @@ fun HostsPage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "hosts 去广告",
+                    sections = listOf(
+                        helpText(
+                            "系统分区多为只读，直接写 /system 会失败，" +
+                                "此时请用模块方式，重启后生效。" +
+                                "还原备份时若分区仍只读，会自动把备份做成模块覆盖。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -607,13 +620,11 @@ fun HostsPage(onBack: () -> Unit) {
                     )
                     PrismListRow(
                         title = "移除 hosts 模块",
-                        subtitle = "打 remove 标记，重启后恢复系统原始 hosts",
                         enabled = !busy && state?.moduleInstalled == true,
                         onClick = { confirm = HostsAction.RemoveModule },
                     )
                     PrismListRow(
                         title = "查看当前 hosts",
-                        subtitle = "只读显示 /system/etc/hosts 内容",
                         onClick = {
                             busy = true
                             scope.launch {
@@ -627,10 +638,6 @@ fun HostsPage(onBack: () -> Unit) {
             }
 
             item {
-                PrismListFooter(
-                    "新机多为 erofs 只读分区 + verity，直接写 /system 会失败，此时请用模块方式，重启后生效。" +
-                        "还原备份时若分区仍只读，会自动把备份做成模块覆盖。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

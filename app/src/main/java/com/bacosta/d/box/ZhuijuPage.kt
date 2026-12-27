@@ -154,6 +154,17 @@ fun ZhuijuPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "影视资源",
+                    sections = listOf(
+                        helpText(
+                            "第三方站点仅作导航，版权、广告与隐私风险请自行判断，" +
+                                "本工具不存储、不转码影视内容。",
+                        ),
+                    ),
+                ),
+            )
             BoxRefreshButton(onClick = { refresh() })
         },
     ) { padding ->
@@ -247,7 +258,7 @@ fun ZhuijuPage(onBack: () -> Unit) {
                 item {
                     PrismListFooter(
                         if (shown.size == all.size) {
-                            "${all.size} 个资源，数据来自 ${snapshot?.origin ?: "内置"}"
+                            "${all.size} 个资源"
                         } else {
                             "筛选出 ${shown.size} / ${all.size} 个资源"
                         },
@@ -289,10 +300,6 @@ fun ZhuijuPage(onBack: () -> Unit) {
                             },
                         )
                     }
-                    PrismListFooter(
-                        "可用性检测 ${snapshot?.availabilityAt ?: "—"}；第三方站点仅作导航，" +
-                            "版权、广告与隐私风险请自行判断，本工具不存储、不转码影视内容。",
-                    )
                     Spacer(Modifier.height(36.dp))
                 }
             }
@@ -475,10 +482,6 @@ private fun ZhuijuDetailSheet(resource: ZhuijuResource, onDismiss: () -> Unit) {
                     )
                 }
             }
-            PrismListFooter(
-                "版权、安全、隐私与支付风险来自数据项目的人工标记，不替代你自己的判断。",
-            )
-
             Spacer(Modifier.height(12.dp))
             PrismSectionHeader("检测与说明")
             PrismListGroup {

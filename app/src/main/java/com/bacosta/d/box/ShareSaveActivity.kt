@@ -56,7 +56,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismColorStyle
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismPalettes
@@ -264,6 +263,27 @@ private fun ShareSaveScreen(
             )
         },
         leadingOnClick = onClose,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "保存到…",
+                    sections = listOf(
+                        helpText(
+                            "点这一行立即保存，同名文件${strategy.label}，" +
+                                (if (scanMedia) "保存后通知相册" else "不通知相册") +
+                                "，路径在「设置 → 存储 → 输出路径」修改",
+                        ),
+                        helpText(
+                            if (payload.downloadUrl != null) {
+                                "点上面的保存按钮会直接下载；交给下载中心可以多线程续传。"
+                            } else {
+                                "文字里夹着链接，默认只保存文字；需要下载就交给下载中心。"
+                            },
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -336,11 +356,6 @@ private fun ShareSaveScreen(
                         onClick = { saveTo(folder) },
                     )
                 }
-                PrismListFooter(
-                    "点这一行立即保存，同名文件${strategy.label}，" +
-                        (if (scanMedia) "保存后通知相册" else "不通知相册") +
-                        "，路径在「设置 → 存储 → 输出路径」修改",
-                )
             }
 
             if (payload.downloadUrl != null || payload.detectedUrl != null) {
@@ -366,13 +381,6 @@ private fun ShareSaveScreen(
                             },
                         )
                     }
-                    PrismListFooter(
-                        if (payload.downloadUrl != null) {
-                            "点上面的保存按钮会直接下载；交给下载中心可以多线程续传。"
-                        } else {
-                            "文字里夹着链接，默认只保存文字；需要下载就交给下载中心。"
-                        },
-                    )
                 }
             }
 

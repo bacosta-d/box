@@ -32,7 +32,6 @@ import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -226,7 +225,21 @@ fun NetworkDiagPage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "网络诊断",
+                    sections = listOf(
+                        helpText(
+                            "DNS 查询不受系统 Private DNS 影响。" +
+                                "默认服务器可在本页手动输入并「设为默认」，会记在设置里。" +
+                                "局域网扫描依赖 ARP 表，某些系统会限制 ARP 读取。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -483,11 +496,6 @@ fun NetworkDiagPage(onBack: () -> Unit) {
             }
 
             item {
-                PrismListFooter(
-                    "DNS 查询直接走 UDP 53 端口，不受系统 Private DNS 影响；" +
-                        "默认服务器可在本页手动输入并「设为默认」，会记在设置里。" +
-                        "局域网扫描依赖 ICMP 与 ARP 表，某些系统会限制 ARP 读取。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

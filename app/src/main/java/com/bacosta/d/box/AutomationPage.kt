@@ -50,7 +50,6 @@ import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismScaffold
-import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
@@ -94,7 +93,20 @@ fun AutomationPage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload() } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "自动化规则",
+                    sections = listOf(
+                        helpText(
+                            "命令以 root shell 执行，超时 30 秒。电量阈值只在跨过阈值时触发一次；" +
+                                "每日定时在到达设定时刻后的首次检查触发。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload() }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -200,15 +212,6 @@ fun AutomationPage(onBack: () -> Unit) {
                                 reload()
                             }
                         },
-                    )
-                }
-            }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(
-                        text = "提示：命令以 root shell 执行，超时 30 秒。电量阈值只在跨过阈值时触发一次；每日定时在到达设定时刻后的首次检查触发。",
-                        style = PrismType.Caption2,
-                        color = colors.onSurfaceVariant,
                     )
                 }
             }

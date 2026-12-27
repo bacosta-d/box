@@ -38,7 +38,6 @@ import com.bacosta.d.box.parse.login.LoginRegistry
 import com.bacosta.d.box.parse.userMessage
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -204,6 +203,24 @@ fun CloudParsePage(onBack: () -> Unit, onOpenDownloads: () -> Unit) {
         title = "云盘解析",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "云盘解析",
+                    sections = listOf(
+                        helpText(
+                            "蓝奏云、蓝奏优享、光鸭云盘完全匿名；夸克、UC、123、115、139、百度、迅雷" +
+                                "取直链需要登录，在「登录」标签页里登录。" +
+                                "下载由内置下载器完成（多线程续传），任务在「下载中心」查看。",
+                        ),
+                        helpText(
+                            "登录后夸克 / UC 可取不限大小的直链，其余平台才能取到直链；" +
+                                "蓝奏云、蓝奏优享、光鸭云盘完全匿名，不需要登录。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         BoxSwipeTabs(
             options = listOf("解析", "登录"),
@@ -394,13 +411,6 @@ private fun CloudParseTab(
                 BoxInlineAction("返回上级", onGoUp)
             }
         }
-        item {
-            PrismListFooter(
-                "蓝奏云、蓝奏优享、光鸭云盘完全匿名；夸克、UC、123、115、139、百度、迅雷" +
-                    "取直链需要登录，在「登录」标签页里登录。" +
-                    "下载由内置下载器完成（多线程续传），任务在「下载中心」查看。",
-            )
-        }
     }
 }
 
@@ -455,12 +465,6 @@ private fun CloudLoginTab(
                     )
                 }
             }
-        }
-        item {
-            PrismListFooter(
-                "登录后夸克 / UC 可取不限大小的直链，其余平台才能取到直链；" +
-                    "蓝奏云、蓝奏优享、光鸭云盘完全匿名，不需要登录。",
-            )
         }
     }
 }

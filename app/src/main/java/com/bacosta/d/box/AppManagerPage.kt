@@ -47,7 +47,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -167,6 +166,17 @@ fun AppManagerPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "应用管理",
+                    sections = listOf(
+                        helpText(
+                            "卸载只影响当前用户，系统应用也能一键恢复。" +
+                                "禁用的应用重启后仍保持禁用。",
+                        ),
+                    ),
+                ),
+            )
             BoxRefreshButton { refreshKey++ }
         },
     ) { padding ->
@@ -244,13 +254,7 @@ fun AppManagerPage(onBack: () -> Unit) {
                     )
                 }
             }
-            item {
-                PrismListFooter(
-                    "卸载走的是「为当前用户移除」，系统应用也能一键恢复；" +
-                        "禁用是 pm disable-user，浅灰应用在重启后仍保持禁用。",
-                )
-                Spacer(Modifier.height(16.dp))
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 
@@ -398,7 +402,6 @@ private fun AppActionSheet(
                 if (!app.installed) {
                     PrismListRow(
                         title = "恢复应用",
-                        subtitle = "重新为当前用户安装（cmd package install-existing）",
                         showDivider = true,
                         onClick = { onAction(AppAction.Restore) },
                     )
@@ -407,61 +410,52 @@ private fun AppActionSheet(
                     if (app.suspended) {
                         PrismListRow(
                             title = "解冻",
-                            subtitle = "pm unsuspend --user 0，恢复图标与运行",
                             showDivider = true,
                             onClick = { onAction(AppAction.Unsuspend) },
                         )
                     } else {
                         PrismListRow(
                             title = "冻结",
-                            subtitle = "pm suspend --user 0，图标变灰、后台不再运行",
                             showDivider = true,
                             onClick = { onAction(AppAction.Suspend) },
                         )
                     }
                     PrismListRow(
                         title = "导出安装包",
-                        subtitle = "复制 base.apk 与 split 到输出目录的 apk/",
                         showDivider = true,
                         onClick = onExport,
                     )
                     PrismListRow(
                         title = "签名与权限",
-                        subtitle = "看签名指纹、目标 SDK 与危险权限",
                         showDivider = true,
                         onClick = onInspect,
                     )
                     if (app.enabled) {
                         PrismListRow(
                             title = "禁用",
-                            subtitle = "pm disable-user --user 0",
                             showDivider = true,
                             onClick = { onAction(AppAction.Disable) },
                         )
                     } else {
                         PrismListRow(
                             title = "启用",
-                            subtitle = "pm enable",
                             showDivider = true,
                             onClick = { onAction(AppAction.Enable) },
                         )
                     }
                     PrismListRow(
                         title = "卸载（当前用户）",
-                        subtitle = if (app.system) "系统应用也能通过「恢复」装回来" else "pm uninstall --user 0",
                         showDivider = true,
                         onClick = { onAction(AppAction.Uninstall) },
                     )
                     PrismListRow(
                         title = "清除数据",
-                        subtitle = "pm clear，不可撤销",
                         showDivider = true,
                         onClick = { onAction(AppAction.Clear) },
                     )
                 }
                 PrismListRow(
                     title = "应用信息",
-                    subtitle = "打开系统的应用详情页",
                     onClick = onOpenInfo,
                 )
             }

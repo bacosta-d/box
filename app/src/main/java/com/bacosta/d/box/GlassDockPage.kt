@@ -76,7 +76,6 @@ import io.github.prism.ui.PrismButton
 import com.bacosta.d.box.ui.NumberStepperFloat
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismTonalButton
@@ -165,6 +164,16 @@ fun GlassDockPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "玻璃 Dock",
+                    sections = listOf(
+                        helpText(
+                            "导出时用壁纸原始分辨率重绘，存进相册「自用工具箱」目录。",
+                        ),
+                    ),
+                ),
+            )
             PrismBarButton(onClick = { export() }) {
                 MochiLucideIcon(
                     name = "download",
@@ -334,10 +343,6 @@ fun GlassDockPage(onBack: () -> Unit) {
                 ) { params = params.copy(shadow = it) }
             }
 
-            PrismListFooter(
-                "参数来自 bjbjshao/RedmiK80Ultra-wallpaper-dock（1280×2772 基准），按壁纸宽度等比换算。" +
-                    "导出时用壁纸原始分辨率重绘，存进相册「自用工具箱」目录。",
-            )
             Spacer(Modifier.height(24.dp))
         }
     }

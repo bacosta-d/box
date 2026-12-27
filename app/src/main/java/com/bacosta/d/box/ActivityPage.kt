@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.PrismButton
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -94,7 +93,20 @@ fun ActivityPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
         subtitle = "直接打开应用的 Activity",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { version++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "Activity 和进程",
+                    sections = listOf(
+                        helpText(
+                            "只列出没有桌面入口的 exported Activity；" +
+                                "部分页面需要额外参数，打开后可能空白或直接退出。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { version++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -164,10 +176,7 @@ fun ActivityPage(onBack: () -> Unit, header: (@Composable () -> Unit)? = null) {
                     }
                 }
             }
-            item {
-                PrismListFooter("只列出没有桌面入口的 exported Activity；部分页面需要额外参数，打开后可能空白或直接退出。")
-                Spacer(Modifier.height(16.dp))
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

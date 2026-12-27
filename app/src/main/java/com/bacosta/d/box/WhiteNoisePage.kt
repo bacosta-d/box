@@ -255,6 +255,16 @@ fun WhiteNoisePage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "白噪音",
+                    sections = listOf(
+                        helpText(
+                            "所有声音都在本机实时合成，锁屏后继续播放；定时结束会自动停止。",
+                        ),
+                    ),
+                ),
+            )
             if (NoisePlayer.playing || NoisePlayer.current != null) {
                 PrismBarButton(onClick = { NoisePlayer.stop() }) {
                     MochiLucideIcon(
@@ -429,14 +439,6 @@ fun WhiteNoisePage(onBack: () -> Unit) {
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-            }
-            item {
-                Text(
-                    text = "所有声音都在本机实时合成，锁屏后继续播放；定时结束会自动停止。",
-                    style = PrismType.Footnote,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
-                )
             }
         }
     }

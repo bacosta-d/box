@@ -50,7 +50,6 @@ import io.github.prism.ui.PrismBarButton
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismTonalButton
@@ -266,6 +265,19 @@ fun RingtonePage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "铃声工坊",
+                    sections = listOf(
+                        helpText(
+                            "截取在本地离线转码为 AAC / M4A（整段则保留原格式）；" +
+                                "设铃声通过 root 写入 Settings.System，" +
+                                "无 root 且有「修改系统设置」权限时退回 RingtoneManager。" +
+                                "充电提示音模块重启后生效，可随时移除还原。",
+                        ),
+                    ),
+                ),
+            )
             PrismBarButton(onClick = { exportClip() }) {
                 MochiLucideIcon(
                     name = "download",
@@ -560,10 +572,6 @@ fun RingtonePage(onBack: () -> Unit) {
             }
 
             item {
-                PrismListFooter(
-                    "截取在本地离线转码为 AAC / M4A（整段则保留原格式）；设铃声通过 root 写入 Settings.System，" +
-                        "无 root 且有「修改系统设置」权限时退回 RingtoneManager。充电提示音模块重启后生效，可随时移除还原。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

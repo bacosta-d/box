@@ -30,7 +30,6 @@ import com.bacosta.d.box.share.ShareSaveStore
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -62,6 +61,24 @@ fun ShareSavePage(
         subtitle = "分享菜单里的文件中转站",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "分享保存",
+                    sections = listOf(
+                        helpText(
+                            "路径跟随「设置 → 存储 → 输出路径」，下载、壁纸等工具共用同一个根目录。",
+                        ),
+                        helpText(
+                            "自动改名会在扩展名前加 (1)、(2)；覆盖会替换同名文件；跳过保留原文件。",
+                        ),
+                        helpText(
+                            "点一条打开文件；「路径」只复制完整路径，不打开。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -113,9 +130,6 @@ fun ShareSavePage(
                         onClick = onOpenSettings,
                     )
                 }
-                PrismListFooter(
-                    "路径跟随「设置 → 存储 → 输出路径」，下载、壁纸等工具共用同一个根目录。",
-                )
             }
 
             item {
@@ -150,7 +164,6 @@ fun ShareSavePage(
                         },
                     )
                 }
-                PrismListFooter("自动改名会在扩展名前加 (1)、(2)；覆盖会替换同名文件；跳过保留原文件。")
             }
 
             item {
@@ -183,7 +196,6 @@ fun ShareSavePage(
                             onClick = { clearHistoryConfirm = true },
                         )
                     }
-                    PrismListFooter("点一条打开文件；「路径」只复制完整路径，不打开。")
                 }
                 Spacer(Modifier.height(40.dp))
             }

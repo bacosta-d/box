@@ -36,12 +36,10 @@ import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
-import io.github.prism.ui.PrismModalSheet
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
-import io.github.prism.ui.PrismSheetHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.launch
@@ -87,6 +85,17 @@ fun GhostModePage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "幽灵模式",
+                    sections = listOf(
+                        helpText(
+                            "屏蔽来电但不中断网络。手机重启后部分设置会失效，" +
+                                "用「重新应用」按快照再执行一次。",
+                        ),
+                    ),
+                ),
+            )
             if (busy) {
                 PrismBarButton(onClick = {}) { PrismSpinner() }
             }
@@ -219,7 +228,6 @@ fun GhostModePage(onBack: () -> Unit) {
                 PrismListGroup {
                     PrismListRow(
                         title = "诊断",
-                        subtitle = "读取每张卡的网络掩码、IMS 绑定与禁用包",
                         showDivider = true,
                         onClick = {
                             scope.launch {
@@ -232,7 +240,6 @@ fun GhostModePage(onBack: () -> Unit) {
                     if (graph.controller.needsReapply()) {
                         PrismListRow(
                             title = "重新应用",
-                            subtitle = "手机重启后部分命令失效，按快照再执行一次",
                             showDivider = true,
                             onClick = {
                                 scope.launch {
@@ -244,7 +251,6 @@ fun GhostModePage(onBack: () -> Unit) {
                     }
                     PrismListRow(
                         title = if (showAllLogs) "收起命令日志" else "命令日志（${logs.size}）",
-                        subtitle = "开启 / 关闭时每条命令的退出码与输出",
                         onClick = { showAllLogs = !showAllLogs },
                     )
                 }

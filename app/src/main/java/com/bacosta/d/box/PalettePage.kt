@@ -68,7 +68,6 @@ import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
 import io.github.prism.ui.PrismColorPicker
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismPressSurface
@@ -177,6 +176,19 @@ fun PalettePage(onBack: () -> Unit) {
         subtitle = "图片取色、颜色选择、主色卡与渐变壁纸",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "配色取色",
+                    sections = listOf(
+                        helpText(
+                            "全部在本地处理，不上传图片。" +
+                                "渐变壁纸存到统一输出路径的 palette 目录并通知相册。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -491,10 +503,6 @@ fun PalettePage(onBack: () -> Unit) {
             }
 
             item {
-                PrismListFooter(
-                    "图片取色的色卡由 AndroidX Palette 在本地提取，取色直接读像素；颜色选择器移植自 mochi-compose 的 iOS 颜色选择面板。" +
-                        "全部在本地处理，不上传图片。渐变壁纸存到统一输出路径的 palette 目录并通知相册。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

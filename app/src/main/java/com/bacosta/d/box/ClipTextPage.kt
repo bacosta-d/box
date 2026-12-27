@@ -50,7 +50,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -166,6 +165,19 @@ fun ClipTextPage(onBack: () -> Unit) {
         subtitle = "历史 ${history.size} 条",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "剪贴板与文本",
+                    sections = listOf(
+                        helpText(
+                            "历史只存在本机，最多 50 条。Android 10+ 默认只允许前台读剪贴板，" +
+                                "开启「后台采集」后别的应用复制的文字也会记下来，关闭时复位。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -480,11 +492,6 @@ fun ClipTextPage(onBack: () -> Unit) {
             }
 
             item {
-                PrismListFooter(
-                    "历史只存在本机设置里，最多 50 条。Android 10+ 默认只允许前台读剪贴板；" +
-                        "开启「后台采集」会由 root 把 READ_CLIPBOARD appop 设为 allow，" +
-                        "再由前台服务持续记录，关闭时复位。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

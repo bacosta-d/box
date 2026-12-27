@@ -32,7 +32,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCheckbox
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -420,7 +419,24 @@ fun AppBackupPage(onBack: () -> Unit) {
         subtitle = busy ?: "APK 与应用数据，支持单个或批量",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { if (busy == null) reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "应用备份",
+                    sections = listOf(
+                        helpText(
+                            "备份内容：安装包与 /data/data 内部数据，存到输出目录的 backup/ 下。" +
+                                "备份前会强制停止应用；不包含 /sdcard/Android/data 下的外部目录。",
+                        ),
+                        helpText(
+                            "恢复时同样会强制停止应用。跨 Android 大版本恢复可能不兼容，" +
+                                "仍闪退时去系统设置里清除该应用数据。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { if (busy == null) reload++ }
+        },
     ) { padding ->
         BoxSwipeTabs(
             options = listOf("应用", "备份文件"),
@@ -539,11 +555,6 @@ fun AppBackupPage(onBack: () -> Unit) {
                         }
                     }
                     item {
-                        PrismListFooter(
-                            "备份内容：应用的安装包（含 split APK）与 /data/data 内部数据，存到 " +
-                                "${displayBackupDir(context)}。备份前会强制停止应用；" +
-                                "不包含 /sdcard/Android/data 下的外部目录。",
-                        )
                         Spacer(Modifier.height(16.dp))
                     }
                 }
@@ -648,11 +659,6 @@ fun AppBackupPage(onBack: () -> Unit) {
                     }
                 }
                 item {
-                    PrismListFooter(
-                        "恢复会先用 pm install 安装备份的 APK，再覆盖应用数据并按当前 uid 改属主、" +
-                            "restorecon 修正上下文。恢复前会强制停止应用；" +
-                            "跨 Android 大版本恢复可能不兼容，仍闪退时去系统设置里清除该应用数据。",
-                    )
                     Spacer(Modifier.height(12.dp))
                 }
                 }

@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismMeter
 import io.github.prism.ui.PrismScaffold
@@ -68,15 +67,9 @@ fun BatteryPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalPrismColors.current
     var info by remember { mutableStateOf<BatteryInfoReader.Info?>(null) }
-    var root by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var curve by remember { mutableStateOf<List<BatteryCurve.Sample>>(emptyList()) }
 
-    LaunchedEffect(Unit) {
-        root = withContext(Dispatchers.IO) {
-            runCatching { com.bacosta.d.box.core.BoxShell.checkRoot(4_000).isRoot }.getOrDefault(false)
-        }
-    }
     LaunchedEffect(Unit) {
         curve = withContext(Dispatchers.IO) { BatteryCurve.load(context) }
     }
@@ -104,7 +97,23 @@ fun BatteryPage(onBack: () -> Unit) {
         subtitle = "电量、温度与充电曲线",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { tick++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "电池健康",
+                    sections = listOf(
+                        helpText(
+                            "健康度按满充容量 / 设计容量估算；" +
+                                "循环次数部分机型不提供时显示「—」。",
+                        ),
+                        helpText(
+                            "未检测到 root 时，部分机型读不到完整数据。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { tick++ }
+        },
     ) { padding ->
         val d = info
         LazyColumn(
@@ -168,7 +177,6 @@ fun BatteryPage(onBack: () -> Unit) {
                     PrismValueRow("健康度估算", d?.healthPercent?.let { "$it%" } ?: "—", showDivider = true)
                     PrismValueRow("电池技术", d?.technology?.ifBlank { "—" } ?: "—")
                 }
-                PrismListFooter("健康度按满充容量 / 设计容量估算；循环次数优先采用厂商电量计的累计计数，部分机型不提供时显示「—」。")
             }
             item {
                 PrismSectionHeader("容量与循环")
@@ -187,9 +195,6 @@ fun BatteryPage(onBack: () -> Unit) {
                     PrismValueRow("温度", fmtTemp(d?.tempC), showDivider = true)
                     PrismValueRow("充电功率", fmtPower(d?.powerW), showDivider = true)
                     PrismValueRow("预计充满", d?.timeToFullMin?.let { BatteryInfoReader.formatMinutes(it) } ?: "—")
-                }
-                if (!root) {
-                    PrismListFooter("未检测到 root；部分机型节点不可读时可能显示不全。")
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }

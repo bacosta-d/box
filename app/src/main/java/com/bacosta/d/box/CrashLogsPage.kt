@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -88,6 +87,16 @@ fun CrashLogsPage(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "系统异常日志",
+                    sections = listOf(
+                        helpText(
+                            "只读：不会删除或修改系统日志。点一条查看全文。",
+                        ),
+                    ),
+                ),
+            )
             BoxRefreshButton { load() }
         },
     ) { padding ->
@@ -166,7 +175,6 @@ fun CrashLogsPage(
                                 )
                             }
                         }
-                        PrismListFooter("只读：不会删除或修改系统日志。点一条查看全文。")
                         Spacer(Modifier.height(32.dp))
                     }
                 }

@@ -34,7 +34,6 @@ import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
@@ -371,7 +370,24 @@ fun StatusBarPage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "状态栏美化",
+                    sections = listOf(
+                        helpText(
+                            "显示项能否生效取决于机型的系统界面，有的机型不支持。" +
+                                "首次切换时会自动备份原始设置，随时可以还原。",
+                        ),
+                        helpText(
+                            "透明度与模糊调整后重启系统界面生效。" +
+                                "隐藏图标后再点一次即可恢复。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -425,7 +441,6 @@ fun StatusBarPage(onBack: () -> Unit) {
                     PrismListGroup {
                         PrismToggleRow(
                             title = "状态栏显示秒",
-                            subtitle = "时钟显示到秒，部分机型 / SystemUI 不支持",
                             checked = SECONDS_KEYS.any { truthy(st.values[it.id]) },
                             onCheckedChange = { on ->
                                 runBg { applyFeature(context, SECONDS_KEYS, on) }
@@ -434,7 +449,6 @@ fun StatusBarPage(onBack: () -> Unit) {
                         )
                         PrismToggleRow(
                             title = "实时网速",
-                            subtitle = "状态栏显示当前上下行网速",
                             checked = SPEED_KEYS.any { truthy(st.values[it.id]) },
                             onCheckedChange = { on ->
                                 runBg { applyFeature(context, SPEED_KEYS, on) }
@@ -443,7 +457,6 @@ fun StatusBarPage(onBack: () -> Unit) {
                         )
                         PrismToggleRow(
                             title = "电池百分比",
-                            subtitle = "在电池图标旁显示电量百分比",
                             checked = BATTERY_KEYS.any { truthy(st.values[it.id]) },
                             onCheckedChange = { on ->
                                 runBg { applyFeature(context, BATTERY_KEYS, on) }
@@ -452,14 +465,12 @@ fun StatusBarPage(onBack: () -> Unit) {
                         )
                         PrismToggleRow(
                             title = "运营商名称",
-                            subtitle = "在状态栏显示当前运营商文字",
                             checked = OPERATOR_KEYS.any { truthy(st.values[it.id]) },
                             onCheckedChange = { on ->
                                 runBg { applyFeature(context, OPERATOR_KEYS, on) }
                             },
                         )
                     }
-                    PrismListFooter("会同时写入常见 AOSP / 厂商设置键，能否显示取决于机型的 SystemUI。")
                 }
 
                 item {
@@ -505,7 +516,6 @@ fun StatusBarPage(onBack: () -> Unit) {
                         }
                         PrismToggleRow(
                             title = "系统背景模糊",
-                            subtitle = "HyperOS 原生模糊总开关（Settings.Secure）",
                             checked = st.values[BLUR_ENABLE_KEY.id]?.let { truthy(it) } ?: true,
                             onCheckedChange = { on ->
                                 runBg { applyFeature(context, listOf(BLUR_ENABLE_KEY), on) }
@@ -514,16 +524,12 @@ fun StatusBarPage(onBack: () -> Unit) {
                         )
                         PrismToggleRow(
                             title = "禁用窗口模糊",
-                            subtitle = "AOSP 窗口模糊开关（Settings.Global），开启后关闭窗口模糊",
                             checked = truthy(st.values[DISABLE_BLUR_KEY.id]),
                             onCheckedChange = { on ->
                                 runBg { applyFeature(context, listOf(DISABLE_BLUR_KEY), on) }
                             },
                         )
                     }
-                    PrismListFooter(
-                        "滑动调整后松开即写入系统 RRO 颜色覆盖（默认值会自动移除）；重启 SystemUI 后生效。",
-                    )
                     PrismButtonRow(Modifier.padding(vertical = 4.dp)) {
                         PrismTonalButton(
                             text = "重启 SystemUI 生效",
@@ -551,7 +557,6 @@ fun StatusBarPage(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    PrismListFooter("写入 Settings.Secure 的 icon_blacklist，保留列表之外的已有项；再点一次恢复。")
                 }
 
                 item {
@@ -581,11 +586,6 @@ fun StatusBarPage(onBack: () -> Unit) {
                 }
 
                 item {
-                    PrismListFooter(
-                        "只通过 root 读写 Settings 数据库里的状态栏相关键，并用系统 RRO fabricate 覆盖少量颜色资源，" +
-                            "不修改 SystemUI APK、不写系统分区。若某个开关无效果，通常是当前系统版本没有读取该键，" +
-                            "点「还原原始设置」即可恢复。",
-                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }

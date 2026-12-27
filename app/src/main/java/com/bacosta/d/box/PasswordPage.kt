@@ -282,7 +282,7 @@ private fun PasswordLockScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "验证通过后打开密码库；数据由 Android Keystore 密钥加密，只保存在本机。",
+                text = "验证通过后打开密码库；密码只保存在本机。",
                 style = PrismType.Footnote.copy(textAlign = TextAlign.Center),
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 32.dp),
@@ -308,13 +308,6 @@ private fun PasswordLockScreen(
                 )
             }
             Spacer(Modifier.height(28.dp))
-            Text(
-                text = "系统验证由 Android 提供，密码库内容不会上传。",
-                style = PrismType.Caption1.copy(textAlign = TextAlign.Center),
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            )
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -467,6 +460,19 @@ private fun PasswordVaultScreen(
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "密码管理",
+                    sections = listOf(
+                        helpText(
+                            "密码只存在本机，本地加密保存，不上传、不同步。",
+                        ),
+                        helpText(
+                            "导出的文件同样是加密的，还原时需要原来的密码。",
+                        ),
+                    ),
+                ),
+            )
             PrismBarButton(onClick = { menuOpen = true }) {
                 MochiLucideIcon(
                     name = "ellipsis-vertical",
@@ -582,9 +588,6 @@ private fun PasswordVaultScreen(
                                 )
                             }
                         }
-                    }
-                    item(key = "footer") {
-                        PrismListFooter("本地 AES-256-GCM 加密，密钥保存在 Android Keystore")
                     }
                 }
             }
@@ -741,30 +744,30 @@ private fun PasswordMenuSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp),
         ) {
-            PrismSheetHeader(title = "密码库", subtitle = "$count 条记录，系统解锁保护")
+            PrismSheetHeader(title = "密码库", subtitle = "$count 条记录")
             PrismListGroup {
                 PrismListRow(
                     title = "导出 CSV",
-                    subtitle = "导出到输出目录的 password/（明文，导出前会提醒）",
+                    subtitle = "明文文件，导出前会提醒",
                     enabled = count > 0,
                     showDivider = true,
                     onClick = if (count > 0) onExport else null,
                 )
                 PrismListRow(
                     title = "导入 CSV",
-                    subtitle = "支持本工具导出的文件及常见表头（标题 / 用户名 / 密码 / 备注）",
+                    subtitle = "支持本工具导出的文件与常见表头",
                     showDivider = true,
                     onClick = onImport,
                 )
                 PrismListRow(
                     title = "锁定",
-                    subtitle = "清掉内存里的密钥，回到系统解锁",
+                    subtitle = "回到系统解锁",
                     showDivider = true,
                     onClick = onLock,
                 )
                 PrismListRow(
                     title = "重置密码库",
-                    subtitle = "删除密钥和全部密码，不可恢复",
+                    subtitle = "删除全部密码，不可恢复",
                     onClick = onReset,
                 )
             }
@@ -842,12 +845,11 @@ private fun PasswordDetailSheet(
             PrismListGroup {
                 PrismToggleRow(
                     title = "置顶",
-                    subtitle = "固定在列表最上方",
                     checked = entry.isTop,
                     onCheckedChange = { onTogglePin() },
                 )
             }
-            PrismListFooter("创建于 ${formatDateTime(entry.createDate)}，本地 AES-GCM 加密")
+            PrismListFooter("创建于 ${formatDateTime(entry.createDate)}")
             Spacer(Modifier.height(8.dp))
             Row(
                 Modifier
@@ -894,7 +896,6 @@ private fun PasswordEditorSheet(
         ) {
             PrismSheetHeader(
                 title = if (entry == null) "添加密码" else "编辑密码",
-                subtitle = "使用 Android Keystore 密钥加密保存",
             )
             Column(Modifier.padding(horizontal = 20.dp)) {
                 FieldLabel("标题（必填）")
@@ -956,7 +957,6 @@ private fun PasswordEditorSheet(
             PrismListGroup {
                 PrismToggleRow(
                     title = "置顶",
-                    subtitle = "固定在列表最上方",
                     checked = isTop,
                     onCheckedChange = { isTop = it },
                 )

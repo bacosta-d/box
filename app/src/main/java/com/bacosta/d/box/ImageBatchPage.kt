@@ -31,7 +31,6 @@ import ui.feice.mochi.basic.Text
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismChip
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
@@ -97,6 +96,19 @@ fun ImageBatchPage(onBack: () -> Unit) {
         subtitle = if (busy) "处理中…" else "已选 ${uris.size} 张",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "图片批量处理",
+                    sections = listOf(
+                        helpText(
+                            "所有处理都在本机完成，不联网。JPEG 不支持透明通道，透明区域会变黑；" +
+                                "WebP 压缩率高但部分旧图库不识别。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -193,10 +205,6 @@ fun ImageBatchPage(onBack: () -> Unit) {
                 }
             }
             item {
-                PrismListFooter(
-                    "所有处理都在本机完成，不联网。JPEG 不支持透明通道，透明区域会变黑；" +
-                        "WebP 压缩率高但部分旧图库不识别。",
-                )
                 Spacer(Modifier.height(16.dp))
             }
         }

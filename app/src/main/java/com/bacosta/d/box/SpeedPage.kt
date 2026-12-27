@@ -28,7 +28,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -153,6 +152,20 @@ fun SpeedPage(onBack: () -> Unit) {
         subtitle = server?.let { "${it.colo} · ${it.loc}" } ?: "延迟、下行与上行",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "Cloudflare 测速",
+                    sections = listOf(
+                        helpText(
+                            "走 speed.cloudflare.com 的官方端点：延迟 6 次往返，" +
+                                "下行按 25 MB 分块、上行持续写入，各 6 秒；" +
+                                "开着代理时测到的是代理链路，不代表直连速度。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -300,10 +313,6 @@ fun SpeedPage(onBack: () -> Unit) {
                         },
                     )
                 }
-                PrismListFooter(
-                    "走 speed.cloudflare.com 的官方端点：延迟 6 次往返，下行按 25 MB 分块、上行持续写入，各 6 秒；" +
-                        "开着代理时测到的是代理链路，不代表直连速度。",
-                )
                 Spacer(Modifier.height(24.dp))
             }
         }

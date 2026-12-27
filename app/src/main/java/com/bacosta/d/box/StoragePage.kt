@@ -42,7 +42,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCheckbox
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -215,6 +214,17 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "存储分析",
+                    sections = listOf(
+                        helpText(
+                            "只分析内部存储与几个系统日志目录。系统缓存清掉后，应用首次启动会稍慢；" +
+                                "空文件夹删除不进回收站；应用缓存与聊天记录是两回事。",
+                        ),
+                    ),
+                ),
+            )
             BoxRefreshButton {
                 started = true
                 request++
@@ -361,10 +371,6 @@ fun StoragePage(onBack: () -> Unit, onOpenAppCaches: () -> Unit) {
                 }
 
                 item {
-                    PrismListFooter(
-                        "只分析内部存储（/storage/emulated/0）与几个系统日志目录。系统缓存清掉后，" +
-                            "应用首次启动会稍慢；空文件夹删除不进回收站；应用缓存与聊天记录是两回事。",
-                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }

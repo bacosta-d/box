@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismScaffold
@@ -216,6 +215,18 @@ fun SourcesPage(onBack: () -> Unit) {
         subtitle = "${sources.size} 个仓库",
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "开源许可",
+                    sections = listOf(
+                        helpText(
+                            "点一行用浏览器打开仓库，右侧「复制」只复制地址。",
+                        ),
+                    ),
+                ),
+            )
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -248,7 +259,6 @@ fun SourcesPage(onBack: () -> Unit) {
                         )
                     }
                 }
-                PrismListFooter("点一行用浏览器打开仓库，右侧「复制」只复制完整地址；没有公开仓库的来源不在这里列出。")
                 Spacer(Modifier.height(24.dp))
             }
         }

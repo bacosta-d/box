@@ -45,7 +45,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
 import io.github.prism.ui.PrismModalSheet
@@ -146,6 +145,19 @@ fun FlashPage(onBack: () -> Unit) {
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
         actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "分区刷写",
+                    sections = listOf(
+                        helpText(
+                            "写入前会二次确认；默认刷完回读校验（MD5）。写错分区可能导致无法开机。",
+                        ),
+                        helpText(
+                            "提取只读分区，不会改动设备；文件直接写到上面的目录，大分区注意剩余空间。",
+                        ),
+                    ),
+                ),
+            )
             BoxRefreshButton { version++ }
         },
     ) { padding ->
@@ -312,15 +324,7 @@ fun FlashPage(onBack: () -> Unit) {
             }
 
             item {
-                Spacer(Modifier.height(8.dp))
-                PrismListFooter(
-                    if (mode == 0) {
-                        "写入前会二次确认；默认刷完回读校验（MD5）。写错分区可能导致无法开机。"
-                    } else {
-                        "提取只读分区，不会改动设备；文件直接写到上面的目录，大分区注意剩余空间。"
-                    },
-                )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(20.dp))
             }
         }
 

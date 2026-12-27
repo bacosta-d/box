@@ -28,7 +28,6 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismButton
 import io.github.prism.ui.PrismButtonRow
 import io.github.prism.ui.PrismCard
-import io.github.prism.ui.PrismListFooter
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
@@ -235,7 +234,20 @@ fun DisplayTweaksPage(onBack: () -> Unit) {
         },
         leading = { BoxBackGlyph() },
         leadingOnClick = onBack,
-        actions = { BoxRefreshButton { reload++ } },
+        actions = {
+            BoxHelpButton(
+                ToolHelp(
+                    title = "显示微调",
+                    sections = listOf(
+                        helpText(
+                            "只改当前用户的显示覆盖，不写系统分区。" +
+                                "改完界面异常时回到本页点「全部还原默认」即可。",
+                        ),
+                    ),
+                ),
+            )
+            BoxRefreshButton { reload++ }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -430,10 +442,6 @@ fun DisplayTweaksPage(onBack: () -> Unit) {
                 }
 
                 item {
-                    PrismListFooter(
-                        "使用 wm density / wm size 与 Settings.Global 动画缩放，只改当前用户的显示覆盖，不写系统分区。" +
-                            "每次应用都会回读校验；改完界面异常时回到本页点「全部还原默认」即可。",
-                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }
