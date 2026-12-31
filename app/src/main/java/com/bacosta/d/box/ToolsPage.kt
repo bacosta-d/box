@@ -142,6 +142,7 @@ enum class ToolTarget {
     PASSWORD,
     NOTES,
     QUICK_TOGGLES,
+    NET_CONTROL,
     WEB_DAV,
     IMAGE_BATCH,
 }
@@ -199,6 +200,7 @@ private val toolSpecs: List<ToolSpec> = listOf(
     ToolSpec(ToolTarget.PASSWORD, "密码管理", "系统解锁后保存账号密码", "其他", "lock"),
     ToolSpec(ToolTarget.NOTES, "Markdown 笔记", "两列卡片笔记，markdown 编辑与预览", "其他", "file-text"),
     ToolSpec(ToolTarget.QUICK_TOGGLES, "快捷开关", "USB 调试、开发者选项、5G 网络、屏幕常亮等系统开关", "系统", "toggle-left"),
+    ToolSpec(ToolTarget.NET_CONTROL, "联网控制", "按应用分别禁用 Wi-Fi 或移动数据联网", "网络", "wifi-off"),
     ToolSpec(ToolTarget.WEB_DAV, "WebDAV 网盘", "连接 WebDAV 浏览与下载", "网络", "server"),
     ToolSpec(ToolTarget.IMAGE_BATCH, "图片批量处理", "多图压缩、改尺寸、转格式", "美化", "image-plus"),
 )
@@ -239,6 +241,7 @@ private object ToolTint {
         "hosts 去广告" -> emerald
         "电池健康" -> greenTeal
         "权限与 AppOps" -> redPink
+        "联网控制" -> cyanBlue
         "自动化规则" -> purpleIndigo
         "CPU 调度" -> orangeAmber
         "Activity 和进程" -> cyanIndigo

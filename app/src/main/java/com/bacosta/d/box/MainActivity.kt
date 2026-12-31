@@ -246,6 +246,7 @@ sealed interface Route {
     data object CpuSchedule : Route
     data object Notes : Route
     data object QuickToggles : Route
+    data object NetControl : Route
     data object WebDav : Route
     data object ImageBatch : Route
     data object SimCountry : Route
@@ -344,6 +345,7 @@ fun BoxApp() {
             ToolTarget.PASSWORD to { route = Route.Password },
             ToolTarget.NOTES to { route = Route.Notes },
             ToolTarget.QUICK_TOGGLES to { route = Route.QuickToggles },
+            ToolTarget.NET_CONTROL to { route = Route.NetControl },
             ToolTarget.WEB_DAV to { route = Route.WebDav },
             ToolTarget.IMAGE_BATCH to { route = Route.ImageBatch },
         )
@@ -706,6 +708,11 @@ fun BoxApp() {
                 Route.QuickToggles -> {
                     BackHandler { route = Route.Tabs }
                     QuickTogglesPage(onBack = { route = Route.Tabs })
+                }
+
+                Route.NetControl -> {
+                    BackHandler { route = Route.Tabs }
+                    NetControlPage(onBack = { route = Route.Tabs })
                 }
 
                 Route.WebDav -> {
