@@ -26,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
@@ -52,11 +54,15 @@ private const val GRID_COLUMNS = 3
  *
  * 开关项与读写逻辑来自 [QuickToggles]，与「快捷开关」工具页是同一份定义。
  * 开关本身就在网格里，不必进二级页。
+ *
+ * 长按图标跳到该开关对应的系统设置页（如 USB 调试 → 开发者选项），
+ * 系统里改不动的时候有个正经入口，不用手动翻设置。
  */
 @Composable
 fun QuickTogglesDashboardCard(active: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
 
     var states by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
@@ -93,6 +99,23 @@ fun QuickTogglesDashboardCard(active: Boolean) {
 
     val specs = QuickToggles.specs
 
+    /**
+     * 长按开关：跳到对应的系统设置页。
+     *
+     * 这一步不改开关状态，只带用户去系统里看那个开关的正规位置。
+     */
+    fun openTarget(spec: QuickToggleSpec) {
+        val target = spec.target
+        if (target == null) {
+            toast(context, "${spec.title}：系统里没有对应页面")
+            return
+        }
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (!openQuickToggleTarget(context, target)) {
+            toast(context, "${spec.title}：打不开系统设置页")
+        }
+    }
+
     // 无标题栏：整张卡片就是图标网格，点图标直接拨开关。
     RichDashboardCard {
         // 读不到状态：只说发生了什么、怎么恢复，不摆一排假开关。
@@ -115,6 +138,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {
                         enabled = loaded && busyKey == null,
                         busy = busyKey == spec.key,
                         onToggle = { next -> toggle(spec, next) },
+                        onLongPress = { openTarget(spec) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -122,6 +146,8 @@ fun QuickTogglesDashboardCard(active: Boolean) {
                 repeat(GRID_COLUMNS - rowSpecs.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // 长按跳系统设置是个隐形手势，网格下面点一句说明。
+        RichHint(text = "长按开关可跳到系统里对应的设置页", icon = "info")
     }
 }
 
@@ -130,6 +156,8 @@ fun QuickTogglesDashboardCard(active: Boolean) {
  *
  * 开启时图标块填主题强调色 `primary`、图标用 `onPrimary`，
  * 关闭时是普通内容块底色：两种状态一眼分得开，不引入额外颜色。名称单行省略。
+ *
+ * 长按走 [onLongPress]：跳到该开关对应的系统设置页。
  */
 @Composable
 private fun ToggleGridItem(
@@ -138,6 +166,7 @@ private fun ToggleGridItem(
     enabled: Boolean,
     busy: Boolean,
     onToggle: (Boolean) -> Unit,
+    onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPrismColors.current
@@ -166,6 +195,7 @@ private fun ToggleGridItem(
         delay = true,
         pressScale = 0.94f,
         onClick = { onToggle(!on) },
+        onLongClick = onLongPress,
     ) {
         Column(
             Modifier

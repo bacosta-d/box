@@ -1,5 +1,6 @@
 package com.bacosta.d.box
 
+import android.provider.Settings
 import com.bacosta.d.box.core.BoxShell
 import com.bacosta.d.box.ghost.domain.NetworkMask
 
@@ -40,6 +41,13 @@ data class QuickToggleSpec(
      * （`stay_on_while_plugged_in` 是位掩码，可能是 7 / 15 等值）。
      */
     val isOn: ((String) -> Boolean)? = null,
+    /**
+     * 长按这个开关时打开的系统设置落点。
+     *
+     * null 表示没有对应的系统页（如 5G 只能靠命令行改），
+     * 长按时不跳转，只提示一句。
+     */
+    val target: QuickToggleTarget? = null,
 )
 
 /**
@@ -55,33 +63,62 @@ data class QuickToggleSpec(
  */
 object QuickToggles {
 
+    /** 开发者选项页：USB 调试、开发者选项、USB 调试通知都在这里。 */
+    private val DEV_SETTINGS = QuickToggleTarget.Actions(
+        listOf(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+    )
+
     /** 全部开关项，顺序即展示顺序。 */
     val specs: List<QuickToggleSpec> = listOf(
         QuickToggleSpec(
             "adb", "USB 调试", "usb", "改完需重新插拔数据线",
             "global", "adb_enabled", "1", "0",
+            // USB 调试在开发者选项页里，和开发者选项同一处。
+            target = DEV_SETTINGS,
         ),
         QuickToggleSpec(
             "dev_options", "开发者选项", "code", "",
             "global", "development_settings_enabled", "1", "0",
+            target = DEV_SETTINGS,
         ),
         QuickToggleSpec(
             "wireless_debug", "无线调试", "wifi", "需要 Android 11 以上",
             "global", "adb_wifi_enabled", "1", "0",
+            // 无线调试在开发者选项下的二级页；没有这一页就退回开发者选项页。
+            target = QuickToggleTarget.SubPage(
+                fragment = "com.android.settings.development.AdbWirelessDebuggingFragment",
+                fallback = DEV_SETTINGS,
+            ),
         ),
         QuickToggleSpec(
             "usb_config", "USB 调试通知", "bell", "",
             "global", "adb_notify", "1", "0",
+            // 「USB 调试通知」是 AOSP 开发者选项里的一项，落在开发者选项页。
+            target = DEV_SETTINGS,
         ),
         QuickToggleSpec(
             FIVE_G_KEY, "5G 网络", "signal", "只改主卡的 5G 开关",
             null, null, null, null,
+            // 5G 开关在「移动网络」页里；系统没有单独的 5G 页，落到移动网络。
+            target = QuickToggleTarget.Actions(
+                listOf(
+                    Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+                    Settings.ACTION_DATA_ROAMING_SETTINGS,
+                ),
+            ),
         ),
         QuickToggleSpec(
             "stay_on", "屏幕常亮", "sun", "充电时保持屏幕不熄",
             "global", "stay_on_while_plugged_in", "7", "0",
             // 位掩码：非 0 即为已开启（与 vivo 工具箱同一口径）
             isOn = { it.isNotEmpty() && it != "0" && it != "null" },
+            // 「充电时屏幕不休眠」在锁屏页里。
+            target = QuickToggleTarget.Actions(
+                listOf(
+                    "android.settings.LOCK_SCREEN_SETTINGS",
+                    Settings.ACTION_DISPLAY_SETTINGS,
+                ),
+            ),
         ),
     )
 
