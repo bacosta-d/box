@@ -135,14 +135,21 @@ fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.c
                 horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
             ) {
                 rowSpecs.forEach { spec ->
+                    val target = spec.target
                     ToggleItem(
                         spec = spec,
                         on = states[spec.key] == true,
-                        enabled = loaded && busyKey == null,
+                        enabled = if (spec.entryOnly) true else loaded && busyKey == null,
                         busy = busyKey == spec.key,
-                        onToggle = { next -> toggle(spec, next) },
-                        // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
-                        onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
+                        onClick = {
+                            if (spec.entryOnly && target != null) {
+                                openTarget(spec, target)
+                            } else {
+                                toggle(spec, !(states[spec.key] == true))
+                            }
+                        },
+                        // 只有挂了落点的开关（开发者选项、无障碍）才有长按跳转。
+                        onLongPress = target?.let { t -> { openTarget(spec, t) } },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -167,7 +174,7 @@ private fun ToggleItem(
     on: Boolean,
     enabled: Boolean,
     busy: Boolean,
-    onToggle: (Boolean) -> Unit,
+    onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -197,7 +204,7 @@ private fun ToggleItem(
         // 卡片在滚动列表里：按下反馈延迟 90ms，开始滚动立即收回。
         delay = true,
         pressScale = 0.94f,
-        onClick = { onToggle(!on) },
+        onClick = onClick,
         onLongClick = onLongPress,
     ) {
         Column(

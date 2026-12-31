@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +26,7 @@ import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismType
+import ui.feice.mochi.icons.MochiLucideIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,21 +97,41 @@ fun QuickTogglesPage(onBack: () -> Unit) {
                 bottom = 40.dp,
             ),
         ) {
-            item { PrismSectionHeader("系统开关", caption = "写 settings，均需 root", first = true) }
+            item { PrismSectionHeader("系统开关", caption = "写 settings，均需 root；无障碍为跳转入口", first = true) }
             item {
                 PrismListGroup {
                     QuickToggles.specs.forEachIndexed { index, spec ->
+                        val target = spec.target
                         PrismListRow(
                             title = spec.title,
                             subtitle = spec.subtitle.ifBlank { null },
                             showDivider = index != QuickToggles.specs.lastIndex,
                             enabled = busyKey != spec.key,
+                            onClick = if (spec.entryOnly && target != null) {
+                                {
+                                    if (!openQuickToggleTarget(context, target)) {
+                                        note = "${spec.title}：打不开系统设置页"
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             trailing = {
-                                PrismSwitch(
-                                    checked = states[spec.key] ?: false,
-                                    onCheckedChange = { toggle(spec, it) },
-                                    enabled = busyKey == null && !loading,
-                                )
+                                if (spec.entryOnly) {
+                                    MochiLucideIcon(
+                                        name = "chevron-right",
+                                        contentDescription = null,
+                                        tint = colors.onSurfaceVariant,
+                                        size = 20.dp,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                } else {
+                                    PrismSwitch(
+                                        checked = states[spec.key] ?: false,
+                                        onCheckedChange = { toggle(spec, it) },
+                                        enabled = busyKey == null && !loading,
+                                    )
+                                }
                             },
                         )
                     }

@@ -1,12 +1,14 @@
 package com.bacosta.d.box
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 
 /**
  * 长按快捷开关时打开的系统设置落点。
  *
- * 目前只给「开发者选项」挂了落点：打开开发者选项页。
+ * 有些页面没有公开 action（如「已下载的无障碍服务」），只能带 fragment 参数打开二级页；
+ * 页面不存在时退回兜底页，不让点击变成没反应。
  */
 sealed interface QuickToggleTarget {
 
@@ -23,6 +25,65 @@ sealed interface QuickToggleTarget {
             Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
+
+    /**
+     * 设置里的二级页：显式打开设置应用的 SubSettings，带上目标 fragment。
+     *
+     * @param fragment 目标 fragment 的全限定名。
+     * @param fallback 二级页不存在时改开的保底页。
+     */
+    data class SubPage(
+        val fragment: String,
+        val fallback: QuickToggleTarget,
+    ) : QuickToggleTarget {
+        override fun candidates(context: Context): List<Intent> {
+            val page = if (SettingsFragments.exists(context, fragment)) {
+                listOf(
+                    Intent()
+                        .setComponent(SettingsFragments.subSettingsComponent())
+                        .putExtra(SettingsFragments.SHOW_FRAGMENT, fragment)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } else {
+                emptyList()
+            }
+            return page + fallback.candidates(context)
+        }
+    }
+}
+
+/**
+ * 系统设置应用（com.android.settings）里打开二级页要用的常量与探测。
+ */
+private object SettingsFragments {
+
+    /** 设置应用包名。 */
+    private const val SETTINGS_PACKAGE = "com.android.settings"
+
+    /** 设置应用里承载二级页的 Activity。 */
+    private const val SUB_SETTINGS_CLASS = "com.android.settings.SubSettings"
+
+    /** 二级页参数名：目标 fragment 的全限定名。 */
+    const val SHOW_FRAGMENT = ":settings:show_fragment"
+
+    /** SubSettings 的组件。 */
+    fun subSettingsComponent(): ComponentName =
+        ComponentName(SETTINGS_PACKAGE, SUB_SETTINGS_CLASS)
+
+    /**
+     * 目标 fragment 在这台机器上是否存在。
+     *
+     * 用设置应用自己的 classloader 找类（只加载不初始化），
+     * 找不到就说明这个 ROM 没有这一页，调用方该退回保底页。
+     */
+    fun exists(context: Context, fragment: String): Boolean = runCatching {
+        val settings = context.createPackageContext(
+            SETTINGS_PACKAGE,
+            Context.CONTEXT_IGNORE_SECURITY,
+        )
+        Class.forName(fragment, false, settings.classLoader)
+        true
+    }.getOrDefault(false)
 }
 
 /**

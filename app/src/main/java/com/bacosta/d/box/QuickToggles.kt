@@ -48,6 +48,11 @@ data class QuickToggleSpec(
      * 长按时不跳转，只提示一句。
      */
     val target: QuickToggleTarget? = null,
+    /**
+     * 只做跳转入口：不读写系统设置，点击直接打开 [target] 对应的系统页，
+     * 不参与开关读写，也不显示开关状态。
+     */
+    val entryOnly: Boolean = false,
 )
 
 /**
@@ -57,6 +62,8 @@ data class QuickToggleSpec(
  * - 常规项：`settings get/put` 读写一个 1/0 的键。
  * - 5G：走 `cmd phone set-allowed-network-types-for-users`，
  *   按 allowed 网络类型位掩码里的 NR 位判断开/关。
+ *
+ * 另有无障碍这类只做跳转入口的项：不读写设置，点了直接打开对应系统页。
  *
  * 状态按「读一次 → 展示 → 写后回读」处理；写失败会提示原因，
  * 不缓存「以为成功」的状态。
@@ -95,6 +102,18 @@ object QuickToggles {
             // 位掩码：非 0 即为已开启（与 vivo 工具箱同一口径）
             isOn = { it.isNotEmpty() && it != "0" && it != "null" },
         ),
+        // 无障碍只是入口：不读写系统设置，点击直接跳到「无障碍 → 已下载的应用」。
+        QuickToggleSpec(
+            "accessibility", "无障碍", "eye", "已下载的无障碍服务",
+            null, null, null, null,
+            target = QuickToggleTarget.SubPage(
+                fragment = "com.android.settings.accessibility.InstalledAccessibilityService",
+                fallback = QuickToggleTarget.Actions(
+                    listOf(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                ),
+            ),
+            entryOnly = true,
+        ),
     )
 
     /**
@@ -115,6 +134,7 @@ object QuickToggles {
     fun read(): ReadResult {
         val script = buildString {
             specs.forEach { spec ->
+                if (spec.entryOnly) return@forEach
                 if (spec.namespace != null) {
                     append("echo \"${spec.key}=\$(settings get ${spec.namespace} ${spec.settingsKey} 2>/dev/null | tr -d ' ')\"; ")
                 }
