@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -86,7 +85,7 @@ fun PrismPressable(
                 }
             }
             .mochiPressDeform(scale = deformScale, follow = MochiPressDefaults.Follow)
-            .clip(shape)
+            .prismClip(shape)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = indication,
@@ -121,7 +120,7 @@ fun PrismPressSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val base = modifier
-        .clip(shape)
+        .prismClip(shape)
         .then(
             when {
                 brush != null -> Modifier.background(brush)
