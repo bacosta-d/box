@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +33,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -57,7 +55,7 @@ import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 
-/** 行尾 ✓ / ✗ 圆钮的直径，也是分组表头两列标签的占用宽度。 */
+/** 行尾联网图标按钮（Wi-Fi / 流量）的直径。 */
 private val NetToggleSize = 34.dp
 
 private data class NetApp(
@@ -230,7 +228,7 @@ fun NetControlPage(onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "点应用右侧的 ✓ / ✗ 即可单独允许或禁止它的 Wi-Fi 或移动数据。",
+                                text = "点右侧的 Wi-Fi / 流量图标即可单独允许或禁止该应用的联网。",
                                 style = PrismType.Footnote,
                                 color = colors.onSurfaceVariant,
                             )
@@ -275,26 +273,7 @@ fun NetControlPage(onBack: () -> Unit) {
                 }
             } else {
                 item {
-                    PrismSectionHeader(
-                        title = "应用列表",
-                        first = true,
-                        trailing = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Wi-Fi",
-                                    style = PrismType.Caption2.copy(textAlign = TextAlign.Center),
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier.width(NetToggleSize),
-                                )
-                                Text(
-                                    text = "数据",
-                                    style = PrismType.Caption2.copy(textAlign = TextAlign.Center),
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier.width(NetToggleSize),
-                                )
-                            }
-                        },
-                    )
+                    PrismSectionHeader("应用列表", first = true)
                 }
                 val grouped = filtered.chunked(60)
                 grouped.forEachIndexed { pageIndex, chunk ->
@@ -317,12 +296,14 @@ fun NetControlPage(onBack: () -> Unit) {
                                         ) {
                                             NetToggleButton(
                                                 allowed = wifi,
+                                                icon = "wifi",
                                                 label = "Wi-Fi",
                                                 enabled = !applying,
                                                 onClick = { toggle(app, !wifi, mobile) },
                                             )
                                             NetToggleButton(
                                                 allowed = mobile,
+                                                icon = "signal",
                                                 label = "移动数据",
                                                 enabled = !applying,
                                                 onClick = { toggle(app, wifi, !mobile) },
@@ -343,10 +324,14 @@ fun NetControlPage(onBack: () -> Unit) {
     }
 }
 
-/** 一枚联网开关：✓ = 允许，✗ = 禁止；点一下在两者之间切换。 */
+/**
+ * 一枚联网开关：图标按钮本身。
+ * 允许时用强调色实心圆（primary / onPrimary），禁止时退成中性灰底，点一下切换。
+ */
 @Composable
 private fun NetToggleButton(
     allowed: Boolean,
+    icon: String,
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -357,16 +342,20 @@ private fun NetToggleButton(
         modifier = Modifier
             .size(NetToggleSize)
             .alpha(if (enabled) 1f else 0.4f),
-        fill = if (allowed) colors.successContainer else colors.errorContainer,
+        fill = if (allowed) {
+            colors.primary
+        } else {
+            colors.onSurface.copy(alpha = if (colors.dark) 0.16f else 0.08f)
+        },
         enabled = enabled,
         delay = false,
         pressScale = 0.9f,
         onClick = onClick,
     ) {
         MochiLucideIcon(
-            name = if (allowed) "check" else "x",
+            name = icon,
             contentDescription = "$label${if (allowed) "已允许" else "已禁止"}",
-            tint = if (allowed) colors.success else colors.error,
+            tint = if (allowed) colors.onPrimary else colors.onSurfaceVariant,
             size = 20.dp,
             modifier = Modifier
                 .align(Alignment.Center)
