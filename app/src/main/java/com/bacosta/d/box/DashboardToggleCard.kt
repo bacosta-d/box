@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import ui.feice.mochi.basic.MochiCarousel
 import ui.feice.mochi.basic.MochiCarouselDefaults
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -149,37 +152,101 @@ fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.c
         // mochi 的卡片轮播（MochiCarousel）：App Store「Today」那种——
         // 一页一张卡片居中，左右露出相邻卡片的一截，离中点越远越小越淡，松手吸附到整页。
         // 每页固定三个开关，所以一页正好排满，不会切半格。
-        MochiCarousel(
-            pageCount = pages,
-            height = TOGGLE_HEIGHT,
-            modifier = Modifier.fillMaxWidth(),
-            peek = MochiCarouselDefaults.Peek,
-            spacing = MochiCarouselDefaults.Spacing,
-            cornerRadius = PrismCorners.md,
-            // 不出页点：左右露出的相邻页已经说明了还有内容，滑动本身就能翻。
-            showPageControl = false,
-        ) { page ->
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .padding(vertical = TOGGLE_VERTICAL_PADDING),
-                horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
-            ) {
-                specs.drop(page * TOGGLE_COLUMNS).take(TOGGLE_COLUMNS).forEach { spec ->
-                    ToggleItem(
-                        spec = spec,
-                        on = states[spec.key] == true,
-                        enabled = loaded && busyKey == null,
-                        busy = busyKey == spec.key,
-                        onToggle = { next -> toggle(spec, next) },
-                        // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
-                        onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
-                        // 每格等宽：最后一页不满时也占据同样的宽度，格子不会突然变胖。
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        val pagerState = rememberPagerState(pageCount = { pages })
+        // 还能往左 / 往右翻页时，在卡片左右侧各出一枚方向箭头。
+        // 用当前页判断而不是 canScroll 的状态：翻到头时箭头淡出，不占位。
+        val canPageLeft by remember(pagerState, pages) {
+            derivedStateOf {
+                pages > 1 && (pagerState.currentPage > 0 || pagerState.currentPageOffsetFraction > 0.001f)
             }
         }
+        val canPageRight by remember(pagerState, pages) {
+            derivedStateOf {
+                pages > 1 && (pagerState.currentPage < pages - 1 || pagerState.currentPageOffsetFraction < -0.001f)
+            }
+        }
+        Box(Modifier.fillMaxWidth()) {
+            MochiCarousel(
+                pageCount = pages,
+                state = pagerState,
+                height = TOGGLE_HEIGHT,
+                modifier = Modifier.fillMaxWidth(),
+                peek = MochiCarouselDefaults.Peek,
+                spacing = MochiCarouselDefaults.Spacing,
+                cornerRadius = PrismCorners.md,
+                // 不出页点：左右露出的相邻页已经说明了还有内容，滑动本身就能翻。
+                showPageControl = false,
+            ) { page ->
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(vertical = TOGGLE_VERTICAL_PADDING),
+                    horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
+                ) {
+                    specs.drop(page * TOGGLE_COLUMNS).take(TOGGLE_COLUMNS).forEach { spec ->
+                        ToggleItem(
+                            spec = spec,
+                            on = states[spec.key] == true,
+                            enabled = loaded && busyKey == null,
+                            busy = busyKey == spec.key,
+                            onToggle = { next -> toggle(spec, next) },
+                            // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
+                            onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
+                            // 每格等宽：最后一页不满时也占据同样的宽度，格子不会突然变胖。
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            CarouselDirectionIndicator(
+                visible = canPageLeft,
+                icon = "chevron-left",
+                description = "上一页",
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            CarouselDirectionIndicator(
+                visible = canPageRight,
+                icon = "chevron-right",
+                description = "下一页",
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+    }
+}
+
+/**
+ * 轮播左右侧的滑动方向指示器：一枚半透明圆底上的箭头，还能往那边翻时才出现。
+ *
+ * 只做提示，不拦截手势：点按也不翻页（翻页靠滑动露出相邻页），所以不挂点击。
+ */
+@Composable
+private fun CarouselDirectionIndicator(
+    visible: Boolean,
+    icon: String,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPrismColors.current
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        label = "carouselArrow",
+    )
+    Box(
+        modifier
+            .padding(horizontal = 2.dp)
+            .size(22.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .clip(CircleShape)
+            .background(colors.surfaceContainerHighest.copy(alpha = 0.85f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        MochiLucideIcon(
+            name = icon,
+            contentDescription = description,
+            tint = colors.onSurfaceVariant,
+            size = 14.dp,
+            modifier = Modifier.size(14.dp),
+        )
     }
 }
 
