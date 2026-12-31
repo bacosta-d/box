@@ -16,6 +16,10 @@ import org.json.JSONObject
  *
  * 只拦该应用自己的 socket，别的应用与系统自身不受影响。
  * iptables 规则重启就没了，[NetControlBootReceiver] 在开机后按保存的配置重放一次。
+ *
+ * 性能约定：一次改动只做 **两次** root 调用（写链 + 回读，存盘算在写链里）。
+ * 之前一次 apply 要拉起十来次 su（写链 1 次、回读 6 次、读文件 1 次、写文件 1 次），
+ * 点一个按钮要等一秒多，界面像没反应。
  */
 internal object NetControl {
 
@@ -34,6 +38,9 @@ internal object NetControl {
     /** 同时写 IPv4 与 IPv6：只挡一种，应用还能绕过去。 */
     private val BINARIES = listOf("iptables", "ip6tables")
 
+    /** iptables 锁最多等 5 秒：锁被别人占着就快速失败，别把界面吊死。 */
+    private const val WAIT = 5
+
     private const val PREFS = "box_net_control"
     private const val KEY_RULES = "rules"
 
@@ -51,43 +58,21 @@ internal object NetControl {
     fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** 读一次当前规则。 */
-    fun load(): LoadResult {
+    /**
+     * 读一次当前规则：一次 root 调用把「规则文件 + 两个链」一起拿回来。
+     *
+     * 链里的 uid 是权威（真正被拦的是谁），规则文件只用来补包名。
+     */
+    fun load(context: Context): LoadResult {
         val root = runCatching { BoxShell.checkRoot(20_000).isRoot }.getOrDefault(false)
         if (!root) return LoadResult(emptyMap(), false, "需要 root 才能读写联网规则")
-        // 只确保链存在；绝不能在这里 -F，那会把正在生效的限制一口气清空，
-        // 导致 apply() 写入后回读成「全部允许」。
-        for (chain in listOf(WIFI_CHAIN, MOBILE_CHAIN)) {
-            for (bin in BINARIES) {
-                BoxShell.exec("$bin -w -N $chain 2>/dev/null", 15_000)
-            }
-        }
-        val wifi = uidRules(WIFI_CHAIN) ?: return LoadResult(emptyMap(), true, "读取 Wi-Fi 规则失败")
-        val mobile = uidRules(MOBILE_CHAIN) ?: return LoadResult(emptyMap(), true, "读取移动数据规则失败")
-        val rules = (wifi + mobile).associateWith { uid ->
-            Rule(uid = uid, pkg = "", wifi = uid !in wifi, mobile = uid !in mobile)
-        }
-        return LoadResult(rules, true)
-    }
-
-    /**
-     * 读自定义链里的 uid 集合（IPv4 与 IPv6 取并集：任意一侧还有规则就算被拦）；
-     * 两个命令都读不到链时返回 null。
-     */
-    private fun uidRules(chain: String): Set<Int>? {
-        val pattern = Regex("""--uid-owner\s+(\d+)""")
-        val uids = linkedSetOf<Int>()
-        var readable = false
-        for (bin in BINARIES) {
-            val out = BoxShell.exec("$bin -w -S $chain 2>&1", 15_000).output
-            if (out.contains("No chain/target/match", ignoreCase = true)) continue
-            readable = true
-            out.lineSequence()
-                .filter { it.trimStart().startsWith("-A ") }
-                .mapNotNull { pattern.find(it)?.groupValues?.get(1)?.toIntOrNull() }
-                .forEach { uids.add(it) }
-        }
-        return if (readable) uids else null
+        val out = BoxShell.exec(readScript(), 20_000)
+        if (out.timedOut) return LoadResult(emptyMap(), true, out.error)
+        val wifi = uidsOf(out.output, "WIFI4", "WIFI6")
+        val mobile = uidsOf(out.output, "MOBILE4", "MOBILE6")
+        if (wifi == null || mobile == null) return LoadResult(emptyMap(), true, "读取防火墙规则失败")
+        val saved = savedFrom(out.output).ifEmpty { prefsRules(context) }
+        return LoadResult(merge(wifi, mobile, saved), true)
     }
 
     /**
@@ -97,40 +82,54 @@ internal object NetControl {
      */
     fun apply(context: Context, uid: Int, pkg: String, wifi: Boolean, mobile: Boolean): String? {
         val script = buildString {
-            append("${BINARIES.joinToString("; ") { "$it -w -N $WIFI_CHAIN 2>/dev/null" }}; ")
-            append("${BINARIES.joinToString("; ") { "$it -w -N $MOBILE_CHAIN 2>/dev/null" }}; ")
+            // 先把旧的规则文件读回来：回读后要把所有被拦的 uid 一起存回去，
+            // 少存一条别的应用的限制就白做了。
+            append("echo '@@FILE'; cat $RULE_FILE 2>/dev/null; ")
+            append(chainSetup())
             // 先删掉这个 uid 的旧规则，再按新状态补，保证同一 uid 只留一份。
             for (chain in listOf(WIFI_CHAIN, MOBILE_CHAIN)) {
                 for (bin in BINARIES) {
-                    append("$bin -w -D $chain -m owner --uid-owner $uid -j REJECT 2>/dev/null; ")
+                    append("$bin -w $WAIT -D $chain -m owner --uid-owner $uid -j REJECT 2>/dev/null; ")
                 }
             }
             if (!wifi) {
-                for (bin in BINARIES) append("$bin -w -A $WIFI_CHAIN -m owner --uid-owner $uid -j REJECT; ")
+                for (bin in BINARIES) append("$bin -w $WAIT -A $WIFI_CHAIN -m owner --uid-owner $uid -j REJECT; ")
             }
             if (!mobile) {
-                for (bin in BINARIES) append("$bin -w -A $MOBILE_CHAIN -m owner --uid-owner $uid -j REJECT; ")
+                for (bin in BINARIES) append("$bin -w $WAIT -A $MOBILE_CHAIN -m owner --uid-owner $uid -j REJECT; ")
             }
             append(hookScript())
-            append("echo OK")
+            append(readChains())
+            append("echo '@@OK'")
         }
         val out = BoxShell.exec(script, 30_000)
-        if (!out.output.contains("OK")) {
-            return out.error ?: out.output.lineSequence().firstOrNull { it.isNotBlank() }?.take(140) ?: "写入失败"
+        if (out.timedOut) return out.error
+        if (!out.output.contains("@@OK")) {
+            // 脚本没跑到最后：把真正像报错的那行捞出来（iptables 的错误行带版本号前缀）。
+            val reason = out.output.lineSequence()
+                .firstOrNull { line ->
+                    val t = line.trim()
+                    t.isNotEmpty() &&
+                        !t.startsWith("@@") &&
+                        (t.contains("iptables v") || t.contains("error") || t.contains("Error"))
+                }
+                ?.take(140)
+            return out.error ?: reason ?: "写入失败"
         }
         // 回读：链里这个 uid 的状态要与刚写的一致（有些 ROM 会拒绝 owner 模块）。
-        val readBack = load()
-        if (readBack.error != null) return readBack.error
-        val state = readBack.rules[uid]
-        val nowWifi = state?.wifi ?: true
-        val nowMobile = state?.mobile ?: true
+        val wifiUids = uidsOf(out.output, "WIFI4", "WIFI6")
+        val mobileUids = uidsOf(out.output, "MOBILE4", "MOBILE6")
+        if (wifiUids == null || mobileUids == null) return "写入后回读失败"
+        val nowWifi = uid !in wifiUids
+        val nowMobile = uid !in mobileUids
         if (nowWifi != wifi || nowMobile != mobile) {
             return "写入后回读不一致（Wi-Fi ${if (nowWifi) "允许" else "禁止"}，移动数据 ${if (nowMobile) "允许" else "禁止"}）"
         }
-        val rules = readSaved(context).toMutableMap()
-        val next = Rule(uid, pkg, wifi, mobile)
-        if (next.blocked) rules[uid] = next else rules.remove(uid)
-        save(context, rules.values)
+        // 保存：链里所有被拦的 uid 都写回配置（包名从旧文件/缓存里补）。
+        val saved = savedFrom(out.output).ifEmpty { prefsRules(context) }
+        val merged = merge(wifiUids, mobileUids, saved).toMutableMap()
+        merged[uid] = Rule(uid, pkg, wifi, mobile)
+        save(context, merged.values.filter { it.blocked })
         return null
     }
 
@@ -144,8 +143,9 @@ internal object NetControl {
     fun clearAll(context: Context): String? {
         val script = buildString {
             for (chain in listOf(WIFI_CHAIN, MOBILE_CHAIN)) {
-                for (bin in BINARIES) append("$bin -w -F $chain 2>/dev/null; ")
+                for (bin in BINARIES) append("$bin -w $WAIT -F $chain 2>/dev/null; ")
             }
+            append("printf '' > $RULE_FILE; ")
             append("echo OK")
         }
         val out = BoxShell.exec(script, 30_000)
@@ -153,7 +153,9 @@ internal object NetControl {
         return if (out.output.contains("OK")) null else (out.error ?: "清空失败")
     }
 
-    /** 保存配置：app 侧一份（页面重开可直接用），root 侧一份（开机重放读它）。 */
+    /**
+     * 保存配置：app 侧一份（页面重开可直接用），root 侧一份（开机重放读它）。
+     */
     fun save(context: Context, rules: Collection<Rule>) {
         val blocked = rules.filter { it.blocked }
         val json = JSONArray()
@@ -176,6 +178,11 @@ internal object NetControl {
     fun readSaved(context: Context): Map<Int, Rule> {
         val fromFile = readRuleFile()
         if (fromFile.isNotEmpty()) return fromFile
+        return prefsRules(context)
+    }
+
+    /** app 侧缓存的那份配置。 */
+    private fun prefsRules(context: Context): Map<Int, Rule> {
         val raw = prefs(context).getString(KEY_RULES, null) ?: return emptyMap()
         return runCatching {
             val arr = JSONArray(raw)
@@ -208,6 +215,97 @@ internal object NetControl {
         }.toMap()
     }
 
+    /** 链里被拦的 uid 集合 → 规则表；包名从 [saved] 里补。 */
+    private fun merge(wifi: Set<Int>, mobile: Set<Int>, saved: Map<Int, Rule>): Map<Int, Rule> {
+        val out = LinkedHashMap<Int, Rule>()
+        (wifi + mobile).forEach { uid ->
+            val known = saved[uid]
+            out[uid] = Rule(
+                uid = uid,
+                pkg = known?.pkg ?: "",
+                wifi = uid !in wifi,
+                mobile = uid !in mobile,
+            )
+        }
+        return out
+    }
+
+    /** 确保两个自定义链存在（只 `-N`，绝不能 `-F`，那会把生效中的限制清空）。 */
+    private fun chainSetup(): String = buildString {
+        for (bin in BINARIES) {
+            append("$bin -w $WAIT -N $WIFI_CHAIN 2>/dev/null; ")
+            append("$bin -w $WAIT -N $MOBILE_CHAIN 2>/dev/null; ")
+        }
+    }
+
+    /** 回读两个链：IPv4 与 IPv6 分开打印，好判断是哪一侧读不到。 */
+    private fun readChains(): String = buildString {
+        append("echo '@@WIFI4'; iptables -w $WAIT -S $WIFI_CHAIN 2>&1; ")
+        append("echo '@@WIFI6'; ip6tables -w $WAIT -S $WIFI_CHAIN 2>&1; ")
+        append("echo '@@MOBILE4'; iptables -w $WAIT -S $MOBILE_CHAIN 2>&1; ")
+        append("echo '@@MOBILE6'; ip6tables -w $WAIT -S $MOBILE_CHAIN 2>&1; ")
+    }
+
+    /** 读规则：一次 root 调用把文件与两个链都读回来。 */
+    private fun readScript(): String = buildString {
+        append("echo '@@FILE'; cat $RULE_FILE 2>/dev/null; ")
+        append(chainSetup())
+        append(readChains())
+        append("echo '@@OK'")
+    }
+
+    /**
+     * 从输出里取某一段（`@@TAG` 到下一个 `@@` 之间的内容）。
+     *
+     * 脚本里用 `echo '@@TAG'` 分段；切分后每段自己带着标签名，取「以标签名开头」的那一段。
+     */
+    private fun sectionOf(output: String, tag: String): String? {
+        val marker = "@@$tag"
+        var index = output.indexOf(marker)
+        if (index < 0) return null
+        index += marker.length
+        val end = output.indexOf("@@", index)
+        val body = if (end < 0) output.substring(index) else output.substring(index, end)
+        return body.trim('\n')
+    }
+
+    /**
+     * 取某几段里 `--uid-owner` 的 uid 并集。
+     *
+     * 有一段读不到（没有 IPv6 之类）就跳过那一段；一段都读不到才返回 null。
+     */
+    private fun uidsOf(output: String, vararg tags: String): Set<Int>? {
+        val pattern = Regex("""--uid-owner\s+(\d+)""")
+        val uids = linkedSetOf<Int>()
+        var readable = false
+        for (tag in tags) {
+            val section = sectionOf(output, tag) ?: continue
+            // iptables 出错时第一行是 "iptables v1.8.11 (legacy): ..."，这一侧读不到。
+            if (section.contains("iptables v", ignoreCase = true)) continue
+            readable = true
+            pattern.findAll(section).forEach { m ->
+                m.groupValues[1].toIntOrNull()?.let { if (it > 0) uids.add(it) }
+            }
+        }
+        return if (readable) uids else null
+    }
+
+    /** 从输出里解析旧规则文件（`@@FILE` 段）。 */
+    private fun savedFrom(output: String): Map<Int, Rule> {
+        val section = sectionOf(output, "FILE") ?: return emptyMap()
+        return section.lineSequence().mapNotNull { line ->
+            val parts = line.trim().split('|')
+            if (parts.size < 4) return@mapNotNull null
+            val uid = parts[0].toIntOrNull() ?: return@mapNotNull null
+            uid to Rule(
+                uid = uid,
+                pkg = parts[1],
+                wifi = parts[2].toBooleanStrictOrNull() ?: true,
+                mobile = parts[3].toBooleanStrictOrNull() ?: true,
+            )
+        }.toMap()
+    }
+
     /** 把两个链挂到当前存在的接口上；[apply] 与开机重放共用。 */
     private fun hookScript(): String = buildString {
         append("for ifc in \$(")
@@ -218,8 +316,8 @@ internal object NetControl {
         append("*) continue ;; esac; ")
         append("for bin in ${BINARIES.joinToString(" ")}; do ")
         append("for parent in OUTPUT fw_OUTPUT; do ")
-        append("\$bin -w -C \$parent -o \$ifc -j \$chain 2>/dev/null || ")
-        append("\$bin -w -A \$parent -o \$ifc -j \$chain 2>/dev/null; ")
+        append("\$bin -w $WAIT -C \$parent -o \$ifc -j \$chain 2>/dev/null || ")
+        append("\$bin -w $WAIT -A \$parent -o \$ifc -j \$chain 2>/dev/null; ")
         append("done; done; done; ")
     }
 }
