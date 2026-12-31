@@ -55,8 +55,8 @@ private const val GRID_COLUMNS = 3
  * 开关项与读写逻辑来自 [QuickToggles]，与「快捷开关」工具页是同一份定义。
  * 开关本身就在网格里，不必进二级页。
  *
- * 长按图标跳到该开关对应的系统设置页（如 USB 调试 → 开发者选项），
- * 系统里改不动的时候有个正经入口，不用手动翻设置。
+ * 目前只有「开发者选项」支持长按跳转到系统的开发者选项页，
+ * 其余开关长按无动作。
  */
 @Composable
 fun QuickTogglesDashboardCard(active: Boolean) {
@@ -104,12 +104,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {
      *
      * 这一步不改开关状态，只带用户去系统里看那个开关的正规位置。
      */
-    fun openTarget(spec: QuickToggleSpec) {
-        val target = spec.target
-        if (target == null) {
-            toast(context, "${spec.title}：系统里没有对应页面")
-            return
-        }
+    fun openTarget(spec: QuickToggleSpec, target: QuickToggleTarget) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (!openQuickToggleTarget(context, target)) {
             toast(context, "${spec.title}：打不开系统设置页")
@@ -138,7 +133,8 @@ fun QuickTogglesDashboardCard(active: Boolean) {
                         enabled = loaded && busyKey == null,
                         busy = busyKey == spec.key,
                         onToggle = { next -> toggle(spec, next) },
-                        onLongPress = { openTarget(spec) },
+                        // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
+                        onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -147,7 +143,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {
             }
         }
         // 长按跳系统设置是个隐形手势，网格下面点一句说明。
-        RichHint(text = "长按开关可跳到系统里对应的设置页", icon = "info")
+        RichHint(text = "长按开发者选项可跳到系统的开发者选项页", icon = "info")
     }
 }
 
@@ -166,7 +162,7 @@ private fun ToggleGridItem(
     enabled: Boolean,
     busy: Boolean,
     onToggle: (Boolean) -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPrismColors.current
