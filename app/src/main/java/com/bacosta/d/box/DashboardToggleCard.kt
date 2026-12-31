@@ -21,6 +21,7 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
+import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
+import io.github.prism.ui.PrismHorizontalFade
 import io.github.prism.ui.PrismPressable
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
@@ -59,8 +62,8 @@ private val TOGGLE_GAP = 8.dp
  * 开关项与读写逻辑来自 [QuickToggles]，与「快捷开关」工具页是同一份定义。
  * 开关本身就在这一行里，不必进二级页。
  *
- * 横向内容用富卡片的「满宽」变体：内容区不吃左右内边距，
- * 滚动时格子能贴住卡片圆角，而不是被一圈空白截断；首尾内边距自己补。
+ * 轮播两侧用 mochi 的渐变遮罩渐隐（见 [PrismHorizontalFade]）：
+ * 还能往那边滚时那一边渐隐，滚到头就变实，提示还有内容的暗示但不出现生硬的裁切线。
  *
  * 目前只有「开发者选项」支持长按跳转到系统的开发者选项页，
  * 其余开关长按无动作。
@@ -118,10 +121,12 @@ fun QuickTogglesDashboardCard(active: Boolean) {
         }
     }
 
-    // 无标题栏、无说明：整张卡片就是一行开关。
-    RichDashboardCard(
-        horizontalPadding = 0.dp,
-        verticalPadding = 10.dp,
+    // 无标题栏、无说明：整张卡片就是一行开关。用 PrismCard 的满宽内容区，
+    // 左右渐隐由 PrismHorizontalFade 按滚动位置画在内容上，所以左右内边距为 0。
+    PrismCard(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        padding = PaddingValues(vertical = 10.dp),
+        radius = PrismCorners.card,
     ) {
         // 读不到状态：只说发生了什么，不摆一排假开关。
         val failure = readError
@@ -129,28 +134,36 @@ fun QuickTogglesDashboardCard(active: Boolean) {
             Box(Modifier.padding(horizontal = 16.dp)) {
                 RichHint(text = failure, icon = "triangle-alert")
             }
-            return@RichDashboardCard
+            return@PrismCard
         }
 
         // 轮播：甩动或拖拽后停在整格上，格子不会停在半截。
         val listState = rememberLazyListState()
-        LazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
-            flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
+        // 两端都滚到头时对应的遮罩就是实的，中间一直有。
+        val canScrollLeft by remember { derivedStateOf { listState.canScrollBackward } }
+        val canScrollRight by remember { derivedStateOf { listState.canScrollForward } }
+        PrismHorizontalFade(
+            canScrollLeft = canScrollLeft,
+            canScrollRight = canScrollRight,
         ) {
-            items(specs, key = { it.key }) { spec ->
-                ToggleItem(
-                    spec = spec,
-                    on = states[spec.key] == true,
-                    enabled = loaded && busyKey == null,
-                    busy = busyKey == spec.key,
-                    onToggle = { next -> toggle(spec, next) },
-                    // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
-                    onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
-                )
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
+                flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
+            ) {
+                items(specs, key = { it.key }) { spec ->
+                    ToggleItem(
+                        spec = spec,
+                        on = states[spec.key] == true,
+                        enabled = loaded && busyKey == null,
+                        busy = busyKey == spec.key,
+                        onToggle = { next -> toggle(spec, next) },
+                        // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
+                        onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
+                    )
+                }
             }
         }
     }

@@ -43,10 +43,7 @@ internal object RichCardAccents {
 
 /**
  * 新卡片统一外壳：与面板其它卡片同底色，不铺彩色渐变；只有图标块带一点强调色。
- * 不传 [title] 时不渲染标题栏，只保留外壳和内容（如整卡一行开关的快捷开关卡）。
- *
- * [horizontalPadding] 传 0.dp 时内容区满宽：横向滚动的行可以直接贴住卡片圆角，
- * 首尾内边距由行自己的 contentPadding 补。
+ * 不传 [title] 时不渲染标题栏，只保留外壳和内容。
  */
 @Composable
 internal fun RichDashboardCard(
@@ -54,8 +51,6 @@ internal fun RichDashboardCard(
     icon: String? = null,
     title: String? = null,
     subtitle: String? = null,
-    horizontalPadding: Dp = 16.dp,
-    verticalPadding: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit = {},
@@ -63,17 +58,13 @@ internal fun RichDashboardCard(
     val colors = LocalPrismColors.current
     PrismCard(
         modifier = modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         radius = PrismCorners.card,
         onClick = onClick,
     ) {
         Column(Modifier.fillMaxWidth()) {
             if (title != null) {
-                Row(
-                    // 内容满宽时标题自己补回左右内边距。
-                    modifier = Modifier.padding(horizontal = if (horizontalPadding == 0.dp) 16.dp else 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) RichIconTile(icon = icon, accent = accent ?: colors.primary)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
