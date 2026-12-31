@@ -239,7 +239,7 @@ object WallpaperRepository {
     ): List<Wallpaper> = withContext(Dispatchers.IO) {
         if (series == Series.VENDOR) return@withContext vendorItems(file)
         if (series == Series.MI) return@withContext miItems(file, page)
-        if (series.isDaily) return@withContext bingItems(file.ifBlank { "2026" })
+        if (series.isDaily) return@withContext if (file.isBlank()) latestBingItems() else bingItems(file)
 
         val key = "${series.id}/items/${file}"
         if (!forceRefresh) {
@@ -489,14 +489,9 @@ object WallpaperRepository {
             )
         }
 
-    /**
-     * Bing 年度数据转成统一的壁纸条目。
-     *
-     * Bing 的元数据没有路径，只有 `urlbase`；图片由 [bingUrl] 现拼。
-     */
-    private suspend fun bingItems(year: String): List<Wallpaper> {
-        val items = bingYear(year)
-        return items.map { bing ->
+    /** Bing 元数据转成统一的壁纸条目（Bing 的元数据没有路径，只有 `urlbase`，图片由 [bingUrl] 现拼）。 */
+    private fun bingToWallpapers(items: List<BingWallpaper>): List<Wallpaper> =
+        items.map { bing ->
             Wallpaper(
                 id = "bing-${bing.date}",
                 series = Series.BING.id,
@@ -519,6 +514,31 @@ object WallpaperRepository {
                 urlBase = bing.urlBase,
             )
         }
+
+    private suspend fun bingItems(year: String): List<Wallpaper> =
+        bingToWallpapers(bingYear(year))
+
+    /**
+     * 最新的 Bing 壁纸条目（每日必应卡片用）。
+     *
+     * 不直接取 `Calendar.YEAR` 拼年度文件：上游按年生成 JSON，跨年时新一年份的
+     * `2027.json` 往往还没生成，直接请求会拿到 404 的 HTML 错误页。
+     * 这里按 `index.json` 里的年份倒序找第一个能读到的年度文件，
+     * 年度文件缺失时也能自动退回上一个可用年份。
+     */
+    suspend fun latestBingItems(): List<Wallpaper> = withContext(Dispatchers.IO) {
+        val years = runCatching {
+            bingYearsWithCount().map { it.first }.distinct().sortedDescending()
+        }.getOrDefault(emptyList())
+        var lastError: Throwable? = null
+        for (year in years) {
+            val items = runCatching { bingYear(year.toString()) }.getOrElse {
+                lastError = it
+                null
+            }
+            if (items != null) return@withContext bingToWallpapers(items)
+        }
+        throw lastError ?: IllegalStateException("没有可用的必应壁纸数据")
     }
 
     /**

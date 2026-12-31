@@ -210,9 +210,9 @@ fun BingCard(active: Boolean, onOpenGallery: () -> Unit) {
             // bingYear() 就会每次都走网络。init 后与图库共用同一份磁盘缓存。
             WallpaperCache.init(context)
             WallpaperImageLoader.init(context)
-            val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR).toString()
+            // 按索引里最新可用的年份取，跨年时不会因为新年度 JSON 还没生成而 404。
             withContext(Dispatchers.IO) {
-                WallpaperRepository.categoryItems(WallpaperRepository.Series.BING, year)
+                WallpaperRepository.latestBingItems()
             }.firstOrNull()
         }
             .onSuccess { item ->
