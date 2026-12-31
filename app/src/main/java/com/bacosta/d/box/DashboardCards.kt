@@ -87,6 +87,8 @@ fun ParseCard(
     onOpenDownloads: () -> Unit = {},
     /** 解析结果回传给宿主（下载页拿去显示候选列表）。 */
     onResult: (UniversalParse.Result?) -> Unit = {},
+    /** 解析忙碌态上报：宿主据此在标题栏给出「取消」。 */
+    onBusyChange: (Boolean) -> Unit = {},
     /** 是否显示「去下载中心选择」按钮；下载页就地勾选，传 false。 */
     showOpenButton: Boolean = true,
 ) {
@@ -112,6 +114,15 @@ fun ParseCard(
             busy = false
             error = null
         }
+    }
+
+    // 忙碌态同步给宿主：下载页在解析期间把标题栏按钮换成「取消」。
+    LaunchedEffect(busy) { onBusyChange(busy) }
+
+    // 草稿被外部清掉（如下载页「取消解析」）：输入框也跟着清空，不留一条已经作废的链接。
+    LaunchedEffect(UniversalDraft.text) {
+        val draftText = UniversalDraft.text
+        if (draftText == null && !busy) input = ""
     }
 
     fun parse() {

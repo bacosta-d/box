@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bacosta.d.box.dl.DownloadEditor
 import com.bacosta.d.box.dl.DownloadStatus
@@ -88,6 +89,8 @@ fun DownloadsPage(
     // 已解析出的候选：由 ParseCard 通过 onResult 回传，用户勾选后才入队
     var picked by remember { mutableStateOf<UniversalParse.Result?>(null) }
     var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 解析框自己在跑（取直链 / 进目录）：标题栏据此换成「取消」
+    var parsing by remember { mutableStateOf(false) }
     /** 已完成列表长按进入多选，删除按钮统一放到卡片上方。 */
     var finishedSelecting by remember { mutableStateOf(false) }
     var finishedSelected by remember { mutableStateOf(setOf<Long>()) }
@@ -137,6 +140,23 @@ fun DownloadsPage(
         }
     }
 
+    /**
+     * 放弃这次解析：关掉候选列表（连同网盘目录栈）、清掉勾选，输入框里的链接也清空。
+     *
+     * 解析本身不取消（它已经在后台跑），跑完的结果不再有人看——
+     * 用户不想要这份结果时，至少能把它从眼前关掉、回到「没有解析结果」的状态。
+     */
+    fun cancelParse() {
+        picked = null
+        selection = emptySet()
+        trail = emptyList()
+        resultStack = emptyList()
+        // 先作废这份结果（版本自增），再清草稿：
+        // 解析卡片观察到的结果随之变空，不会把刚收起的旧结果再回传上来。
+        UniversalDraft.invalidate()
+        UniversalDraft.clear()
+    }
+
     /** 退出已完成列表的多选态。 */
     fun exitFinishedSelection() {
         finishedSelecting = false
@@ -164,6 +184,8 @@ fun DownloadsPage(
     BackHandler(enabled = trail.isNotEmpty()) { goUp() }
     // 多选态下返回键先取消选择。
     BackHandler(enabled = finishedSelecting) { exitFinishedSelection() }
+    // 有解析结果（候选列表 / 正在解析）时：返回键先关掉解析，不直接退出下载中心。
+    BackHandler(enabled = picked != null || parsing) { cancelParse() }
 
     /** 把勾选的条目加入下载队列。 */
     fun enqueuePicked() {
@@ -174,6 +196,8 @@ fun DownloadsPage(
             runCatching { UniversalParse.enqueue(context, result, selection) }
                 .onSuccess { count ->
                     toast(context, "已加入 $count 个下载：${result.title}")
+                    // 入队后结果已用掉：连带清掉解析框里的链接与状态，输入框不留旧链接。
+                    UniversalDraft.invalidate()
                     UniversalDraft.clear()
                     picked = null
                     selection = emptySet()
@@ -196,6 +220,18 @@ fun DownloadsPage(
     PrismScaffold(
         title = "下载中心",
         actions = {
+            // 有解析结果或正在解析：先给一个明确的出口，把解析结果关掉。
+            if (picked != null || parsing) {
+                PrismBarButton(onClick = ::cancelParse) {
+                    MochiLucideIcon(
+                        name = "x",
+                        contentDescription = "取消解析",
+                        tint = colors.onSurface,
+                        size = 22.dp,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
             // 万能解析：滚回首项卡片
             PrismBarButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {
                 MochiLucideIcon(
@@ -228,6 +264,7 @@ fun DownloadsPage(
                 item(key = "universal-input") {
                     ParseCard(
                         active = true,
+                        onBusyChange = { parsing = it },
                         onResult = { result ->
                             picked = result
                             selection = emptySet()
@@ -243,6 +280,30 @@ fun DownloadsPage(
                     item(key = "picked-list") {
                         Column {
                             Spacer(Modifier.height(14.dp))
+                            // 候选列表的标题行：这一份结果从哪来、怎么关掉。
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = result.title,
+                                        style = PrismType.SubheadlineEmphasized,
+                                        color = colors.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${result.kind} · ${result.options.count { !it.folder }} 个可下载条目",
+                                        style = PrismType.Footnote,
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
+                                PrismTonalButton(text = "取消", onClick = ::cancelParse)
+                            }
+                            Spacer(Modifier.height(6.dp))
                             PrismListGroup {
                             result.options.forEachIndexed { index, option ->
                                 val checked = option.id in selection
