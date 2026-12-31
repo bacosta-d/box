@@ -490,6 +490,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                                 PrismTonalButton(
                                     text = if (selectedApps.isEmpty()) "备份全部" else "备份",
                                     enabled = busy == null && apps.isNotEmpty(),
+                                    compact = true,
                                     onClick = {
                                         pendingBackup = if (selectedApps.isEmpty()) apps else chosenApps
                                     },
@@ -586,6 +587,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                                 PrismTonalButton(
                                     text = if (selectedArchives.isEmpty()) "恢复全部" else "恢复",
                                     enabled = busy == null && archives.isNotEmpty(),
+                                    compact = true,
                                     onClick = {
                                         pendingRestore = if (selectedArchives.isEmpty()) archives else chosenArchives
                                     },
@@ -594,6 +596,7 @@ fun AppBackupPage(onBack: () -> Unit) {
                                     PrismTonalButton(
                                         text = "删除",
                                         enabled = busy == null,
+                                        compact = true,
                                         onClick = { pendingDelete = chosenArchives },
                                     )
                                 }
@@ -631,15 +634,20 @@ fun AppBackupPage(onBack: () -> Unit) {
                                         )
                                     },
                                     trailing = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
                                             PrismTonalButton(
                                                 text = "恢复",
                                                 enabled = busy == null,
+                                                compact = true,
                                                 onClick = { pendingRestore = listOf(archive) },
                                             )
                                             PrismChip(
                                                 text = "删除",
                                                 selected = false,
+                                                enabled = busy == null,
                                                 onClick = { if (busy == null) pendingDelete = listOf(archive) },
                                             )
                                         }

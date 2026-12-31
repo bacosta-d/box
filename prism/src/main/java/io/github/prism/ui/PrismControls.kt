@@ -93,6 +93,8 @@ fun PrismTonalButton(
     /** 色调；默认 secondaryContainer，破坏性动作可传 error。 */
     tint: Color? = null,
     contentColor: Color? = null,
+    /** 紧凑高度（34dp，与 PrismChip 同高），用于分组标题、列表行内的动作。 */
+    compact: Boolean = false,
 ) {
     val colors = LocalPrismColors.current
     val glassTint = tint ?: colors.secondaryContainer
@@ -109,19 +111,29 @@ fun PrismTonalButton(
         style = MochiButtonStyle.Tonal,
         colors = buttonColors,
         cornerRadius = null,
-        contentPadding = PaddingValues(
-            start = if (leading == null) 24.dp else 16.dp,
-            end = 24.dp,
-            top = 12.dp,
-            bottom = 12.dp,
-        ),
-        minHeight = PrismMetrics.button,
+        contentPadding = if (compact) {
+            PaddingValues(
+                start = if (leading == null) 14.dp else 10.dp,
+                end = 14.dp,
+                top = 7.dp,
+                bottom = 7.dp,
+            )
+        } else {
+            PaddingValues(
+                start = if (leading == null) 24.dp else 16.dp,
+                end = 24.dp,
+                top = 12.dp,
+                bottom = 12.dp,
+            )
+        },
+        minHeight = if (compact) PrismMetrics.buttonCompact else PrismMetrics.button,
         behavior = MochiButtonDefaults.behavior(pressScale = 1.08f),
     ) {
         PrismButtonContent(
             text = text,
             leading = leading,
             color = if (enabled) contentColor ?: colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+            compact = compact,
         )
     }
 }
@@ -131,16 +143,18 @@ private fun RowScope.PrismButtonContent(
     text: String,
     leading: (@Composable () -> Unit)?,
     color: Color,
+    compact: Boolean = false,
 ) {
     if (leading != null) {
-        Box(Modifier.size(PrismMetrics.buttonGlyph), contentAlignment = Alignment.Center) {
+        val glyph = if (compact) PrismMetrics.buttonGlyphCompact else PrismMetrics.buttonGlyph
+        Box(Modifier.size(glyph), contentAlignment = Alignment.Center) {
             leading()
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
     }
     Text(
         text = text,
-        style = PrismType.BodyEmphasized,
+        style = if (compact) PrismType.SubheadlineEmphasized else PrismType.BodyEmphasized,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -159,6 +173,7 @@ fun PrismChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     if (trailing == null) {
@@ -167,6 +182,7 @@ fun PrismChip(
             selected = selected,
             onClick = onClick,
             modifier = modifier,
+            enabled = enabled,
         )
         return
     }
@@ -182,6 +198,7 @@ fun PrismChip(
     MochiButton(
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         style = if (selected) MochiButtonStyle.Filled else MochiButtonStyle.Tonal,
         colors = buttonColors,
         contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),

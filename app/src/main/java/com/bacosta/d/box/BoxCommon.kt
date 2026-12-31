@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,9 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.LocalPrismSurface
@@ -443,18 +442,19 @@ fun BoxSwipeTabs(
     content: @Composable (page: Int) -> Unit,
 ) {
     if (options.isEmpty()) return
-    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = selected.coerceIn(0, options.lastIndex)) {
         options.size
     }
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
 
     androidx.compose.runtime.LaunchedEffect(selected) {
         val target = selected.coerceIn(0, options.lastIndex)
-        if (pagerState.currentPage != target) pagerState.scrollToPage(target)
+        if (pagerState.currentPage != target) pagerState.animateScrollToPage(target)
     }
     androidx.compose.runtime.LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
-            if (page != selected) onSelect(page)
+            if (page != currentSelected) currentOnSelect.invoke(page)
         }
     }
 
@@ -462,7 +462,7 @@ fun BoxSwipeTabs(
         io.github.prism.ui.PrismSegmentedControl(
             options = options,
             selected = selected.coerceIn(0, options.lastIndex),
-            onSelect = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+            onSelect = { idx -> if (idx != currentSelected) currentOnSelect.invoke(idx) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),

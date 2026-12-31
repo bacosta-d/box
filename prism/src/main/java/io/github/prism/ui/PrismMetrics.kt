@@ -60,11 +60,13 @@ object PrismMetrics {
     val barButton = 44.dp
     val barGlyph = 24.dp
 
-    /** Buttons: 48 tall in a page (mochi 的 Height), 44 in a bar, 36 in a section header. */
+    /** Buttons: 48 tall in a page (mochi 的 Height), 44 in a bar, 34 compact (同 PrismChip). */
     val button = 48.dp
     val buttonBar = 44.dp
     val buttonSection = 36.dp
+    val buttonCompact = 34.dp
     val buttonGlyph = 18.dp
+    val buttonGlyphCompact = 16.dp
 
     /** A segmented control (mochi 的默认高度 36). */
     val segmentedHeight = 36.dp
