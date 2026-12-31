@@ -2,7 +2,6 @@ package com.bacosta.d.box
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,9 +30,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -42,17 +44,21 @@ import io.github.prism.ui.PrismAlert
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismListGroup
 import io.github.prism.ui.PrismListRow
+import io.github.prism.ui.PrismPressSurface
 import io.github.prism.ui.PrismScaffold
 import io.github.prism.ui.PrismSearchField
 import io.github.prism.ui.PrismSectionHeader
 import io.github.prism.ui.PrismSegmentedControl
-import io.github.prism.ui.PrismSwitch
 import io.github.prism.ui.PrismTonalButton
 import io.github.prism.ui.PrismType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
+
+/** 行尾 ✓ / ✗ 圆钮的直径，也是分组表头两列标签的占用宽度。 */
+private val NetToggleSize = 34.dp
 
 private data class NetApp(
     val uid: Int,
@@ -97,7 +103,7 @@ fun NetControlPage(onBack: () -> Unit) {
     val filtered = remember(installed, query, scopeMode) {
         val q = query.trim().lowercase()
         installed.filter { app ->
-            (scopeMode == 1 || !app.system) &&
+            (if (scopeMode == 1) app.system else !app.system) &&
                 (q.isEmpty() || app.label.lowercase().contains(q) || app.pkg.lowercase().contains(q))
         }
     }
@@ -224,7 +230,7 @@ fun NetControlPage(onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "关闭右侧开关即可单独禁用该应用的 Wi-Fi 或移动数据。",
+                                text = "点应用右侧的 ✓ / ✗ 即可单独允许或禁止它的 Wi-Fi 或移动数据。",
                                 style = PrismType.Footnote,
                                 color = colors.onSurfaceVariant,
                             )
@@ -243,7 +249,7 @@ fun NetControlPage(onBack: () -> Unit) {
             }
             item {
                 PrismSegmentedControl(
-                    options = listOf("用户应用", "全部应用"),
+                    options = listOf("用户应用", "系统应用"),
                     selected = scopeMode,
                     onSelect = { scopeMode = it },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -269,7 +275,26 @@ fun NetControlPage(onBack: () -> Unit) {
                 }
             } else {
                 item {
-                    PrismSectionHeader("应用列表", first = true, caption = "Wi-Fi / 移动数据")
+                    PrismSectionHeader(
+                        title = "应用列表",
+                        first = true,
+                        trailing = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Wi-Fi",
+                                    style = PrismType.Caption2.copy(textAlign = TextAlign.Center),
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.width(NetToggleSize),
+                                )
+                                Text(
+                                    text = "数据",
+                                    style = PrismType.Caption2.copy(textAlign = TextAlign.Center),
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.width(NetToggleSize),
+                                )
+                            }
+                        },
+                    )
                 }
                 val grouped = filtered.chunked(60)
                 grouped.forEachIndexed { pageIndex, chunk ->
@@ -288,36 +313,20 @@ fun NetControlPage(onBack: () -> Unit) {
                                     trailing = {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                PrismSwitch(
-                                                    checked = wifi,
-                                                    onCheckedChange = { checked ->
-                                                        toggle(app, checked, mobile)
-                                                    },
-                                                    enabled = !applying,
-                                                )
-                                                Text(
-                                                    text = "Wi-Fi",
-                                                    style = PrismType.Caption2,
-                                                    color = colors.onSurfaceVariant,
-                                                )
-                                            }
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                PrismSwitch(
-                                                    checked = mobile,
-                                                    onCheckedChange = { checked ->
-                                                        toggle(app, wifi, checked)
-                                                    },
-                                                    enabled = !applying,
-                                                )
-                                                Text(
-                                                    text = "流量",
-                                                    style = PrismType.Caption2,
-                                                    color = colors.onSurfaceVariant,
-                                                )
-                                            }
+                                            NetToggleButton(
+                                                allowed = wifi,
+                                                label = "Wi-Fi",
+                                                enabled = !applying,
+                                                onClick = { toggle(app, !wifi, mobile) },
+                                            )
+                                            NetToggleButton(
+                                                allowed = mobile,
+                                                label = "移动数据",
+                                                enabled = !applying,
+                                                onClick = { toggle(app, wifi, !mobile) },
+                                            )
                                         }
                                     },
                                 )
@@ -331,6 +340,38 @@ fun NetControlPage(onBack: () -> Unit) {
                 item { BoxLoadingHint("正在刷新规则…") }
             }
         }
+    }
+}
+
+/** 一枚联网开关：✓ = 允许，✗ = 禁止；点一下在两者之间切换。 */
+@Composable
+private fun NetToggleButton(
+    allowed: Boolean,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPrismColors.current
+    PrismPressSurface(
+        shape = CircleShape,
+        modifier = Modifier
+            .size(NetToggleSize)
+            .alpha(if (enabled) 1f else 0.4f),
+        fill = if (allowed) colors.successContainer else colors.errorContainer,
+        enabled = enabled,
+        delay = false,
+        pressScale = 0.9f,
+        onClick = onClick,
+    ) {
+        MochiLucideIcon(
+            name = if (allowed) "check" else "x",
+            contentDescription = "$label${if (allowed) "已允许" else "已禁止"}",
+            tint = if (allowed) colors.success else colors.error,
+            size = 20.dp,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(20.dp),
+        )
     }
 }
 
@@ -372,8 +413,7 @@ private fun loadNetApps(context: Context): List<NetApp> {
         if (ai.uid < 0) continue
         val label = runCatching { pm.getApplicationLabel(ai).toString() }
             .getOrDefault(info.packageName)
-        val system = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
-            !isUpdatedSystemApp(pm, info.packageName)
+        val system = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
         list.add(
             NetApp(
                 uid = ai.uid,
@@ -385,9 +425,3 @@ private fun loadNetApps(context: Context): List<NetApp> {
     }
     return list.sortedWith(compareBy({ it.system }, { it.label.lowercase() }))
 }
-
-private fun isUpdatedSystemApp(pm: PackageManager, pkg: String): Boolean = runCatching {
-    @Suppress("DEPRECATION")
-    val info = pm.getPackageInfo(pkg, PackageManager.GET_UNINSTALLED_PACKAGES)
-    (info.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
-}.getOrDefault(false)

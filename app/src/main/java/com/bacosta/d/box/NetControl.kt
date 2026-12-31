@@ -55,9 +55,11 @@ internal object NetControl {
     fun load(): LoadResult {
         val root = runCatching { BoxShell.checkRoot(20_000).isRoot }.getOrDefault(false)
         if (!root) return LoadResult(emptyMap(), false, "需要 root 才能读写联网规则")
+        // 只确保链存在；绝不能在这里 -F，那会把正在生效的限制一口气清空，
+        // 导致 apply() 写入后回读成「全部允许」。
         for (chain in listOf(WIFI_CHAIN, MOBILE_CHAIN)) {
             for (bin in BINARIES) {
-                BoxShell.exec("$bin -w -N $chain 2>/dev/null; $bin -w -F $chain 2>/dev/null", 15_000)
+                BoxShell.exec("$bin -w -N $chain 2>/dev/null", 15_000)
             }
         }
         val wifi = uidRules(WIFI_CHAIN) ?: return LoadResult(emptyMap(), true, "读取 Wi-Fi 规则失败")
@@ -68,15 +70,24 @@ internal object NetControl {
         return LoadResult(rules, true)
     }
 
-    /** 读自定义链里的 uid 集合；链不存在时返回 null。 */
+    /**
+     * 读自定义链里的 uid 集合（IPv4 与 IPv6 取并集：任意一侧还有规则就算被拦）；
+     * 两个命令都读不到链时返回 null。
+     */
     private fun uidRules(chain: String): Set<Int>? {
-        val out = BoxShell.exec("iptables -w -S $chain 2>&1", 15_000).output
-        if (out.contains("No chain/target/match", ignoreCase = true)) return null
         val pattern = Regex("""--uid-owner\s+(\d+)""")
-        return out.lineSequence()
-            .filter { it.trimStart().startsWith("-A ") }
-            .mapNotNull { pattern.find(it)?.groupValues?.get(1)?.toIntOrNull() }
-            .toSet()
+        val uids = linkedSetOf<Int>()
+        var readable = false
+        for (bin in BINARIES) {
+            val out = BoxShell.exec("$bin -w -S $chain 2>&1", 15_000).output
+            if (out.contains("No chain/target/match", ignoreCase = true)) continue
+            readable = true
+            out.lineSequence()
+                .filter { it.trimStart().startsWith("-A ") }
+                .mapNotNull { pattern.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+                .forEach { uids.add(it) }
+        }
+        return if (readable) uids else null
     }
 
     /**
