@@ -3,25 +3,23 @@ package com.bacosta.d.box
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import ui.feice.mochi.basic.MochiCarousel
+import ui.feice.mochi.basic.MochiCarouselDefaults
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +31,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +41,6 @@ import io.github.prism.ui.LocalPrismColors
 import io.github.prism.ui.LocalPrismSurface
 import io.github.prism.ui.PrismCard
 import io.github.prism.ui.PrismCorners
-import io.github.prism.ui.PrismHorizontalFade
 import io.github.prism.ui.PrismPressable
 import io.github.prism.ui.PrismSpinner
 import io.github.prism.ui.PrismType
@@ -56,21 +55,37 @@ private val TOGGLE_WIDTH = 68.dp
 /** 轮播格子之间的间距。 */
 private val TOGGLE_GAP = 8.dp
 
+/** 卡片内左右内边距（和卡片两边各 16 的外边距一起决定一行放得下几个开关）。 */
+private val TOGGLE_PADDING = 12.dp
+
 /**
- * 面板快捷开关卡：单行左右轮播，每个格子就是一个开关，点一下直接拨。
+ * 一行最少 / 最多放几个开关。
+ *
+ * 三列是底线：「USB 调试通知」在更窄的格子里会被截断；四列是手机竖屏放得下的上限。
+ */
+private const val TOGGLE_MIN_COLUMNS = 3
+private const val TOGGLE_MAX_COLUMNS = 4
+
+/** 页内上下留白：图标块加文字之外，给连续圆角和按压一点余量。 */
+private val TOGGLE_VERTICAL_PADDING = 6.dp
+
+/** 轮播卡片（一页）的高度：上下留白 12 + 图标 46 + 间距 6 + 一行文字。 */
+private val TOGGLE_HEIGHT = 92.dp
+
+/**
+ * 面板快捷开关卡：用 mochi 的卡片轮播（`MochiCarousel`，App Store「Today」那种）排开关。
  *
  * 开关项与读写逻辑来自 [QuickToggles]，与「快捷开关」工具页是同一份定义。
- * 开关本身就在这一行里，不必进二级页。
+ * 点图标直接拨，不必进二级页。
  *
- * 轮播两侧用 mochi 的渐变遮罩渐隐（见 [PrismHorizontalFade]）：
- * 还能往那边滚时那一边渐隐，滚到头就变实，提示还有内容的暗示但不出现生硬的裁切线。
+ * 一页就是一行开关（竖屏 3 个、宽屏 4 个）；横向滑动翻页，左右露出相邻页的一截，
+ * 离中点越远越小越淡，松手吸附到整页，多页时下方带 mochi 的页点。
  *
  * 目前只有「开发者选项」支持长按跳转到系统的开发者选项页，
  * 其余开关长按无动作。
  */
 @Composable
-fun QuickTogglesDashboardCard(active: Boolean) {
-    val context = LocalContext.current
+fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
 
@@ -109,6 +124,14 @@ fun QuickTogglesDashboardCard(active: Boolean) {
 
     val specs = QuickToggles.specs
 
+    // 一行放得下几个开关：格子按卡片内宽等分（卡片两侧各 16 外边距），
+    // 一页正好是一整行，页数向上取整，最后一页不满时保持同样的格子宽度、靠左排。
+    val cardWidth = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp } - 32.dp
+    val columns = ((cardWidth - TOGGLE_PADDING * 2 + TOGGLE_GAP) / (TOGGLE_WIDTH + TOGGLE_GAP))
+        .toInt()
+        .coerceIn(TOGGLE_MIN_COLUMNS, TOGGLE_MAX_COLUMNS)
+    val pages = remember(specs, columns) { (specs.size + columns - 1) / columns }
+
     /**
      * 长按开关：跳到对应的系统设置页。
      *
@@ -121,11 +144,11 @@ fun QuickTogglesDashboardCard(active: Boolean) {
         }
     }
 
-    // 无标题栏、无说明：整张卡片就是一行开关。用 PrismCard 的满宽内容区，
-    // 左右渐隐由 PrismHorizontalFade 按滚动位置画在内容上，所以左右内边距为 0。
+    // 无标题栏、无说明：一张卡片就是一块 mochi 轮播。
+    // MochiCarousel 自己带左右 Peek 和页间距，所以这里内容区不吃左右内边距（padding 只给上下）。
     PrismCard(
         modifier = Modifier.padding(horizontal = 16.dp),
-        padding = PaddingValues(vertical = 10.dp),
+        padding = PaddingValues(vertical = 8.dp),
         radius = PrismCorners.card,
     ) {
         // 读不到状态：只说发生了什么，不摆一排假开关。
@@ -137,23 +160,26 @@ fun QuickTogglesDashboardCard(active: Boolean) {
             return@PrismCard
         }
 
-        // 轮播：甩动或拖拽后停在整格上，格子不会停在半截。
-        val listState = rememberLazyListState()
-        // 两端都滚到头时对应的遮罩就是实的，中间一直有。
-        val canScrollLeft by remember { derivedStateOf { listState.canScrollBackward } }
-        val canScrollRight by remember { derivedStateOf { listState.canScrollForward } }
-        PrismHorizontalFade(
-            canScrollLeft = canScrollLeft,
-            canScrollRight = canScrollRight,
-        ) {
-            LazyRow(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+        // mochi 的卡片轮播（MochiCarousel）：App Store「Today」那种——
+        // 一页一张卡片居中，左右露出相邻卡片的一截，离中点越远越小越淡，松手吸附到整页。
+        // 每页就是一行开关，所以一页正好排满，不会切半格。
+        MochiCarousel(
+            pageCount = pages,
+            height = TOGGLE_HEIGHT,
+            modifier = Modifier.fillMaxWidth(),
+            peek = MochiCarouselDefaults.Peek,
+            spacing = MochiCarouselDefaults.Spacing,
+            cornerRadius = PrismCorners.md,
+            // 只有一页时不出页点。
+            showPageControl = pages > 1,
+        ) { page ->
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .padding(vertical = TOGGLE_VERTICAL_PADDING),
                 horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
-                flingBehavior = rememberSnapFlingBehavior(lazyListState = listState),
             ) {
-                items(specs, key = { it.key }) { spec ->
+                specs.drop(page * columns).take(columns).forEach { spec ->
                     ToggleItem(
                         spec = spec,
                         on = states[spec.key] == true,
@@ -162,6 +188,8 @@ fun QuickTogglesDashboardCard(active: Boolean) {
                         onToggle = { next -> toggle(spec, next) },
                         // 只有挂了落点的开关（目前只有开发者选项）才有长按跳转。
                         onLongPress = spec.target?.let { target -> { openTarget(spec, target) } },
+                        // 每格等宽：最后一页不满时也占据同样的宽度，格子不会突然变胖。
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -185,6 +213,7 @@ private fun ToggleItem(
     busy: Boolean,
     onToggle: (Boolean) -> Unit,
     onLongPress: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalPrismColors.current
     val offFill = LocalPrismSurface.current.next.colorOf(colors)
@@ -206,7 +235,8 @@ private fun ToggleItem(
 
     PrismPressable(
         shape = squircle(PrismCorners.md),
-        modifier = Modifier.width(TOGGLE_WIDTH),
+        // 格子铺满分到的宽度（一页里等分），而不是固定 68：最后一页也保持同样的格子大小。
+        modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         // 卡片在滚动列表里：按下反馈延迟 90ms，开始滚动立即收回。
         delay = true,
