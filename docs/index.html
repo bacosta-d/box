@@ -79,18 +79,21 @@
       <div class="au-card au-reveal au-reveal-delay-1" style="text-align:left;max-width:860px;margin:0 auto;">
         <h3>v1.9.31 · 1.9.31</h3>
         <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2027-01-01</p>
-        <p class="au-section-desc" style="text-align:left;"><strong>新功能</strong></p>
+        <p class="au-section-desc" style="text-align:left;"><strong>新工具</strong></p>
         <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 16px;padding-left:20px;">
-          <li>新增「联网控制」工具：按应用分别开关 Wi-Fi 与移动数据联网，支持用户 / 系统应用分段、即时反馈与写入失败自动回退</li>
-          <li>快捷开关支持长按跳转系统对应设置页，并新增「无障碍」入口</li>
-          <li>设置新增 GitHub 下载通道选择，下载中不再自动切换镜像 / 直连</li>
+          <li><strong>联网控制</strong>：按应用分别开关 Wi-Fi 与移动数据联网。列表支持「用户应用 / 系统应用」分段、搜索与显示更多；点击按钮立即反馈，root 写入失败会自动回退并提示原因；支持一键清除全部限制，重启后自动恢复已保存的规则。</li>
         </ul>
-        <p class="au-section-desc" style="text-align:left;"><strong>修复与优化</strong></p>
+        <p class="au-section-desc" style="text-align:left;"><strong>新功能与调整</strong></p>
+        <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 16px;padding-left:20px;">
+          <li><strong>快捷开关</strong>：面板卡片改为四列图标网格；新增「无障碍」入口，点击直达系统无障碍里的「已下载的应用」；长按「开发者选项」可跳转系统开发者选项页。</li>
+          <li><strong>GitHub 下载</strong>：设置里新增下载通道选择（镜像 / 直连），开始下载后不再自动切换；分片下载失败会自动重试，镜像与源站互为备用，避免中断后从头下载。</li>
+          <li><strong>下载中心</strong>：解析结果支持取消，标题栏关闭、候选列表操作与返回键都能中止解析。</li>
+        </ul>
+        <p class="au-section-desc" style="text-align:left;"><strong>修复</strong></p>
         <ul style="color:var(--au-text-secondary);line-height:1.8;margin:0 0 20px;padding-left:20px;">
-          <li>修复 prism 列表分组在长列表中后半段行点击失效的问题（联网控制、应用管理等列表）</li>
-          <li>修复每日必应卡片跨年时显示 HTTP 404 的问题，自动使用最新可用的必应年度数据</li>
-          <li>下载分片支持自动重试与 GitHub 镜像 / 源站互备；解析结果可取消</li>
-          <li>修复应用备份按钮尺寸与分段按钮滑动后不跟随；面板快捷开关卡改为四列图标网格</li>
+          <li><strong>长列表点击失效</strong>：修复 prism 列表分组因自定义圆角裁剪参与命中测试，导致联网控制、应用管理等长列表后半段整段点不动的问题。</li>
+          <li><strong>每日必应卡片</strong>：修复跨年时因新年度 Bing 数据尚未生成而显示 HTTP 404 的问题，改为按索引自动使用最新可用年度的壁纸。</li>
+          <li><strong>应用备份</strong>：统一按钮尺寸，修复分段按钮滑动后指示块不跟随的问题。</li>
         </ul>
         <h3>v1.9.30 · 1.9.30</h3>
         <p class="au-section-desc" style="text-align:left;margin-bottom:12px;">2026-12-27</p>
