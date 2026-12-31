@@ -31,9 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,22 +47,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 轮播格子的宽度。 */
-private val TOGGLE_WIDTH = 68.dp
-
 /** 轮播格子之间的间距。 */
 private val TOGGLE_GAP = 8.dp
 
-/** 卡片内左右内边距（和卡片两边各 16 的外边距一起决定一行放得下几个开关）。 */
-private val TOGGLE_PADDING = 12.dp
-
 /**
- * 一行最少 / 最多放几个开关。
+ * 一行固定放三个开关。
  *
- * 三列是底线：「USB 调试通知」在更窄的格子里会被截断；四列是手机竖屏放得下的上限。
+ * 三列是「USB 调试通知」这类最长名称不被截断的下限；格子按卡宽等分，两行一页（共 6 项）。
  */
-private const val TOGGLE_MIN_COLUMNS = 3
-private const val TOGGLE_MAX_COLUMNS = 4
+private const val TOGGLE_COLUMNS = 3
 
 /** 页内上下留白：图标块加文字之外，给连续圆角和按压一点余量。 */
 private val TOGGLE_VERTICAL_PADDING = 6.dp
@@ -78,8 +69,8 @@ private val TOGGLE_HEIGHT = 92.dp
  * 开关项与读写逻辑来自 [QuickToggles]，与「快捷开关」工具页是同一份定义。
  * 点图标直接拨，不必进二级页。
  *
- * 一页就是一行开关（竖屏 3 个、宽屏 4 个）；横向滑动翻页，左右露出相邻页的一截，
- * 离中点越远越小越淡，松手吸附到整页，多页时下方带 mochi 的页点。
+ * 一行固定三个图标；横向滑动翻页，左右露出相邻页的一截，
+ * 离中点越远越小越淡，松手吸附到整页；不出页点，靠露出的相邻页提示还有内容。
  *
  * 目前只有「开发者选项」支持长按跳转到系统的开发者选项页，
  * 其余开关长按无动作。
@@ -124,13 +115,8 @@ fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.c
 
     val specs = QuickToggles.specs
 
-    // 一行放得下几个开关：格子按卡片内宽等分（卡片两侧各 16 外边距），
-    // 一页正好是一整行，页数向上取整，最后一页不满时保持同样的格子宽度、靠左排。
-    val cardWidth = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp } - 32.dp
-    val columns = ((cardWidth - TOGGLE_PADDING * 2 + TOGGLE_GAP) / (TOGGLE_WIDTH + TOGGLE_GAP))
-        .toInt()
-        .coerceIn(TOGGLE_MIN_COLUMNS, TOGGLE_MAX_COLUMNS)
-    val pages = remember(specs, columns) { (specs.size + columns - 1) / columns }
+    // 一行固定三个开关，页数向上取整；最后一页不满时格子保持同样的宽度、靠左排。
+    val pages = remember(specs) { (specs.size + TOGGLE_COLUMNS - 1) / TOGGLE_COLUMNS }
 
     /**
      * 长按开关：跳到对应的系统设置页。
@@ -162,7 +148,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.c
 
         // mochi 的卡片轮播（MochiCarousel）：App Store「Today」那种——
         // 一页一张卡片居中，左右露出相邻卡片的一截，离中点越远越小越淡，松手吸附到整页。
-        // 每页就是一行开关，所以一页正好排满，不会切半格。
+        // 每页固定三个开关，所以一页正好排满，不会切半格。
         MochiCarousel(
             pageCount = pages,
             height = TOGGLE_HEIGHT,
@@ -170,8 +156,8 @@ fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.c
             peek = MochiCarouselDefaults.Peek,
             spacing = MochiCarouselDefaults.Spacing,
             cornerRadius = PrismCorners.md,
-            // 只有一页时不出页点。
-            showPageControl = pages > 1,
+            // 不出页点：左右露出的相邻页已经说明了还有内容，滑动本身就能翻。
+            showPageControl = false,
         ) { page ->
             Row(
                 Modifier
@@ -179,7 +165,7 @@ fun QuickTogglesDashboardCard(active: Boolean) {    val context = LocalContext.c
                     .padding(vertical = TOGGLE_VERTICAL_PADDING),
                 horizontalArrangement = Arrangement.spacedBy(TOGGLE_GAP),
             ) {
-                specs.drop(page * columns).take(columns).forEach { spec ->
+                specs.drop(page * TOGGLE_COLUMNS).take(TOGGLE_COLUMNS).forEach { spec ->
                     ToggleItem(
                         spec = spec,
                         on = states[spec.key] == true,

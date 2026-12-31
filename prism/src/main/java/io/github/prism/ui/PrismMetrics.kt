@@ -89,12 +89,6 @@ object PrismMetrics {
     val searchField = 36.dp
     val searchFieldDocked = 36.dp
 
-    /**
-     * 卡片里横向轮播两侧的渐隐长度（mochi `MochiFadeMaskDefaults.Extent`）。
-     * 左右各 24：正好等于卡片内边距，滚到两端时首尾格子落在透明区里，不会被圆角切掉。
-     */
-    val horizontalFadeExtent = 24.dp
-
     /** Empty states: 160 on a phone, 120 when the window is short. */
     val emptyIllustration = 160.dp
     val emptyIllustrationCompact = 120.dp
